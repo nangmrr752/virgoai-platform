@@ -23,6 +23,10 @@ export function deadline(i, now = Date.now()) {
   return due < now ? "Overdue" : "Due " + date(i.due_at);
 }
 function timeline(d) {
+  if (Array.isArray(d.timeline) && d.timeline.length)
+    return [...d.timeline].sort(
+      (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+    );
   const items = [
     {
       created_at: d.incident.created_at,
@@ -192,6 +196,177 @@ function Deployments({ api, add, busy }) {
     </>
   );
 }
+function Postmortem({ detail: d, api, refresh }) {
+  const i = d.incident;
+  const pm = d.postmortem;
+  const [busy, lock] = useState(false),
+    [error, warn] = useState(""),
+    [message, say] = useState(""),
+    [preview, showPreview] = useState(false);
+  const [body, setBody] = useState(pm?.body || "");
+  const [status, setStatus] = useState(pm?.status || "draft");
+  useEffect(() => {
+    setBody(pm?.body || "");
+    setStatus(pm?.status || "draft");
+  }, [pm?.id, pm?.updated_at]);
+  async function act(path, data, note) {
+    lock(true);
+    warn("");
+    say("");
+    try {
+      await api("security/incidents/" + i.id + "/postmortem" + path, data);
+      await refresh(i.id);
+      say(note);
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <section className="stack postmortem">
+      <h3>Postmortem</h3>
+      {error && <span role="alert">{error}</span>}
+      {message && <small role="status">{message}</small>}
+      {!pm ? (
+        <>
+          <small>
+            Draft a blameless postmortem from the timeline, evidence and
+            resolution notes. Uses the workspace model when reachable;
+            otherwise a clearly labelled template with root cause left
+            unconfirmed.
+          </small>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => act("/generate", {}, "Postmortem draft created.")}
+          >
+            {busy ? "Drafting…" : "Draft postmortem"}
+          </button>
+        </>
+      ) : (
+        <>
+          <small>
+            {pm.status} ·{" "}
+            {pm.source === "ai"
+              ? "AI draft" + (pm.model ? " · " + pm.model : "")
+              : pm.source === "template"
+                ? "Template draft (no model reachable)"
+                : "Manual draft"}{" "}
+            · by {pm.author_email || "unknown"}
+            {pm.editor_email && pm.editor_email !== pm.author_email
+              ? " · edited by " + pm.editor_email
+              : ""}
+            {pm.knowledge_id
+              ? " · published to Knowledge #" + pm.knowledge_id
+              : ""}
+          </small>
+          <div className="row wrap">
+            <button disabled={busy} onClick={() => showPreview(!preview)}>
+              {preview ? "Edit" : "Preview"}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => act("/generate", {}, "Postmortem re-drafted.")}
+            >
+              Re-draft
+            </button>
+          </div>
+          {preview ? (
+            <pre className="postmortem-preview">{body}</pre>
+          ) : (
+            <label>
+              Postmortem (Markdown)
+              <textarea
+                rows={16}
+                maxLength={50000}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+              />
+            </label>
+          )}
+          <div className="row wrap">
+            <label>
+              Status
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="draft">Draft</option>
+                <option value="final">Final</option>
+              </select>
+            </label>
+            <button
+              disabled={busy || !body.trim()}
+              onClick={() => act("", { body, status }, "Postmortem saved.")}
+            >
+              Save postmortem
+            </button>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                act("/publish", {}, "Published to workspace Knowledge.")
+              }
+            >
+              {pm.knowledge_id ? "Update Knowledge document" : "Publish to Knowledge"}
+            </button>
+          </div>
+          <h4>Action items</h4>
+          {(d.postmortem_actions || []).map((a) => (
+            <label className="row wrap" key={a.id}>
+              <input
+                type="checkbox"
+                checked={a.done}
+                disabled={busy}
+                onChange={(e) =>
+                  act(
+                    "/actions/" + a.id + "/toggle",
+                    { done: e.target.checked },
+                    "Action item updated.",
+                  )
+                }
+              />
+              <span>
+                {a.title}
+                {a.owner_email ? " · " + a.owner_email : ""}
+                {a.due_at ? " · due " + String(a.due_at).slice(0, 10) : ""}
+              </span>
+            </label>
+          ))}
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = e.currentTarget.elements;
+              act(
+                "/actions",
+                {
+                  title: f.title.value,
+                  owner_email: f.owner.value || undefined,
+                  due_at: f.due.value || undefined,
+                },
+                "Action item added.",
+              );
+              e.currentTarget.reset();
+            }}
+          >
+            <label>
+              New action item
+              <input name="title" required maxLength={300} />
+            </label>
+            <label>
+              Owner email (optional)
+              <input name="owner" type="email" maxLength={200} />
+            </label>
+            <label>
+              Due date (optional)
+              <input name="due" type="date" />
+            </label>
+            <button disabled={busy}>Add action item</button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}
 export function Response({ detail: d, user, api, refresh, openIncident }) {
   const i = d.incident;
   const admin = user.role === "admin",
@@ -331,6 +506,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
           <p>{i.resolution || "No notes recorded."}</p>
         </div>
       )}
+      {done && <Postmortem detail={d} api={api} refresh={refresh} />}
       <IncidentRunbooks api={api} detail={d} openIncident={openIncident}/>
       {active.map((t) => (
         <section className="stack response-task" key={t.id}>
@@ -476,7 +652,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
         <div className="response-entry" key={n}>
           <strong>{x.action}</strong>
           <small>
-            {date(x.created_at)} · {x.email || "Security"}
+            {date(x.created_at)} · {x.actor || x.email || "Security"}
           </small>
           <p>{x.body}</p>
           {x.action === "Linked incident" && (

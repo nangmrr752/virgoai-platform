@@ -1,4 +1,5 @@
 import {installResponse,responseDetails} from "./incident-response.mjs";
+import {installPostmortem,postmortemDetails} from "./postmortem.mjs";
 import { createHash } from "node:crypto";
 
 const INGEST_LOCK = 72840119;
@@ -285,7 +286,9 @@ export function installSecurityRoutes({
       "select id,model,summary,root_cause,recommendation,confidence,evidence,status,created_at,decided_at,created_by=$2 and independent_review(team,'Security') as independent from security_triage where incident_id=$1 order by id desc limit 10",
       incident.id, req.user.id,
     );
-    res.json({ incident, events, triage, ...await responseDetails(rows,incident,req.user) });
+    const detail = await responseDetails(rows,incident,req.user);
+    const extra = await postmortemDetails(rows,incident,{journal:detail.journal,events,triage,tasks:detail.tasks});
+    res.json({ incident, events, triage, ...detail, ...extra });
   });
 
   app.get("/api/security/events", async (req, res) => {
@@ -447,6 +450,8 @@ export function installSecurityRoutes({
   });
 
   installResponse({app,pool,one,check,field,event,confirm,settings,incidentForUser});
+  installPostmortem({app,one,rows,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
+  installPostmortem({app,one,rows,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
 
   const scheduler = setInterval(() => {
     ingestFeeds().catch(() => {});
