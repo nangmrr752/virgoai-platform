@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -3448,6 +3448,39 @@ test(
     assert.ok(audit.some((a) => a.includes("created 1")));
     assert.ok(audit.every((a) => !a.includes(generated.token)));
 
+    // Postmortem: model unreachable in this test, so a labelled template
+    // draft is stored; publish creates a Knowledge document; actions work.
+    const pmIncident = (await db.query("select id from security_incidents order by id limit 1")).rows[0].id;
+    const pmDetail = await (await request("security/incidents/" + pmIncident)).json();
+    assert.ok(pmDetail.timeline.some((x) => x.action === "Incident opened"));
+    assert.ok(pmDetail.timeline.some((x) => x.action === "Notification sent"));
+    const generatedPm = await (await request(
+      "security/incidents/" + pmIncident + "/postmortem/generate", {})).json();
+    assert.equal(generatedPm.source, "template");
+    assert.match(generatedPm.postmortem.body, /Template draft/);
+    assert.match(generatedPm.postmortem.body, /Unconfirmed/);
+    const pmAction = await (await request(
+      "security/incidents/" + pmIncident + "/postmortem/actions",
+      { title: "Add alert runbook", owner_email: "oncall@example.org", due_at: "2026-12-27" })).json();
+    assert.equal(pmAction.action.done, false);
+    const toggled = await (await request(
+      "security/incidents/" + pmIncident + "/postmortem/actions/" + pmAction.action.id + "/toggle",
+      { done: true })).json();
+    assert.equal(toggled.action.done, true);
+    const published = await (await request(
+      "security/incidents/" + pmIncident + "/postmortem/publish", {})).json();
+    assert.ok(published.knowledge_id > 0);
+    const knowledge = (await db.query(
+      "select kind,title,body,audience from resources where id=$1",
+      [published.knowledge_id])).rows[0];
+    assert.equal(knowledge.kind, "Knowledge");
+    assert.match(knowledge.title, /Postmortem: incident/);
+    assert.match(knowledge.body, /Add alert runbook/);
+    // Republishing updates the same document instead of duplicating.
+    const republished = await (await request(
+      "security/incidents/" + pmIncident + "/postmortem/publish", {})).json();
+    assert.equal(republished.knowledge_id, published.knowledge_id);
+
     const memberPass = randomUUID();
     await request("admin/user", {
       email: "member@example.org",
@@ -3463,6 +3496,10 @@ test(
     );
     assert.equal(
       (await request("operations/oncall", { enabled: false })).status,
+      403,
+    );
+    assert.equal(
+      (await request("security/incidents/" + pmIncident + "/postmortem/generate", {})).status,
       403,
     );
     cookie = adminCookie;
@@ -3786,4 +3823,44 @@ test("On-call rotation validates and computes holders", async () => {
   assert.equal(assigned.data.on_call, "owner@example.org");
   assert.equal(assigned.data.assigned_to, 3);
   assert.equal(incidentMessage("created", "General", incident, null).data.on_call, null);
+});
+
+test("Incident timeline derives only recorded events, template invents no cause", async () => {
+  const { buildTimeline, templatePostmortem } = await import("./postmortem.mjs");
+  const incident = {
+    id: 9, title: "API down", severity: "critical", status: "resolved",
+    source: "Alertmanager", summary: "5xx spike", occurrence_count: 3,
+    created_at: "2026-12-20T00:00:00Z", resolved_at: "2026-12-20T01:30:00Z",
+    resolution: "Restarted the service", acknowledged_at: "2026-12-20T00:10:00Z",
+    acknowledged_by_email: "oncall@example.org", escalation_count: 1,
+    last_escalated_at: "2026-12-20T00:15:00Z",
+  };
+  const timeline = buildTimeline({
+    incident,
+    journal: [
+      { action: "Investigation note", body: "Checking logs", created_at: "2026-12-20T00:20:00Z", email: "oncall@example.org" },
+      { action: "Status changed", body: "resolved · Restarted the service", created_at: "2026-12-20T01:30:00Z", email: "admin@example.org" },
+    ],
+    events: [{ source: "Alertmanager", category: "HighErrorRate", summary: "5xx", occurred_at: "2026-12-20T00:01:00Z" }],
+    audit: [
+      { action: "Incident notification · created #9 · webhook ok", created: "2026-12-20T00:02:00Z" },
+      { action: "Incident escalation 1 #9 · webhook ok", created: "2026-12-20T00:15:00Z" },
+      { action: "Acknowledged · incident #9", created: "2026-12-20T00:10:00Z" },
+    ],
+  });
+  assert.deepEqual(timeline.map((x) => x.action), [
+    "Incident opened", "Evidence recorded", "Notification sent",
+    "Acknowledged", "Escalated", "Investigation note", "Status changed",
+  ]);
+  // No derived duplicate resolved/escalation entries.
+  assert.equal(timeline.filter((x) => x.action === "Escalated").length, 1);
+  const draft = templatePostmortem(incident, timeline, [
+    { id: 2, root_cause: "Maybe a bad deploy", confidence: "0.400" },
+  ]);
+  assert.match(draft, /Template draft/);
+  assert.match(draft, /Duration: about 90 minutes/);
+  assert.match(draft, /Unconfirmed\. The incident records do not establish a root cause\./);
+  assert.match(draft, /hypothesis \(unconfirmed/);
+  assert.match(draft, /Restarted the service/);
+  assert.doesNotMatch(draft, /root cause was/i);
 });

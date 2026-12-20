@@ -50,3 +50,22 @@
     grid-column: 2/-1;
   }
 }
+.postmortem {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--surface);
+}
+.postmortem-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 480px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  font: inherit;
+}
+.postmortem input[type="checkbox"] {
+  width: auto;
+}
