@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Changed
+- Clean modern UI pass across all pages: unified spacing, radius, typography, cards, tabs, tables and dark-mode tokens; readable login card; clearer active navigation.
+
 ## [0.3.0-alpha] - 2026-12-20
 
 ### Added
