@@ -367,6 +367,113 @@ function Postmortem({ detail: d, api, refresh }) {
     </section>
   );
 }
+
+function RootCause({ detail: d, api }) {
+  const i = d.incident;
+  const [analyses, setAnalyses] = useState(null);
+  const [busy, lock] = useState(false);
+  const [error, warn] = useState("");
+  const [showEvidence, setShowEvidence] = useState(false);
+  async function load() {
+    try {
+      const r = await api("security/incidents/" + i.id + "/root-cause");
+      setAnalyses(r.analyses || []);
+    } catch (e) {
+      warn(e.message);
+      setAnalyses([]);
+    }
+  }
+  useEffect(() => { load(); }, [i.id]);
+  async function act(path, data) {
+    lock(true); warn("");
+    try {
+      await api("security/incidents/" + i.id + "/root-cause" + path, data);
+      await load();
+    } catch (e) { warn(e.message); } finally { lock(false); }
+  }
+  const latest = analyses?.[0];
+  const signalByRef = new Map((latest?.signals || []).map((s) => [s.ref, s]));
+  return (
+    <section className="stack root-cause">
+      <h3>Root-cause copilot</h3>
+      {error && <span role="alert">{error}</span>}
+      <small>
+        Gathers timeline, related incidents, SLO, alerts, logs and recent
+        builds, scores correlation signals, then ranks hypotheses that cite
+        the evidence. Hypotheses stay unconfirmed until you verify them.
+      </small>
+      <div className="row wrap">
+        <button className="primary" disabled={busy}
+          onClick={() => act("/generate", {})}>
+          {busy ? "Analysing…" : latest ? "Re-analyse" : "Analyse root cause"}
+        </button>
+        {latest && (
+          <small>
+            v{latest.version} · {latest.source === "ai" ? "AI · " + (latest.model || "") : "Template (no model reachable)"}
+            {" · "}{date(latest.created_at)}
+            {analyses.length > 1 ? " · " + analyses.length + " versions" : ""}
+          </small>
+        )}
+      </div>
+      {latest && (
+        <>
+          <p>{latest.summary}</p>
+          {(latest.hypotheses || []).map((h, n) => (
+            <div className="response-entry" key={n}>
+              <strong>{n + 1}. {h.title}</strong>
+              <small>Confidence {Math.round((h.confidence || 0) * 100)}% · unconfirmed</small>
+              <p>
+                Supporting: {(h.supporting || []).map((r) => "[" + r + "]").join(" ") || "—"}
+                {(h.contradicting || []).length > 0 &&
+                  " · Contradicting: " + h.contradicting.map((r) => "[" + r + "]").join(" ")}
+              </p>
+              {(h.next_checks || []).length > 0 && (
+                <ul>
+                  {h.next_checks.map((c, k) => <li key={k}>{c}</li>)}
+                </ul>
+              )}
+            </div>
+          ))}
+          <div className="row wrap">
+            <button disabled={busy} onClick={() => setShowEvidence(!showEvidence)}>
+              {showEvidence ? "Hide evidence" : "Show evidence (" + (latest.evidence || []).length + ")"}
+            </button>
+            <button disabled={busy || latest.feedback === "helpful"}
+              onClick={() => act("/" + latest.id + "/feedback", { feedback: "helpful" })}>
+              Helpful
+            </button>
+            <button disabled={busy || latest.feedback === "not_helpful"}
+              onClick={() => act("/" + latest.id + "/feedback", { feedback: "not_helpful" })}>
+              Not helpful
+            </button>
+            {latest.feedback && <small>Feedback: {latest.feedback.replace("_", " ")}</small>}
+          </div>
+          {showEvidence && (latest.evidence || []).map((e) => (
+            <div className="response-entry" key={e.ref}>
+              <strong>[{e.ref}] {e.title}</strong>
+              <small>
+                {e.kind} · {e.source || ""} · {date(e.at)}
+                {signalByRef.get(e.ref)
+                  ? " · signal " + signalByRef.get(e.ref).score +
+                    (signalByRef.get(e.ref).reasons.length
+                      ? " (" + signalByRef.get(e.ref).reasons.join("; ") + ")"
+                      : "")
+                  : ""}
+              </small>
+              {e.excerpt && <p>{e.excerpt}</p>}
+            </div>
+          ))}
+          {(latest.sources || []).length > 0 && (
+            <small>
+              Sources: {latest.sources.map((s) => s.kind + " " + s.name + " (" + s.status + ")").join(" · ")}
+            </small>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Response({ detail: d, user, api, refresh, openIncident }) {
   const i = d.incident;
   const admin = user.role === "admin",
@@ -507,6 +614,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
         </div>
       )}
       {done && <Postmortem detail={d} api={api} refresh={refresh} />}
+      <RootCause detail={d} api={api} />
       <IncidentRunbooks api={api} detail={d} openIncident={openIncident}/>
       {active.map((t) => (
         <section className="stack response-task" key={t.id}>
