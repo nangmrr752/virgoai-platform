@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -4825,3 +4825,477 @@ test("Multi-cluster reader spans namespace allowlist, nodes, events and discover
   await assert.rejects(reader.logs("api-1","api",false,"kube-system"),/not allowed/);
   assert.throws(()=>clusterReader("IT",{...env,OPS_NAMESPACE:"prod,Bad_NS"},fixture));
 });
+
+test("Slack signature, Block Kit, slash parsing and Jira mapping rules", async () => {
+  const { createHmac } = await import("node:crypto");
+  const {
+    verifySlackSignature,
+    slackIncidentMessage,
+    parseSlashCommand,
+    jiraPriority,
+    jiraStatusAction,
+    jiraIssuePayload,
+    jiraBaseUrl,
+    validateSlack,
+    validateJira,
+    adfText,
+  } = await import("./slack-jira.mjs");
+  const secret = "signing-secret-fixture";
+  const body = "payload=%7B%22type%22%3A%22block_actions%22%7D";
+  const ts = 1_800_000_000;
+  const sig =
+    "v0=" +
+    createHmac("sha256", secret).update(`v0:${ts}:${body}`).digest("hex");
+  assert.equal(verifySlackSignature(secret, String(ts), Buffer.from(body), sig, ts + 60), true);
+  assert.equal(verifySlackSignature(secret, String(ts), Buffer.from(body + "x"), sig, ts), false);
+  assert.equal(verifySlackSignature("wrong", String(ts), Buffer.from(body), sig, ts), false);
+  // Stale timestamps are replay attempts, even with a valid signature.
+  assert.equal(verifySlackSignature(secret, String(ts), Buffer.from(body), sig, ts + 301), false);
+  assert.equal(verifySlackSignature(secret, "nope", Buffer.from(body), sig, ts), false);
+  assert.equal(verifySlackSignature("", String(ts), Buffer.from(body), sig, ts), false);
+
+  const incident = {
+    id: 42,
+    title: "API down",
+    severity: "critical",
+    source: "Alertmanager",
+    summary: "token=<redacted>\n5xx rising",
+    status: "open",
+  };
+  const msg = slackIncidentMessage("created", "General", incident, {
+    origin: "https://virgo.example.org",
+    onCall: "oncall@example.org",
+  });
+  assert.match(msg.text, /CRITICAL incident #42/);
+  const actions = msg.blocks.find((b) => b.type === "actions");
+  assert.deepEqual(
+    actions.elements.map((e) => e.action_id),
+    ["virgo_ack", "virgo_assign_me", "virgo_resolve", "virgo_open"],
+  );
+  assert.equal(actions.elements[0].value, "42");
+  assert.doesNotMatch(JSON.stringify(msg), /abc123/);
+  assert.match(JSON.stringify(msg), /oncall@example\.org/);
+  const resolved = slackIncidentMessage("resolved", "General", { ...incident, status: "resolved" }, {});
+  assert.equal(
+    resolved.blocks.find((b) => b.type === "actions"),
+    undefined,
+  );
+
+  assert.deepEqual(parseSlashCommand(""), { command: "status", arg: "" });
+  assert.deepEqual(parseSlashCommand(" incidents "), { command: "incidents", arg: "" });
+  assert.equal(parseSlashCommand("oncall").command, "oncall");
+  assert.equal(parseSlashCommand("drop tables"), null);
+
+  assert.equal(jiraPriority("critical"), "Highest");
+  assert.equal(jiraPriority("info"), "Lowest");
+  assert.equal(jiraPriority("bogus"), "Medium");
+  assert.equal(jiraStatusAction("new", "done", "open"), "resolve");
+  assert.equal(jiraStatusAction("new", "indeterminate", "open"), "acknowledge");
+  assert.equal(jiraStatusAction("done", "new", "resolved"), "reopen");
+  // A brand-new issue is to-do; it must not reopen a resolved incident.
+  assert.equal(jiraStatusAction(null, "new", "resolved"), null);
+  assert.equal(jiraStatusAction("done", "done", "resolved"), null);
+
+  const payload = jiraIssuePayload(incident, { project_key: "OPS", issue_type: "Task", cloud: true }, {
+    origin: "https://virgo.example.org",
+    evidence: ["CPU hot"],
+  });
+  assert.equal(payload.fields.project.key, "OPS");
+  assert.equal(payload.fields.priority.name, "Highest");
+  assert.deepEqual(payload.fields.labels, ["virgo", "incident", "severity-critical"]);
+  assert.equal(payload.fields.description.type, "doc");
+  assert.doesNotMatch(JSON.stringify(payload), /abc123/);
+  const serverPayload = jiraIssuePayload(incident, { project_key: "OPS", cloud: false }, {});
+  assert.equal(typeof serverPayload.fields.description, "string");
+
+  assert.equal(jiraBaseUrl("https://team.atlassian.net/"), "https://team.atlassian.net");
+  assert.equal(jiraBaseUrl("http://127.0.0.1:8080"), "http://127.0.0.1:8080");
+  assert.throws(() => jiraBaseUrl("http://team.atlassian.net"), /https/);
+  assert.throws(() => jiraBaseUrl("https://10.0.0.5"), /private/);
+  assert.throws(() => jiraBaseUrl("https://169.254.169.254"), /private/);
+  assert.throws(() => jiraBaseUrl("https://user:pass@team.atlassian.net"), /token field/);
+
+  const slack = validateSlack(
+    { enabled: true, channel_id: "C0123456789", bot_token: "xoxb-fixture", signing_secret: "abc" },
+    {},
+    { team_id: "T0123" },
+  );
+  assert.equal(slack.config.team_id, "T0123");
+  assert.equal(slack.secrets.bot_token, "xoxb-fixture");
+  assert.throws(() => validateSlack({ enabled: true, channel_id: "C0123456789" }, {}), /bot token/);
+  assert.throws(() => validateSlack({ channel_id: "#incidents" }, {}), /channel ID/);
+  // Blank secret keeps the saved one; clear_ removes it.
+  assert.equal(validateSlack({ channel_id: "C0123456789" }, { bot_token: "xoxb-old" }).secrets.bot_token, "xoxb-old");
+  assert.equal(
+    validateSlack({ channel_id: "C0123456789", clear_bot_token: true }, { bot_token: "xoxb-old" }).secrets.bot_token,
+    undefined,
+  );
+
+  const jira = validateJira(
+    {
+      enabled: true,
+      base_url: "https://team.atlassian.net",
+      email: "Virgo@Example.org",
+      project_key: "ops",
+      api_token: "fixture-token",
+    },
+    {},
+  );
+  assert.equal(jira.config.project_key, "OPS");
+  assert.equal(jira.config.email, "virgo@example.org");
+  assert.equal(jira.config.auto_create_critical, false);
+  assert.throws(() => validateJira({ enabled: true, base_url: "https://team.atlassian.net" }, {}), /needs/);
+
+  assert.equal(
+    adfText({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] }),
+    "hello\n",
+  );
+});
+
+test(
+  "Slack app and Jira sync drive incident lifecycle end to end",
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 90000 },
+  async (t) => {
+    const { createHmac } = await import("node:crypto");
+    const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+    await db.connect();
+    const schema = "test_" + randomUUID().replaceAll("-", "");
+    await db.query("create schema " + schema);
+    await db.query("set search_path=" + schema);
+    t.after(async () => {
+      await db.query("drop schema " + schema + " cascade");
+      await db.end();
+    });
+
+    // Stub Slack Web API + Jira REST on one local server.
+    const slackPosts = [], jiraCreates = [], jiraComments = [], responseUrls = [];
+    let jiraCategory = "new", jiraStatusName = "To Do";
+    const stub = createServer(async (req, res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const json = (value) => {
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(value));
+      };
+      const data = body ? JSON.parse(body) : {};
+      if (req.url === "/slack/auth.test")
+        return json({ ok: true, team_id: "T0123STUB", team: "Stub Workspace", user: "virgo" });
+      if (req.url === "/slack/chat.postMessage") {
+        slackPosts.push(data);
+        return json({ ok: true, channel: data.channel, ts: "1700000000.000" + slackPosts.length });
+      }
+      if (req.url.startsWith("/slack/chat.getPermalink"))
+        return json({ ok: true, permalink: "https://stub.slack.example/archives/C0123456789/p1" });
+      if (req.url.startsWith("/slack/users.info"))
+        return json({ ok: true, user: { profile: { email: "owner@example.org", real_name: "Owner" } } });
+      if (req.url === "/response-url") {
+        responseUrls.push(data);
+        return json({});
+      }
+      if (req.url === "/rest/api/3/myself")
+        return json({ displayName: "Virgo Bot", emailAddress: "virgo@example.org" });
+      if (req.url === "/rest/api/3/project/OPS")
+        return json({ key: "OPS", name: "Operations" });
+      if (req.url === "/rest/api/3/issue" && req.method === "POST") {
+        jiraCreates.push(data);
+        return json({ id: "10001", key: "OPS-1" });
+      }
+      if (req.url === "/rest/api/3/issue/OPS-1/comment" && req.method === "POST") {
+        jiraComments.push(data);
+        return json({ id: "500" + jiraComments.length });
+      }
+      if (req.url.startsWith("/rest/api/3/issue/OPS-1?"))
+        return json({
+          key: "OPS-1",
+          fields: {
+            status: { name: jiraStatusName, statusCategory: { key: jiraCategory } },
+            comment: {
+              comments: [
+                {
+                  id: "9001",
+                  author: { displayName: "Jira User" },
+                  body: {
+                    type: "doc",
+                    version: 1,
+                    content: [{ type: "paragraph", content: [{ type: "text", text: "Looking into it from Jira" }] }],
+                  },
+                },
+              ],
+            },
+          },
+        });
+      if (req.url === "/rest/api/3/issue/OPS-1/transitions")
+        return json({ transitions: [] });
+      res.statusCode = 404;
+      json({ errorMessages: ["stub: no route " + req.url] });
+    });
+    await new Promise((r) => stub.listen(0, "127.0.0.1", r));
+    t.after(() => stub.close());
+    const stubBase = "http://127.0.0.1:" + stub.address().port;
+
+    const origin = "http://127.0.0.1:32871";
+    const key = randomUUID();
+    const app = spawn(process.execPath, ["api.mjs"], {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        PORT: "32871",
+        METRICS_PORT: "32971",
+        ORIGIN: origin,
+        MODEL_URL: "http://127.0.0.1:9/v1",
+        MODEL_KEY: "",
+        SETUP_KEY: key,
+        SETTINGS_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        SLACK_API_BASE: stubBase + "/slack",
+        PGOPTIONS: "-c search_path=" + schema,
+        DATABASE_URL: process.env.TEST_DATABASE_URL,
+      },
+    });
+    t.after(() => app.kill());
+    let cookie = "";
+    const request = async (path, body, headers = {}) => {
+      const r = await realFetch(origin + "/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: { origin, cookie, "content-type": "application/json", ...headers },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const set = r.headers.get("set-cookie");
+      if (set) cookie = set.split(";")[0];
+      return r;
+    };
+    for (let i = 0; i < 50; i++) {
+      try {
+        await request("state");
+        break;
+      } catch {
+        await wait(100);
+      }
+    }
+    assert.equal(
+      (
+        await request("signin", {
+          setup: true,
+          email: "owner@example.org",
+          key,
+          password: "correct horse battery staple",
+          name: "Example",
+          model: "local",
+        })
+      ).status,
+      200,
+    );
+
+    // Configure Slack + Jira; secrets are masked in status.
+    const signingSecret = "stub-signing-secret";
+    let r = await request("operations/integrations/slack", {
+      enabled: true,
+      channel_id: "C0123456789",
+      channel_name: "#incidents",
+      bot_token: "xoxb-stub-token",
+      signing_secret: signingSecret,
+    });
+    assert.equal(r.status, 200);
+    r = await request("operations/integrations/slack/test", {});
+    assert.equal(r.status, 200);
+    r = await request("operations/integrations/jira", {
+      enabled: true,
+      base_url: stubBase,
+      email: "virgo@example.org",
+      project_key: "OPS",
+      issue_type: "Task",
+      api_token: "stub-jira-token",
+      webhook_secret: "stub-webhook-secret",
+      auto_create_critical: true,
+      sync_comments: true,
+    });
+    assert.equal(r.status, 200);
+    r = await request("operations/integrations/jira/test", {});
+    assert.equal(r.status, 200);
+    const status = await (await request("operations/integrations")).json();
+    assert.equal(status.slack.configured, true);
+    assert.equal(status.slack.team_id, "T0123STUB");
+    assert.equal(status.jira.configured, true);
+    assert.doesNotMatch(JSON.stringify(status), /xoxb-stub|stub-jira-token|stub-signing|stub-webhook/);
+
+    // Fire a critical Alertmanager alert: Slack message + auto Jira issue.
+    const generated = await (
+      await request("operations/alertmanager", { action: "generate" })
+    ).json();
+    const fire = (fingerprint, severity, summary) =>
+      realFetch(origin + "/api/webhooks/alertmanager", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + generated.token,
+        },
+        body: JSON.stringify({
+          version: "4",
+          receiver: "virgo",
+          status: "firing",
+          alerts: [
+            {
+              status: "firing",
+              labels: { alertname: "StubAlert", severity },
+              annotations: { summary, description: summary + " details" },
+              startsAt: new Date().toISOString(),
+              fingerprint,
+            },
+          ],
+        }),
+      });
+    assert.equal((await fire("slackjira1", "critical", "API is down")).status, 200);
+    const until = async (fn, label) => {
+      for (let i = 0; i < 50; i++) {
+        if (await fn()) return;
+        await wait(100);
+      }
+      assert.fail("timed out waiting for " + label);
+    };
+    await until(() => slackPosts.some((p) => p.blocks), "Slack incident message");
+    await until(() => jiraCreates.length === 1, "Jira auto-create");
+    const slackMsg = slackPosts.find((p) => p.blocks);
+    assert.equal(slackMsg.channel, "C0123456789");
+    assert.match(slackMsg.text, /CRITICAL incident #\d+/);
+    const buttons = slackMsg.blocks.find((b) => b.type === "actions").elements;
+    assert.deepEqual(
+      buttons.map((b) => b.action_id),
+      ["virgo_ack", "virgo_assign_me", "virgo_resolve", "virgo_open"],
+    );
+    const incidentId = Number(buttons[0].value);
+    assert.equal(jiraCreates[0].fields.project.key, "OPS");
+    assert.equal(jiraCreates[0].fields.priority.name, "Highest");
+    assert.ok(jiraCreates[0].fields.labels.includes("severity-critical"));
+
+    // Dedupe: manual create returns the existing issue, no second POST.
+    r = await request(`security/incidents/${incidentId}/integrations/jira/create`, {});
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).existing, true);
+    assert.equal(jiraCreates.length, 1);
+    const links = await (
+      await request(`security/incidents/${incidentId}/integrations`)
+    ).json();
+    assert.equal(links.jira.key, "OPS-1");
+    assert.equal(links.slack.posted, true);
+    assert.match(links.slack.permalink, /stub\.slack\.example/);
+
+    // Signed Slack callbacks: bad signature rejected, ack + assign applied.
+    const slackPost = async (path, form, secret = signingSecret) => {
+      const body = new URLSearchParams(form).toString();
+      const ts = String(Math.floor(Date.now() / 1000));
+      const signature =
+        "v0=" + createHmac("sha256", secret).update(`v0:${ts}:${body}`).digest("hex");
+      return realFetch(origin + "/api/webhooks/slack/" + path, {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "x-slack-request-timestamp": ts,
+          "x-slack-signature": signature,
+        },
+        body,
+      });
+    };
+    const interaction = (actionId) => ({
+      payload: JSON.stringify({
+        type: "block_actions",
+        team: { id: "T0123STUB" },
+        user: { id: "U0123" },
+        response_url: stubBase + "/response-url",
+        actions: [{ action_id: actionId, value: String(incidentId) }],
+      }),
+    });
+    assert.equal(
+      (await slackPost("interactions", interaction("virgo_ack"), "wrong-secret")).status,
+      401,
+    );
+    assert.equal((await slackPost("interactions", interaction("virgo_ack"))).status, 200);
+    await until(() => responseUrls.some((x) => x.replace_original), "Slack ack update");
+    let detail = await (await request(`security/incidents/${incidentId}`)).json();
+    assert.ok(detail.incident.acknowledged_at, "ack recorded");
+    assert.ok(
+      detail.journal.some((j) => /Acknowledged by owner@example\.org via Slack/.test(j.body)),
+      "journal names the mapped Slack user",
+    );
+    assert.equal((await slackPost("interactions", interaction("virgo_assign_me"))).status, 200);
+    await until(
+      () => responseUrls.filter((x) => x.replace_original).length >= 2,
+      "Slack assign update",
+    );
+    detail = await (await request(`security/incidents/${incidentId}`)).json();
+    assert.ok(detail.incident.assigned_to, "assign-to-me recorded");
+
+    // Slash command answers ephemerally.
+    r = await slackPost("commands", { team_id: "T0123STUB", user_id: "U0123", command: "/virgo", text: "status" });
+    assert.equal(r.status, 200);
+    const slash = await r.json();
+    assert.equal(slash.response_type, "ephemeral");
+    assert.match(slash.text, /1 open incident \(1 critical\)/);
+
+    // Incident note mirrors to a Jira comment (opt-in on).
+    r = await request(`security/incidents/${incidentId}/response`, {
+      action: "note",
+      body: "Restarted the API pods",
+    });
+    assert.equal(r.status, 200);
+    await until(() => jiraComments.length === 1, "Jira comment mirror");
+    assert.match(JSON.stringify(jiraComments[0]), /Restarted the API pods/);
+
+    // Jira webhook: wrong secret rejected; done status resolves + comment syncs.
+    const jiraHook = (secret) =>
+      realFetch(
+        origin + "/api/webhooks/jira?team=General&secret=" + encodeURIComponent(secret),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            webhookEvent: "jira:issue_updated",
+            issue: { key: "OPS-1", fields: { status: { name: "Done" } } },
+          }),
+        },
+      );
+    assert.equal((await jiraHook("wrong")).status, 401);
+    jiraCategory = "done";
+    jiraStatusName = "Done";
+    r = await jiraHook("stub-webhook-secret");
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).applied, "resolve");
+    detail = await (await request(`security/incidents/${incidentId}`)).json();
+    assert.equal(detail.incident.status, "resolved");
+    assert.ok(
+      detail.journal.some((j) => j.action === "Jira comment" && /Looking into it from Jira/.test(j.body)),
+      "Jira comment mirrored into journal",
+    );
+    // Sync again: comment dedupes, nothing re-applies.
+    r = await request(`security/incidents/${incidentId}/integrations/jira/sync`, {});
+    assert.equal(r.status, 200);
+    const sync = await r.json();
+    assert.equal(sync.comments, 0);
+    assert.equal(sync.applied, null);
+
+    // Slack resolve by the mapped admin on a second incident.
+    assert.equal((await fire("slackjira2", "high", "Disk filling")).status, 200);
+    await until(
+      () => slackPosts.some((p) => /HIGH incident/.test(p.text || "")),
+      "second Slack message",
+    );
+    const second = slackPosts.find((p) => /HIGH incident/.test(p.text || ""));
+    const secondId = Number(
+      second.blocks.find((b) => b.type === "actions").elements[0].value,
+    );
+    assert.notEqual(secondId, incidentId);
+    assert.equal(jiraCreates.length, 1, "high severity does not auto-create");
+    const resolveForm = {
+      payload: JSON.stringify({
+        type: "block_actions",
+        team: { id: "T0123STUB" },
+        user: { id: "U0123" },
+        response_url: stubBase + "/response-url",
+        actions: [{ action_id: "virgo_resolve", value: String(secondId) }],
+      }),
+    };
+    assert.equal((await slackPost("interactions", resolveForm)).status, 200);
+    await until(async () => {
+      const d = await (await request(`security/incidents/${secondId}`)).json();
+      return d.incident.status === "resolved";
+    }, "Slack resolve");
+  },
+);

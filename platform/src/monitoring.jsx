@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { RefreshCw, ExternalLink, Sparkles, Activity, Copy, BellRing, CalendarClock, ArrowUp, ArrowDown, X, Plus, Gauge, Globe } from "lucide-react";
 import "./monitoring.css";
+import { SlackJiraCards } from "./slack-jira.jsx";
 
 const fmt = (n) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -1683,6 +1684,7 @@ export function Monitoring({ api, list, model, openIncident }) {
         <SloSection api={api} openIncident={openIncident} />
         <AlertmanagerCard api={api} />
         <NotificationsCard api={api} />
+        <SlackJiraCards api={api} />
         <RotationCard api={api} />
         <StatusPageCard api={api} />
       </section>
@@ -1748,6 +1750,7 @@ export function Monitoring({ api, list, model, openIncident }) {
       <SloSection api={api} openIncident={openIncident} />
       <AlertmanagerCard api={api} />
       <NotificationsCard api={api} />
+        <SlackJiraCards api={api} />
       <RotationCard api={api} />
         <StatusPageCard api={api} />
     </section>

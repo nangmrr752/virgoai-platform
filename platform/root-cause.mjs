@@ -260,7 +260,7 @@ export function installRootCause({
     const [journal, events, triage, tasks, related, slos] = await Promise.all([
       rows(
         `select j.action,j.body,j.created_at,p.email from incident_journal j
-         join people p on p.id=j.author where j.incident_id=$1 order by j.id desc limit 20`,
+         left join people p on p.id=j.author where j.incident_id=$1 order by j.id desc limit 20`,
         incident.id,
       ).catch(() => []),
       rows(

@@ -77,3 +77,16 @@
   background: var(--surface);
 }
 .root-cause ul { margin: 4px 0; padding-left: 18px; }
+
+.response-integrations {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.response-integrations h3 {
+  margin: 0;
+}
+.response-integrations a {
+  overflow-wrap: anywhere;
+}

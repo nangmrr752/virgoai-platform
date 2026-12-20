@@ -92,6 +92,7 @@ export function installSecurityRoutes({
   maxResponseTokens,
   available,
   readFeedRecords,
+  onIncidentChange,
 }) {
   app.use("/api/security", allow("Security"));
 
@@ -452,7 +453,7 @@ export function installSecurityRoutes({
   });
 
   installPentest({app,rows,one,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens});
-  installResponse({app,pool,one,check,field,event,confirm,settings,incidentForUser});
+  installResponse({app,pool,one,check,field,event,confirm,settings,incidentForUser,onIncidentChange});
   installPostmortem({app,one,rows,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
   installRootCause({app,one,rows,check,event,settings,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
 

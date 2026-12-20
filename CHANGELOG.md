@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- Slack app and Jira sync for incidents, per workspace (Operations → Monitoring): Slack Block Kit incident messages with Acknowledge / Assign to me / Resolve buttons (signature-verified interactions, Slack users mapped to members by email, resolve stays admin-only), `/virgo status|incidents|oncall` slash commands, thread replies for updates and escalations; Jira issue creation from an incident (deduped, severity-mapped priority, redacted evidence summary) with optional auto-create for critical incidents, two-way status sync via a secret-verified Jira webhook or manual "Sync now" (done resolves, in-progress acknowledges, back-to-to-do reopens only after done), best-effort transition push on acknowledge/resolve, and comment mirroring both ways with dedupe. Secrets are encrypted under `SETTINGS_KEY` and never displayed; delivery failures are audited and never block incident creation. See `docs/slack-jira.md`.
+
 ## [0.4.0-alpha] - 2026-12-20
 
 ### Added
