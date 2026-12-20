@@ -4212,6 +4212,7 @@ test(
     }
     const signin = await request("signin", {
       setup: true, email: "owner@example.org", key, password: "owner-password-1",
+      name: "Acme", model: "local",
     });
     assert.equal(signin.status, 200);
     const owner = signin.headers.get("set-cookie").split(";")[0];
