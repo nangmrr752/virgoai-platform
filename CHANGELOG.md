@@ -5,6 +5,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 ## [Unreleased]
 
 ### Added
+- Pentest phase 2 active checks: bounded non-destructive canaries (common-path status discovery with bodies discarded and a catch-all baseline, OPTIONS method review, CORS origin reflection, TLS version acceptance, deep cookie flags, open-redirect / reflected-XSS / SQLi-error canaries, TCP connect to allowlisted ports only, max 20). Active checks require an engagement opt-in with a separate attestation, expiring per-intent approval (default 60 minutes), a stricter active budget and slower rate limit; pausing an engagement (kill switch) or disabling active checks revokes outstanding active approvals, and active retests need fresh approval. Planner intents carry risk labels (`passive` / `active-low` / `active-medium`); no brute force, auth bypass, exploitation, data extraction or DoS. See `docs/pentest.md`.
 - Multi-cluster Kubernetes: one named connection per cluster, namespace allowlists, All-clusters aggregate health, per-cluster nodes and warning events, API-discovery connection test, and minimal read-only RBAC guide (`docs/kubernetes.md`).
 
 ### Added
