@@ -42,3 +42,4 @@
 !oncall.mjs
 !rotation.mjs
 !postmortem.mjs
+!slo.mjs

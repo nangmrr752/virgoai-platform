@@ -18,6 +18,7 @@
 
 ### Incidents and alerting
 - **Alertmanager webhook:** firing Prometheus alerts open incidents automatically, deduped by fingerprint; resolved alerts auto-resolve incidents that are still unassigned. No need to open the dashboard for an incident to exist. Setup: [docs/alertmanager.md](docs/alertmanager.md).
+- **SLOs and error budgets:** per-workspace objectives computed from Prometheus (SLI, budget remaining, burn rate), with optional incident alerting when a budget runs low or burns too fast. Setup: [docs/slo.md](docs/slo.md).
 - **Notifications:** new and auto-resolved incidents notify your team via Telegram, a generic JSON webhook (Slack-compatible, optional HMAC signing), or email through your SMTP server — with per-channel test sends.
 - Incidents carry ownership, resolution targets, evidence timelines, AI triage recommendations, and administrator approval records.
 
@@ -81,6 +82,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 
 - [Installation, configuration, testing and feature limits](platform/README.md)
 - [Alertmanager webhook: alerts open incidents and notify your team](docs/alertmanager.md)
+- [SLOs and error budgets from Prometheus](docs/slo.md)
 - [Run on Cloudflare (Workers + Containers)](docs/cloudflare-containers.md)
 - [Optional isolated Coder executor](coder-executor/README.md)
 - [Kubernetes Helm chart](platform/helm)

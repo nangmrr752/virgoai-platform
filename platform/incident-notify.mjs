@@ -90,7 +90,7 @@ export function incidentMessage(kind, team, incident, alert, origin = "", onCall
     ? `✅ Resolved incident #${incident.id}: ${incident.title}`
     : `${EMOJI[incident.severity] || "🔵"} ${String(incident.severity).toUpperCase()} incident #${incident.id}: ${incident.title}`;
   const text = [
-    `Workspace ${team} · source Alertmanager` +
+    `Workspace ${team} · source ${incident.source || "Alertmanager"}` +
       (alert?.name ? ` · alert ${alert.name}` : ""),
     holder ? `On-call: ${holder}` : "",
     incident.summary || "",
@@ -104,7 +104,7 @@ export function incidentMessage(kind, team, incident, alert, origin = "", onCall
       incident_id: Number(incident.id),
       severity: incident.severity,
       status: resolved ? "resolved" : "open",
-      source: "Alertmanager",
+      source: incident.source || "Alertmanager",
       team,
       alertname: alert?.name || null,
       fingerprint: alert?.fingerprint || null,

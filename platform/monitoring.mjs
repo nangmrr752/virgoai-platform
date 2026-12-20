@@ -40,8 +40,11 @@ const queries = [
 
 export function monitoring(kind, s, request = fetch) {
   const origin = new URL(s.endpoint);
+  // HTTPS everywhere; plain HTTP only to loopback, so a Prometheus or
+  // Grafana running on the same host can be connected in local setups.
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
   if (
-    origin.protocol !== "https:" ||
+    (origin.protocol !== "https:" && !(origin.protocol === "http:" && loopback)) ||
     origin.username ||
     origin.password ||
     origin.pathname !== "/" ||
@@ -123,6 +126,26 @@ export function monitoring(kind, s, request = fetch) {
   return {
     alerts,
     test: () => prom("query", { query: "vector(1)" }),
+    // One bounded instant query returning a single finite number (SLO
+    // checks), or null when Prometheus returns no series. Multiple series
+    // are an error: callers must aggregate in PromQL.
+    async query(expr) {
+      const data = await prom("query", { query: expr, timeout: "8s" });
+      const value =
+        data.resultType === "scalar"
+          ? data.result?.[1]
+          : data.resultType === "vector" && Array.isArray(data.result)
+            ? data.result.length === 0
+              ? null
+              : data.result.length === 1
+                ? data.result[0]?.value?.[1]
+                : undefined
+            : undefined;
+      if (value === null) return null;
+      if (typeof value !== "string" || !value.trim() || !Number.isFinite(Number(value)))
+        throw Error("Query must return a single number");
+      return Number(value);
+    },
     async snapshot(hours) {
       if (![1, 6, 24].includes(hours)) throw Error("Invalid window");
       const end = Math.floor(Date.now() / 1000),

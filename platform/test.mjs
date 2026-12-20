@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -3864,3 +3864,269 @@ test("Incident timeline derives only recorded events, template invents no cause"
   assert.match(draft, /Restarted the service/);
   assert.doesNotMatch(draft, /root cause was/i);
 });
+
+test("SLO budget math, thresholds and query validation", async () => {
+  const { validateSlo, evaluateSlo, sloQuery } = await import("./slo.mjs");
+  const { monitoring } = await import("./monitoring.mjs");
+  const def = {
+    target: 99.9, burn_warning: 2, burn_critical: 6, budget_low: 25,
+  };
+  // Perfect SLI: full budget, no burn.
+  assert.deepEqual(evaluateSlo(def, 1, 1), {
+    sli: 1, budget_remaining: 100, burn_rate: 0,
+    status: "ok", breaching: false, severity: "high",
+  });
+  // Half the budget spent, burning at half the allowed pace.
+  const half = evaluateSlo(def, 0.9995, 0.9995);
+  assert.ok(Math.abs(half.budget_remaining - 50) < 1e-9);
+  assert.ok(Math.abs(half.burn_rate - 0.5) < 1e-9);
+  assert.equal(half.status, "ok");
+  // Exactly at target: budget exhausted, critical and breaching.
+  const spent = evaluateSlo(def, 0.999, 0.999);
+  assert.ok(Math.abs(spent.budget_remaining) < 1e-9);
+  assert.equal(spent.status, "critical");
+  assert.equal(spent.breaching, true);
+  assert.equal(spent.severity, "critical");
+  // Budget below the low threshold warns and breaches (high severity).
+  const low = evaluateSlo(def, 0.9992, 0.9999);
+  assert.ok(Math.abs(low.budget_remaining - 20) < 1e-9);
+  assert.equal(low.status, "warning");
+  assert.equal(low.breaching, true);
+  assert.equal(low.severity, "high");
+  // Warning burn alone warns but does not breach; critical burn does.
+  assert.equal(evaluateSlo(def, 0.9999, 0.997).status, "warning");
+  assert.equal(evaluateSlo(def, 0.9999, 0.997).breaching, false);
+  const burning = evaluateSlo(def, 0.9999, 0.99);
+  assert.ok(Math.abs(burning.burn_rate - 10) < 1e-9);
+  assert.equal(burning.status, "critical");
+  assert.equal(burning.breaching, true);
+  // Unknown burn (no short-window data) never invents a rate.
+  assert.equal(evaluateSlo(def, 1, null).burn_rate, null);
+
+  const good = {
+    name: "API availability", service: "api", connection: "metrics",
+    target: 99.9, window_days: 30,
+    query: "avg_over_time(up[{{window}}])",
+  };
+  assert.equal(validateSlo(good).alert_enabled, false);
+  assert.equal(validateSlo(good).burn_critical, 6);
+  assert.throws(() => validateSlo({ ...good, target: 100 }), /Target/);
+  assert.throws(() => validateSlo({ ...good, target: 49 }), /Target/);
+  assert.throws(() => validateSlo({ ...good, window_days: 14 }), /7 or 30/);
+  assert.throws(() => validateSlo({ ...good, query: "avg_over_time(up[30d])" }), /\{\{window\}\}/);
+  assert.throws(() => validateSlo({ ...good, query: "up[{{window}}] + {{evil}}" }), /placeholder/);
+  assert.throws(() => validateSlo({ ...good, query: "x".repeat(1001) + "{{window}}" }), /PromQL/);
+  assert.throws(() => validateSlo({ ...good, burn_warning: 6, burn_critical: 6 }), /above/);
+  assert.throws(() => validateSlo({ ...good, budget_low: 0 }), /Budget-low/);
+  assert.equal(sloQuery("a[{{window}}]/b[{{window}}]", "6h"), "a[6h]/b[6h]");
+
+  // Bounded instant query: one series, no data, many series, loopback HTTP.
+  const prom = (result) =>
+    monitoring("prometheus", { endpoint: "http://127.0.0.1:9090", token: "t" },
+      async () => new Response(
+        JSON.stringify({ status: "success", data: { resultType: "vector", result } }),
+        { headers: { "content-type": "application/json" } },
+      ));
+  assert.equal(await prom([{ value: [1, "0.999"] }]).query("up"), 0.999);
+  assert.equal(await prom([]).query("up"), null);
+  await assert.rejects(prom([{ value: [1, "1"] }, { value: [1, "0"] }]).query("up"), /single/);
+  assert.throws(
+    () => monitoring("prometheus", { endpoint: "http://example.org", token: "t" }),
+    /Invalid monitoring origin/,
+  );
+});
+
+test(
+  "SLO checks compute budgets, dedupe incidents and auto-resolve per workspace",
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  async (t) => {
+    const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+    await db.connect();
+    const schema = "test_" + randomUUID().replaceAll("-", "");
+    await db.query("create schema " + schema);
+    await db.query("set search_path=" + schema);
+    // Stub Prometheus: window and burn values are test-controlled.
+    let sliWindow = "0.9995", sliBurn = "0.9995", mode = "ok";
+    const prom = createServer((req, res) => {
+      const query = new URL(req.url, "http://x").searchParams.get("query") || "";
+      if (mode === "down") { res.writeHead(500); return res.end("nope"); }
+      const result = mode === "nodata" ? []
+        : [{ metric: {}, value: [Math.floor(Date.now() / 1000),
+            query.includes("[6h]") ? sliBurn : sliWindow] }];
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "success", data: { resultType: "vector", result } }));
+    });
+    await new Promise((r) => prom.listen(0, "127.0.0.1", r));
+    const received = [];
+    const hook = createServer(async (req, res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      received.push(JSON.parse(body));
+      res.end("{}");
+    });
+    await new Promise((r) => hook.listen(0, "127.0.0.1", r));
+    t.after(async () => {
+      prom.close();
+      hook.close();
+      await db.query("drop schema " + schema + " cascade");
+      await db.end();
+    });
+    const origin = "http://127.0.0.1:32864";
+    const key = randomUUID();
+    const app = spawn(process.execPath, ["api.mjs"], {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        PORT: "32864",
+        METRICS_PORT: "32964",
+        ORIGIN: origin,
+        MODEL_URL: "http://127.0.0.1:9/v1",
+        MODEL_KEY: "",
+        SETUP_KEY: key,
+        SLO_INTERVAL_MS: "300",
+        SETTINGS_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        PGOPTIONS: "-c search_path=" + schema,
+        DATABASE_URL: process.env.TEST_DATABASE_URL,
+      },
+    });
+    t.after(() => app.kill());
+    const request = async (path, body, cookie = "") => {
+      const r = await realFetch(origin + "/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: { origin, cookie, "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return r;
+    };
+    for (let i = 0; i < 100; i++) {
+      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
+      await wait(100);
+    }
+    const signin = await request("signin", {
+      setup: true, email: "owner@example.org", key,
+      password: "owner-password-1", name: "Example", model: "local",
+    });
+    assert.equal(signin.status, 200);
+    const owner = signin.headers.get("set-cookie").split(";")[0];
+
+    // Loopback HTTP Prometheus is accepted; remote HTTP is not.
+    const connection = {
+      kind: "prometheus", name: "metrics",
+      config: { team: "General", endpoint: "http://127.0.0.1:" + prom.address().port },
+      secrets: { token: "read-only" },
+    };
+    assert.equal((await request("admin/settings", connection, owner)).status, 200);
+    assert.equal((await request("admin/settings",
+      { ...connection, name: "remote", config: { team: "General", endpoint: "http://example.org" } },
+      owner)).status, 400);
+    await request("operations/notifications",
+      { webhook_url: "http://127.0.0.1:" + hook.address().port + "/hook" }, owner);
+
+    const slo = {
+      action: "create", name: "API availability", service: "api",
+      connection: "metrics", target: 99.9, window_days: 30,
+      query: "avg_over_time(up{job=\"api\"}[{{window}}])",
+      burn_warning: 2, burn_critical: 6, budget_low: 25, alert_enabled: true,
+    };
+    assert.equal((await request("operations/slos", { ...slo, query: "up" }, owner)).status, 400);
+    assert.equal((await request("operations/slos", { ...slo, target: 100 }, owner)).status, 400);
+    assert.equal((await request("operations/slos", { ...slo, connection: "nope" }, owner)).status, 400);
+    const created = await (await request("operations/slos", slo, owner)).json();
+    assert.ok(created.id > 0);
+    assert.equal((await request("operations/slos", slo, owner)).status, 409, "duplicate name");
+
+    const list = async (cookie = owner) =>
+      (await request("operations/slos?refresh=1", undefined, cookie)).json();
+    let view = await list();
+    assert.equal(view.admin, true);
+    assert.deepEqual(view.connections, ["metrics"]);
+    assert.equal(view.slos.length, 1);
+    assert.equal(view.slos[0].check.status, "ok");
+    assert.equal(view.slos[0].check.budget_remaining, 50);
+    assert.equal(view.slos[0].check.burn_rate, 0.5);
+    assert.equal(view.slos[0].check.incident, null);
+    await list();
+    assert.equal(
+      (await db.query("select count(*)::int c from slo_snapshots")).rows[0].c, 1,
+      "snapshots are throttled",
+    );
+
+    // Breach: budget spent and burning fast. One incident, notified once.
+    sliWindow = "0.998"; sliBurn = "0.99";
+    view = await list();
+    assert.equal(view.slos[0].check.status, "critical");
+    assert.equal(view.slos[0].check.budget_remaining, -100);
+    assert.equal(view.slos[0].check.burn_rate, 10);
+    assert.ok(view.slos[0].check.incident.id > 0);
+    view = await list();
+    let incidents = (await db.query(
+      "select source,severity,status,occurrence_count,team from security_incidents",
+    )).rows;
+    assert.equal(incidents.length, 1, "repeat checks dedupe");
+    assert.deepEqual(incidents[0], {
+      source: "SLO", severity: "critical", status: "open",
+      occurrence_count: 1, team: "General",
+    });
+    for (let i = 0; i < 50 && !received.length; i++) await wait(100);
+    assert.equal(received.length, 1);
+    assert.equal(received[0].event, "incident.created");
+    assert.equal(received[0].data.source, "SLO");
+    assert.match(received[0].text, /source SLO/);
+
+    // Unreachable and no-data are explicit errors with no invented numbers,
+    // and never auto-resolve the incident.
+    mode = "down";
+    view = await list();
+    assert.equal(view.slos[0].check.status, "error");
+    assert.equal(view.slos[0].check.sli, null);
+    assert.match(view.slos[0].check.error, /unreachable/);
+    mode = "nodata";
+    view = await list();
+    assert.equal(view.slos[0].check.status, "error");
+    assert.match(view.slos[0].check.error, /No data/);
+    assert.equal(
+      (await db.query("select status from security_incidents")).rows[0].status, "open",
+    );
+
+    // Recovery auto-resolves via the background checker, no page view needed.
+    mode = "ok"; sliWindow = "0.9999"; sliBurn = "0.9999";
+    for (let i = 0; i < 100; i++) {
+      const row = (await db.query(
+        "select status,resolution from security_incidents",
+      )).rows[0];
+      if (row.status === "resolved") {
+        assert.match(row.resolution, /Auto-resolved by SLO check/);
+        break;
+      }
+      if (i === 99) assert.fail("checker did not auto-resolve");
+      await wait(100);
+    }
+    for (let i = 0; i < 50 && received.length < 2; i++) await wait(100);
+    assert.equal(received.length, 2);
+    assert.equal(received[1].event, "incident.resolved");
+
+    // Permissions and workspace isolation.
+    assert.equal((await request("admin/user",
+      { email: "member@example.org", password: "member-password-1", role: "member", team: "General" },
+      owner)).status, 200);
+    const member = (await request("signin",
+      { email: "member@example.org", password: "member-password-1" },
+    )).headers.get("set-cookie").split(";")[0];
+    assert.equal((await request("operations/slos", undefined, member)).status, 403);
+    assert.equal((await request("admin/team", { name: "Sales" }, owner)).status, 200);
+    assert.equal((await request("admin/user",
+      { email: "sales@example.org", password: "sales-password-1", role: "admin", team: "Sales" },
+      owner)).status, 200);
+    const sales = (await request("signin",
+      { email: "sales@example.org", password: "sales-password-1" },
+    )).headers.get("set-cookie").split(";")[0];
+    assert.deepEqual((await list(sales)).slos, []);
+    assert.equal((await request("operations/slos",
+      { action: "delete", id: created.id }, sales)).status, 404);
+    assert.equal((await request("operations/slos", slo, sales)).status, 400,
+      "another workspace's Prometheus connection is not usable");
+    assert.equal((await request("operations/slos",
+      { action: "delete", id: created.id }, owner)).status, 200);
+    assert.deepEqual((await list()).slos, []);
+  },
+);
