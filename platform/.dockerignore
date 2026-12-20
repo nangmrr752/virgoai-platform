@@ -16,6 +16,7 @@
 !runbooks.mjs
 !execution.mjs
 !security.mjs
+!pentest.mjs
 !incident-response.mjs
 !features.mjs
 !capabilities.mjs
