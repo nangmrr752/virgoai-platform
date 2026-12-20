@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- Root-cause copilot on Security incidents: gathers a bounded, redacted evidence bundle (timeline, evidence events, related incidents, SLO snapshots, firing Prometheus alerts, log-search excerpts, recent GitLab/Jenkins builds, postmortem reference), scores deterministic correlation signals (time proximity, shared service tokens, severity, change-before-incident), then ranks hypotheses that cite evidence as `[E1]`, `[E2]`, … — citations are validated against the bundle and invented refs stripped. Without a reachable model, a labelled template ranks leads from the signals alone; hypotheses stay unconfirmed with read-only next checks. Analyses are versioned per incident with helpful/not-helpful feedback, quota-aware model use and audit entries. See `docs/root-cause.md`.
+
 ### Changed
 - Clean modern UI pass across all pages: unified spacing, radius, typography, cards, tabs, tables and dark-mode tokens; readable login card; clearer active navigation.
 

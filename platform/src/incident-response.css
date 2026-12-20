@@ -69,3 +69,11 @@
 .postmortem input[type="checkbox"] {
   width: auto;
 }
+
+.root-cause {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--surface);
+}
+.root-cause ul { margin: 4px 0; padding-left: 18px; }

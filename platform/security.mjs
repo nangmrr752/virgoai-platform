@@ -2,6 +2,7 @@ import {installResponse,responseDetails} from "./incident-response.mjs";
 import {installPostmortem,postmortemDetails} from "./postmortem.mjs";
 import { createHash } from "node:crypto";
 import { installPentest } from "./pentest.mjs";
+import { installRootCause } from "./root-cause.mjs";
 
 const INGEST_LOCK = 72840119;
 function safeText(value, max = 12000) {
@@ -451,10 +452,9 @@ export function installSecurityRoutes({
   });
 
   installPentest({app,rows,one,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens});
-  installPentest({app,rows,one,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens});
   installResponse({app,pool,one,check,field,event,confirm,settings,incidentForUser});
   installPostmortem({app,one,rows,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
-  installPostmortem({app,one,rows,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
+  installRootCause({app,one,rows,check,event,settings,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
 
   const scheduler = setInterval(() => {
     ingestFeeds().catch(() => {});
