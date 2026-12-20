@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { RefreshCw, ExternalLink, Sparkles, Activity, Copy, BellRing, CalendarClock, ArrowUp, ArrowDown, X, Plus, Gauge } from "lucide-react";
+import { RefreshCw, ExternalLink, Sparkles, Activity, Copy, BellRing, CalendarClock, ArrowUp, ArrowDown, X, Plus, Gauge, Globe } from "lucide-react";
 import "./monitoring.css";
 
 const fmt = (n) =>
@@ -1405,6 +1405,260 @@ function SloSection({ api, openIncident }) {
   );
 }
 
+function StatusPageCard({ api }) {
+  const [data, setData] = useState(null),
+    [page, setPage] = useState(null),
+    [service, setService] = useState(null),
+    [windowForm, setWindowForm] = useState(null),
+    [busy, lock] = useState(false),
+    [note, setNote] = useState(""),
+    [error, warn] = useState("");
+  function apply(next) {
+    setData(next);
+    setPage({
+      slug: next.page?.slug || "",
+      enabled: !!next.page?.enabled,
+      title: next.page?.title || "Service status",
+      description: next.page?.description || "",
+    });
+  }
+  async function load() {
+    try { apply(await api("operations/status-page")); }
+    catch (e) { warn(e.message); }
+  }
+  useEffect(() => { load(); }, []);
+  async function act(body, message) {
+    lock(true); warn(""); setNote("");
+    try {
+      await api("operations/status-page", body);
+      setNote(message);
+      setService(null); setWindowForm(null);
+      await load();
+    } catch (e) { warn(e.message); }
+    finally { lock(false); }
+  }
+  if (!data && !error) return null;
+  const admin = data?.admin;
+  const localInput = (date) =>
+    new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString().slice(0, 16);
+  return (
+    <section className="card stack monitor-webhook">
+      <h2><Globe /> Public status page</h2>
+      <p>
+        An opt-in public page showing your services, active incidents and
+        maintenance — titles and times only, never internal evidence or
+        assignees. Service status comes from a manual override, an active
+        maintenance window, the linked SLO, then matching open incidents.
+      </p>
+      {error && <span role="alert">{error}</span>}
+      {note && <small>{note}</small>}
+      {data?.page && (
+        <div className="row wrap">
+          <span className="monitor-oncall-chip">
+            {data.page.enabled ? "Live" : "Saved but disabled"} · /status/{data.page.slug}
+          </span>
+          {data.page.enabled && (
+            <a href={data.public_url} target="_blank" rel="noreferrer">
+              Open public page <ExternalLink size={14} />
+            </a>
+          )}
+          <button type="button" onClick={() => {
+            navigator.clipboard?.writeText(data.public_url);
+            setNote("Public link copied.");
+          }}><Copy size={14} /> Copy link</button>
+        </div>
+      )}
+      {admin && page && (
+        <>
+          <div className="monitor-notify-grid">
+            <label>Slug
+              <input value={page.slug} placeholder="acme-status"
+                onChange={(e) => setPage({ ...page, slug: e.target.value })} />
+            </label>
+            <label>Title
+              <input value={page.title}
+                onChange={(e) => setPage({ ...page, title: e.target.value })} />
+            </label>
+            <label>Description
+              <input value={page.description}
+                onChange={(e) => setPage({ ...page, description: e.target.value })} />
+            </label>
+            <label className="monitor-check">
+              <input type="checkbox" checked={page.enabled}
+                onChange={(e) => setPage({ ...page, enabled: e.target.checked })} />
+              Page is public
+            </label>
+          </div>
+          <div className="row">
+            <button type="button" disabled={busy}
+              onClick={() => act({ action: "save-page", ...page }, "Status page saved.")}>
+              Save status page
+            </button>
+          </div>
+        </>
+      )}
+      {data && (
+        <>
+          <h3>Services</h3>
+          {data.services.length ? (
+            <ul className="monitor-rotation-list">
+              {data.services.map((s) => (
+                <li key={s.id}>
+                  <strong>{s.name}</strong>
+                  {s.description ? " — " + s.description : ""}
+                  {s.slo_name ? " · SLO " + s.slo_name : ""}
+                  {s.manual_status ? " · manual: " + s.manual_status : ""}
+                  {admin && (
+                    <>
+                      {" "}<button type="button" disabled={busy}
+                        onClick={() => setService({ ...s, slo_id: s.slo_id || "", manual_status: s.manual_status || "" })}>
+                        Edit
+                      </button>
+                      {" "}<button type="button" disabled={busy}
+                        onClick={() => confirm("Delete service " + s.name + "?") &&
+                          act({ action: "delete-service", id: s.id }, "Service deleted.")}>
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : <p>No services yet. Add the services customers care about.</p>}
+          {admin && !service && (
+            <div className="row">
+              <button type="button" disabled={busy}
+                onClick={() => setService({ name: "", description: "", slo_id: "", manual_status: "", sort: data.services.length })}>
+                <Plus size={14} /> Add service
+              </button>
+            </div>
+          )}
+          {admin && service && (
+            <>
+              <div className="monitor-notify-grid">
+                <label>Name
+                  <input value={service.name}
+                    onChange={(e) => setService({ ...service, name: e.target.value })} />
+                </label>
+                <label>Description
+                  <input value={service.description}
+                    onChange={(e) => setService({ ...service, description: e.target.value })} />
+                </label>
+                <label>Linked SLO
+                  <select value={service.slo_id}
+                    onChange={(e) => setService({ ...service, slo_id: e.target.value })}>
+                    <option value="">None</option>
+                    {data.slos.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name} ({s.service})</option>
+                    ))}
+                  </select>
+                </label>
+                <label>Manual status override
+                  <select value={service.manual_status}
+                    onChange={(e) => setService({ ...service, manual_status: e.target.value })}>
+                    <option value="">Automatic</option>
+                    {["operational", "degraded", "partial", "major", "maintenance"].map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="row">
+                <button type="button" disabled={busy}
+                  onClick={() => act({
+                    action: service.id ? "update-service" : "create-service",
+                    ...service,
+                    slo_id: service.slo_id || null,
+                    manual_status: service.manual_status || null,
+                  }, "Service saved.")}>
+                  Save service
+                </button>
+                <button type="button" disabled={busy} onClick={() => setService(null)}>Cancel</button>
+              </div>
+            </>
+          )}
+          <h3>Maintenance windows</h3>
+          {data.maintenance.length ? (
+            <ul className="monitor-rotation-list">
+              {data.maintenance.map((m) => (
+                <li key={m.id}>
+                  <strong>{m.title}</strong>
+                  {m.service ? " · " + m.service : " · all services"}
+                  {" · " + m.state + " · " +
+                    new Date(m.starts_at).toLocaleString() + " – " +
+                    new Date(m.ends_at).toLocaleString()}
+                  {admin && (
+                    <>{" "}<button type="button" disabled={busy}
+                      onClick={() => act({ action: "delete-maintenance", id: m.id }, "Maintenance deleted.")}>
+                      Delete
+                    </button></>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : <p>No maintenance scheduled.</p>}
+          {admin && !windowForm && (
+            <div className="row">
+              <button type="button" disabled={busy}
+                onClick={() => {
+                  const start = new Date(Date.now() + 3600_000);
+                  setWindowForm({
+                    title: "", service_id: "",
+                    starts_at: localInput(start),
+                    ends_at: localInput(new Date(start.getTime() + 3600_000)),
+                  });
+                }}>
+                <Plus size={14} /> Schedule maintenance
+              </button>
+            </div>
+          )}
+          {admin && windowForm && (
+            <>
+              <div className="monitor-notify-grid">
+                <label>Title
+                  <input value={windowForm.title}
+                    onChange={(e) => setWindowForm({ ...windowForm, title: e.target.value })} />
+                </label>
+                <label>Service
+                  <select value={windowForm.service_id}
+                    onChange={(e) => setWindowForm({ ...windowForm, service_id: e.target.value })}>
+                    <option value="">All services</option>
+                    {data.services.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>Starts
+                  <input type="datetime-local" value={windowForm.starts_at}
+                    onChange={(e) => setWindowForm({ ...windowForm, starts_at: e.target.value })} />
+                </label>
+                <label>Ends
+                  <input type="datetime-local" value={windowForm.ends_at}
+                    onChange={(e) => setWindowForm({ ...windowForm, ends_at: e.target.value })} />
+                </label>
+              </div>
+              <div className="row">
+                <button type="button" disabled={busy}
+                  onClick={() => act({
+                    action: "create-maintenance",
+                    ...windowForm,
+                    service_id: windowForm.service_id || null,
+                    starts_at: new Date(windowForm.starts_at).toISOString(),
+                    ends_at: new Date(windowForm.ends_at).toISOString(),
+                  }, "Maintenance scheduled.")}>
+                  Save maintenance
+                </button>
+                <button type="button" disabled={busy} onClick={() => setWindowForm(null)}>Cancel</button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Monitoring({ api, list, model, openIncident }) {
   const names = (kind) =>
     list.filter((c) => c.kind === kind).map((c) => c.name);
@@ -1430,6 +1684,7 @@ export function Monitoring({ api, list, model, openIncident }) {
         <AlertmanagerCard api={api} />
         <NotificationsCard api={api} />
         <RotationCard api={api} />
+        <StatusPageCard api={api} />
       </section>
     );
   return (
@@ -1494,6 +1749,7 @@ export function Monitoring({ api, list, model, openIncident }) {
       <AlertmanagerCard api={api} />
       <NotificationsCard api={api} />
       <RotationCard api={api} />
+        <StatusPageCard api={api} />
     </section>
   );
 }
