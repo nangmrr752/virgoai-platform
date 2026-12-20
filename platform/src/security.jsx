@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import "./security.css";
 import "./security-console.css";
+import { PentestPanel } from "./pentest.jsx";
 
 const severityRank = { critical: 5, high: 4, medium: 3, low: 2, info: 1 };
 
@@ -52,6 +53,7 @@ export function SecurityDashboard({
   const [mine, showMine] = useState(false);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("triage");
+  const [view, setView] = useState("incidents");
   // Phones show one pane at a time: the assistant or the incident list.
   const [pane, setPane] = useState("assistant");
   const [dashboard, setDashboard] = useState(null);
@@ -310,6 +312,12 @@ export function SecurityDashboard({
             </span>
           )}
         </div>
+        <div className="pt-view-tabs" role="tablist" aria-label="Security section">
+          {[["incidents", "Incidents"], ["pentest", "Pentest"]].map(([value, name]) => (
+            <button key={value} role="tab" aria-selected={view === value}
+              onClick={() => setView(value)}>{name}</button>
+          ))}
+        </div>
         <div className="row sc-actions">
           {isAdmin && (
             <button
@@ -350,6 +358,10 @@ export function SecurityDashboard({
         </div>
       )}
 
+      {view === "pentest" ? (
+        <PentestPanel api={api} fail={fail} />
+      ) : (
+      <>
       <div className="sc-switch" role="tablist" aria-label="Security view">
         {[
           ["assistant", "Assistant"],
@@ -740,6 +752,8 @@ export function SecurityDashboard({
           )}
         </div>
       </div>
+      </>
+      )}
     </section>
   );
 }

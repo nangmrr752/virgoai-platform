@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -4286,5 +4286,279 @@ test(
     )).headers.get("set-cookie").split(";")[0];
     assert.equal((await admin(
       { action: "save-page", slug: "acme", enabled: false, title: "x" }, member)).status, 403);
+  },
+);
+
+test("Pentest scope, SSRF policy, planner and evidence redaction", async (t) => {
+  const {
+    scopeDecision, parseScope, isPrivateIp, planIntents, normalizeAsset,
+    evaluateHeaders, redactHeaders, scopedGet, ScopeError,
+  } = await import("./pentest.mjs");
+  const scope = { allow: ["example.com", "127.0.0.1", "203.0.113.0/24", "https://app.example.org/portal"],
+    deny: ["admin.example.com", "203.0.113.9"] };
+  assert.equal(scopeDecision(scope, { host: "www.example.com" }).allowed, true);
+  assert.equal(scopeDecision(scope, { host: "example.com" }).allowed, true);
+  assert.equal(scopeDecision(scope, { host: "notexample.com" }).allowed, false, "suffix lookalike is out of scope");
+  assert.equal(scopeDecision(scope, { host: "admin.example.com" }).allowed, false, "deny wins over allow");
+  assert.match(scopeDecision(scope, { host: "admin.example.com" }).reason, /deny list/);
+  assert.equal(scopeDecision(scope, { host: "203.0.113.10" }).allowed, true, "CIDR allow");
+  assert.equal(scopeDecision(scope, { host: "203.0.113.9" }).allowed, false, "deny wins inside CIDR");
+  assert.equal(scopeDecision(scope, { host: "app.example.org", port: 443, path: "/portal/home" }).allowed, true);
+  assert.equal(scopeDecision(scope, { host: "app.example.org", port: 443, path: "/other" }).allowed, false, "URL path prefix enforced");
+  assert.equal(scopeDecision({ allow: ["*.example.com"], deny: [] }, { host: "example.com" }).allowed, false, "wildcard excludes apex");
+  assert.throws(() => parseScope({ allow: ["not a host"], deny: [] }), /Invalid scope entry/);
+
+  for (const ip of ["127.0.0.1", "10.0.0.5", "172.16.1.1", "192.168.1.1", "169.254.169.254", "100.64.1.1", "::1", "fd00::1", "fe80::1"])
+    assert.equal(isPrivateIp(ip), true, ip + " is private/reserved");
+  for (const ip of ["8.8.8.8", "93.184.216.34", "172.32.0.1"])
+    assert.equal(isPrivateIp(ip), false, ip + " is public");
+
+  // Planner is deterministic per asset kind and dedupes by normalized value.
+  assert.deepEqual(
+    planIntents({ id: 1, kind: "domain", value: "Example.COM" }).map((i) => i.kind),
+    ["dns", "tls", "http_headers", "robots"]);
+  assert.deepEqual(
+    planIntents({ id: 2, kind: "endpoint", value: "http://127.0.0.1:8899/" }).map((i) => i.kind),
+    ["http_headers", "robots"]);
+  assert.equal(normalizeAsset("domain", "HTTPS://Example.com/path").dedupeKey, "domain:example.com");
+  assert.equal(normalizeAsset("endpoint", "https://user:pw@example.com/"), null, "credentials in URL rejected");
+
+  const evaluation = evaluateHeaders(
+    { "set-cookie": ["sid=secret-value; Path=/"], server: "nginx/1.0" }, true);
+  assert.ok(evaluation.missing.includes("Content-Security-Policy"));
+  assert.ok(evaluation.missing.includes("Strict-Transport-Security"));
+  assert.equal(evaluation.weakCookies.length, 1);
+  const redacted = redactHeaders({ "set-cookie": ["sid=secret-value; HttpOnly"], authorization: "Bearer abc" });
+  assert.equal(redacted["set-cookie"][0], "sid=<redacted>; HttpOnly");
+  assert.equal(redacted.authorization[0], "<redacted>");
+  assert.ok(!JSON.stringify(redacted).includes("secret-value"));
+
+  // Scoped GET: explicit 127.0.0.1 scope reaches a local target; a redirect
+  // out of scope and a private target without explicit scope are blocked.
+  const target = createServer((req, res) => {
+    if (req.url === "/redir") { res.writeHead(302, { location: "https://example.com/evil" }); return res.end(); }
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end("hello");
+  });
+  await new Promise((r) => target.listen(0, "127.0.0.1", r));
+  t.after(() => target.close());
+  const local = "http://127.0.0.1:" + target.address().port;
+  const ok = await scopedGet(parseScope({ allow: ["127.0.0.1"], deny: [] }), local + "/");
+  assert.equal(ok.status, 200);
+  await assert.rejects(
+    scopedGet(parseScope({ allow: ["127.0.0.1"], deny: [] }), local + "/redir"),
+    (error) => error instanceof ScopeError && /not in the authorized scope/.test(error.message),
+    "redirect hop is re-checked against scope");
+  await assert.rejects(
+    scopedGet(parseScope({ allow: ["example.com"], deny: [] }), local + "/"),
+    (error) => error instanceof ScopeError,
+    "private target without explicit scope is blocked");
+  await assert.rejects(
+    scopedGet(parseScope({ allow: ["127.0.0.1"], deny: ["127.0.0.1"] }), local + "/"),
+    /deny list/, "deny wins at request time");
+});
+
+test(
+  "Pentest engagement runs approved passive checks with budget, evidence and isolation",
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  async (t) => {
+    const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+    await db.connect();
+    const schema = "test_" + randomUUID().replaceAll("-", "");
+    await db.query("create schema " + schema);
+    await db.query("set search_path=" + schema);
+    // Dummy authorized target on loopback, missing security headers.
+    const target = createServer((req, res) => {
+      if (req.url === "/robots.txt") {
+        res.writeHead(200, { "content-type": "text/plain" });
+        return res.end("User-agent: *\nDisallow: /admin\n");
+      }
+      res.writeHead(200, {
+        "content-type": "text/html", server: "dummy/1.0",
+        "set-cookie": "sid=secret-value; Path=/",
+      });
+      res.end("<html><title>dummy</title></html>");
+    });
+    await new Promise((r) => target.listen(0, "127.0.0.1", r));
+    const targetUrl = "http://127.0.0.1:" + target.address().port + "/";
+    // Stub model for the AI planner: one valid proposal, one bogus asset.
+    let aiAssetId = null;
+    const model = createServer(async (req, res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      if (req.method === "GET") return res.end('{"data":[{"id":"local"}]}');
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        choices: [{ message: { role: "assistant", content: JSON.stringify({ intents: [
+          { asset_id: aiAssetId, kind: "dns", target: "127.0.0.1", title: "Classify loopback", rationale: "AI proposal" },
+          { asset_id: 999999, kind: "dns", target: "127.0.0.1", title: "Bogus", rationale: "unknown asset" },
+          { asset_id: aiAssetId, kind: "dns", target: "example.com", title: "Out of scope", rationale: "dropped" },
+        ] }) } }],
+        usage: { prompt_tokens: 10, completion_tokens: 10 },
+      }));
+    });
+    await new Promise((r) => model.listen(0, "127.0.0.1", r));
+    t.after(async () => {
+      target.close();
+      model.close();
+      await db.query("drop schema " + schema + " cascade");
+      await db.end();
+    });
+    const origin = "http://127.0.0.1:32866";
+    const key = randomUUID();
+    const app = spawn(process.execPath, ["api.mjs"], {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        PORT: "32866",
+        METRICS_PORT: "32966",
+        ORIGIN: origin,
+        MODEL_URL: "http://127.0.0.1:" + model.address().port + "/v1",
+        MODEL_KEY: "",
+        SETUP_KEY: key,
+        SETTINGS_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        PGOPTIONS: "-c search_path=" + schema,
+        DATABASE_URL: process.env.TEST_DATABASE_URL,
+      },
+    });
+    t.after(() => app.kill());
+    const request = async (path, body, cookie = "") => realFetch(origin + "/api/" + path, {
+      method: body ? "POST" : "GET",
+      headers: { origin, cookie, "content-type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    for (let i = 0; i < 100; i++) {
+      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
+      await wait(100);
+    }
+    const signin = await request("signin", {
+      setup: true, email: "owner@example.org", key,
+      name: "Pentest Org", model: "local", password: "owner-password-1",
+    });
+    assert.equal(signin.status, 200);
+    const owner = signin.headers.get("set-cookie").split(";")[0];
+    const base = "security/pentest/";
+
+    // Attestation and scope are mandatory.
+    assert.equal((await request(base + "engagements",
+      { name: "No attest", allow: ["127.0.0.1"], attest: false }, owner)).status, 400);
+    assert.equal((await request(base + "engagements",
+      { name: "No scope", allow: [], attest: true }, owner)).status, 400);
+    const created = await (await request(base + "engagements", {
+      name: "Local dummy review", goal: "Verify headers on the dummy target",
+      allow: ["127.0.0.1"], deny: [], attest: true,
+      max_checks: 2, max_duration_minutes: 60,
+    }, owner)).json();
+    assert.ok(created.id > 0);
+    assert.equal(created.status, "draft");
+    assert.ok(created.attested_at, "attestation time recorded");
+    assert.ok(created.attested_by > 0, "attesting user recorded");
+    const id = created.id;
+
+    // Assets must be in scope; duplicates dedupe.
+    assert.equal((await request(base + "engagements/" + id + "/assets",
+      { kind: "domain", value: "example.com" }, owner)).status, 400, "out-of-scope asset rejected");
+    const asset = await (await request(base + "engagements/" + id + "/assets",
+      { kind: "endpoint", value: targetUrl }, owner)).json();
+    assert.equal(asset.created, true);
+    const dupe = await (await request(base + "engagements/" + id + "/assets",
+      { kind: "endpoint", value: targetUrl }, owner)).json();
+    assert.equal(dupe.created, false);
+    assert.equal(dupe.id, asset.id);
+
+    // Deterministic planner, then AI planner (bogus/out-of-scope dropped).
+    let plan = await (await request(base + "engagements/" + id + "/plan", {}, owner)).json();
+    assert.deepEqual([plan.created, plan.proposed], [2, 2]);
+    plan = await (await request(base + "engagements/" + id + "/plan", {}, owner)).json();
+    assert.equal(plan.created, 0, "re-planning dedupes intents");
+    aiAssetId = Number(asset.id);
+    plan = await (await request(base + "engagements/" + id + "/plan", { ai: true }, owner)).json();
+    assert.equal(plan.created, 1, "AI planner keeps only valid in-scope proposals");
+
+    const detail = async (cookie = owner) =>
+      (await request(base + "engagements/" + id, undefined, cookie)).json();
+    let view = await detail();
+    const headersIntent = view.intents.find((i) => i.kind === "http_headers");
+    const robotsIntent = view.intents.find((i) => i.kind === "robots");
+    assert.ok(headersIntent && robotsIntent);
+    // Approval gate, then activation gate.
+    assert.equal((await request(base + "intents/" + headersIntent.id + "/run", {}, owner)).status, 409,
+      "planned intent cannot run before approval");
+    assert.equal((await request(base + "intents/" + headersIntent.id + "/approve", {}, owner)).status, 200);
+    assert.equal((await request(base + "intents/" + headersIntent.id + "/run", {}, owner)).status, 409,
+      "draft engagement cannot run checks");
+    await request(base + "engagements/" + id + "/status", { status: "active" }, owner);
+
+    const run = await (await request(base + "intents/" + headersIntent.id + "/run", {}, owner)).json();
+    assert.equal(run.intent.status, "done");
+    const missing = run.findings.find((f) => f.title.startsWith("Missing security headers"));
+    assert.ok(missing, "missing-headers finding created");
+    assert.equal(missing.severity, "medium");
+    assert.ok(missing.evidence.missing.includes("Content-Security-Policy"));
+    assert.equal(missing.evidence.response.status, 200);
+    assert.ok(!JSON.stringify(missing.evidence).includes("secret-value"),
+      "cookie values are redacted from evidence");
+    view = await detail();
+    assert.equal(view.engagement.checks_used, 1);
+    assert.ok(view.facts.length >= 1, "fact recorded with lineage");
+    assert.equal(view.assets[0].coverage, "partial");
+
+    // Finding -> incident, deduped.
+    const incident = await (await request(base + "findings/" + missing.id + "/incident", {}, owner)).json();
+    assert.equal(incident.created, true);
+    const again = await (await request(base + "findings/" + missing.id + "/incident", {}, owner)).json();
+    assert.equal(again.created, false);
+    assert.equal(again.incident.id, incident.incident.id);
+    assert.equal((await db.query(
+      "select source,team from security_incidents where id=$1", [incident.incident.id])).rows[0].source,
+      "Pentest");
+
+    // Retest consumes the second budgeted check and keeps the finding open.
+    const retest = await (await request(base + "findings/" + missing.id + "/retest", {}, owner)).json();
+    assert.equal(retest.intent.status, "done");
+    assert.equal(retest.finding.status, "open");
+
+    // Budget brake: the next approved check is blocked, not run.
+    await request(base + "intents/" + robotsIntent.id + "/approve", {}, owner);
+    const blocked = await (await request(base + "intents/" + robotsIntent.id + "/run", {}, owner)).json();
+    assert.equal(blocked.intent.status, "blocked");
+    assert.match(blocked.intent.error, /budget exhausted/);
+    assert.equal(blocked.budget_exhausted, true);
+
+    // Active kinds can be planned/approved but never execute in phase 1.
+    const active = await (await request(base + "engagements/" + id + "/intents",
+      { asset_id: asset.id, kind: "port_scan" }, owner)).json();
+    await request(base + "intents/" + active.id + "/approve", {}, owner);
+    const refused = await (await request(base + "intents/" + active.id + "/run", {}, owner)).json();
+    assert.equal(refused.intent.status, "blocked");
+    assert.match(refused.intent.error, /not enabled in phase 1/);
+
+    // Deny list wins for asset creation too.
+    const denied = await (await request(base + "engagements", {
+      name: "Deny check", allow: ["example.com"], deny: ["admin.example.com"], attest: true,
+    }, owner)).json();
+    assert.equal((await request(base + "engagements/" + denied.id + "/assets",
+      { kind: "subdomain", value: "admin.example.com" }, owner)).status, 400);
+    assert.equal((await request(base + "engagements/" + denied.id + "/assets",
+      { kind: "subdomain", value: "www.example.com" }, owner)).status, 201);
+
+    // Permissions: members have no Security access; other workspaces see nothing.
+    await request("admin/user",
+      { email: "member@example.org", password: "member-password-1", role: "member", team: "General" }, owner);
+    const member = (await request("signin",
+      { email: "member@example.org", password: "member-password-1" },
+    )).headers.get("set-cookie").split(";")[0];
+    assert.equal((await request(base + "engagements", undefined, member)).status, 403);
+    await request("admin/team", { name: "Sales" }, owner);
+    await request("admin/user",
+      { email: "sales@example.org", password: "sales-password-1", role: "admin", team: "Sales" }, owner);
+    const sales = (await request("signin",
+      { email: "sales@example.org", password: "sales-password-1" },
+    )).headers.get("set-cookie").split(";")[0];
+    assert.deepEqual(await (await request(base + "engagements", undefined, sales)).json(), []);
+    assert.equal((await request(base + "engagements/" + id, undefined, sales)).status, 404);
+    assert.equal((await request(base + "intents/" + headersIntent.id + "/approve", {}, sales)).status, 404);
+    assert.equal((await request(base + "findings/" + missing.id + "/status",
+      { status: "fixed" }, sales)).status, 404);
   },
 );
