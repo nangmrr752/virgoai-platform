@@ -50,6 +50,10 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 
 *Administrator view with sample activity. Available workspaces depend on the signed-in account.*
 
+![Virgo pentest workspace in Security Operations](docs/pentest.png)
+
+*Pentest workspace with a local dummy review, asset graph and exploration intents.*
+
 ## Honest limits
 
 - **Alpha:** interfaces, configuration and the database schema may change between releases. Evaluate with test data on an isolated network.
