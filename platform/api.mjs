@@ -27,6 +27,7 @@ import {
   groupRules,
 } from "./capabilities.mjs";
 import { features, available, retrieve, readFeed, readFeedRecords } from "./features.mjs";
+import { parseCommand, handleCommand } from "./commands.mjs";
 import express from "express";
 import pg from "pg";
 import * as oidc from "openid-client";
@@ -1098,6 +1099,41 @@ async function runChat(req, res) {
     "Invalid conversation",
     400,
   );
+  const cmd = parseCommand(prompt);
+  if (cmd) {
+    const result = await handleCommand(
+      {
+        one,
+        rows,
+        check,
+        field,
+        event,
+        user: { id: person, role: req.user.role, team: req.user.team },
+        req,
+      },
+      cmd.command,
+      cmd.args,
+    );
+    const answer = result.text || "";
+    await rows(
+      "insert into turns(person,module,thread,prompt,answer,model,sources,tools) values($1,$2,$3,$4,$5,$6,$7,$8)",
+      person,
+      mod,
+      thread,
+      prompt,
+      answer,
+      "command",
+      JSON.stringify([]),
+      JSON.stringify([]),
+    );
+    if (res) {
+      res.type("application/x-ndjson");
+      res.write(JSON.stringify({ text: answer }) + "\n");
+    }
+    await event(req, mod, "command:/" + cmd.command);
+    if (res) res.end('{"done":true}\n');
+    return answer;
+  }
   const { models } = await one("select models from org");
   // Chat, Coder and Security let people pick any model the administrator
   // allows; Studio and Bots always use their configured model.
