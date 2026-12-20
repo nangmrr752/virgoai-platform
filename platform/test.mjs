@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -4128,5 +4128,162 @@ test(
     assert.equal((await request("operations/slos",
       { action: "delete", id: created.id }, owner)).status, 200);
     assert.deepEqual((await list()).slos, []);
+  },
+);
+
+test("Status page slug, derivation, maintenance and rendering rules", async () => {
+  const {
+    validateSlug, validatePage, validateService, validateMaintenance,
+    deriveServiceStatus, overallStatus, maintenanceState, renderStatusHtml,
+  } = await import("./status-page.mjs");
+  assert.equal(validateSlug("Acme-Status"), "acme-status");
+  assert.throws(() => validateSlug("ab"), /Slug/);
+  assert.throws(() => validateSlug("-bad-slug-"), /Slug/);
+  assert.throws(() => validateSlug("bad slug"), /Slug/);
+  assert.throws(() => validateSlug("admin"), /reserved/);
+  assert.equal(validatePage({ slug: "acme", enabled: true }).enabled, true);
+  assert.throws(() => validateService({ name: "API", manual_status: "down" }), /Manual status/);
+  assert.equal(validateService({ name: "API" }).manual_status, null);
+  const now = new Date("2026-12-20T12:00:00Z");
+  assert.throws(() => validateMaintenance(
+    { title: "x", starts_at: "2026-12-20T13:00:00Z", ends_at: "2026-12-20T12:00:00Z" }, now), /end after/);
+  assert.equal(maintenanceState(
+    { starts_at: "2026-12-20T11:00:00Z", ends_at: "2026-12-20T13:00:00Z" }, now), "active");
+  assert.equal(maintenanceState(
+    { starts_at: "2026-12-21T11:00:00Z", ends_at: "2026-12-21T13:00:00Z" }, now), "upcoming");
+  assert.equal(maintenanceState(
+    { starts_at: "2026-12-19T11:00:00Z", ends_at: "2026-12-19T13:00:00Z" }, now), "completed");
+  // Precedence: manual > maintenance > worse of SLO/incident > operational.
+  assert.equal(deriveServiceStatus({ manual: "operational", maintenanceActive: true, sloStatus: "critical" }), "operational");
+  assert.equal(deriveServiceStatus({ maintenanceActive: true, sloStatus: "critical" }), "maintenance");
+  assert.equal(deriveServiceStatus({ sloStatus: "critical" }), "major");
+  assert.equal(deriveServiceStatus({ sloStatus: "warning", incidentSeverity: "critical" }), "major");
+  assert.equal(deriveServiceStatus({ sloStatus: "ok", incidentSeverity: "high" }), "partial");
+  assert.equal(deriveServiceStatus({ sloStatus: null }), "unknown");
+  assert.equal(deriveServiceStatus({ incidentSeverity: "medium" }), "degraded");
+  assert.equal(deriveServiceStatus({}), "operational");
+  assert.equal(overallStatus([{ status: "operational" }, { status: "partial" }]), "partial");
+  assert.equal(overallStatus([]), "operational");
+  const html = renderStatusHtml({
+    title: "<script>alert(1)</script>", description: "", overall: "major",
+    services: [{ name: "API", description: "", status: "major" }],
+    active_incidents: [{ title: "API down", severity: "critical", started_at: now.toISOString() }],
+    recent_incidents: [], maintenance: [], updated_at: now.toISOString(),
+  });
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.match(html, /Major outage/);
+  assert.match(html, /API down/);
+});
+
+test(
+  "Public status page serves curated data only and respects enable/admin",
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  async (t) => {
+    const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+    await db.connect();
+    const schema = "test_" + randomUUID().replaceAll("-", "");
+    await db.query("create schema " + schema);
+    await db.query("set search_path=" + schema);
+    t.after(async () => {
+      await db.query("drop schema " + schema + " cascade");
+      await db.end();
+    });
+    const origin = "http://127.0.0.1:32865";
+    const key = randomUUID();
+    const app = spawn(process.execPath, ["api.mjs"], {
+      stdio: "inherit",
+      env: {
+        ...process.env, PORT: "32865", METRICS_PORT: "32965", ORIGIN: origin,
+        MODEL_URL: "http://127.0.0.1:9/v1", MODEL_KEY: "", SETUP_KEY: key,
+        SETTINGS_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        PGOPTIONS: "-c search_path=" + schema,
+        DATABASE_URL: process.env.TEST_DATABASE_URL,
+      },
+    });
+    t.after(() => app.kill());
+    const request = async (path, body, cookie = "") => realFetch(origin + "/api/" + path, {
+      method: body ? "POST" : "GET",
+      headers: { origin, cookie, "content-type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    for (let i = 0; i < 100; i++) {
+      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
+      await wait(100);
+    }
+    const signin = await request("signin", {
+      setup: true, email: "owner@example.org", key, password: "owner-password-1",
+    });
+    assert.equal(signin.status, 200);
+    const owner = signin.headers.get("set-cookie").split(";")[0];
+    const admin = (body, cookie = owner) => request("operations/status-page", body, cookie);
+
+    // Unknown and disabled pages are indistinguishable 404s.
+    assert.equal((await realFetch(origin + "/status/acme")).status, 404);
+    assert.equal((await admin({
+      action: "save-page", slug: "acme", enabled: false, title: "Acme status",
+    })).status, 200);
+    assert.equal((await realFetch(origin + "/status/acme")).status, 404);
+    assert.equal((await admin({
+      action: "save-page", slug: "bad slug!", enabled: true, title: "x",
+    })).status, 400);
+
+    const api = await (await admin({
+      action: "create-service", name: "API", description: "Public API",
+    })).json();
+    assert.ok(api.id > 0);
+    assert.equal((await admin({ action: "create-service", name: "API" })).status, 409);
+    await admin({ action: "create-service", name: "Website", manual_status: "degraded" });
+    const starts = new Date(Date.now() - 3600_000).toISOString();
+    const ends = new Date(Date.now() + 3600_000).toISOString();
+    assert.equal((await admin({
+      action: "create-maintenance", title: "API upgrade", service_id: api.id,
+      starts_at: starts, ends_at: ends,
+    })).status, 200);
+    // A critical open incident matching the service, with private summary.
+    await db.query(
+      `insert into security_incidents(team,group_key,source,title,severity,status,summary)
+       values('General','test:1','Alertmanager','API is down','critical','open','secret internal detail')`,
+    );
+    assert.equal((await admin({
+      action: "save-page", slug: "acme", enabled: true, title: "Acme status",
+      description: "Live service health",
+    })).status, 200);
+
+    const page = await realFetch(origin + "/status/acme");
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get("cache-control"), /max-age=30/);
+    const html = await page.text();
+    assert.match(html, /Acme status/);
+    assert.match(html, /API is down/);
+    assert.doesNotMatch(html, /secret internal detail/);
+    const payload = await (await realFetch(origin + "/status/acme?format=json")).json();
+    assert.equal(payload.services.find((s) => s.name === "API").status, "maintenance",
+      "active maintenance beats the incident signal");
+    assert.equal(payload.services.find((s) => s.name === "Website").status, "degraded");
+    assert.equal(payload.overall, "degraded");
+    assert.equal(payload.active_incidents[0].title, "API is down");
+    assert.deepEqual(Object.keys(payload.active_incidents[0]).sort(),
+      ["severity", "started_at", "title"]);
+    assert.equal(payload.maintenance[0].state, "active");
+    assert.doesNotMatch(JSON.stringify(payload), /secret|General|assigned/);
+
+    // Slug uniqueness across workspaces; non-admin cannot edit.
+    assert.equal((await request("admin/team", { name: "Sales" }, owner)).status, 200);
+    assert.equal((await request("admin/user",
+      { email: "sales@example.org", password: "sales-password-1", role: "admin", team: "Sales" },
+      owner)).status, 200);
+    const sales = (await request("signin",
+      { email: "sales@example.org", password: "sales-password-1" },
+    )).headers.get("set-cookie").split(";")[0];
+    assert.equal((await admin(
+      { action: "save-page", slug: "acme", enabled: true, title: "Sales" }, sales)).status, 409);
+    assert.equal((await request("admin/user",
+      { email: "member@example.org", password: "member-password-1", role: "member", team: "General" },
+      owner)).status, 200);
+    const member = (await request("signin",
+      { email: "member@example.org", password: "member-password-1" },
+    )).headers.get("set-cookie").split(";")[0];
+    assert.equal((await admin(
+      { action: "save-page", slug: "acme", enabled: false, title: "x" }, member)).status, 403);
   },
 );

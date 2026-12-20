@@ -3,6 +3,7 @@ import {installRunbooks,matchingBooks} from "./runbooks.mjs";
 import { installOperations } from "./operations.mjs";
 import { installAlertmanagerWebhook, installAlertmanagerAdmin } from "./alertmanager.mjs";
 import { installSlos } from "./slo.mjs";
+import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
 import { createEscalator } from "./oncall.mjs";
 import { governance } from "./governance.mjs";
@@ -257,6 +258,7 @@ app.use(express.static("dist"));
 installWebhook(app,{one,check,field});
 let incidentNotifier=null;
 installAlertmanagerWebhook(app,{pool,one,check,notify:(team,events)=>incidentNotifier?.notify(team,events)});
+installStatusPagePublic(app,{one,rows});
 app.use("/api", express.json({ limit: "256kb" }), async (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (req.method !== "GET")
@@ -607,6 +609,7 @@ const sloService=installSlos(app,{pool,one,rows,settings:settingsStore,allow,che
 if (Number(process.env.SLO_INTERVAL_MS)!==0)
   sloService.start(Math.max(1000,Number(process.env.SLO_INTERVAL_MS)||300000));
 installNotificationAdmin(app,{check,allow,event,notifier:incidentNotifier});
+installStatusPageAdmin(app,{one,rows,allow,check,event,origin:ORIGIN});
 createEscalator({rows,notifier:incidentNotifier}).start(Math.max(1000,Number(process.env.ONCALL_INTERVAL_MS)||30000));
 installRunbooks({app,allow,check,one,rows,field,event,confirm:(req,summary)=>duo.confirm(req.user,summary)});
 installExecution({app,settings:settingsStore,allow,check,one,rows,field,event,confirm:(req,summary)=>duo.confirm(req.user,summary)});

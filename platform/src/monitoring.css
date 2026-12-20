@@ -193,3 +193,10 @@
   height: 38px;
   color: light-dark(#166eaa, #7cc7fa);
 }
+.monitor-notify-grid label.monitor-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  padding-bottom: 10px;
+}
