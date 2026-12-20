@@ -91,11 +91,11 @@ export const catalog = {
   ]),
   prometheus: connection("Prometheus", "Read host and Kubernetes metrics and active alerts. Use a workspace-specific data source.", [
     runbookScope,
-    url("endpoint", "Prometheus origin", {required:true,https:true,placeholder:"https://metrics.example.org"}),
+    url("endpoint", "Prometheus origin", {required:true,https:true,loopbackHttp:true,placeholder:"https://metrics.example.org"}),
   ]),
   grafana: connection("Grafana", "List dashboards visible to a read-only service account.", [
     runbookScope,
-    url("endpoint", "Grafana origin", {required:true,https:true,placeholder:"https://grafana.example.org"}),
+    url("endpoint", "Grafana origin", {required:true,https:true,loopbackHttp:true,placeholder:"https://grafana.example.org"}),
   ]),
   log_search: connection("Log Search", "Read recent logs from one index pattern or Loki stream selector. For Basic use a base64-encoded username and password.", [
     select("provider","Provider",["Elasticsearch","OpenSearch","Loki"],{required:true}),
@@ -460,7 +460,11 @@ export function validate(kind, input = {}, given = {}) {
           bad(f.label + " must be a URL");
         }
         const schemes = f.https ? ["https:"] : f.schemes || ["https:", "http:"];
-        if (!schemes.includes(u.protocol))
+        // Monitoring on the same host may use plain HTTP over loopback.
+        const loopbackHttp =
+          f.loopbackHttp && u.protocol === "http:" &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+        if (!schemes.includes(u.protocol) && !loopbackHttp)
           bad(
             f.label +
               " must start with " +

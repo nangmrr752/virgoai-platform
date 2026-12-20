@@ -124,3 +124,72 @@
   padding: 0;
   list-style: none;
 }
+.slo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.slo-card {
+  border-top: 3px solid var(--gold, #c6a15b);
+}
+.slo-card.slo-warning {
+  border-top-color: light-dark(#b45309, #ffbf78);
+}
+.slo-card.slo-critical,
+.slo-card.slo-error {
+  border-top-color: light-dark(#b91c1c, #fca5a5);
+}
+.slo-status {
+  margin-left: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.slo-ok .slo-status {
+  color: light-dark(#166534, #86efac);
+}
+.slo-warning .slo-status {
+  color: light-dark(#b45309, #ffbf78);
+}
+.slo-critical .slo-status,
+.slo-error .slo-status {
+  color: light-dark(#b91c1c, #fca5a5);
+}
+.slo-figures {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.slo-figures span {
+  display: grid;
+}
+.slo-figures strong {
+  font-size: 1.25rem;
+}
+.slo-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.slo-bar span {
+  display: block;
+  height: 100%;
+  background: var(--gold, #c6a15b);
+}
+.slo-warning .slo-bar span {
+  background: light-dark(#b45309, #ffbf78);
+}
+.slo-critical .slo-bar span {
+  background: light-dark(#b91c1c, #fca5a5);
+}
+.slo-spark {
+  display: block;
+  width: 100%;
+  height: 38px;
+  color: light-dark(#166eaa, #7cc7fa);
+}

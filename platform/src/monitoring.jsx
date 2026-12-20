@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { RefreshCw, ExternalLink, Sparkles, Activity, Copy, BellRing, CalendarClock, ArrowUp, ArrowDown, X, Plus } from "lucide-react";
+import { RefreshCw, ExternalLink, Sparkles, Activity, Copy, BellRing, CalendarClock, ArrowUp, ArrowDown, X, Plus, Gauge } from "lucide-react";
 import "./monitoring.css";
 
 const fmt = (n) =>
@@ -1045,6 +1045,366 @@ function RotationCard({ api }) {
     </section>
   );
 }
+function SloSparkline({ trend }) {
+  const points = (trend || []).filter((s) => s.budget_remaining != null);
+  if (points.length < 2) return null;
+  const values = points.map((s) => Math.max(-20, Math.min(100, s.budget_remaining)));
+  const path = values
+    .map(
+      (v, i) =>
+        (i ? "L" : "M") +
+        ((i / (values.length - 1)) * 238 + 1).toFixed(1) +
+        "," +
+        (34 - ((v + 20) / 120) * 30).toFixed(1),
+    )
+    .join(" ");
+  return (
+    <svg
+      className="slo-spark"
+      role="img"
+      aria-label={"Error budget trend, " + points.length + " snapshots"}
+      viewBox="0 0 240 38"
+      preserveAspectRatio="none"
+    >
+      <path d="M0 29H240" stroke="var(--line)" strokeDasharray="3 3" />
+      <path
+        d={path}
+        stroke="currentColor"
+        fill="none"
+        strokeLinecap="round"
+        strokeWidth="2"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+const SLO_EMPTY = {
+  name: "",
+  service: "",
+  connection: "",
+  target: "99.9",
+  window_days: "30",
+  query: "avg_over_time(up{job=\"my-service\"}[{{window}}])",
+  burn_warning: "2",
+  burn_critical: "6",
+  budget_low: "25",
+  alert_enabled: false,
+};
+
+function SloSection({ api, openIncident }) {
+  const [data, setData] = useState(null),
+    [form, setForm] = useState(null),
+    [busy, lock] = useState(false),
+    [note, setNote] = useState(""),
+    [error, warn] = useState("");
+  async function load(refresh) {
+    try {
+      setData(await api("operations/slos" + (refresh ? "?refresh=1" : "")));
+    } catch (e) {
+      warn(e.message);
+    }
+  }
+  useEffect(() => {
+    load(false);
+  }, []);
+  const set = (name) => (e) =>
+    setForm({
+      ...form,
+      [name]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
+    });
+  async function save() {
+    lock(true);
+    warn("");
+    setNote("");
+    try {
+      await api("operations/slos", {
+        action: form.id ? "update" : "create",
+        ...form,
+        target: Number(form.target),
+        window_days: Number(form.window_days),
+        burn_warning: Number(form.burn_warning),
+        burn_critical: Number(form.burn_critical),
+        budget_low: Number(form.budget_low),
+      });
+      setForm(null);
+      setNote("SLO saved.");
+      await load(true);
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  async function remove(slo) {
+    if (!confirm("Delete SLO " + slo.name + "? Its snapshots are deleted too."))
+      return;
+    lock(true);
+    warn("");
+    try {
+      await api("operations/slos", { action: "delete", id: slo.id });
+      await load(true);
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  if (!data && !error) return null;
+  const pctText = (n, digits = 2) =>
+    n == null ? "—" : n.toFixed(digits) + "%";
+  return (
+    <section className="card stack monitor-webhook">
+      <div className="row wrap">
+        <h2>
+          <Gauge /> SLOs &amp; error budgets
+        </h2>
+        <span className="right row">
+          <button disabled={busy} onClick={() => load(true)}>
+            <RefreshCw /> Recheck
+          </button>
+          {data?.admin && !form && (
+            <button
+              className="primary"
+              disabled={busy || !data.connections.length}
+              onClick={() =>
+                setForm({ ...SLO_EMPTY, connection: data.connections[0] || "" })
+              }
+            >
+              <Plus /> New SLO
+            </button>
+          )}
+        </span>
+      </div>
+      <p>
+        Each SLO runs one PromQL ratio query (good / total, 0–1) against this
+        workspace&apos;s Prometheus connection. Put <code>{"{{window}}"}</code>{" "}
+        where the range belongs: Virgo substitutes the SLO window for the
+        budget and 6h for the burn rate. With alerting on, a budget below its
+        threshold or a critical burn rate opens one Security incident and
+        notifies the workspace channels; it auto-resolves on recovery while
+        unassigned.
+      </p>
+      {error && <span role="alert">{error}</span>}
+      {note && <small>{note}</small>}
+      {data && !data.connections.length && (
+        <small>
+          Add a Prometheus connection for this workspace in Admin →
+          Infrastructure first, then define SLOs against it.
+        </small>
+      )}
+      {data && !data.slos.length && !form && data.connections.length > 0 && (
+        <small>No SLOs defined yet{data.admin ? " — create the first one above." : "."}</small>
+      )}
+      {data?.slos.length > 0 && (
+        <div className="slo-grid">
+          {data.slos.map((slo) => {
+            const check = slo.check;
+            const budget = check.budget_remaining;
+            return (
+              <article key={slo.id} className={"card stack slo-card slo-" + check.status}>
+                <div className="row wrap">
+                  <strong>{slo.name}</strong>
+                  <span className="slo-status">{check.status}</span>
+                </div>
+                <small>
+                  {slo.service} · target {slo.target}% over {slo.window_days}d ·{" "}
+                  {slo.connection}
+                  {slo.alert_enabled ? " · alerting on" : ""}
+                </small>
+                {check.status === "error" ? (
+                  <p role="alert">{check.error}</p>
+                ) : (
+                  <>
+                    <div className="slo-figures">
+                      <span>
+                        <strong>{pctText(check.sli * 100, 3)}</strong>
+                        <small>SLI</small>
+                      </span>
+                      <span>
+                        <strong>{pctText(budget)}</strong>
+                        <small>budget left</small>
+                      </span>
+                      <span>
+                        <strong>
+                          {check.burn_rate == null
+                            ? "—"
+                            : check.burn_rate.toFixed(2) + "×"}
+                        </strong>
+                        <small>burn (6h)</small>
+                      </span>
+                    </div>
+                    <div
+                      className="slo-bar"
+                      role="img"
+                      aria-label={"Error budget remaining " + pctText(budget)}
+                    >
+                      <span
+                        style={{
+                          width: Math.max(0, Math.min(100, budget)) + "%",
+                        }}
+                      />
+                    </div>
+                    <SloSparkline trend={slo.trend} />
+                  </>
+                )}
+                <small>
+                  Checked {new Date(check.checked_at).toLocaleString()}
+                </small>
+                <div className="row wrap">
+                  {check.incident && openIncident && (
+                    <button onClick={() => openIncident(check.incident.id)}>
+                      Incident #{check.incident.id} ·{" "}
+                      {check.incident.status.replaceAll("_", " ")}
+                    </button>
+                  )}
+                  {data.admin && (
+                    <>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          setForm({
+                            ...slo,
+                            target: String(slo.target),
+                            window_days: String(slo.window_days),
+                            burn_warning: String(slo.burn_warning),
+                            burn_critical: String(slo.burn_critical),
+                            budget_low: String(slo.budget_low),
+                          })
+                        }
+                      >
+                        Edit
+                      </button>
+                      <button disabled={busy} onClick={() => remove(slo)}>
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {data?.admin && form && (
+        <div className="stack">
+          <h3>{form.id ? "Edit SLO" : "New SLO"}</h3>
+          <div className="monitor-notify-grid">
+            <label>
+              Name
+              <input
+                placeholder="API availability"
+                value={form.name}
+                onChange={set("name")}
+              />
+            </label>
+            <label>
+              Service
+              <input
+                placeholder="api"
+                value={form.service}
+                onChange={set("service")}
+              />
+            </label>
+            <label>
+              Prometheus connection
+              <select value={form.connection} onChange={set("connection")}>
+                {data.connections.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Target %
+              <input
+                type="number"
+                step="0.001"
+                min="50"
+                max="99.999"
+                value={form.target}
+                onChange={set("target")}
+              />
+            </label>
+            <label>
+              Window
+              <select value={form.window_days} onChange={set("window_days")}>
+                <option value="7">7 days</option>
+                <option value="30">30 days</option>
+              </select>
+            </label>
+            <label>
+              Budget-low threshold % remaining
+              <input
+                type="number"
+                step="1"
+                min="1"
+                max="100"
+                value={form.budget_low}
+                onChange={set("budget_low")}
+              />
+            </label>
+            <label>
+              Burn warning ×
+              <input
+                type="number"
+                step="0.1"
+                min="0.1"
+                value={form.burn_warning}
+                onChange={set("burn_warning")}
+              />
+            </label>
+            <label>
+              Burn critical ×
+              <input
+                type="number"
+                step="0.1"
+                min="0.2"
+                value={form.burn_critical}
+                onChange={set("burn_critical")}
+              />
+            </label>
+          </div>
+          <label>
+            PromQL ratio query (0–1, must contain {"{{window}}"})
+            <textarea
+              rows={3}
+              maxLength={1000}
+              value={form.query}
+              onChange={set("query")}
+            />
+          </label>
+          <small>
+            Example:{" "}
+            <code>
+              {"sum(rate(http_requests_total{status!~\"5..\"}[{{window}}])) / sum(rate(http_requests_total[{{window}}]))"}
+            </code>
+          </small>
+          <label>
+            <input
+              type="checkbox"
+              checked={form.alert_enabled}
+              onChange={set("alert_enabled")}
+            />{" "}
+            Open an incident when the budget drops below the threshold or burn
+            goes critical
+          </label>
+          <div className="row wrap">
+            <button className="primary" disabled={busy} onClick={save}>
+              {busy ? "Saving…" : "Save SLO"}
+            </button>
+            <button disabled={busy} onClick={() => setForm(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {data && !data.admin && (
+        <small>A workspace administrator manages SLO definitions.</small>
+      )}
+    </section>
+  );
+}
+
 export function Monitoring({ api, list, model, openIncident }) {
   const names = (kind) =>
     list.filter((c) => c.kind === kind).map((c) => c.name);
@@ -1066,6 +1426,7 @@ export function Monitoring({ api, list, model, openIncident }) {
             for this workspace. Use a dedicated read-only service token.
           </p>
         </section>
+        <SloSection api={api} openIncident={openIncident} />
         <AlertmanagerCard api={api} />
         <NotificationsCard api={api} />
         <RotationCard api={api} />
@@ -1129,6 +1490,7 @@ export function Monitoring({ api, list, model, openIncident }) {
           />
         </>
       )}
+      <SloSection api={api} openIncident={openIncident} />
       <AlertmanagerCard api={api} />
       <NotificationsCard api={api} />
       <RotationCard api={api} />
