@@ -49,23 +49,25 @@ function Workloads({ cluster, logs, open }) {
         {cluster.error}
       </p>
     );
-  const { pods, deployments, namespace } = cluster;
+  const { pods, deployments, namespace, namespaces, nodes, events } = cluster;
   const showPods = kind === "Pods";
-  const rows = showPods ? pods : deployments;
+  const rows = showPods ? pods : kind === "Deployments" ? deployments : kind === "Nodes" ? nodes : events;
   const healthy = (r) =>
     showPods
       ? r.phase === "Succeeded" || (r.ready && r.phase === "Running")
+      : kind === "Nodes" ? r.ready && !r.unschedulable
+      : kind === "Events" ? false
       : r.available >= r.desired && r.updated >= r.desired;
   const shown = rows?.filter(
     (r) =>
-      r.name.includes(query.trim().toLowerCase()) && (!issues || !healthy(r)),
+      (r.name || r.object || r.reason).toLowerCase().includes(query.trim().toLowerCase()) && (!issues || !healthy(r)),
   );
   return (
     <section className="card stack">
       <div className="row wrap">
         <Boxes />
         <h2>Kubernetes</h2>
-        <small className="right">Namespace · {namespace}</small>
+        <small className="right">Namespaces · {(namespaces || [namespace]).join(", ")}</small>
       </div>
       <div className="ops-summary">
         <span>
@@ -84,6 +86,8 @@ function Workloads({ cluster, logs, open }) {
         <span>
           {cluster.metrics ? "Metrics connected" : "CPU and memory unavailable"}
         </span>
+        <span>{nodes ? nodes.filter((n) => n.ready).length + " / " + nodes.length + " nodes ready" : "Nodes unavailable"}</span>
+        <span>{(events || []).length} warning events</span>
       </div>
       {cluster.partial && (
         <small role="status">
@@ -92,7 +96,7 @@ function Workloads({ cluster, logs, open }) {
       )}
       <div className="ops-controls">
         <div className="row">
-          {["Pods", "Deployments"].map((k) => (
+          {["Pods", "Deployments", "Nodes", "Events"].map((k) => (
             <button key={k} aria-pressed={kind === k} onClick={() => change(k)}>
               {k}
             </button>
@@ -122,14 +126,16 @@ function Workloads({ cluster, logs, open }) {
       ) : (
         <div>
           {shown.map((r) => (
-            <article className="ops-workload" key={r.name}>
+            <article className="ops-workload" key={(r.namespace || "") + "/" + (r.name || r.object + r.reason + r.lastSeen)}>
               <div>
-                <strong>{r.name}</strong>
+                <strong>{r.name || r.object || r.reason}{r.namespace && kind !== "Events" ? " · " + r.namespace : ""}</strong>
                 <div className={healthy(r) ? "ops-good" : "ops-warn"}>
                   {showPods
                     ? r.phase === "Running" && !r.ready
                       ? "Not ready"
                       : r.phase
+                    : kind === "Nodes" ? (r.ready ? "Ready" : "Not ready")
+                    : kind === "Events" ? r.reason
                     : r.paused
                       ? "Paused"
                       : healthy(r)
@@ -164,6 +170,17 @@ function Workloads({ cluster, logs, open }) {
                     </button>
                   )}
                 </>
+              ) : kind === "Nodes" ? (
+                <>
+                  <div><small>Version</small>{r.version || "—"}</div>
+                  <div><small>Schedulable</small>{r.unschedulable ? "No" : "Yes"}</div>
+                </>
+              ) : kind === "Events" ? (
+                <>
+                  <div><small>Namespace</small>{r.namespace}</div>
+                  <div><small>Count</small>{r.count}</div>
+                  <div><small>Message</small>{r.message}</div>
+                </>
               ) : (
                 <>
                   {["desired", "ready", "updated", "available"].map((key) => (
@@ -187,6 +204,24 @@ function Workloads({ cluster, logs, open }) {
   );
 }
 
+function ClusterOverview({ api, current, choose }) {
+  const [data, set] = useState(null);
+  useEffect(() => { api("operations/clusters").then(set).catch(() => set({ clusters: [] })); }, []);
+  if (!data?.clusters?.length) return null;
+  return (
+    <section className="card stack" aria-label="All clusters">
+      <div className="row wrap"><Boxes /><h2>All clusters</h2><small className="right">{data.clusters.filter((c) => c.ok).length} / {data.clusters.length} reachable</small></div>
+      <div className="ops-summary">
+        {data.clusters.map((c) => (
+          <button key={c.name || "default"} aria-pressed={current === c.name} onClick={() => choose(c.name)}>
+            <strong>{c.name || "Server default"}</strong>{" "}
+            {c.ok ? `${c.podsReady ?? "—"}/${c.podsTotal ?? "—"} pods · ${c.nodesReady ?? "—"}/${c.nodesTotal ?? "—"} nodes · ${c.warnings} warnings` : "Unavailable"}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 function Pipeline({ api, open, connection }) {
   const [data, set] = useState(null),
     [error, warn] = useState(""),
@@ -309,6 +344,7 @@ function LogReview({ api, pod, model, build, connection }) {
         clear();
         const result = await api("operations/logs" + selection(connection), {
           pod: pod.name,
+          namespace: pod.namespace,
           container,
           previous,
         });
@@ -688,6 +724,7 @@ function Dashboard({ api, org, list, openIncident }) {
                   Database query · {data.api.queryMs} ms
                 </span>
               </div>
+              <ClusterOverview api={api} current={cluster} choose={(name) => { chooseCluster(name); refresh(name); }} />
               <Workloads
                 cluster={data.cluster}
                 logs={data.logs}

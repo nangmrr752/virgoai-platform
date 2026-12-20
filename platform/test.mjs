@@ -2923,7 +2923,7 @@ test("Operations limits Kubernetes reads to a fixed workspace, namespace and bou
   const fixture=async(url,opts)=>{
     seen.push(url);
     assert.equal(url.origin,env.OPS_KUBE_URL);
-    assert.match(url.pathname,/\/namespaces\/checkout\//);
+    assert.match(url.pathname,/\/namespaces\/checkout\/|\/api\/v1\/nodes/);
     assert.equal(opts.method,"GET");
     assert.equal(opts.redirect,"error");
     assert.equal(opts.headers.authorization,"Bearer fixture-token");
@@ -2950,10 +2950,10 @@ test("Operations limits Kubernetes reads to a fixed workspace, namespace and bou
   assert.doesNotMatch(JSON.stringify(snap),/never-return-this|fixture-token/);
   for(const name of ["..","test/other","%2f","one?two","a..b"])
     await assert.rejects(reader.logs(name,"app",false));
-  assert.equal(seen.length,3);
+  assert.equal(seen.length,5);
   assert.equal(await reader.logs("api-2","api",true),"ERROR timeout\n[redacted]\n[redacted]");
-  assert.equal(seen[3].searchParams.get("tailLines"),"100");
-  assert.equal(seen[3].searchParams.get("previous"),"true");
+  assert.equal(seen[5].searchParams.get("tailLines"),"100");
+  assert.equal(seen[5].searchParams.get("previous"),"true");
   assert.doesNotMatch(sanitize("-----BEGIN PRIVATE KEY-----\nhidden\n-----END PRIVATE KEY-----"),/hidden/);
 });
 
@@ -4651,3 +4651,27 @@ test(
       { status: "fixed" }, sales)).status, 404);
   },
 );
+
+test("Multi-cluster reader spans namespace allowlist, nodes, events and discovery", async () => {
+  const {clusterReader}=await import("./operations.mjs");
+  const env={OPS_TEAM:"IT",OPS_NAMESPACE:"prod, staging",OPS_KUBE_URL:"https://cluster.example.org",OPS_KUBE_TOKEN:"fixture"};
+  const fixture=async(url)=>{
+    if(url.pathname==="/version")return Response.json({gitVersion:"v1.31.0"});
+    if(url.pathname==="/apis")return Response.json({groups:[{},{}]});
+    if(url.pathname==="/api/v1/nodes")return Response.json({items:[{metadata:{name:"node-1"},status:{conditions:[{type:"Ready",status:"True"}],nodeInfo:{kubeletVersion:"v1.31.0"}}}]});
+    const ns=url.pathname.split("/namespaces/")[1]?.split("/")[0];
+    if(url.pathname.endsWith("/events"))return Response.json({items:[{metadata:{name:"e1",namespace:ns},type:"Warning",reason:"BackOff",involvedObject:{name:"api"},message:"token=secret restart",count:3,lastTimestamp:"2026-12-20T00:00:00Z"},{metadata:{name:"e2",namespace:ns},type:"Normal",reason:"Started",involvedObject:{name:"api"},message:"ok"}]});
+    if(url.pathname.endsWith("/deployments"))return Response.json({items:[{metadata:{name:"api",namespace:ns},spec:{replicas:2},status:{availableReplicas:2,readyReplicas:2,updatedReplicas:2}}]});
+    if(url.pathname.includes("metrics"))return new Response(null,{status:403});
+    return Response.json({items:[{metadata:{name:"api-1",namespace:ns},spec:{containers:[{name:"api"}]},status:{phase:"Running",conditions:[{type:"Ready",status:"True"}],containerStatuses:[{ready:true,restartCount:0}]}}]});
+  };
+  const reader=clusterReader("IT",env,fixture);
+  assert.deepEqual(reader.namespaces,["prod","staging"]);
+  const snap=await reader.snapshot();
+  assert.equal(snap.pods.length,2); assert.equal(snap.deployments.length,2);
+  assert.equal(snap.nodes[0].ready,true); assert.equal(snap.events.length,2);
+  assert.doesNotMatch(JSON.stringify(snap.events),/secret/);
+  assert.deepEqual(await reader.discover(),{version:"v1.31.0",apiGroups:2,namespaces:["prod","staging"]});
+  await assert.rejects(reader.logs("api-1","api",false,"kube-system"),/not allowed/);
+  assert.throws(()=>clusterReader("IT",{...env,OPS_NAMESPACE:"prod,Bad_NS"},fixture));
+});

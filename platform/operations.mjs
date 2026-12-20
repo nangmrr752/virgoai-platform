@@ -11,8 +11,9 @@ const podName = (name) =>
 
 export function clusterReader(team, env = process.env, request = fetch) {
   if (team !== (env.OPS_TEAM || "General") || !env.OPS_KUBE_URL) return null;
-  const ns = env.OPS_NAMESPACE;
-  if (!ns || !label.test(ns) || !env.OPS_KUBE_TOKEN)
+  const namespaces = [...new Set(String(env.OPS_NAMESPACE || "").split(",").map((x) => x.trim()).filter(Boolean))];
+  const ns = namespaces[0];
+  if (!namespaces.length || namespaces.length > 20 || namespaces.some((x) => !label.test(x)) || !env.OPS_KUBE_TOKEN)
     throw Error("Missing cluster configuration");
   const base = new URL(env.OPS_KUBE_URL);
   if (
@@ -45,8 +46,8 @@ export function clusterReader(team, env = process.env, request = fetch) {
     }
     return body;
   };
-  const pods = "/api/v1/namespaces/" + ns + "/pods";
-  async function list(path) {
+  const podsPath = (n) => "/api/v1/namespaces/" + n + "/pods";
+  async function list(path, clusterScoped = false) {
     const data = JSON.parse(await read(path + "?limit=200", 8000000));
     if (!Array.isArray(data.items)) throw Error("Invalid list");
     return {
@@ -54,49 +55,76 @@ export function clusterReader(team, env = process.env, request = fetch) {
       items: data.items
         .slice(0, 200)
         .filter(
-          (x) => x.metadata?.namespace === ns && podName(x.metadata.name),
+          (x) => (clusterScoped || namespaces.includes(x.metadata?.namespace)) && podName(x.metadata.name),
         ),
     };
   }
   return {
     namespace: ns,
-    async snapshot() {
-      const [podList, deployments, metrics] = await Promise.all([
-        list(pods).catch(() => null),
-        list("/apis/apps/v1/namespaces/" + ns + "/deployments").catch(
-          () => null,
-        ),
-        list("/apis/metrics.k8s.io/v1beta1/namespaces/" + ns + "/pods").catch(
-          () => null,
-        ),
+    namespaces,
+    async discover() {
+      const [version, apis] = await Promise.all([
+        read("/version", 65536).then(JSON.parse).catch(() => null),
+        read("/apis", 262144).then(JSON.parse).catch(() => null),
       ]);
-      const usage = new Map(
-        metrics?.items.map((x) => [x.metadata.name, x.containers]),
-      );
+      if (!version && !apis) throw Error("Discovery failed");
+      return {
+        version: typeof version?.gitVersion === "string" ? version.gitVersion.slice(0, 64) : null,
+        apiGroups: Array.isArray(apis?.groups) ? apis.groups.length : null,
+        namespaces,
+      };
+    },
+    async test() { return this.discover(); },
+    async snapshot() {
+      const perNs = await Promise.all(namespaces.map(async (n) => {
+        const [podList, deployments, metrics, events] = await Promise.all([
+          list(podsPath(n)).catch(() => null),
+          list("/apis/apps/v1/namespaces/" + n + "/deployments").catch(() => null),
+          list("/apis/metrics.k8s.io/v1beta1/namespaces/" + n + "/pods").catch(() => null),
+          list("/api/v1/namespaces/" + n + "/events").catch(() => null),
+        ]);
+        return { n, podList, deployments, metrics, events };
+      }));
+      const nodes = await list("/api/v1/nodes", true).catch(() => null);
+      const anyPods = perNs.some((x) => x.podList), anyDeps = perNs.some((x) => x.deployments);
       return {
         namespace: ns,
-        partial: !!(
-          podList?.partial ||
-          deployments?.partial ||
-          metrics?.partial
-        ),
-        metrics: !!metrics,
-        pods:
-          podList?.items.map((item) =>
-            podSummary(item, usage.get(item.metadata.name)),
-          ) ?? null,
-        deployments:
-          deployments?.items.map((item) => ({
-            name: item.metadata.name,
+        namespaces,
+        partial: perNs.some((x) => x.podList?.partial || x.deployments?.partial || x.metrics?.partial || x.events?.partial) || !!nodes?.partial,
+        metrics: perNs.some((x) => x.metrics),
+        pods: anyPods ? perNs.flatMap(({ n, podList, metrics }) => {
+          const usage = new Map(metrics?.items.map((x) => [x.metadata.name, x.containers]));
+          return (podList?.items ?? []).map((item) => ({ ...podSummary(item, usage.get(item.metadata.name)), namespace: n }));
+        }).slice(0, 400) : null,
+        deployments: anyDeps ? perNs.flatMap(({ n, deployments }) =>
+          (deployments?.items ?? []).map((item) => ({
+            name: item.metadata.name, namespace: n,
             desired: item.spec?.replicas ?? 1,
             available: item.status?.availableReplicas ?? 0,
             updated: item.status?.updatedReplicas ?? 0,
             ready: item.status?.readyReplicas ?? 0,
             paused: !!item.spec?.paused,
-          })) ?? null,
+          }))).slice(0, 400) : null,
+        nodes: nodes ? nodes.items.filter((x) => podName(x.metadata.name)).slice(0, 200).map((item) => ({
+          name: item.metadata.name,
+          ready: item.status?.conditions?.some((c) => c.type === "Ready" && c.status === "True") ?? false,
+          version: typeof item.status?.nodeInfo?.kubeletVersion === "string" ? item.status.nodeInfo.kubeletVersion.slice(0, 64) : null,
+          unschedulable: !!item.spec?.unschedulable,
+        })) : null,
+        events: perNs.flatMap(({ n, events }) => (events?.items ?? [])
+          .filter((e) => e.type === "Warning")
+          .map((e) => ({
+            namespace: n,
+            reason: String(e.reason || "Warning").slice(0, 80),
+            object: String(e.involvedObject?.name || "").slice(0, 120),
+            message: sanitize(String(e.message || "")).slice(0, 300),
+            count: Number.isSafeInteger(e.count) ? e.count : 1,
+            lastSeen: e.lastTimestamp || e.eventTime || null,
+          }))).sort((a, b) => String(b.lastSeen).localeCompare(String(a.lastSeen))).slice(0, 50),
       };
     },
-    async logs(pod, container, previous) {
+    async logs(pod, container, previous, namespace = ns) {
+      if (!namespaces.includes(namespace)) throw Error("Namespace not allowed");
       if (
         !podName(pod) ||
         typeof container !== "string" ||
@@ -110,7 +138,7 @@ export function clusterReader(team, env = process.env, request = fetch) {
         limitBytes: "60000",
         timestamps: "true",
       });
-      const body = await read(pods + "/" + pod + "/log?" + params, 65536);
+      const body = await read(podsPath(namespace) + "/" + pod + "/log?" + params, 65536);
       return sanitize(body).split("\n").slice(-101).join("\n").slice(-16000);
     },
   };
@@ -476,6 +504,32 @@ export function installOperations({
   });
   const canRead = (user) =>
     user.role === "admin" || user.grants.includes("PodLogs");
+  app.get(base + "/clusters", async (req, res) => {
+    const team = req.user.team;
+    const named = await rows(
+      "select name from settings where enabled and kind='kubernetes' and config->>'team'=$1 order by name",
+      team,
+    );
+    const targets = named.map((x) => x.name);
+    if (team === (process.env.OPS_TEAM || "General") && process.env.OPS_KUBE_URL) targets.unshift("");
+    const clusters = await Promise.all(targets.slice(0, 20).map(async (name) => {
+      try {
+        const s = name ? await settings.read("kubernetes", name) : null;
+        const reader = name ? (s?.enabled && s.team === team ? connectionReader("kubernetes", s) : null) : clusterReader(team);
+        if (!reader) return { name, ok: false, error: "Unavailable" };
+        const snap = await reader.snapshot();
+        return {
+          name, ok: !!(snap.pods || snap.deployments), namespaces: snap.namespaces,
+          podsReady: snap.pods?.filter((x) => x.ready).length ?? null, podsTotal: snap.pods?.length ?? null,
+          deploymentsReady: snap.deployments?.filter((x) => x.available >= x.desired).length ?? null,
+          deploymentsTotal: snap.deployments?.length ?? null,
+          nodesReady: snap.nodes?.filter((x) => x.ready).length ?? null, nodesTotal: snap.nodes?.length ?? null,
+          warnings: snap.events.length,
+        };
+      } catch { return { name, ok: false, error: "Check URL, namespaces, token and permissions." }; }
+    }));
+    res.json({ clusters, updated: new Date() });
+  });
   app.get(base, async (req, res) => {
     const team = req.user.team;
     const start = performance.now();
@@ -513,7 +567,7 @@ export function installOperations({
   });
   app.post(base + "/logs", async (req, res) => {
     check(canRead(req.user), "Pod log permission required", 403);
-    const { pod, container, previous } = req.body;
+    const { pod, container, previous, namespace } = req.body;
     check(
       podName(pod) &&
         typeof container === "string" &&
@@ -525,7 +579,7 @@ export function installOperations({
     let text;
     try {
       const reader = await resolve(req, "kubernetes");
-      if (reader) text = await reader.logs(pod, container, previous);
+      if (reader) text = await reader.logs(pod, container, previous, namespace || reader.namespace);
     } catch {
       check(
         false,
