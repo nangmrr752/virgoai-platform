@@ -40,3 +40,4 @@
 !alertmanager.mjs
 !incident-notify.mjs
 !oncall.mjs
+!rotation.mjs

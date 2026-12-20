@@ -601,7 +601,7 @@ const agentQueue = installAgentRoutes({
 });
 installOperations({ app, pool, confirm: (req, summary) => duo.confirm(req.user, summary), one, rows, settings: settingsStore, allow, event, check, field, upstream, reserveUsage, releaseUsage, estimateTokens, maxResponseTokens: MAX_RESPONSE_TOKENS });
 installAlertmanagerAdmin(app,{one,check,allow,event,origin:ORIGIN});
-incidentNotifier=createIncidentNotifier({one,settings:settingsStore,origin:ORIGIN});
+incidentNotifier=createIncidentNotifier({one,rows,settings:settingsStore,origin:ORIGIN});
 installNotificationAdmin(app,{check,allow,event,notifier:incidentNotifier});
 createEscalator({rows,notifier:incidentNotifier}).start(Math.max(1000,Number(process.env.ONCALL_INTERVAL_MS)||30000));
 installRunbooks({app,allow,check,one,rows,field,event,confirm:(req,summary)=>duo.confirm(req.user,summary)});

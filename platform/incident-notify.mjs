@@ -1,6 +1,17 @@
 import { createHmac } from "node:crypto";
 import { loadKey, seal, open, sendMail } from "./settings.mjs";
 import { escalationSettings, validateEscalation } from "./oncall.mjs";
+import {
+  effectiveOnCall,
+  rotationSettings,
+  upcomingShifts,
+  validateRotation,
+} from "./rotation.mjs";
+
+// People who may own incidents in a workspace (same rule as incident
+// response): admins, analysts, or anyone granted Security.
+const ELIGIBLE = `team=$1 and role!='disabled' and
+ (role in ('admin','analyst') or access_grants(team,id) ? 'Security')`;
 
 // Per-workspace incident notifications for Alertmanager-created incidents:
 // Telegram, a generic JSON webhook (Slack/Discord/Teams/custom) and email
@@ -36,13 +47,16 @@ export function notificationUrl(value) {
 }
 
 // Split and validate a settings save. Blank secret fields keep the saved
-// value; clear_<field> removes it. Returns { config, secrets }.
-export function validateNotifications(input = {}, stored = {}) {
+// value; clear_<field> removes it. The on-call rotation shares the config
+// column but is saved through its own route, so it is carried over from the
+// stored config rather than rebuilt here. Returns { config, secrets }.
+export function validateNotifications(input = {}, stored = {}, storedConfig = {}) {
   const config = {
     notify_created: input.notify_created !== false,
     notify_resolved: input.notify_resolved !== false,
     ...validateEscalation(input),
   };
+  if (storedConfig?.rotation) config.rotation = storedConfig.rotation;
   const chat = typeof input.telegram_chat_id === "string" ? input.telegram_chat_id.trim() : "";
   if (chat) {
     if (!CHAT.test(chat)) bad("Telegram chat ID looks wrong (a number, or @channel)");
@@ -67,14 +81,18 @@ export function validateNotifications(input = {}, stored = {}) {
   return { config, secrets };
 }
 
-export function incidentMessage(kind, team, incident, alert, origin = "") {
+// onCall is the rotation holder's email when known; an incident the webhook
+// auto-assigned carries its own on_call, which wins over a fresh lookup.
+export function incidentMessage(kind, team, incident, alert, origin = "", onCall = null) {
   const resolved = kind === "resolved";
+  const holder = incident.on_call || onCall || null;
   const title = resolved
     ? `✅ Resolved incident #${incident.id}: ${incident.title}`
     : `${EMOJI[incident.severity] || "🔵"} ${String(incident.severity).toUpperCase()} incident #${incident.id}: ${incident.title}`;
   const text = [
     `Workspace ${team} · source Alertmanager` +
       (alert?.name ? ` · alert ${alert.name}` : ""),
+    holder ? `On-call: ${holder}` : "",
     incident.summary || "",
   ].filter(Boolean).join("\n");
   return {
@@ -90,11 +108,13 @@ export function incidentMessage(kind, team, incident, alert, origin = "") {
       team,
       alertname: alert?.name || null,
       fingerprint: alert?.fingerprint || null,
+      on_call: holder,
+      assigned_to: incident.assigned_to ?? null,
     },
   };
 }
 
-export function escalationMessage(team, incident, level, origin = "") {
+export function escalationMessage(team, incident, level, origin = "", onCall = null) {
   const ageMin = Math.max(
     1,
     Math.round((Date.now() - Date.parse(incident.created_at)) / 60000),
@@ -104,6 +124,7 @@ export function escalationMessage(team, incident, level, origin = "") {
     title: `🚨 ESCALATION ${level} · unacknowledged ${String(incident.severity).toUpperCase()} incident #${incident.id}: ${incident.title}`,
     text: [
       `Workspace ${team} · source ${incident.source || "Virgo"} · open ${ageMin} min with no acknowledgement or owner`,
+      onCall ? `On-call: ${onCall}` : "",
       incident.summary || "",
       "Acknowledge or assign the incident in Virgo to stop escalations.",
     ].filter(Boolean).join("\n"),
@@ -116,18 +137,27 @@ export function escalationMessage(team, incident, level, origin = "") {
       team,
       escalation_level: level,
       age_minutes: ageMin,
+      on_call: onCall || null,
     },
   };
 }
 
 export function createIncidentNotifier({
   one,
+  rows,
   settings,
   origin = "",
   env = process.env,
   fetchImpl = fetch,
   mailImpl = sendMail,
 }) {
+  // Multi-row reads (eligible people); fall back to one() for narrow tests.
+  const all =
+    rows ||
+    (async (...args) => {
+      const row = await one(...args);
+      return row ? [row] : [];
+    });
   const key = loadKey(env.SETTINGS_KEY);
   const aad = (team) => "workspace_notifications\n" + team;
 
@@ -205,6 +235,89 @@ export function createIncidentNotifier({
     ...(saved.config.email_to ? ["email"] : []),
   ];
 
+  async function eligiblePeople(team) {
+    return all(
+      "select id,email from people where " + ELIGIBLE + " order by email",
+      team,
+    );
+  }
+
+  // The rotation holder right now as { id, email }, or null when the
+  // rotation is off, not started, or the holder is no longer eligible.
+  // config may be passed when the caller already loaded it.
+  async function currentOnCall(team, config) {
+    const stored =
+      config ??
+      (await one(
+        "select config from workspace_notifications where team=$1",
+        team,
+      ))?.config;
+    const rotation = rotationSettings(stored || {});
+    const id = rotation ? effectiveOnCall(rotation) : null;
+    if (!id) return null;
+    const person = await one(
+      "select id,email from people where " + ELIGIBLE + " and id=$2",
+      team,
+      id,
+    );
+    return person ? { id: person.id, email: person.email } : null;
+  }
+
+  // Rotation view for Operations: settings, who may join, who holds it now
+  // and the next shifts. Reads config only, so unreadable notification
+  // secrets never block the roster.
+  async function rotationStatus(team, admin) {
+    const row = await one(
+      "select config from workspace_notifications where team=$1",
+      team,
+    ).catch(() => null);
+    const rotation = rotationSettings(row?.config || {});
+    const members = await eligiblePeople(team).catch(() => []);
+    const emailOf = new Map(members.map((p) => [p.id, p.email]));
+    const holderId = rotation ? effectiveOnCall(rotation) : null;
+    return {
+      admin,
+      rotation,
+      members,
+      current:
+        holderId && emailOf.has(holderId)
+          ? { id: holderId, email: emailOf.get(holderId) }
+          : null,
+      upcoming: rotation
+        ? upcomingShifts(rotation).map((shift) => ({
+            user_id: shift.user_id,
+            email: emailOf.get(shift.user_id) || null,
+            from: shift.from_date,
+            to: shift.to_date,
+            override: shift.override,
+          }))
+        : [],
+    };
+  }
+
+  // Save the rotation into config only (jsonb_set), leaving channels and
+  // sealed secrets untouched — no decrypt/re-seal round trip.
+  async function saveRotation(team, userId, input) {
+    const members = await eligiblePeople(team);
+    const rotation = validateRotation(
+      input,
+      new Set(members.map((p) => p.id)),
+    );
+    await one(
+      `insert into workspace_notifications(team,config,updated_by)
+       values($1,jsonb_build_object('rotation',$2::jsonb),$3)
+       on conflict(team) do update set
+         config=jsonb_set(coalesce(workspace_notifications.config,'{}'::jsonb),
+                          '{rotation}',$2::jsonb),
+         updated_by=excluded.updated_by,updated_at=now()
+       returning team`,
+      team,
+      JSON.stringify(rotation),
+      userId,
+    );
+    return rotation;
+  }
+
   // Fire-and-forget from the webhook: bounded, audited, never throws.
   async function notify(team, events) {
     if (!events?.length) return;
@@ -216,10 +329,12 @@ export function createIncidentNotifier({
       return;
     }
     if (!saved || !channels(saved).length) return;
+    // Naming the holder is best-effort: a lookup failure omits the line.
+    const holder = await currentOnCall(team, saved.config).catch(() => null);
     for (const { kind, incident, alert } of events) {
       if (kind === "created" && saved.config.notify_created === false) continue;
       if (kind === "resolved" && saved.config.notify_resolved === false) continue;
-      const msg = incidentMessage(kind, team, incident, alert, origin);
+      const msg = incidentMessage(kind, team, incident, alert, origin, holder?.email);
       const results = await Promise.all(
         channels(saved).map(async (channel) => {
           try {
@@ -250,7 +365,8 @@ export function createIncidentNotifier({
       await audit(team, `Incident escalation ${level} #${incident.id} · no channels configured`);
       return;
     }
-    const msg = escalationMessage(team, incident, level, origin);
+    const holder = await currentOnCall(team, saved.config).catch(() => null);
+    const msg = escalationMessage(team, incident, level, origin, holder?.email);
     const results = await Promise.all(
       channels(saved).map(async (channel) => {
         try {
@@ -290,7 +406,11 @@ export function createIncidentNotifier({
 
   async function save(team, userId, input) {
     const existing = await load(team);
-    const { config, secrets } = validateNotifications(input, existing?.secrets || {});
+    const { config, secrets } = validateNotifications(
+      input,
+      existing?.secrets || {},
+      existing?.config || {},
+    );
     const hasSecrets = Object.keys(secrets).length > 0;
     if (hasSecrets && !key)
       throw Object.assign(
@@ -328,11 +448,42 @@ export function createIncidentNotifier({
     return result;
   }
 
-  return { notify, escalate, status, save, test };
+  return {
+    notify,
+    escalate,
+    status,
+    save,
+    test,
+    rotationStatus,
+    saveRotation,
+    currentOnCall,
+  };
 }
 
 export function installNotificationAdmin(app, { check, allow, event, notifier }) {
   const base = "/api/operations/notifications";
+  // On-call rotation: Operations users see the roster; admins edit it.
+  app.get("/api/operations/oncall", allow("Operations"), async (req, res) => {
+    res.json(await notifier.rotationStatus(req.user.team, req.user.role === "admin"));
+  });
+  app.post("/api/operations/oncall", allow("Operations"), async (req, res) => {
+    check(req.user.role === "admin", "Administrator access required", 403);
+    const rotation = await notifier.saveRotation(
+      req.user.team,
+      req.user.id,
+      req.body || {},
+    );
+    await event(
+      req,
+      "Operations",
+      rotation.enabled
+        ? `Saved on-call rotation (${rotation.period}, ${rotation.members.length} member${rotation.members.length === 1 ? "" : "s"}${rotation.auto_assign ? ", auto-assign" : ""})`
+        : "Saved on-call rotation (disabled)",
+    );
+    res.json(
+      await notifier.rotationStatus(req.user.team, req.user.role === "admin"),
+    );
+  });
   app.get(base, allow("Operations"), async (req, res) => {
     res.json(await notifier.status(req.user.team, req.user.role === "admin"));
   });
