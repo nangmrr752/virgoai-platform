@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -4447,6 +4447,104 @@ test("Pentest scope, SSRF policy, planner and evidence redaction", async (t) => 
     /deny list/, "deny wins at request time");
 });
 
+test("Pentest phase 2 active canaries flag vulnerable dummy, spare safe dummy", async (t) => {
+  const { parseScope, runCheck, planIntents, evaluateCors, evaluateCookiesDeep,
+    xssReflection, sqliErrorSignature, ACTIVE_KINDS } = await import("./pentest.mjs");
+  assert.ok(ACTIVE_KINDS.includes("reflected_xss"));
+  const planned = planIntents({ id: 1, kind: "endpoint", value: "http://127.0.0.1:8899/" });
+  assert.ok(!planned.some((i) => ACTIVE_KINDS.includes(i.kind)),
+    "active intents are not planned without opt-in");
+  const withActive = planIntents({ id: 1, kind: "endpoint", value: "http://127.0.0.1:8899/" },
+    { active: true, allowedPorts: [8899] });
+  assert.ok(withActive.find((i) => i.kind === "sqli_error").risk === "active-medium");
+  assert.ok(withActive.some((i) => i.kind === "tcp_connect"));
+
+  assert.equal(evaluateCors({ "access-control-allow-origin": "https://x.invalid",
+    "access-control-allow-credentials": "true" }, "https://x.invalid").reflects, true);
+  assert.ok(evaluateCookiesDeep(["__Host-sid=x; Path=/"], true)[0].issues.length >= 2);
+  assert.equal(xssReflection("<p>virgoabc<", "virgoabc"), "unescaped");
+  assert.equal(xssReflection("<p>virgoabc&lt;", "virgoabc"), "escaped-or-plain");
+  assert.equal(sqliErrorSignature("You have an error in your SQL syntax"), true);
+  assert.equal(sqliErrorSignature("all good"), false);
+
+  const vuln = createServer((req, res) => {
+    const url = new URL(req.url, "http://dummy");
+    if (url.pathname === "/.env") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      return res.end("SECRET=do-not-leak");
+    }
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, { allow: "GET, TRACE, DELETE" });
+      return res.end();
+    }
+    if (url.searchParams.get("next")) {
+      res.writeHead(302, { location: url.searchParams.get("next") });
+      return res.end();
+    }
+    if ((url.searchParams.get("id") || "").includes("'")) {
+      res.writeHead(500, { "content-type": "text/html" });
+      return res.end("You have an error in your SQL syntax near ''");
+    }
+    res.writeHead(200, {
+      "content-type": "text/html",
+      "access-control-allow-origin": req.headers.origin || "*",
+      "access-control-allow-credentials": "true",
+      "set-cookie": "sid=x; SameSite=None",
+    });
+    res.end("<p>" + (url.searchParams.get("q") || "ok") + "</p>");
+  });
+  await new Promise((r) => vuln.listen(0, "127.0.0.1", r));
+  const safe = createServer((req, res) => {
+    const url = new URL(req.url, "http://dummy");
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, { allow: "GET, HEAD" });
+      return res.end();
+    }
+    if (url.pathname !== "/") {
+      res.writeHead(404, { "content-type": "text/plain" });
+      return res.end("not found");
+    }
+    res.writeHead(200, {
+      "content-type": "text/html",
+      "set-cookie": "sid=x; HttpOnly; SameSite=Lax; Path=/",
+    });
+    res.end("<p>" + (url.searchParams.get("q") || "ok").replaceAll("<", "&lt;") + "</p>");
+  });
+  await new Promise((r) => safe.listen(0, "127.0.0.1", r));
+  t.after(() => { vuln.close(); safe.close(); });
+  const scope = parseScope({ allow: ["127.0.0.1"], deny: [] });
+  const V = "http://127.0.0.1:" + vuln.address().port;
+  const S = "http://127.0.0.1:" + safe.address().port;
+
+  const paths = await runCheck("path_discovery", scope, V + "/");
+  assert.ok(paths.findings.some((f) => f.title.includes("/.env")));
+  assert.ok(!JSON.stringify(paths).includes("do-not-leak"), "sensitive body never stored");
+  assert.equal((await runCheck("path_discovery", scope, S + "/")).findings.length, 0);
+  assert.ok((await runCheck("http_methods", scope, V + "/")).findings
+    .some((f) => f.title.includes("TRACE")));
+  assert.equal((await runCheck("http_methods", scope, S + "/")).findings.length, 0);
+  assert.ok((await runCheck("cors_check", scope, V + "/")).findings.length === 1);
+  assert.equal((await runCheck("cors_check", scope, S + "/")).findings.length, 0);
+  assert.ok((await runCheck("cookie_deep", scope, V + "/")).findings.length === 1);
+  assert.equal((await runCheck("cookie_deep", scope, S + "/")).findings.length, 0);
+  assert.ok((await runCheck("open_redirect", scope, V + "/")).findings
+    .some((f) => f.title.includes("next")));
+  assert.equal((await runCheck("open_redirect", scope, S + "/")).findings.length, 0);
+  assert.ok((await runCheck("reflected_xss", scope, V + "/")).findings.length === 1);
+  assert.equal((await runCheck("reflected_xss", scope, S + "/")).findings.length, 0);
+  assert.ok((await runCheck("sqli_error", scope, V + "/?id=1")).findings.length === 1);
+  assert.equal((await runCheck("sqli_error", scope, S + "/?id=1")).findings.length, 0);
+  const tcp = await runCheck("tcp_connect", scope, "127.0.0.1",
+    { allowedPorts: [vuln.address().port, 1] });
+  assert.match(tcp.summary, new RegExp("open " + vuln.address().port));
+  await assert.rejects(runCheck("tcp_connect", scope, "127.0.0.1", { allowedPorts: [] }),
+    /allowlisted ports/);
+  await assert.rejects(runCheck("auth_test", scope, V + "/"), /never executes/);
+  await assert.rejects(runCheck("cors_check",
+    parseScope({ allow: ["example.com"], deny: [] }), V + "/"),
+    /not in the authorized scope/, "active checks still enforce scope");
+});
+
 test(
   "Pentest engagement runs approved passive checks with budget, evidence and isolation",
   { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
@@ -4614,13 +4712,13 @@ test(
     assert.match(blocked.intent.error, /budget exhausted/);
     assert.equal(blocked.budget_exhausted, true);
 
-    // Active kinds can be planned/approved but never execute in phase 1.
+    // Legacy placeholder kinds never execute.
     const active = await (await request(base + "engagements/" + id + "/intents",
       { asset_id: asset.id, kind: "port_scan" }, owner)).json();
     await request(base + "intents/" + active.id + "/approve", {}, owner);
     const refused = await (await request(base + "intents/" + active.id + "/run", {}, owner)).json();
     assert.equal(refused.intent.status, "blocked");
-    assert.match(refused.intent.error, /not enabled in phase 1/);
+    assert.match(refused.intent.error, /not implemented/);
 
     // Deny list wins for asset creation too.
     const denied = await (await request(base + "engagements", {
@@ -4630,6 +4728,58 @@ test(
       { kind: "subdomain", value: "admin.example.com" }, owner)).status, 400);
     assert.equal((await request(base + "engagements/" + denied.id + "/assets",
       { kind: "subdomain", value: "www.example.com" }, owner)).status, 201);
+
+    // Phase 2: active opt-in, expiring approval, budget, kill switch.
+    assert.equal((await request(base + "engagements", {
+      name: "Active no attest", allow: ["127.0.0.1"], attest: true, active_enabled: true,
+    }, owner)).status, 400, "active checks need separate attestation");
+    const activeEng = await (await request(base + "engagements", {
+      name: "Active dummy review", allow: ["127.0.0.1"], attest: true,
+      active_enabled: true, active_attest: true, max_checks: 10, max_active_checks: 1,
+      allowed_ports: [target.address().port],
+    }, owner)).json();
+    assert.equal(activeEng.active_enabled, true);
+    assert.ok(activeEng.active_attested_at);
+    const aAsset = await (await request(base + "engagements/" + activeEng.id + "/assets",
+      { kind: "endpoint", value: targetUrl }, owner)).json();
+    const aPlan = await (await request(base + "engagements/" + activeEng.id + "/plan", {}, owner)).json();
+    assert.ok(aPlan.created >= 8, "planner proposes active intents when opted in");
+    const aDetail = async () => (await request(base + "engagements/" + activeEng.id, undefined, owner)).json();
+    let aView = await aDetail();
+    const corsIntent = aView.intents.find((i) => i.kind === "cors_check");
+    assert.equal(corsIntent.risk, "active-low");
+    await request(base + "engagements/" + activeEng.id + "/status", { status: "active" }, owner);
+    const approved = await (await request(base + "intents/" + corsIntent.id + "/approve",
+      { approval_minutes: 30 }, owner)).json();
+    assert.ok(approved.approval_expires_at, "active approval expires");
+    // Expire it: run reverts to planned instead of executing.
+    await db.query("update pentest_intents set approval_expires_at=now()-interval '1 minute' where id=$1",
+      [corsIntent.id]);
+    const expired = await (await request(base + "intents/" + corsIntent.id + "/run", {}, owner)).json();
+    assert.equal(expired.approval_expired, true);
+    assert.equal(expired.intent.status, "planned");
+    // Fresh approval runs and consumes the single active budget slot.
+    await request(base + "intents/" + corsIntent.id + "/approve", {}, owner);
+    const corsRun = await (await request(base + "intents/" + corsIntent.id + "/run", {}, owner)).json();
+    assert.equal(corsRun.intent.status, "done");
+    aView = await aDetail();
+    assert.equal(aView.engagement.active_checks_used, 1);
+    const methodsIntent = aView.intents.find((i) => i.kind === "http_methods");
+    await request(base + "intents/" + methodsIntent.id + "/approve", {}, owner);
+    const aBlocked = await (await request(base + "intents/" + methodsIntent.id + "/run", {}, owner)).json();
+    assert.equal(aBlocked.intent.status, "blocked");
+    assert.match(aBlocked.intent.error, /max active checks/);
+    // Kill switch: pausing revokes outstanding active approvals.
+    const cookieIntent = aView.intents.find((i) => i.kind === "cookie_deep");
+    await request(base + "intents/" + cookieIntent.id + "/approve", {}, owner);
+    await request(base + "engagements/" + activeEng.id + "/status", { status: "paused" }, owner);
+    aView = await aDetail();
+    assert.equal(aView.intents.find((i) => i.id === cookieIntent.id).status, "planned",
+      "pause revokes active approvals");
+    // Active approval refused when opt-in is off.
+    const passiveIntent = await (await request(base + "engagements/" + id + "/intents",
+      { asset_id: asset.id, kind: "cors_check" }, owner)).json();
+    assert.equal((await request(base + "intents/" + passiveIntent.id + "/approve", {}, owner)).status, 409);
 
     // Permissions: members have no Security access; other workspaces see nothing.
     await request("admin/user",
