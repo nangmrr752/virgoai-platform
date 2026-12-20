@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- On-call rotations: each workspace can keep one daily or weekly roster in Operations → Monitoring (ordered eligible members, IANA timezone handovers at local midnight, date overrides for swaps/holidays, next-shifts preview). Incident and escalation notifications name the current holder (`On-call:` line, `data.on_call` in webhook payloads), and optional auto-assign makes the holder owner of newly created Alertmanager incidents — which then neither escalate nor auto-resolve, so the owner closes them. See `docs/oncall.md`.
+
 ## [0.2.0-alpha] - 2026-12-20
 
 ### Changed

@@ -3461,8 +3461,108 @@ test(
       (await request("operations/notifications", { email_to: "x@example.org" })).status,
       403,
     );
+    assert.equal(
+      (await request("operations/oncall", { enabled: false })).status,
+      403,
+    );
     cookie = adminCookie;
-    // Rotation invalidates the old token; revocation disables the webhook.
+
+    // On-call rotation: roster, holder naming, preservation across a
+    // notification save, auto-assign, and workspace isolation.
+    const roster = await (await request("operations/oncall")).json();
+    assert.equal(roster.rotation, null);
+    assert.equal(roster.current, null);
+    const ownerId = roster.members.find((p) => p.email === "owner@example.org").id;
+    assert.equal(
+      (await request("operations/oncall", { enabled: true, members: [999999] })).status,
+      400,
+    );
+    const rotationBody = {
+      enabled: true,
+      members: [ownerId],
+      period: "weekly",
+      start_date: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+      timezone: "UTC",
+      auto_assign: false,
+      overrides: [],
+    };
+    const savedRoster = await (await request("operations/oncall", rotationBody)).json();
+    assert.equal(savedRoster.current.email, "owner@example.org");
+    assert.equal(savedRoster.upcoming[0].email, "owner@example.org");
+    // Saving notification channels must not drop the rotation.
+    await request("operations/notifications", {
+      webhook_url: stubUrl,
+      email_to: "oncall@example.org",
+      escalation_enabled: false,
+    });
+    assert.equal(
+      (await (await request("operations/oncall")).json()).rotation.enabled,
+      true,
+    );
+    const firingAs = (fingerprint) => ({
+      ...firing,
+      alerts: [{ ...firing.alerts[0], fingerprint }],
+    });
+    let baseline = received.length;
+    assert.deepEqual(
+      await (await deliver(firingAs("a11ce000a11ce000"), generated.token)).json(),
+      { ok: true, created: 1, updated: 0, resolved: 0, ignored: 0 },
+    );
+    await untilReceived(baseline + 1);
+    assert.match(received.at(-1).text, /On-call: owner@example\.org/);
+    assert.equal(received.at(-1).data.on_call, "owner@example.org");
+    assert.equal(received.at(-1).data.assigned_to, null);
+    let assigned = (
+      await db.query(
+        "select assigned_to from security_incidents where group_key='alertmanager:a11ce000a11ce000'",
+      )
+    ).rows[0];
+    assert.equal(assigned.assigned_to, null); // auto-assign still off
+    // Auto-assign on: the next incident is owned by the holder from birth,
+    // so a resolved alert records evidence instead of auto-resolving it.
+    await request("operations/oncall", { ...rotationBody, auto_assign: true });
+    baseline = received.length;
+    await deliver(firingAs("b22ce000b22ce000"), generated.token);
+    await untilReceived(baseline + 1);
+    assert.equal(received.at(-1).data.assigned_to, ownerId);
+    assert.equal(received.at(-1).data.on_call, "owner@example.org");
+    assigned = (
+      await db.query(
+        "select assigned_to,status from security_incidents where group_key='alertmanager:b22ce000b22ce000'",
+      )
+    ).rows[0];
+    assert.equal(assigned.assigned_to, ownerId);
+    const cleared = {
+      ...firingAs("b22ce000b22ce000"),
+      status: "resolved",
+      alerts: [{
+        ...firing.alerts[0],
+        fingerprint: "b22ce000b22ce000",
+        status: "resolved",
+        endsAt: "2026-12-19T07:00:00Z",
+      }],
+    };
+    assert.deepEqual(await (await deliver(cleared, generated.token)).json(), {
+      ok: true, created: 0, updated: 1, resolved: 0, ignored: 0,
+    });
+    assert.equal(
+      (await db.query(
+        "select status from security_incidents where group_key='alertmanager:b22ce000b22ce000'",
+      )).rows[0].status,
+      "open",
+    );
+    // The other workspace has its own roster and cannot borrow members.
+    cookie = "";
+    await request("signin", { email: "other@example.org", password: pass });
+    const otherRoster = await (await request("operations/oncall")).json();
+    assert.equal(otherRoster.rotation, null);
+    assert.ok(otherRoster.members.every((p) => p.email !== "owner@example.org"));
+    assert.equal(
+      (await request("operations/oncall", { enabled: true, members: [ownerId] })).status,
+      400,
+    );
+    cookie = adminCookie;
+    // Token rotation invalidates the old token; revocation disables the webhook.
     const rotated = await (
       await request("operations/alertmanager", { action: "rotate" })
     ).json();
@@ -3597,4 +3697,93 @@ test("On-call escalation settings and message are bounded", async () => {
   assert.match(msg.text, /open 42 min/);
   assert.equal(msg.url, "https://virgo.example/#Security");
   assert.equal(msg.data.escalation_level, 2);
+  const named = escalationMessage("General",
+    { id: 9, title: "Disk full", severity: "high", summary: "", source: "Alertmanager",
+      created_at: new Date().toISOString() },
+    1, "", "holder@example.org");
+  assert.match(named.text, /On-call: holder@example\.org/);
+  assert.equal(named.data.on_call, "holder@example.org");
+  assert.equal(msg.data.on_call, null);
+});
+
+test("On-call rotation validates and computes holders", async () => {
+  const { validateRotation, rotationSettings, effectiveOnCall, upcomingShifts,
+    dateToOrdinal, ordinalToDate, localDateOrdinal } = await import("./rotation.mjs");
+  const { incidentMessage, validateNotifications } =
+    await import("./incident-notify.mjs");
+  const eligible = new Set([1, 2, 3]);
+  const weekly = validateRotation({
+    enabled: true, members: [1, 2, 2, 3], period: "weekly",
+    start_date: "2026-12-14", timezone: "Asia/Phnom_Penh", auto_assign: true,
+    overrides: [{ user_id: 3, from: "2026-12-16", to: "2026-12-17" }],
+  }, eligible);
+  assert.deepEqual(weekly.members, [1, 2, 3]); // ordered, deduplicated
+  const at = (iso) => new Date(iso);
+  assert.equal(effectiveOnCall(weekly, at("2026-12-13T10:00:00Z")), null); // before start
+  assert.equal(effectiveOnCall(weekly, at("2026-12-14T10:00:00Z")), 1);
+  assert.equal(effectiveOnCall(weekly, at("2026-12-16T10:00:00Z")), 3); // override
+  assert.equal(effectiveOnCall(weekly, at("2026-12-18T10:00:00Z")), 1); // override ended
+  assert.equal(effectiveOnCall(weekly, at("2026-12-21T10:00:00Z")), 2); // week 2
+  assert.equal(effectiveOnCall(weekly, at("2027-01-04T10:00:00Z")), 1); // wraps
+  assert.equal(effectiveOnCall({ ...weekly, enabled: false }, at("2026-12-14T10:00:00Z")), null);
+  const daily = { ...weekly, period: "daily", overrides: [] };
+  assert.equal(effectiveOnCall(daily, at("2026-12-15T10:00:00Z")), 2);
+  assert.equal(effectiveOnCall(daily, at("2026-12-17T10:00:00Z")), 1);
+  // 18:00Z is already Dec 15 in Phnom Penh (UTC+7) but still Dec 14 in UTC.
+  assert.equal(effectiveOnCall(daily, at("2026-12-14T18:00:00Z")), 2);
+  assert.equal(effectiveOnCall({ ...daily, timezone: "UTC" }, at("2026-12-14T18:00:00Z")), 1);
+  assert.equal(
+    localDateOrdinal(at("2026-12-14T18:00:00Z"), "Asia/Phnom_Penh") -
+      localDateOrdinal(at("2026-12-14T18:00:00Z"), "UTC"),
+    1,
+  );
+  assert.equal(ordinalToDate(dateToOrdinal("2026-12-14") + 7), "2026-12-21");
+  assert.equal(dateToOrdinal("2026-02-30"), null);
+  assert.deepEqual(
+    upcomingShifts(weekly, at("2026-12-15T10:00:00Z"), 3).map(
+      (s) => [s.user_id, s.from_date, s.to_date, s.override]),
+    [[1, "2026-12-14", "2026-12-20", false],
+     [2, "2026-12-21", "2026-12-27", false],
+     [3, "2026-12-28", "2027-01-03", false]],
+  );
+  // Future rotation previews from its start date; disabled previews nothing.
+  assert.equal(upcomingShifts(weekly, at("2026-12-01T10:00:00Z"), 1)[0].from_date, "2026-12-14");
+  assert.deepEqual(upcomingShifts({ ...weekly, enabled: false }), []);
+  // Last matching override wins.
+  const swapped = { ...weekly, overrides: [
+    { user_id: 2, from: "2026-12-14", to: "2026-12-20" },
+    { user_id: 3, from: "2026-12-15", to: "2026-12-15" },
+  ] };
+  assert.equal(effectiveOnCall(swapped, at("2026-12-15T10:00:00Z")), 3);
+  assert.equal(effectiveOnCall(swapped, at("2026-12-16T10:00:00Z")), 2);
+  // Validation bounds.
+  assert.throws(() => validateRotation({ enabled: true, members: [] }, eligible), /at least one member/);
+  assert.throws(() => validateRotation({ enabled: true, members: [9] }, eligible), /eligible/);
+  assert.throws(() => validateRotation({ members: Array.from({ length: 21 }, (_, i) => i + 1) },
+    new Set(Array.from({ length: 21 }, (_, i) => i + 1))), /at most 20/);
+  assert.throws(() => validateRotation({ period: "monthly" }, eligible), /daily or weekly/);
+  assert.throws(() => validateRotation({ start_date: "14/12/2026" }, eligible), /start date/);
+  assert.throws(() => validateRotation({ timezone: "Mars/Olympus" }, eligible), /IANA/);
+  assert.throws(() => validateRotation(
+    { overrides: [{ user_id: 1, from: "2026-12-20", to: "2026-12-14" }] }, eligible), /end on or after/);
+  assert.throws(() => validateRotation(
+    { overrides: [{ user_id: 9, from: "2026-12-14", to: "2026-12-14" }] }, eligible), /eligible/);
+  assert.equal(validateRotation({ timezone: "utc" }, eligible).timezone, "UTC");
+  assert.equal(rotationSettings({}), null);
+  assert.equal(rotationSettings({ rotation: { timezone: "nope" } }), null);
+  assert.equal(rotationSettings({ rotation: weekly }).members.length, 3);
+  // Notification saves carry the rotation over instead of dropping it.
+  assert.deepEqual(
+    validateNotifications({}, {}, { rotation: weekly }).config.rotation, weekly);
+  // Messages name the holder; an auto-assigned incident's holder wins.
+  const incident = { id: 7, title: "Disk full", severity: "critical", summary: "/ at 95%" };
+  const named = incidentMessage("created", "General", incident, null, "", "holder@example.org");
+  assert.match(named.text, /On-call: holder@example\.org/);
+  assert.equal(named.data.on_call, "holder@example.org");
+  assert.equal(named.data.assigned_to, null);
+  const assigned = incidentMessage("created", "General",
+    { ...incident, assigned_to: 3, on_call: "owner@example.org" }, null, "", "holder@example.org");
+  assert.equal(assigned.data.on_call, "owner@example.org");
+  assert.equal(assigned.data.assigned_to, 3);
+  assert.equal(incidentMessage("created", "General", incident, null).data.on_call, null);
 });

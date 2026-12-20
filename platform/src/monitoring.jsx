@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { RefreshCw, ExternalLink, Sparkles, Activity, Copy, BellRing } from "lucide-react";
+import { RefreshCw, ExternalLink, Sparkles, Activity, Copy, BellRing, CalendarClock, ArrowUp, ArrowDown, X, Plus } from "lucide-react";
 import "./monitoring.css";
 
 const fmt = (n) =>
@@ -734,6 +734,317 @@ function NotificationsCard({ api }) {
     </section>
   );
 }
+function RotationCard({ api }) {
+  const [status, setStatus] = useState(null),
+    [form, setForm] = useState(null),
+    [addId, setAddId] = useState(""),
+    [busy, lock] = useState(false),
+    [note, setNote] = useState(""),
+    [error, warn] = useState("");
+  const today = () => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 10);
+  };
+  function apply(next) {
+    setStatus(next);
+    const rotation = next.rotation;
+    setForm({
+      enabled: !!rotation?.enabled,
+      auto_assign: !!rotation?.auto_assign,
+      period: rotation?.period || "weekly",
+      start_date: rotation?.start_date || today(),
+      timezone:
+        rotation?.timezone ||
+        Intl.DateTimeFormat().resolvedOptions().timeZone ||
+        "UTC",
+      members: rotation?.members || [],
+      overrides: rotation?.overrides || [],
+    });
+  }
+  async function load() {
+    try {
+      apply(await api("operations/oncall"));
+    } catch (e) {
+      warn(e.message);
+    }
+  }
+  useEffect(() => {
+    load();
+  }, []);
+  async function save() {
+    lock(true);
+    warn("");
+    setNote("");
+    try {
+      apply(await api("operations/oncall", form));
+      setNote("Rotation saved.");
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  if (!status && !error) return null;
+  const emailOf = (id) =>
+    status?.members.find((p) => p.id === id)?.email || "#" + id + " (not eligible)";
+  const move = (index, delta) => {
+    const members = [...form.members];
+    const [id] = members.splice(index, 1);
+    members.splice(index + delta, 0, id);
+    setForm({ ...form, members });
+  };
+  const setOverride = (index, field, value) =>
+    setForm({
+      ...form,
+      overrides: form.overrides.map((entry, i) =>
+        i === index
+          ? { ...entry, [field]: field === "user_id" ? Number(value) : value }
+          : entry,
+      ),
+    });
+  return (
+    <section className="card stack monitor-webhook">
+      <h2>
+        <CalendarClock /> On-call rotation
+      </h2>
+      <p>
+        One roster for this workspace: members take turns daily or weekly,
+        handing over at local midnight. Incident notifications name the
+        current holder, and date overrides cover swaps and holidays.
+      </p>
+      {error && <span role="alert">{error}</span>}
+      {note && <small>{note}</small>}
+      {status && (
+        <div className="row wrap">
+          <span className="monitor-oncall-chip">
+            {status.current
+              ? "On-call now: " + status.current.email
+              : status.rotation?.enabled
+                ? "No one on-call right now"
+                : "Rotation is off"}
+          </span>
+          {status.rotation?.enabled && (
+            <small>
+              {status.rotation.period} · {status.rotation.timezone}
+              {status.rotation.auto_assign ? " · auto-assign on" : ""}
+            </small>
+          )}
+        </div>
+      )}
+      {status?.upcoming?.length > 0 && (
+        <ul className="monitor-rotation-list">
+          {status.upcoming.map((shift, i) => (
+            <li key={i}>
+              <strong>{shift.email || "#" + shift.user_id}</strong>{" "}
+              <small>
+                {shift.from} → {shift.to}
+                {shift.override ? " · override" : ""}
+              </small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {status?.admin && form ? (
+        <>
+          <div className="row wrap">
+            <label>
+              <input
+                type="checkbox"
+                checked={form.enabled}
+                onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+              />{" "}
+              Rotation enabled
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={form.auto_assign}
+                onChange={(e) => setForm({ ...form, auto_assign: e.target.checked })}
+              />{" "}
+              Auto-assign new Alertmanager incidents to the holder
+            </label>
+          </div>
+          <small>
+            With auto-assign on, new incidents are owned from the start, so
+            escalation will not fire for them and they will not auto-resolve
+            when the alert clears — the owner closes them.
+          </small>
+          <div className="monitor-notify-grid">
+            <label>
+              Period
+              <select
+                value={form.period}
+                onChange={(e) => setForm({ ...form, period: e.target.value })}
+              >
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </label>
+            <label>
+              Start date
+              <input
+                type="date"
+                value={form.start_date}
+                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              />
+            </label>
+            <label>
+              Timezone
+              <input
+                placeholder="Asia/Phnom_Penh"
+                value={form.timezone}
+                onChange={(e) => setForm({ ...form, timezone: e.target.value })}
+              />
+            </label>
+          </div>
+          <h3>Members (in order)</h3>
+          {form.members.length ? (
+            <ol className="monitor-rotation-list">
+              {form.members.map((id, i) => (
+                <li key={id} className="row wrap">
+                  <span>
+                    {i + 1}. {emailOf(id)}
+                  </span>
+                  <button
+                    disabled={busy || i === 0}
+                    aria-label={"Move " + emailOf(id) + " earlier"}
+                    onClick={() => move(i, -1)}
+                  >
+                    <ArrowUp />
+                  </button>
+                  <button
+                    disabled={busy || i === form.members.length - 1}
+                    aria-label={"Move " + emailOf(id) + " later"}
+                    onClick={() => move(i, 1)}
+                  >
+                    <ArrowDown />
+                  </button>
+                  <button
+                    disabled={busy}
+                    aria-label={"Remove " + emailOf(id)}
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        members: form.members.filter((m) => m !== id),
+                      })
+                    }
+                  >
+                    <X />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <small>
+              No members yet. Eligible members are admins, analysts and people
+              granted Security.
+            </small>
+          )}
+          <div className="row wrap">
+            <label>
+              Add member
+              <select value={addId} onChange={(e) => setAddId(e.target.value)}>
+                <option value="">Choose a person…</option>
+                {status.members
+                  .filter((p) => !form.members.includes(p.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.email}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <button
+              disabled={busy || !addId}
+              onClick={() => {
+                setForm({ ...form, members: [...form.members, Number(addId)] });
+                setAddId("");
+              }}
+            >
+              <Plus /> Add
+            </button>
+          </div>
+          <h3>Date overrides</h3>
+          {form.overrides.length ? (
+            <ul className="monitor-rotation-list">
+              {form.overrides.map((entry, i) => (
+                <li key={i} className="row wrap">
+                  <select
+                    aria-label="Override person"
+                    value={entry.user_id}
+                    onChange={(e) => setOverride(i, "user_id", e.target.value)}
+                  >
+                    {status.members.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.email}
+                      </option>
+                    ))}
+                    {!status.members.some((p) => p.id === entry.user_id) && (
+                      <option value={entry.user_id}>{emailOf(entry.user_id)}</option>
+                    )}
+                  </select>
+                  <input
+                    type="date"
+                    aria-label="Override from"
+                    value={entry.from}
+                    onChange={(e) => setOverride(i, "from", e.target.value)}
+                  />
+                  <input
+                    type="date"
+                    aria-label="Override to"
+                    value={entry.to}
+                    onChange={(e) => setOverride(i, "to", e.target.value)}
+                  />
+                  <button
+                    disabled={busy}
+                    aria-label="Remove override"
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        overrides: form.overrides.filter((_, j) => j !== i),
+                      })
+                    }
+                  >
+                    <X />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <small>No overrides. The last override covering a date wins.</small>
+          )}
+          <div className="row wrap">
+            <button
+              disabled={busy || !status.members.length}
+              onClick={() =>
+                setForm({
+                  ...form,
+                  overrides: [
+                    ...form.overrides,
+                    {
+                      user_id: form.members[0] || status.members[0]?.id,
+                      from: today(),
+                      to: today(),
+                    },
+                  ],
+                })
+              }
+            >
+              <Plus /> Add override
+            </button>
+            <button className="primary" disabled={busy} onClick={save}>
+              Save rotation
+            </button>
+          </div>
+        </>
+      ) : (
+        status && <small>A workspace administrator manages the rotation.</small>
+      )}
+    </section>
+  );
+}
 export function Monitoring({ api, list, model, openIncident }) {
   const names = (kind) =>
     list.filter((c) => c.kind === kind).map((c) => c.name);
@@ -757,6 +1068,7 @@ export function Monitoring({ api, list, model, openIncident }) {
         </section>
         <AlertmanagerCard api={api} />
         <NotificationsCard api={api} />
+        <RotationCard api={api} />
       </section>
     );
   return (
@@ -819,6 +1131,7 @@ export function Monitoring({ api, list, model, openIncident }) {
       )}
       <AlertmanagerCard api={api} />
       <NotificationsCard api={api} />
+      <RotationCard api={api} />
     </section>
   );
 }

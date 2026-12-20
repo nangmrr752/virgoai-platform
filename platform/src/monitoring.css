@@ -110,3 +110,17 @@
   display: grid;
   gap: 6px;
 }
+.monitor-oncall-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  font-weight: 600;
+}
+.monitor-rotation-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

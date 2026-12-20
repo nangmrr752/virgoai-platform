@@ -134,6 +134,10 @@ repeats every timeout until the cap (default 5, max 20).
   due incidents are claimed atomically, so replicas never send the same
   level twice. Every escalation attempt is audit-logged, and a failing
   destination never blocks the scheduler or the incident.
+- A workspace [on-call rotation](oncall.md) names the current holder in
+  these messages. With rotation auto-assign on, new incidents are owned
+  from the start, so they neither escalate nor auto-resolve; the owner
+  closes them.
 
 ## Validation status
 

@@ -54,7 +54,7 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 - Integrations are **read-mostly**: Virgo observes and advises; remediation stays human-approved and manual.
 - The Prometheus + Alertmanager path (firing alert → incident → notification → on-call escalation → auto-resolve) is validated live end-to-end against real Prometheus 3.17 and Alertmanager 0.35.1. Other integrations (Kubernetes, Jenkins, GitLab, Grafana, log stores) are proven against mocked tests and disposable CI environments, not yet against a wide range of real production clusters.
 - Each connection covers a single namespace, cluster or project; multi-cluster fan-out is on the [roadmap](ROADMAP.md).
-- Alerting covers Alertmanager ingestion and notifications; unacknowledged incidents escalate to the same channels, but on-call rotations/rosters are not built yet.
+- Alerting covers Alertmanager ingestion and notifications; unacknowledged incidents escalate to the same channels, and each workspace can keep one on-call rotation (daily/weekly roster, date overrides, optional auto-assign) whose holder is named in notifications — but there is no per-person paging (phone/SMS/push) or per-service roster yet. See [docs/oncall.md](docs/oncall.md).
 
 ## Quick start
 

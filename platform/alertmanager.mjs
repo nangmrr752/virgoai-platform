@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { sanitize } from "./operations.mjs";
 import { incidentSeverity } from "./monitoring.mjs";
+import { effectiveOnCall, rotationSettings } from "./rotation.mjs";
 
 // Alertmanager push ingestion: firing alerts become Security incidents without
 // anyone opening the Operations dashboard. One webhook token per workspace,
@@ -229,7 +230,10 @@ export function installAlertmanagerAdmin(app, { one, check, allow, event, origin
 // (occurrence_count counts distinct episodes, i.e. fingerprint + startsAt).
 // A resolved alert auto-resolves its incident only while it is still open and
 // unassigned; once a person owns or triages it, resolution is recorded as
-// evidence and the incident stays open for them to close.
+// evidence and the incident stays open for them to close. That includes
+// rotation auto-assignment: with auto-assign on, a new incident is owned by
+// the current on-call holder from birth, so it neither escalates nor
+// auto-resolves — the owner closes it.
 async function deliver(pool, team, alerts) {
   const counts = { created: 0, updated: 0, resolved: 0, ignored: 0 };
   const events = [];
@@ -238,6 +242,25 @@ async function deliver(pool, team, alerts) {
     await client.query("begin");
     const run = async (sql, ...params) =>
       (await client.query(sql, params)).rows[0];
+    // Resolve the rotation holder once per delivery, inside the transaction,
+    // and only trust them while they are still an eligible owner here.
+    const rotation = rotationSettings(
+      (await run(
+        "select config from workspace_notifications where team=$1",
+        team,
+      ))?.config || {},
+    );
+    const holderId = rotation ? effectiveOnCall(rotation) : null;
+    const holder = holderId
+      ? await run(
+          `select id,email from people where team=$1 and role!='disabled' and
+           (role in ('admin','analyst') or access_grants(team,id) ? 'Security')
+           and id=$2`,
+          team,
+          holderId,
+        )
+      : null;
+    const assignee = rotation?.auto_assign && holder ? holder.id : null;
     for (const alert of alerts) {
       const group = "alertmanager:" + alert.fingerprint;
       const episode =
@@ -324,8 +347,8 @@ async function deliver(pool, team, alerts) {
         continue;
       }
       let incident = await run(
-        `insert into security_incidents(team,group_key,source,title,severity,summary,first_seen,last_seen,occurrence_count)
-         values($1,$2,'Alertmanager',$3,$4,$5,coalesce($6,now()),now(),1)
+        `insert into security_incidents(team,group_key,source,title,severity,summary,first_seen,last_seen,occurrence_count,assigned_to)
+         values($1,$2,'Alertmanager',$3,$4,$5,coalesce($6,now()),now(),1,$7)
          on conflict (team,group_key) where status in ('open','triaged','awaiting_approval')
          do nothing returning id`,
         team,
@@ -334,12 +357,20 @@ async function deliver(pool, team, alerts) {
         alert.severity,
         alert.summary,
         alert.startsAt,
+        assignee,
       );
       if (incident) {
         counts.created++;
         events.push({
           kind: "created",
-          incident: { id: incident.id, title: alert.title, severity: alert.severity, summary: alert.summary },
+          incident: {
+            id: incident.id,
+            title: alert.title,
+            severity: alert.severity,
+            summary: alert.summary,
+            assigned_to: assignee,
+            on_call: holder?.email || null,
+          },
           alert,
         });
       }
