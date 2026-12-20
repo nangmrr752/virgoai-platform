@@ -390,3 +390,65 @@ progress {
     transition-duration: 1ms !important;
   }
 }
+
+/* ===== Clean modern pass (2026-12-20) =====
+   One spacing/radius/type system across every module. CSS only. */
+:root{
+  --bg:#f4f6fb; --surface:#fff; --text:#14264a; --muted:#5a6b84; --line:#dfe7f2;
+  --accent:#2454b8; --soft:#e8efff; --navy:#0b1e3f; --gold:#c6a15b;
+  --radius-sm:10px; --radius:16px; --radius-lg:22px;
+  --shadow-sm:0 1px 2px rgb(16 36 71/.05),0 4px 16px rgb(16 36 71/.05);
+  --shadow-md:0 2px 6px rgb(16 36 71/.06),0 16px 40px rgb(16 36 71/.10);
+}
+[data-theme="dark"]{--bg:#0b1220;--surface:#141f33;--text:#eaf0ff;--muted:#a7b7cf;--line:#2a3a55;--soft:#1d3052}
+body{font-size:15.5px;line-height:1.55;letter-spacing:-.006em}
+main>section{max-width:1240px;margin-inline:auto;width:100%}
+h1{font-size:clamp(1.55rem,2.6vw,2.05rem);font-weight:720;letter-spacing:-.04em}
+h2{font-size:1.08rem;font-weight:680;letter-spacing:-.02em}
+h3{font-weight:650;letter-spacing:-.015em}
+header{min-height:58px;border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
+header strong{font-size:.98rem;letter-spacing:-.01em}
+aside{background:linear-gradient(180deg,#0d2147,#081733)}
+aside button{min-height:42px;border-radius:11px;color:#c4d2e8;font-weight:540}
+aside button:hover{color:#fff;background:rgb(255 255 255/.07)}
+aside button[aria-current]{color:#fff;box-shadow:inset 3px 0 0 var(--gold),0 6px 18px rgb(0 0 0/.22)}
+.card,.build-card,.pt-card,.rb-panel{border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm);background:var(--surface)}
+button,.attach{min-height:40px;border-radius:11px;font-weight:580}
+button:active{transform:translateY(0) scale(.985)}
+.primary{box-shadow:0 6px 16px rgb(36 84 184/.26)}
+input,select,textarea{min-height:42px;border-radius:11px;padding:10px 12px;background:var(--surface)}
+label{font-weight:560;color:var(--text)}
+.tabs{gap:6px;padding:5px;background:color-mix(in srgb,var(--soft) 65%,var(--surface));border:1px solid var(--line);border-radius:14px;width:fit-content;max-width:100%;overflow-x:auto}
+.tabs button{min-height:36px;border-radius:10px;background:transparent;color:var(--muted);white-space:nowrap}
+.tabs button:hover{color:var(--text);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.tabs [aria-pressed="true"],.tabs .active{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th{font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:650;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:12px;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.tag,.pt-chip,.chip{border-radius:999px;font-size:.78rem;font-weight:600}
+pre,code{border-radius:10px}
+pre{background:color-mix(in srgb,var(--navy) 94%,black);color:#dbe7ff;padding:14px;overflow:auto}
+.empty,.threads-empty{color:var(--muted)}
+.banner{border-radius:var(--radius-lg)}
+.kpis .card{padding:20px}
+.composer{border-radius:20px;border:1px solid var(--line);box-shadow:var(--shadow-md)}
+/* Login: solid readable card (was washed-out during entry animation) */
+.login{background:radial-gradient(900px 600px at 50% 38%,#2a5aa8 0%,#102447 58%,#081733 100%)}
+.login .card{background:#fff;color:#14264a;border:0;border-top:4px solid var(--gold);border-radius:20px;box-shadow:0 30px 80px rgb(0 0 0/.38);opacity:1;animation:none;width:min(430px,calc(100vw - 32px))}
+.login .card p,.login .card small{color:#5a6b84}
+.login input{background:#f7f9fd;border-color:#d7e1ef;color:#14264a}
+.login .primary{min-height:48px;font-size:1rem}
+/* Admin note clipping + dense lists */
+.people .card>p,.card>p:first-child{padding-inline:2px}
+.stack{gap:16px}.row{gap:10px}
+@media(max-width:760px){
+  main>section{padding-inline:14px}
+  h1{font-size:1.5rem}
+  .tabs{width:100%}
+  .kpis .card{padding:16px}
+  button,.attach{min-height:42px}
+}
+aside button[aria-current]{background:linear-gradient(90deg,rgb(241 198 116/.18),#27477c 48%);color:#fff}
+button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:var(--shadow-sm)}
+[data-theme="dark"] button[aria-pressed="true"]{background:var(--soft);color:var(--text)}
