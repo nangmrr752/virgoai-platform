@@ -18,6 +18,7 @@
 
 ### Incidents and alerting
 - **Alertmanager webhook:** firing Prometheus alerts open incidents automatically, deduped by fingerprint; resolved alerts auto-resolve incidents that are still unassigned. No need to open the dashboard for an incident to exist. Setup: [docs/alertmanager.md](docs/alertmanager.md).
+- **Public status page:** opt-in unauthenticated `/status/<slug>` page with curated services, SLO-linked and incident-derived status, and maintenance windows — titles and times only, never internal evidence. Setup: [docs/status-page.md](docs/status-page.md).
 - **SLOs and error budgets:** per-workspace objectives computed from Prometheus (SLI, budget remaining, burn rate), with optional incident alerting when a budget runs low or burns too fast. Setup: [docs/slo.md](docs/slo.md).
 - **Notifications:** new and auto-resolved incidents notify your team via Telegram, a generic JSON webhook (Slack-compatible, optional HMAC signing), or email through your SMTP server — with per-channel test sends.
 - Incidents carry ownership, resolution targets, evidence timelines, AI triage recommendations, and administrator approval records.
