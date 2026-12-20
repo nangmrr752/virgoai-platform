@@ -74,10 +74,10 @@ function connection(label, description, fields) {
 const runbookScope = select("runbookScope", "Runbook checks", ["Disabled", "Staging", "Production"], { default: "Disabled" });
 
 export const catalog = {
-  kubernetes: connection("Kubernetes", "Read pods, deployments and optional metrics in one namespace.", [
+  kubernetes: connection("Kubernetes", "Read pods, deployments, nodes, warning events and optional metrics. Add one connection per cluster.", [
     runbookScope,
     url("endpoint", "API origin", { required: true, https: true, placeholder: "https://cluster.example.org:6443" }),
-    text("namespace", "Namespace", { required: true }),
+    text("namespace", "Namespaces (comma separated allowlist)", { required: true, placeholder: "production, staging" }),
   ]),
   jenkins: connection("Jenkins", "Read build history and review console output for one job.", [
     url("endpoint", "Job URL", { required: true, https: true, placeholder: "https://ci.example.org/job/main/" }),
