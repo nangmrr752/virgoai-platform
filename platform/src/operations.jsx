@@ -1,6 +1,7 @@
 import { LogSearch } from "./log-search.jsx";
 import { Monitoring } from "./monitoring.jsx";
 import { GitlabCI } from "./gitlab-ci.jsx";
+import { Changes } from "./changes.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -599,6 +600,12 @@ function Dashboard({ api, org, list, openIncident }) {
               GitLab
             </button>
             <button
+              aria-pressed={tab === "changes"}
+              onClick={() => show("changes")}
+            >
+              Changes
+            </button>
+            <button
               aria-pressed={tab === "search"}
               onClick={() => show("search")}
             >
@@ -619,6 +626,7 @@ function Dashboard({ api, org, list, openIncident }) {
               }}
             />
           </div>
+          {tab === "changes" && <Changes api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
