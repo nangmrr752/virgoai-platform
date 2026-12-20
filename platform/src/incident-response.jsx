@@ -1,6 +1,6 @@
 import {IncidentRunbooks} from "./runbooks.jsx";
 import React, { useEffect, useState } from "react";
-import { Download, Clock3 } from "lucide-react";
+import { Download, Clock3, MessagesSquare, SquareKanban, ExternalLink, RefreshCw } from "lucide-react";
 import "./incident-response.css";
 
 const date = (value) => (value ? new Date(value).toLocaleString() : "—");
@@ -474,6 +474,108 @@ function RootCause({ detail: d, api }) {
   );
 }
 
+
+function Integrations({ detail: d, api, refresh }) {
+  const i = d.incident;
+  const [links, setLinks] = useState(null),
+    [busy, lock] = useState(false),
+    [note, setNote] = useState(""),
+    [error, warn] = useState("");
+  async function load() {
+    try {
+      setLinks(await api("security/incidents/" + i.id + "/integrations"));
+    } catch {
+      setLinks(null);
+    }
+  }
+  useEffect(() => {
+    load();
+  }, [i.id, i.updated_at]);
+  async function act(path, done) {
+    lock(true);
+    warn("");
+    setNote("");
+    try {
+      const result = await api("security/incidents/" + i.id + "/integrations/" + path, {});
+      setNote(done(result));
+      await load();
+      await refresh(i.id);
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  if (!links || (!links.slack.configured && !links.jira.configured && !links.jira.key && !links.slack.posted))
+    return null;
+  return (
+    <section className="stack response-integrations">
+      <h3>Slack &amp; Jira</h3>
+      {error && <span role="alert">{error}</span>}
+      {note && <small role="status">{note}</small>}
+      <div className="row wrap">
+        <MessagesSquare size={16} />
+        {links.slack.permalink ? (
+          <a href={links.slack.permalink} target="_blank" rel="noreferrer">
+            Slack thread <ExternalLink size={13} />
+          </a>
+        ) : (
+          <small>
+            {links.slack.posted
+              ? "Posted to Slack" + (links.slack.channel ? " (" + links.slack.channel + ")" : "")
+              : links.slack.configured
+                ? "Slack is connected; this incident has no Slack message yet."
+                : "Slack is not configured."}
+          </small>
+        )}
+      </div>
+      <div className="row wrap">
+        <SquareKanban size={16} />
+        {links.jira.key ? (
+          <>
+            <a href={links.jira.url} target="_blank" rel="noreferrer">
+              {links.jira.key} <ExternalLink size={13} />
+            </a>
+            <small>
+              {links.jira.status ? "Jira status: " + links.jira.status : "Linked"}
+              {links.jira.synced_at
+                ? " · synced " + new Date(links.jira.synced_at).toLocaleString()
+                : ""}
+            </small>
+            <button
+              disabled={busy}
+              onClick={() =>
+                act("jira/sync", (r) =>
+                  "Synced " + r.key + ": " + (r.status || "unknown status") +
+                  (r.applied ? " · incident " + r.applied : "") +
+                  (r.comments ? " · " + r.comments + " new comment(s)" : "") + ".",
+                )
+              }
+            >
+              <RefreshCw size={14} /> Sync now
+            </button>
+          </>
+        ) : links.jira.configured ? (
+          <>
+            <small>No Jira issue linked yet.</small>
+            <button
+              disabled={busy}
+              onClick={() =>
+                act("jira/create", (r) =>
+                  r.existing ? r.key + " was already linked." : "Created " + r.key + ".",
+                )
+              }
+            >
+              Create Jira issue
+            </button>
+          </>
+        ) : (
+          <small>Jira is not configured.</small>
+        )}
+      </div>
+    </section>
+  );
+}
 export function Response({ detail: d, user, api, refresh, openIncident }) {
   const i = d.incident;
   const admin = user.role === "admin",
@@ -613,6 +715,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
           <p>{i.resolution || "No notes recorded."}</p>
         </div>
       )}
+      <Integrations detail={d} api={api} refresh={refresh} />
       {done && <Postmortem detail={d} api={api} refresh={refresh} />}
       <RootCause detail={d} api={api} />
       <IncidentRunbooks api={api} detail={d} openIncident={openIncident}/>

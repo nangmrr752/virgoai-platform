@@ -200,3 +200,13 @@
   align-self: end;
   padding-bottom: 10px;
 }
+
+.integration-url {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 540px) {
+  .monitor-notify-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

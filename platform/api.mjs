@@ -5,6 +5,7 @@ import { installAlertmanagerWebhook, installAlertmanagerAdmin } from "./alertman
 import { installSlos } from "./slo.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
+import { createSlackJira, installSlackJiraWebhooks, installSlackJiraAdmin } from "./slack-jira.mjs";
 import { createEscalator } from "./oncall.mjs";
 import { governance } from "./governance.mjs";
 import { installAccess } from "./access.mjs";
@@ -258,7 +259,10 @@ app.use((req, res, next) => {
 app.use(express.static("dist"));
 installWebhook(app,{one,check,field});
 let incidentNotifier=null;
-installAlertmanagerWebhook(app,{pool,one,check,notify:(team,events)=>incidentNotifier?.notify(team,events)});
+const slackJira=createSlackJira({pool,one,rows,origin:ORIGIN});
+const notifyIncident=(team,events)=>{incidentNotifier?.notify(team,events);slackJira.notifyEvents(team,events).catch(()=>{});};
+installSlackJiraWebhooks(app,{one,check,service:slackJira});
+installAlertmanagerWebhook(app,{pool,one,check,notify:notifyIncident});
 installStatusPagePublic(app,{one,rows});
 app.use("/api", express.json({ limit: "256kb" }), async (req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -606,12 +610,13 @@ const agentQueue = installAgentRoutes({
 installOperations({ app, pool, confirm: (req, summary) => duo.confirm(req.user, summary), one, rows, settings: settingsStore, allow, event, check, field, upstream, reserveUsage, releaseUsage, estimateTokens, maxResponseTokens: MAX_RESPONSE_TOKENS });
 installAlertmanagerAdmin(app,{one,check,allow,event,origin:ORIGIN});
 incidentNotifier=createIncidentNotifier({one,rows,settings:settingsStore,origin:ORIGIN});
-const sloService=installSlos(app,{pool,one,rows,settings:settingsStore,allow,check,event,notify:(team,events)=>incidentNotifier?.notify(team,events)});
+const sloService=installSlos(app,{pool,one,rows,settings:settingsStore,allow,check,event,notify:notifyIncident});
 if (Number(process.env.SLO_INTERVAL_MS)!==0)
   sloService.start(Math.max(1000,Number(process.env.SLO_INTERVAL_MS)||300000));
 installNotificationAdmin(app,{check,allow,event,notifier:incidentNotifier});
+installSlackJiraAdmin(app,{check,allow,event,service:slackJira,one});
 installStatusPageAdmin(app,{one,rows,allow,check,event,origin:ORIGIN});
-createEscalator({rows,notifier:incidentNotifier}).start(Math.max(1000,Number(process.env.ONCALL_INTERVAL_MS)||30000));
+createEscalator({rows,notifier:{escalate:async(team,incident,level)=>{await incidentNotifier.escalate(team,incident,level);await slackJira.escalate(team,incident,level);}}}).start(Math.max(1000,Number(process.env.ONCALL_INTERVAL_MS)||30000));
 installRunbooks({app,allow,check,one,rows,field,event,confirm:(req,summary)=>duo.confirm(req.user,summary)});
 installExecution({app,settings:settingsStore,allow,check,one,rows,field,event,confirm:(req,summary)=>duo.confirm(req.user,summary)});
 installSecurityRoutes({
@@ -632,6 +637,7 @@ installSecurityRoutes({
   maxResponseTokens: MAX_RESPONSE_TOKENS,
   available,
   readFeedRecords,
+  onIncidentChange:(team,id,kind,opts)=>slackJira.incidentChanged(team,id,kind,opts).catch(()=>{}),
 });
 app.get("/api/admin", async (req, res) =>
   res.json({

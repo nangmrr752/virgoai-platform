@@ -21,6 +21,7 @@
 - **Public status page:** opt-in unauthenticated `/status/<slug>` page with curated services, SLO-linked and incident-derived status, and maintenance windows — titles and times only, never internal evidence. Setup: [docs/status-page.md](docs/status-page.md).
 - **SLOs and error budgets:** per-workspace objectives computed from Prometheus (SLI, budget remaining, burn rate), with optional incident alerting when a budget runs low or burns too fast. Setup: [docs/slo.md](docs/slo.md).
 - **Notifications:** new and auto-resolved incidents notify your team via Telegram, a generic JSON webhook (Slack-compatible, optional HMAC signing), or email through your SMTP server — with per-channel test sends.
+- **Slack app & Jira sync:** Block Kit incident messages with Acknowledge / Assign to me / Resolve buttons and `/virgo` slash commands; Jira issue creation from incidents with two-way status and comment sync. Setup: [docs/slack-jira.md](docs/slack-jira.md).
 - Incidents carry ownership, resolution targets, evidence timelines, AI triage recommendations, and administrator approval records.
 
 ### Runbooks and approvals
@@ -88,6 +89,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 - [Installation, configuration, testing and feature limits](platform/README.md)
 - [Alertmanager webhook: alerts open incidents and notify your team](docs/alertmanager.md)
 - [SLOs and error budgets from Prometheus](docs/slo.md)
+- [Slack app and Jira sync for incidents](docs/slack-jira.md)
 - [Run on Cloudflare (Workers + Containers)](docs/cloudflare-containers.md)
 - [Optional isolated Coder executor](coder-executor/README.md)
 - [Kubernetes Helm chart](platform/helm)

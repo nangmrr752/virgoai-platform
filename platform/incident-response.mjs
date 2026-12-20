@@ -12,7 +12,7 @@ export async function responseDetails(rows, incident, user) {
     ),
     rows(
       `select j.id,j.action,j.body,j.created_at,p.email from incident_journal j
- join people p on p.id=j.author where j.incident_id=$1 order by j.id desc`,
+ left join people p on p.id=j.author where j.incident_id=$1 order by j.id desc`,
       incident.id,
     ),
     rows(
@@ -33,6 +33,7 @@ export function installResponse({
   confirm,
   settings,
   incidentForUser,
+  onIncidentChange,
 }) {
   const path = "/api/security/incidents/:id/";
   function text(value, max = 2000) {
@@ -84,7 +85,15 @@ export function installResponse({
       client.release();
     }
     await event(req, "Security", action + " · incident #" + req.params.id);
-    return result;
+    const { changeKind, changeNote, ...visible } = result;
+    if (changeKind)
+      Promise.resolve(
+        onIncidentChange?.(user.team, req.params.id, changeKind, {
+          actor: user.email,
+          note: changeNote || null,
+        }),
+      ).catch(() => {});
+    return visible;
   }
 
   app.post(path + "response", async (req, res) => {
@@ -154,7 +163,7 @@ export function installResponse({
             req.user.id,
             i.id,
           );
-          return { body: "Acknowledged by " + req.user.email, acknowledged: true };
+          return { body: "Acknowledged by " + req.user.email, acknowledged: true, changeKind: "acknowledged" };
         }
         if (action === "assign") {
           check(admin, "Administrator access required", 403);
@@ -196,6 +205,7 @@ export function installResponse({
             i.id,
           );
           return {
+            changeKind: "assigned",
             body: [
               person?.email || "Unassigned",
               priority ? "P" + priority : "No priority",
@@ -226,7 +236,7 @@ export function installResponse({
           };
         }
         if (action === "deployment") return { body: reference };
-        if (action === "note") return { body: text(body) };
+        if (action === "note") { const note = text(body); return { body: note, changeKind: "note", changeNote: note }; }
         if (action === "propose") {
           const plan = text(body);
           const task = await run(
@@ -350,7 +360,7 @@ export function installResponse({
           note,
           i.id,
         );
-        return { body: status + (note ? " · " + note : ""), status };
+        return { body: status + (note ? " · " + note : ""), status, changeKind: closing ? "resolved" : "reopened" };
       }),
     );
   });

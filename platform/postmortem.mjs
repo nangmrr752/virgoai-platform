@@ -303,7 +303,7 @@ export function installPostmortem({
     const [journal, events, triage, tasks] = await Promise.all([
       rows(
         `select j.id,j.action,j.body,j.created_at,p.email from incident_journal j
-         join people p on p.id=j.author where j.incident_id=$1 order by j.id`,
+         left join people p on p.id=j.author where j.incident_id=$1 order by j.id`,
         incident.id,
       ),
       rows(
