@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -3481,6 +3481,34 @@ test(
       "security/incidents/" + pmIncident + "/postmortem/publish", {})).json();
     assert.equal(republished.knowledge_id, published.knowledge_id);
 
+
+    // Root-cause copilot: template analysis (no model), versioned,
+    // feedback recorded; member without Security access is refused below.
+    const rca = await (await request(
+      "security/incidents/" + pmIncident + "/root-cause/generate", {})).json();
+    assert.equal(rca.source, "template");
+    assert.equal(rca.analysis.version, 1);
+    assert.ok(rca.analysis.evidence.length > 0);
+    assert.ok(rca.analysis.hypotheses.length > 0);
+    assert.ok(rca.analysis.hypotheses.every((h) =>
+      h.supporting.every((r) => rca.analysis.evidence.some((e) => e.ref === r))));
+    const rca2 = await (await request(
+      "security/incidents/" + pmIncident + "/root-cause/generate", {})).json();
+    assert.equal(rca2.analysis.version, 2);
+    const rcaList = await (await request(
+      "security/incidents/" + pmIncident + "/root-cause")).json();
+    assert.equal(rcaList.analyses.length, 2);
+    const rcaFeedback = await (await request(
+      "security/incidents/" + pmIncident + "/root-cause/" + rca2.analysis.id + "/feedback",
+      { feedback: "helpful" })).json();
+    assert.equal(rcaFeedback.analysis.feedback, "helpful");
+    assert.equal(
+      (await request(
+        "security/incidents/" + pmIncident + "/root-cause/" + rca2.analysis.id + "/feedback",
+        { feedback: "bogus" })).status,
+      400,
+    );
+
     const memberPass = randomUUID();
     await request("admin/user", {
       email: "member@example.org",
@@ -3500,6 +3528,10 @@ test(
     );
     assert.equal(
       (await request("security/incidents/" + pmIncident + "/postmortem/generate", {})).status,
+      403,
+    );
+    assert.equal(
+      (await request("security/incidents/" + pmIncident + "/root-cause/generate", {})).status,
       403,
     );
     cookie = adminCookie;
@@ -3863,6 +3895,63 @@ test("Incident timeline derives only recorded events, template invents no cause"
   assert.match(draft, /hypothesis \(unconfirmed/);
   assert.match(draft, /Restarted the service/);
   assert.doesNotMatch(draft, /root cause was/i);
+});
+
+
+test("Root-cause correlation, citation integrity, redaction and fallback", async () => {
+  const { buildEvidence, correlate, parseAnalysis, templateAnalysis, redactExcerpt } =
+    await import("./root-cause.mjs");
+  const incident = {
+    id: 7, title: "Checkout API 5xx spike", severity: "critical",
+    source: "Alertmanager", summary: "checkout returning 500s",
+    first_seen: "2026-12-20T10:00:00Z", created_at: "2026-12-20T10:01:00Z",
+  };
+  const evidence = buildEvidence([
+    { kind: "deploy", title: "GitLab deployment checkout · success",
+      at: "2026-12-20T09:45:00Z", source: "GitLab", service: "checkout",
+      excerpt: "ref main token=supersecretvalue123" },
+    { kind: "log", title: "Log · checkout · error", at: "2026-12-20T10:02:00Z",
+      source: "Log search", service: "checkout", severity: "error",
+      excerpt: "checkout db connection refused Authorization: Bearer abcdefghijklmnop" },
+    { kind: "related", title: "Related incident #3 · Billing latency",
+      at: "2026-12-18T10:00:00Z", source: "Prometheus", severity: "medium",
+      excerpt: "billing slow" },
+  ]);
+  assert.deepEqual(evidence.map((e) => e.ref), ["E1", "E2", "E3"]);
+  // Redaction: secrets never survive into evidence excerpts.
+  assert.doesNotMatch(JSON.stringify(evidence), /supersecretvalue123|abcdefghijklmnop/);
+  assert.match(redactExcerpt("password=hunter2 ok"), /redacted/);
+  const signals = correlate(incident, evidence);
+  const byRef = Object.fromEntries(signals.map((x) => [x.ref, x]));
+  // Deploy 15 min before + shared service beats the 2-day-old related item.
+  // Evidence is oldest-first: E1 related, E2 deploy, E3 log.
+  assert.ok(byRef.E2.score > byRef.E1.score);
+  assert.ok(byRef.E2.reasons.some((r) => /change shortly before/.test(r)));
+  assert.ok(byRef.E3.reasons.some((r) => /shares checkout/.test(r)));
+  assert.equal(signals[0].score, Math.max(...signals.map((x) => x.score)));
+  // Citation integrity: invented refs stripped, uncited hypotheses dropped.
+  const parsed = parseAnalysis(JSON.stringify({
+    summary: "Likely the deploy.",
+    hypotheses: [
+      { title: "Bad deploy", confidence: 0.7, supporting: ["E2", "E99", "[E3]"],
+        contradicting: ["E42"], next_checks: ["Diff the release"] },
+      { title: "Invented", confidence: 0.9, supporting: ["E99"], next_checks: [] },
+    ],
+  }), evidence);
+  assert.equal(parsed.hypotheses.length, 1);
+  assert.deepEqual(parsed.hypotheses[0].supporting, ["E2", "E3"]);
+  assert.deepEqual(parsed.hypotheses[0].contradicting, []);
+  assert.equal(parseAnalysis("not json", evidence), null);
+  assert.equal(parseAnalysis(JSON.stringify({ hypotheses: [] }), evidence), null);
+  // Template fallback: leads from signals, labelled, no invented cause.
+  const template = templateAnalysis(incident, evidence, signals);
+  assert.match(template.summary, /Template analysis/);
+  assert.match(template.summary, /unconfirmed/);
+  assert.ok(template.hypotheses.length >= 1);
+  assert.ok(template.hypotheses.every((h) => h.confidence <= 0.55));
+  assert.ok(template.hypotheses.every((h) =>
+    h.supporting.every((r) => evidence.some((e) => e.ref === r))));
+  assert.doesNotMatch(JSON.stringify(template), /root cause was/i);
 });
 
 test("SLO budget math, thresholds and query validation", async () => {
