@@ -76,8 +76,9 @@ const runbookScope = select("runbookScope", "Runbook checks", ["Disabled", "Stag
 export const catalog = {
   kubernetes: connection("Kubernetes", "Read pods, deployments, nodes, warning events and optional metrics. Add one connection per cluster.", [
     runbookScope,
-    url("endpoint", "API origin", { required: true, https: true, placeholder: "https://cluster.example.org:6443" }),
+    url("endpoint", "API origin", { required: true, https: true, loopbackHttp: true, placeholder: "https://cluster.example.org:6443" }),
     text("namespace", "Namespaces (comma separated allowlist)", { required: true, placeholder: "production, staging" }),
+    secret("write_token", "Remediation write token (optional, separate from read-only)"),
   ]),
   jenkins: connection("Jenkins", "Read build history and review console output for one job.", [
     url("endpoint", "Job URL", { required: true, https: true, placeholder: "https://ci.example.org/job/main/" }),
@@ -85,7 +86,7 @@ export const catalog = {
   ]),
   gitlab_ci: connection("GitLab CI/CD", "Monitor one project. A separate retry token enables failed pipeline retries with Duo approval.", [
     runbookScope,
-    url("endpoint", "GitLab origin", { required: true, https: true, placeholder: "https://gitlab.com" }),
+    url("endpoint", "GitLab origin", { required: true, https: true, loopbackHttp: true, placeholder: "https://gitlab.com" }),
     text("project", "Numeric project ID", { required: true }),
     secret("retry_token", "Retry API token (optional)"),
   ]),

@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -5297,5 +5297,295 @@ test(
       const d = await (await request(`security/incidents/${secondId}`)).json();
       return d.incident.status === "resolved";
     }, "Slack resolve");
+  },
+);
+
+test("remediation catalog validation, bounded scale, AI plan filtering", async () => {
+  const {
+    validateStep, validatePlanSteps, checkScale, approvalState,
+    templatePlan, parseAiPlan, k8sWriter, cacheWebhook,
+  } = await import("./remediation.mjs");
+
+  // Catalog only: shell-ish actions and unknown params never validate.
+  assert.equal(validateStep({ action: "shell", params: { cmd: "rm -rf /" } }), null);
+  assert.equal(validateStep({ action: "k8s_scale", params: { connection: "prod", namespace: "default", deployment: "api", replicas: 0 } }), null);
+  assert.equal(validateStep({ action: "k8s_scale", params: { connection: "prod", namespace: "../etc", deployment: "api", replicas: 3 } }), null);
+  const ok = validateStep({ action: "k8s_scale", title: "Scale api", params: { connection: "prod", namespace: "default", deployment: "api", replicas: 6, cmd: "id" }, evidence: ["E1", "E99x", "E2"] });
+  assert.equal(ok.params.cmd, undefined);
+  assert.deepEqual(ok.evidence, ["E1", "E2"]);
+  assert.equal(ok.risk, "medium");
+  assert.ok(validatePlanSteps([]).error);
+  assert.ok(validatePlanSteps(Array(9).fill({ action: "notify_escalate", params: {} })).error);
+
+  // Bounded scale guard.
+  assert.equal(checkScale(2, 6), null);
+  assert.match(checkScale(2, 20), /too large/);
+  assert.match(checkScale(10, 4), /below half/);
+  assert.match(checkScale(3, 3), /Already/);
+  assert.match(checkScale(3, 51), /1–50/);
+
+  // Approval expiry state.
+  assert.equal(approvalState({ status: "approved", approval_expires_at: new Date(Date.now() - 1000).toISOString() }), "expired");
+  assert.equal(approvalState({ status: "approved", approval_expires_at: new Date(Date.now() + 60000).toISOString() }), "approved");
+  assert.equal(approvalState({ status: "proposed" }), "proposed");
+
+  const targets = {
+    deployments: [{ connection: "prod", namespace: "default", name: "api", desired: 3, available: 1 }],
+    pipelines: [{ connection: "main", id: 42, ref: "main", status: "failed" }],
+    webhooks: ["cache"],
+  };
+  const analysis = {
+    hypotheses: [{ title: "Bad deploy", supporting: ["E1"], next_checks: ["Check rollout"] }],
+    evidence: [{ ref: "E1", title: "Deploy", kind: "deploy" }],
+  };
+  const tpl = templatePlan({ id: 7 }, analysis, targets);
+  assert.deepEqual(tpl.steps.map((s) => s.action),
+    ["k8s_rollout_restart", "gitlab_pipeline_retry", "cache_clear_webhook", "manual_checklist", "verify_health"]);
+  assert.deepEqual(tpl.steps[0].evidence, ["E1"]);
+
+  // AI plan: invented targets and evidence refs are dropped.
+  const ai = parseAiPlan(JSON.stringify({
+    title: "Fix api", summary: "Unconfirmed lead",
+    steps: [
+      { action: "k8s_scale", params: { connection: "prod", namespace: "default", deployment: "api", replicas: 6 }, evidence: ["E1", "E9"] },
+      { action: "k8s_rollout_restart", params: { connection: "prod", namespace: "default", deployment: "ghost" } },
+      { action: "shell", params: { cmd: "id" } },
+      { action: "verify_health", params: { check: "deployment_ready", connection: "prod", namespace: "default", deployment: "api" } },
+    ],
+  }), analysis, targets);
+  assert.deepEqual(ai.steps.map((s) => s.action), ["k8s_scale", "verify_health"]);
+  assert.deepEqual(ai.steps[0].evidence, ["E1"]);
+  assert.equal(parseAiPlan("not json", analysis, targets), null);
+
+  // K8s writer: dry-run flag, write token required, namespace allowlist.
+  const calls = [];
+  const fake = async (url, opts) => {
+    calls.push({ url: String(url), method: opts.method, auth: opts.headers.authorization, body: opts.body });
+    return new Response(JSON.stringify({ metadata: { name: "api" }, spec: { replicas: 3 }, status: { availableReplicas: 1 } }),
+      { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const writer = k8sWriter(
+    { endpoint: "https://k8s.example.org:6443", namespace: "default, staging", token: "read-tok", write_token: "write-tok" }, fake);
+  assert.equal((await writer.deployment("default", "api")).replicas, 3);
+  await writer.restart("default", "api", { dryRun: true });
+  assert.match(calls[1].url, /dryRun=All/);
+  assert.equal(calls[1].auth, "Bearer write-tok");
+  assert.match(calls[1].body, /restartedAt/);
+  await writer.scale("staging", "api", 6);
+  assert.match(calls[2].url, /deployments\/api\/scale/);
+  await assert.rejects(() => writer.restart("kube-system", "api"), /allowlist/);
+  const readOnly = k8sWriter(
+    { endpoint: "https://k8s.example.org:6443", namespace: "default", token: "read-tok" }, fake);
+  assert.equal(readOnly.canWrite, false);
+  await assert.rejects(() => readOnly.scale("default", "api", 2), /write token/);
+
+  // Signed cache webhook.
+  let seen = null;
+  const hook = await cacheWebhook(
+    { url: "https://cache.example.org/clear", signing_secret: "s3cret" },
+    { incident_id: 7 },
+    async (url, opts) => { seen = opts; return new Response("{}", { status: 200 }); },
+  );
+  assert.equal(hook.signed, true);
+  assert.match(seen.headers["x-virgo-signature"], /^sha256=[0-9a-f]{64}$/);
+  assert.equal(JSON.parse(seen.body).event, "cache_clear");
+});
+
+test(
+  "remediation plan approval, expiry, dry-run and execution audit",
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 90000 },
+  async (t) => {
+    const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+    await db.connect();
+    const schema = "test_" + randomUUID().replaceAll("-", "");
+    await db.query("create schema " + schema);
+    await db.query("set search_path=" + schema);
+    t.after(async () => {
+      await db.query("drop schema " + schema + " cascade");
+      await db.end();
+    });
+
+    // Stub Kubernetes + GitLab + cache webhook on one local server.
+    const patches = [], retries = [], cachePosts = [];
+    let replicas = 2, available = 1;
+    const stub = createServer(async (req, res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const json = (value, status = 200) => {
+        res.statusCode = status;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(value));
+      };
+      const data = body ? JSON.parse(body) : {};
+      const dep = {
+        metadata: { name: "api", namespace: "default" },
+        spec: { replicas },
+        status: { availableReplicas: available, readyReplicas: available, updatedReplicas: replicas },
+      };
+      if (req.url.startsWith("/apis/apps/v1/namespaces/default/deployments") && req.method === "GET" && !req.url.includes("/deployments/api"))
+        return json({ items: [dep] });
+      if (req.url.startsWith("/apis/apps/v1/namespaces/default/deployments/api/scale") && req.method === "PATCH") {
+        patches.push({ url: req.url, data, auth: req.headers.authorization });
+        if (!req.url.includes("dryRun")) { replicas = data.spec.replicas; available = replicas; }
+        return json(dep);
+      }
+      if (req.url.startsWith("/apis/apps/v1/namespaces/default/deployments/api") && req.method === "PATCH") {
+        patches.push({ url: req.url, data, auth: req.headers.authorization });
+        return json(dep);
+      }
+      if (req.url.startsWith("/apis/apps/v1/namespaces/default/deployments/api") && req.method === "GET")
+        return json(dep);
+      if (req.url.startsWith("/api/v1/namespaces/default/pods")) return json({ items: [] });
+      if (req.url.startsWith("/api/v1/namespaces/default/events")) return json({ items: [] });
+      if (req.url.startsWith("/apis/metrics.k8s.io")) return json({ items: [] }, 404);
+      if (req.url.startsWith("/api/v1/nodes")) return json({ items: [] });
+      if (req.url.startsWith("/api/v4/projects/12/pipelines/42/retry")) {
+        retries.push(req.headers["private-token"]);
+        return json({ id: 43, ref: "main", sha: "abc", status: "running", updated_at: new Date().toISOString() });
+      }
+      if (req.url.startsWith("/api/v4/projects/12/pipelines/42"))
+        return json({ id: 42, ref: "main", sha: "abc", status: "failed", updated_at: new Date().toISOString() });
+      if (req.url.startsWith("/api/v4/projects/12/pipelines"))
+        return json([{ id: 42, ref: "main", sha: "abc", status: "failed", updated_at: new Date().toISOString() }]);
+      if (req.url === "/cache-clear") {
+        cachePosts.push({ data, signature: req.headers["x-virgo-signature"] });
+        return json({ ok: true });
+      }
+      return json({ message: "stub: no route " + req.url }, 404);
+    });
+    await new Promise((r) => stub.listen(0, "127.0.0.1", r));
+    t.after(() => stub.close());
+    const stubBase = "http://127.0.0.1:" + stub.address().port;
+
+    const origin = "http://127.0.0.1:32873";
+    const key = randomUUID();
+    const app = spawn(process.execPath, ["api.mjs"], {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        PORT: "32873", METRICS_PORT: "32973", ORIGIN: origin,
+        MODEL_URL: "http://127.0.0.1:9/v1", MODEL_KEY: "", SETUP_KEY: key,
+        SETTINGS_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        PGOPTIONS: "-c search_path=" + schema,
+        DATABASE_URL: process.env.TEST_DATABASE_URL,
+      },
+    });
+    t.after(() => app.kill());
+    let cookie = "";
+    const request = async (path, body) => {
+      const r = await realFetch(origin + "/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: { origin, cookie, "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const set = r.headers.get("set-cookie");
+      if (set) cookie = set.split(";")[0];
+      return r;
+    };
+    for (let i = 0; i < 100; i++) {
+      try { await request("state"); break; } catch { await wait(100); }
+    }
+    assert.equal((await request("signin", {
+      setup: true, email: "owner@example.org", key,
+      password: "owner-password-1", name: "Example", model: "local",
+    })).status, 200);
+
+    // Connections: k8s with separate write token, GitLab retry, cache webhook.
+    assert.equal((await request("admin/settings", {
+      kind: "kubernetes", name: "prod",
+      config: { team: "General", endpoint: stubBase, namespace: "default" },
+      secrets: { token: "read-tok", write_token: "write-tok" },
+    })).status, 200);
+    assert.equal((await request("admin/settings", {
+      kind: "gitlab_ci", name: "main",
+      config: { team: "General", endpoint: stubBase, project: "12" },
+      secrets: { token: "gl-read", retry_token: "gl-retry" },
+    })).status, 200);
+    assert.equal((await request("admin/settings", {
+      kind: "webhook", name: "cache",
+      config: { url: stubBase + "/cache-clear" },
+      secrets: { signing_secret: "hook-secret" },
+    })).status, 200);
+    const catalogText = await (await request("admin/settings")).text();
+    assert.ok(!catalogText.includes("write-tok"), "write token never displayed");
+
+    const incidentId = (await db.query(
+      "insert into security_incidents(team,group_key,source,title,severity,summary) values('General','rem1','Prometheus','api unavailable','critical','api pods not ready') returning id",
+    )).rows[0].id;
+    const base = "security/incidents/" + incidentId + "/remediation";
+
+    // Template proposal from visible targets (model unreachable).
+    let r = await request(base + "/propose", { mode: "template" });
+    assert.equal(r.status, 201);
+    const plan = (await r.json()).plan;
+    assert.equal(plan.source, "template");
+    assert.deepEqual(plan.steps.map((s) => s.action),
+      ["k8s_rollout_restart", "gitlab_pipeline_retry", "cache_clear_webhook", "manual_checklist", "verify_health"]);
+
+    // Execution before approval is refused; dry-run performs no mutation.
+    r = await request(base + "/" + plan.id + "/execute", {});
+    assert.equal(r.status, 409);
+    r = await request(base + "/" + plan.id + "/execute", { dryRun: true });
+    assert.equal(r.status, 200);
+    const dry = await r.json();
+    assert.ok(dry.result.steps.every((s) => s.status === "ok"));
+    assert.ok(patches.length >= 1 && patches.every((p) => p.url.includes("dryRun=All")));
+    assert.equal(retries.length, 0);
+    assert.equal(cachePosts.length, 0);
+
+    // Approvals queue shows the plan; approve with short expiry, then
+    // force expiry in DB and confirm execution is refused as expired.
+    const queue = await (await request("approvals")).json();
+    assert.ok(queue.remediationRuns.some((p) => p.id === plan.id));
+    r = await request(base + "/" + plan.id + "/decision", { decision: "approved", expiresMinutes: 5 });
+    assert.equal(r.status, 200);
+    await db.query("update remediation_plans set approval_expires_at=now()-interval '1 minute' where id=$1", [plan.id]);
+    r = await request(base + "/" + plan.id + "/execute", {});
+    assert.equal(r.status, 409);
+    assert.match((await r.json()).error || "", /expired/i);
+    await db.query("update remediation_plans set approval_expires_at=now()+interval '30 minutes' where id=$1", [plan.id]);
+
+    // Real execution: restart PATCH with write token, retry, signed cache
+    // webhook, checklist, verify — audit recorded, plan completed.
+    patches.length = 0;
+    r = await request(base + "/" + plan.id + "/execute", {});
+    assert.equal(r.status, 200);
+    const done = await r.json();
+    assert.equal(done.plan.status, "completed");
+    assert.equal(done.result.steps.length, 5);
+    assert.ok(done.result.steps.every((s) => s.status === "ok"));
+    assert.ok(patches.some((p) => !p.url.includes("dryRun") && p.auth === "Bearer write-tok"));
+    assert.deepEqual(retries, ["gl-retry"]);
+    assert.equal(cachePosts.length, 1);
+    assert.match(cachePosts[0].signature, /^sha256=[0-9a-f]{64}$/);
+    assert.equal(cachePosts[0].data.event, "cache_clear");
+
+    // Bounded scale: manual plan scaling 2 -> 20 is blocked at execution
+    // and auto-stops (later step never runs).
+    r = await request(base + "/manual", {
+      title: "Too big",
+      steps: [
+        { action: "k8s_scale", params: { connection: "prod", namespace: "default", deployment: "api", replicas: 20 } },
+        { action: "cache_clear_webhook", params: { connection: "cache" } },
+      ],
+    });
+    assert.equal(r.status, 201);
+    const big = (await r.json()).plan;
+    await request(base + "/" + big.id + "/decision", { decision: "approved" });
+    r = await request(base + "/" + big.id + "/execute", {});
+    const bigResult = await r.json();
+    assert.equal(bigResult.plan.status, "failed");
+    assert.equal(bigResult.result.steps.length, 1, "auto-stop after failure");
+    assert.match(bigResult.result.steps[0].error, /too large/);
+    assert.equal(cachePosts.length, 1, "cache step never ran");
+
+    // Catalog enforcement at the API boundary.
+    r = await request(base + "/manual", { steps: [{ action: "shell", params: { cmd: "id" } }] });
+    assert.equal(r.status, 400);
+
+    // Audit trail in journal.
+    const journal = await db.query(
+      "select action,body from incident_journal where incident_id=$1 order by id", [incidentId]);
+    assert.ok(journal.rows.some((x) => x.action === "Remediation execution" && /completed/.test(x.body)));
   },
 );

@@ -1,4 +1,5 @@
 import {IncidentRunbooks} from "./runbooks.jsx";
+import {Remediation} from "./remediation.jsx";
 import React, { useEffect, useState } from "react";
 import { Download, Clock3, MessagesSquare, SquareKanban, ExternalLink, RefreshCw } from "lucide-react";
 import "./incident-response.css";
@@ -718,6 +719,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
       <Integrations detail={d} api={api} refresh={refresh} />
       {done && <Postmortem detail={d} api={api} refresh={refresh} />}
       <RootCause detail={d} api={api} />
+      <Remediation detail={d} api={api} user={user} />
       <IncidentRunbooks api={api} detail={d} openIncident={openIncident}/>
       {active.map((t) => (
         <section className="stack response-task" key={t.id}>

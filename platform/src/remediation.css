@@ -1,0 +1,15 @@
+.remediation-steps { margin: 8px 0; padding-left: 22px; display: grid; gap: 10px; }
+.remediation-steps li { display: grid; gap: 2px; }
+.remediation-steps ul { margin: 2px 0 0; padding-left: 18px; }
+.remediation .risk {
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .04em; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--line, #d8dee9);
+  justify-self: start;
+}
+.remediation .risk-low { color: #137333; }
+.remediation .risk-medium { color: #b06000; }
+.remediation .risk-high { color: #b3261e; }
+@media (max-width: 760px) {
+  .remediation-steps { padding-left: 18px; }
+}

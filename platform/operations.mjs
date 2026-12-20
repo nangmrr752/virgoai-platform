@@ -17,7 +17,8 @@ export function clusterReader(team, env = process.env, request = fetch) {
     throw Error("Missing cluster configuration");
   const base = new URL(env.OPS_KUBE_URL);
   if (
-    base.protocol !== "https:" ||
+    !(base.protocol === "https:" ||
+      (base.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname))) ||
     base.username ||
     base.password ||
     base.pathname !== "/" ||
