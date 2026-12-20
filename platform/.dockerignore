@@ -48,3 +48,4 @@
 !commands.mjs
 !root-cause.mjs
 !slack-jira.mjs
+!remediation.mjs

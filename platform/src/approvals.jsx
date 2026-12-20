@@ -3,7 +3,7 @@ import { ClipboardCheck, RefreshCw } from "lucide-react";
 
 function requests(
   agents,
-  { studio, security, remediation, runbooks, executions },
+  { studio, security, remediation, runbooks, executions, remediationRuns = [] },
 ) {
   return [
     ...agents.map((a) => ({
@@ -80,6 +80,23 @@ function requests(
         "Authorize manual work. The responder records the outcome in Security. No commands will run.",
       path: "security/incidents/" + t.incident_id + "/decision",
       payload: (ok) => ({ task: t.id, decision: ok ? "approved" : "rejected" }),
+    })),
+    ...remediationRuns.map((p) => ({
+      source: "Remediation run",
+      id: p.id,
+      title: p.title,
+      time: p.created_at,
+      context: "Incident #" + p.incident_id + " · " + p.incident_title +
+        " · " + p.severity + " · proposed by " + p.email + " (" + p.source + ")",
+      detail: (p.summary ? p.summary + "\n\n" : "") +
+        (p.steps || []).map((s, n) =>
+          (n + 1) + ". [" + s.risk + "] " + s.title + " (" + s.action + ")" +
+          "\n   Expected: " + s.expected + "\n   Rollback: " + s.rollback
+        ).join("\n"),
+      effect:
+        "Approval lets a responder execute these catalog actions for 60 minutes. No shell commands run; execution stops at the first failure and is audited.",
+      path: "security/incidents/" + p.incident_id + "/remediation/" + p.id + "/decision",
+      payload: (ok) => ({ decision: ok ? "approved" : "rejected" }),
     })),
     ...security.map((t) => ({
       source: "Security",

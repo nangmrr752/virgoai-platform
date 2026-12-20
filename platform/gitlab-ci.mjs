@@ -14,7 +14,8 @@ const pipeline = (p) => {
 export function gitlabCI(s, request = fetch) {
   const url = new URL(s.endpoint);
   if (
-    url.protocol !== "https:" ||
+    !(url.protocol === "https:" ||
+      (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) ||
     url.username ||
     url.password ||
     url.search ||

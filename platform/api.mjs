@@ -530,7 +530,13 @@ app.get("/api/approvals", allow("Approvals"), async (req, res) => {
   const runbooks=role==="admin"?await rows(
     "select id,incident_id,version,title,body,created_at from runbook_versions where team=$1 and author<>$2 and status='pending' order by created_at",team,id):[];
   const executions=role==="admin"?await rows("select r.*,b.title,b.version,p.email from runbook_runs r join published_runbooks b on b.id=r.book join people p on p.id=r.operator where b.team=$1 and r.operator<>$2 and r.status='pending' order by r.id",team,id):[];
-  res.json({ studio, security, remediation, runbooks, executions });
+  const remediationRuns=role==="admin"?await rows(
+    `select p.id,p.incident_id,p.version,p.source,p.title,p.summary,p.steps,p.created_at,i.title incident_title,i.severity,pe.email
+     from remediation_plans p join security_incidents i on i.id=p.incident_id join people pe on pe.id=p.created_by
+     where p.status='proposed' and p.team=$1 and i.status not in ('resolved','closed')
+       and (p.created_by<>$2 or not independent_review(p.team,'Security'))
+     order by p.created_at`,team,id).catch(()=>[]):[];
+  res.json({ studio, security, remediation, runbooks, executions, remediationRuns });
 });
 app.get("/api/approvals/history", allow("Approvals"), async (req, res) => {
   res.json(await rows(
@@ -638,6 +644,7 @@ installSecurityRoutes({
   available,
   readFeedRecords,
   onIncidentChange:(team,id,kind,opts)=>slackJira.incidentChanged(team,id,kind,opts).catch(()=>{}),
+  notifyEscalate:async(team,incident)=>{await incidentNotifier.escalate(team,incident,(incident.escalation_count||0)+1);await slackJira.escalate(team,incident,(incident.escalation_count||0)+1);},
 });
 app.get("/api/admin", async (req, res) =>
   res.json({
