@@ -27,6 +27,7 @@
 ### Runbooks and approvals
 - Reviewed incident runbooks publish to workspace knowledge, agents and Studio workflows.
 - Approved runbook execution is guided by scoped checkpoints with recorded verification — Virgo never runs raw commands.
+- **Change intelligence:** Operations → Changes scores every planned or synced (GitLab/Jenkins) change 0–100 from diff size, criticality, incidents, SLO budget, on-call, time window, rollback plan and tests, with a proceed/caution/block gate, freeze windows, audited admin overrides and change-before-incident correlation. Setup: [docs/change-intelligence.md](docs/change-intelligence.md).
 - **AI remediation runbooks:** from root-cause leads, Virgo proposes a plan of safe catalog actions only (deployment restart, bounded scale, pipeline retry, signed cache-clear webhook, checklist, notify, verify) citing evidence; a human approves (approval expires), dry-run previews first, execution stops at the first failure with a per-step audit trail. Kubernetes writes use a separate optional write token, never the read-only one. Setup: [docs/remediation.md](docs/remediation.md).
 - Agent tool calls, AI triage and Studio runs can require human approval, optionally confirmed with Duo Push.
 
@@ -91,6 +92,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 - [Alertmanager webhook: alerts open incidents and notify your team](docs/alertmanager.md)
 - [SLOs and error budgets from Prometheus](docs/slo.md)
 - [Slack app and Jira sync for incidents](docs/slack-jira.md)
+- [Change intelligence and deploy risk](docs/change-intelligence.md)
 - [AI remediation runbooks with approval gates](docs/remediation.md)
 - [Run on Cloudflare (Workers + Containers)](docs/cloudflare-containers.md)
 - [Optional isolated Coder executor](coder-executor/README.md)

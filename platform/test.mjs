@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -5589,3 +5589,86 @@ test(
     assert.ok(journal.rows.some((x) => x.action === "Remediation execution" && /completed/.test(x.body)));
   },
 );
+
+test("change risk scoring, freeze gate, override inputs and correlation", async () => {
+  const { validateChange, validateFreeze, freezeFor, scoreChange,
+    correlateChangeIncident, parseAiSummary, templateSummary } =
+    await import("./change-intelligence.mjs");
+  const safe = validateChange({
+    title: "Deploy api", service: "checkout-api", criticality: "normal",
+    scheduled_at: "2026-12-21T03:00:00Z", // Monday 10:00 Phnom Penh
+    diff_files: 3, diff_lines: 80, tests_status: "passed",
+    rollback_plan: "Redeploy previous tag",
+  });
+  const good = scoreChange(safe, {
+    recentIncidents: 0, openIncidents: 0, sloBudget: 90, onCall: true,
+    concurrent: 0, freeze: null, timeZone: "Asia/Phnom_Penh",
+  });
+  assert.equal(good.gate, "proceed");
+  assert.ok(good.score < 30, "small safe change scores low: " + good.score);
+  assert.ok(good.factors.every((f) => /^F\d+$/.test(f.ref)));
+
+  const risky = scoreChange(
+    { ...safe, criticality: "critical", diff_files: 80, diff_lines: 4000,
+      tests_status: "failed", rollback_plan: "",
+      scheduled_at: "2026-12-26T18:00:00Z" }, // Saturday night PP
+    { recentIncidents: 3, openIncidents: 2, openCritical: true,
+      sloBudget: -5, onCall: false, concurrent: 2, freeze: null,
+      timeZone: "Asia/Phnom_Penh" },
+  );
+  assert.equal(risky.gate, "block");
+  assert.equal(risky.level, "critical");
+  assert.ok(risky.reasons.length >= 3);
+
+  const caution = scoreChange(
+    { ...safe, criticality: "high", tests_status: "unknown", rollback_plan: "" },
+    { sloBudget: 10, onCall: false, timeZone: "Asia/Phnom_Penh" },
+  );
+  assert.equal(caution.gate, "caution");
+
+  // Freeze always blocks, service-scoped or global; outside window no.
+  const freeze = validateFreeze({
+    name: "New Year", starts_at: "2026-12-31T00:00:00Z",
+    ends_at: "2027-01-02T00:00:00Z", reason: "Peak",
+  });
+  const during = { ...safe, scheduled_at: "2027-01-01T03:00:00Z" };
+  assert.equal(freezeFor(during, [{ id: 1, ...freeze }])?.name, "New Year");
+  assert.equal(freezeFor(safe, [{ id: 1, ...freeze }]), null);
+  assert.equal(
+    freezeFor(during, [{ id: 2, ...freeze, service: "other" }]), null);
+  const frozen = scoreChange(during, {
+    sloBudget: 90, onCall: true, freeze: { name: "New Year", reason: "Peak" },
+  });
+  assert.equal(frozen.gate, "block");
+  assert.match(templateSummary(during, frozen), /override/);
+  assert.throws(() => validateFreeze({
+    name: "x", starts_at: "2027-01-02T00:00:00Z",
+    ends_at: "2027-01-01T00:00:00Z",
+  }), /after its start/);
+  assert.throws(() => validateChange({ title: "x" }), /Service/);
+  assert.throws(() => validateChange({
+    title: "x", service: "y", criticality: "huge",
+  }), /criticality/);
+
+  // AI summary citations: real refs kept, invented stripped, none = null.
+  assert.equal(
+    parseAiSummary("Risky because tests failed [F3] and magic [F99].", risky.factors),
+    "Risky because tests failed [F3] and magic .");
+  assert.equal(parseAiSummary("No citations here.", risky.factors), null);
+  assert.equal(parseAiSummary("", risky.factors), null);
+
+  // Change-before-incident correlation window and service match.
+  const change = { ...safe, deployed_at: "2026-12-21T03:00:00Z" };
+  const hit = correlateChangeIncident(change, {
+    title: "checkout-api 5xx spike", severity: "critical",
+    first_seen: "2026-12-21T03:25:00Z",
+  });
+  assert.equal(hit.minutes_before, 25);
+  assert.ok(hit.score >= 70);
+  assert.equal(correlateChangeIncident(change, {
+    title: "later", first_seen: "2026-12-21T09:00:00Z",
+  }), null);
+  assert.equal(correlateChangeIncident(change, {
+    title: "before", first_seen: "2026-12-21T02:00:00Z",
+  }), null);
+});
