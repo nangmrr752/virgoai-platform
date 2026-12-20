@@ -7,6 +7,7 @@
 **The self-hosted AI platform for IT teams.** Virgo connects to the infrastructure you already run — Kubernetes, Prometheus, Grafana, Jenkins, GitLab and your log stores — turns firing alerts into tracked incidents, notifies your team, and helps you investigate and respond with AI, governed by approvals and audit. Your infrastructure, your model server, your data: nothing leaves your network unless you configure it to.
 
 **Alpha release.** Use test data while evaluating the platform. You supply the inference server and model weights. Integrations are read-mostly by design; the Prometheus + Alertmanager alerting path is validated live end-to-end, other integrations so far against mocked tests — see [honest limits](#honest-limits).
+![Virgo IT operations dashboard](docs/operations.png)
 
 ## What it does
 
