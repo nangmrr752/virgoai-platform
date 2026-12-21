@@ -33,10 +33,19 @@ export async function downloadSource(source, request = fetch) {
   const url = new URL(source.endpoint);
   if (url.protocol !== "https:" || url.username || url.password || url.hash)
     throw Error("Invalid source");
+  if (source.provider === "ServiceNow") {
+    if (
+      !/^\/api\/now\/table\/kb_knowledge\/[a-f0-9]{32}$/i.test(url.pathname) ||
+      url.search
+    )
+      throw Error("Invalid article URL");
+    url.searchParams.set("sysparm_fields", "text");
+  }
   const headers =
     source.provider === "GitLab"
       ? { "PRIVATE-TOKEN": source.token }
       : { Authorization: "Bearer " + source.token };
+  if (source.provider === "ServiceNow") headers.Accept = "application/json";
   const res = await request(url, {
     headers,
     redirect: "error",
@@ -56,9 +65,12 @@ export async function downloadSource(source, request = fetch) {
   let text = new TextDecoder("utf-8", { fatal: true }).decode(
     Buffer.concat(chunks),
   );
-  if (source.provider === "Confluence") {
+  if (source.provider === "Confluence" || source.provider === "ServiceNow") {
     const page = JSON.parse(text);
-    const html = page.body?.storage?.value;
+    const html =
+      source.provider === "ServiceNow"
+        ? page.result?.text
+        : page.body?.storage?.value;
     if (typeof html !== "string") throw Error("Missing storage body");
     text = html
       .replace(/<[^>]{1,4096}>/g, " ")

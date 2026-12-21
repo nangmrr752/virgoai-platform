@@ -6052,3 +6052,39 @@ test("AI operations forecasts use UTC calendar days and reject incomplete totals
   assert.equal(forecast(usage,[],date).unpriced,3);
   assert.equal(forecast(usage,[],date).cost,null);
 });
+
+test("Splunk export uses one fixed index and literal local filtering", async () => {
+  const { logReader } = await import("./log-search.mjs");
+  const { sanitize } = await import("./operations.mjs");
+  const config = { provider:"Splunk", endpoint:"https://logs.example.org", auth:"Bearer", token:"fixture", scope:"service_logs" };
+  for (const scope of ["*", "index | search", "a,b", "logs-*"])
+    assert.throws(() => logReader({...config,scope},sanitize));
+  const end=Date.now();
+  const reader=logReader(config,sanitize,async(url,opts)=>{
+    assert.equal(url.pathname,"/services/search/v2/jobs/export");
+    assert.equal(opts.redirect,"error");
+    assert.equal(opts.headers.authorization,"Bearer fixture");
+    assert.equal(opts.body.get("search"),'search index="service_logs" | head 100 | fields _time _raw host source');
+    const lines=["other","ERROR | json","ERROR | json token=hidden"].map((_raw,offset)=>
+      JSON.stringify({offset,result:{_time:new Date(end-1000).toISOString(),_raw,host:"node-1"}}));
+    return new Response(lines.join("\n"),{headers:{"content-type":"application/json"}});
+  });
+  const result=await reader.search({minutes:15,end,term:"error | json"});
+  assert.equal(result.length,2);
+  assert.equal(result[0].host,"node-1");
+  assert.doesNotMatch(JSON.stringify(result),/hidden/);
+});
+
+test("ServiceNow knowledge requests only the article text and rejects other tables", async () => {
+  const {downloadSource}=await import("./knowledge.mjs");
+  const source={provider:"ServiceNow",endpoint:"https://support.example.org/api/now/table/kb_knowledge/"+"a".repeat(32),token:"fixture"};
+  const read=async(url,opts)=>{
+    assert.equal(url.search,"?sysparm_fields=text");
+    assert.equal(opts.headers.Authorization,"Bearer fixture");
+    assert.equal(opts.redirect,"error");
+    return Response.json({result:{text:"<p>Recovery guide</p>",other:"excluded"}});
+  };
+  assert.equal(await downloadSource(source,read),"Recovery guide");
+  await assert.rejects(downloadSource({...source,endpoint:source.endpoint.replace("kb_knowledge","incident")},read));
+  await assert.rejects(downloadSource(source,async()=>Response.json({result:[]})));
+});

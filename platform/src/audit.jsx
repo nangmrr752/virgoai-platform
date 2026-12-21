@@ -2,8 +2,8 @@ import React, { useState, useEffect } from "react";
 
 const pageSize = 25;
 
-export function AuditHistory({ api }) {
-  const [filters, apply] = useState({ days: "30", q: "" });
+export function AuditHistory({ api, initialSearch = "" }) {
+  const [filters, apply] = useState({ days: "30", q: initialSearch });
   const [cursors, navigate] = useState([]);
   const [events, setEvents] = useState(null);
   const [error, setError] = useState("");
@@ -44,6 +44,7 @@ export function AuditHistory({ api }) {
           <input
             type="search"
             name="q"
+            defaultValue={initialSearch}
             maxLength={100}
             placeholder="Email, team, module or action"
           />

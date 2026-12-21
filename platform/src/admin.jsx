@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   SlidersHorizontal,
+  LayoutGrid,
   Monitor,
   Users,
   BarChart3,
@@ -50,6 +51,7 @@ export const adminGroups = [
   {
     title: "Integrations",
     items: [
+      ["Marketplace", LayoutGrid],
       ["Infrastructure", Monitor],
       ["Notifications", Bell],
       ["Source control", GitBranch],
@@ -70,8 +72,22 @@ export const settingsSections = [
 ];
 
 export function AdminNav({ tab, go }) {
+  const navigation = React.useRef(null);
+  useEffect(() => {
+    const nav = navigation.current;
+    function reveal() {
+      const current = nav.querySelector("[aria-current]");
+      if (!current || nav.scrollWidth <= nav.clientWidth) return;
+      const left = current.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+      nav.scrollLeft += left + (current.offsetWidth - nav.clientWidth) / 2;
+    }
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [tab]);
   return (
-    <nav className="admin-nav" aria-label="Settings sections">
+    <nav ref={navigation} className="admin-nav" aria-label="Settings sections">
       {adminGroups.map((g) => (
         <div className="admin-nav-group" key={g.title}>
           <small>{g.title}</small>
@@ -109,7 +125,7 @@ const intro = {
     "Configure knowledge sources, telemetry and security tools. Start document imports from Knowledge.",
 };
 
-export function Settings({ section, api, fail, teams }) {
+export function Settings({ section, api, fail, teams, focus }) {
   const [data, setData] = useState(null);
   const [adding, setAdding] = useState(null);
   const load = () => api("admin/settings").then(setData).catch(fail);
@@ -118,11 +134,11 @@ export function Settings({ section, api, fail, teams }) {
   }, []);
   if (!data) return <p>Loading…</p>;
   const kinds = Object.entries(data.catalog).filter(
-    ([, s]) => s.section === section,
+    ([kind, s]) => s.section === section && (!focus || kind === focus.kind),
   );
   return (
     <div className="stack">
-      <p className="admin-intro">{intro[section]}</p>
+      {!focus && <p className="admin-intro">{intro[section]}</p>}
       {section==="Providers"&&<details className="gateway-guide">
         <summary>How to activate a route</summary>
         <ol>
@@ -147,7 +163,15 @@ export function Settings({ section, api, fail, teams }) {
               f.name === "team" ? { ...f, type: "select", options: teams } : f,
             ),
           };
-        const entries = data.items.filter((x) => x.kind === kind);
+        if (focus?.provider) {
+          spec = {...spec, label:focus.label, description:focus.description, fields:spec.fields.map(f=>{
+            if (f.name==="provider") return {...f,options:[focus.provider]};
+            if (focus.provider==="Splunk" && f.name==="auth") return {...f,options:["Bearer"]};
+            if (focus.provider==="Splunk" && f.name==="scope") return {...f,label:"Index name",placeholder:"service_logs"};
+            return f;
+          })};
+        }
+        const entries = data.items.filter((x) => x.kind === kind && (!focus?.provider || x.config.provider===focus.provider));
         const canAdd = spec.many || !entries.length;
         return (
           <div className="card stack admin-kind" key={kind}>
@@ -156,7 +180,7 @@ export function Settings({ section, api, fail, teams }) {
                 <h2>
                   {spec.label}{" "}
                   <span className={"admin-status " + spec.status}>
-                    {kind === "gitlab_ci" ? "Live" : spec.connection ? "Read-only" : spec.status === "live" ? "Live" : "Stored"}
+                    {["gitlab_ci","kubernetes"].includes(kind) ? "Live" : spec.connection ? "Read-only" : spec.status === "live" ? "Live" : "Stored"}
                   </span>
                 </h2>
                 <small>{spec.description}</small>
@@ -188,6 +212,7 @@ export function Settings({ section, api, fail, teams }) {
                   setAdding(null);
                   load();
                 }}
+                reserved={data.items.filter(x => x.kind === kind).map(x => x.name)}
                 cancel={() => setAdding(null)}
               />
             )}
@@ -197,17 +222,17 @@ export function Settings({ section, api, fail, teams }) {
           </div>
         );
       })}
-      {section === "Notifications" && <Deliveries api={api} fail={fail} />}
+      {!focus && section === "Notifications" && <Deliveries api={api} fail={fail} />}
     </div>
   );
 }
 
-function Entry({ kind, spec, entry, api, fail, reload, cancel }) {
+function Entry({ kind, spec, entry, api, fail, reload, cancel, reserved }) {
   const [open, setOpen] = useState(!entry);
   const [clear, setClear] = useState([]);
   const [note, setNote] = useState("");
   const isNew = !entry;
-  const connection = spec.connection || spec.gateway;
+  const connection = spec.connection || spec.gateway || kind === "knowledge_source";
   function submit(e) {
     e.preventDefault();
     const f = e.currentTarget.elements;
@@ -221,6 +246,10 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel }) {
       else if (el.value !== "") config[field.name] = el.value;
     }
     const name = spec.single ? "default" : isNew ? f.name.value : entry.name;
+    if (isNew && reserved?.includes(name.trim())) {
+      setNote("This name is already used. Choose another name or edit the existing entry.");
+      return;
+    }
     api("admin/settings", {
       kind,
       name,

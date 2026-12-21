@@ -1,3 +1,4 @@
+import { downloadSource } from "./knowledge.mjs";
 import {providerModels,providerValid,testProvider} from "./gateway.mjs";
 import { connectionReader } from "./operations.mjs";
 // Admin settings store: typed configuration per integration, with secret
@@ -99,8 +100,8 @@ export const catalog = {
     runbookScope,
     url("endpoint", "Grafana origin", {required:true,https:true,loopbackHttp:true,placeholder:"https://grafana.example.org"}),
   ]),
-  log_search: connection("Log Search", "Read recent logs from one index pattern or Loki stream selector. For Basic use a base64-encoded username and password.", [
-    select("provider","Provider",["Elasticsearch","OpenSearch","Loki"],{required:true}),
+  log_search: connection("Log Search", "Read recent logs from one index pattern or Loki stream selector. Splunk uses Bearer auth and filters the latest 100 events from one exact index. For Basic use a base64-encoded username and password.", [
+    select("provider","Provider",["Elasticsearch","OpenSearch","Loki","Splunk"],{required:true}),
     url("endpoint","HTTPS origin",{https:true,required:true}),
     text("scope","Index pattern or Loki label",{required:true,placeholder:"logs-* or namespace=payments"}),
     select("auth","Authorization scheme",["Bearer","ApiKey","Basic"],{required:true}),
@@ -117,9 +118,9 @@ export const catalog = {
     ],
   },
   knowledge_source: {
-    section:"Connectors",label:"Knowledge source",status:"live",many:true,
-    description:"One HTTPS file or page per source. Use a GitLab raw file API, SharePoint REST file content or Confluence page with storage body. Import from Knowledge after saving.",
-    fields:[text("team","Workspace",{required:true}),select("provider","Provider",["GitLab","SharePoint","Confluence"],{required:true}),url("endpoint","Read-only API URL",{required:true,https:true}),secret("token","Read-only token",{required:true}),flag("hourly","Refresh hourly after first import")]
+    section:"Connectors",label:"Knowledge source",status:"live",many:true,test:true,
+    description:"One HTTPS file or page per source. Use a GitLab raw file API, SharePoint REST file content, Confluence page with storage body or ServiceNow Table API article (/api/now/table/kb_knowledge/<sys_id>). Import from Knowledge after saving.",
+    fields:[text("team","Workspace",{required:true}),select("provider","Provider",["GitLab","SharePoint","Confluence","ServiceNow"],{required:true}),url("endpoint","Read-only API URL",{required:true,https:true}),secret("token","Read-only token",{required:true}),flag("hourly","Refresh hourly after first import")]
   },
   provider: {
     section: "Providers",
@@ -658,6 +659,7 @@ export function installSettingsRoutes(
     }
     if(kind==="knowledge_source"){
       const url=new URL(config.endpoint);
+      if(config.provider==="ServiceNow")check(/^\/api\/now\/table\/kb_knowledge\/[a-f0-9]{32}$/i.test(url.pathname)&&!url.search,"Use the direct ServiceNow knowledge article URL",400);
       check(!url.hash&&[...url.searchParams.keys()].every(k=>["ref","expand","body-format"].includes(k)),"Use the token field for credentials and a direct API URL",400);
       check(await one("select 1 from teams where name=$1",config.team),"Unknown workspace",400);
       if(existing&&!secrets.token&&["endpoint","team","provider"].some(k=>config[k]!==existing.config[k]))
@@ -672,7 +674,7 @@ export function installSettingsRoutes(
       try {
         connectionReader(kind, { ...config, ...merged });
       } catch {
-        bad(kind==="log_search"?"Check the HTTPS origin and index pattern or Loki label.":"Check the HTTPS origin, namespace, project ID or Jenkins job URL");
+        bad(kind==="log_search"?"Check the HTTPS origin and index pattern, Splunk index and Bearer auth, or Loki label.":"Check the HTTPS origin, namespace, project ID or Jenkins job URL");
       }
     }
     const conflict = spec.requires?.(config, merged);
@@ -727,10 +729,11 @@ export function installSettingsRoutes(
     const s = await read(kind, name);
     check(s, "Save this setting first", 404);
     const started = Date.now();
-    if (spec.connection || kind==="provider") {
+    if (spec.connection || kind==="provider" || kind==="knowledge_source") {
       let result = "Failed";
       try {
         if(kind==="provider")result=await testProvider(s);
+        else if (kind==="knowledge_source") { await downloadSource(s); result="Connected"; }
         else {
           const reader = connectionReader(kind, s);
           if (reader.test) {

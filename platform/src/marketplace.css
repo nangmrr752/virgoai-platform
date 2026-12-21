@@ -1,0 +1,84 @@
+.market {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.market-filter,
+.market-grid {
+  display: grid;
+  gap: 14px;
+}
+.market-filter {
+  grid-template-columns: minmax(0, 2fr) 1fr 1fr;
+}
+.market-filter label {
+  position: relative;
+}
+.market-filter svg {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  color: var(--muted);
+}
+.market-filter label input {
+  padding-left: 38px;
+}
+.market-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
+}
+button.market-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  text-align: left;
+  gap: 14px;
+  padding: 18px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+button.market-item:hover {
+  border-color: var(--bar);
+  background: var(--surface);
+}
+.market-item svg {
+  color: var(--bar);
+  flex: none;
+}
+.market-item strong {
+  font-size: 1.02rem;
+}
+.market-info {
+  font-size: 0.89rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.market-item small {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.market-item small .right {
+  color: var(--bar);
+}
+.market-item small .admin-warn {
+  color: var(--danger);
+}
+@container (max-width:620px) {
+  .market-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .market-filter label {
+    grid-column: 1/-1;
+  }
+  .market-filter select {
+    min-width: 0;
+  }
+}

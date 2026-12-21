@@ -55,6 +55,7 @@ function normalize(raw, clean) {
 }
 export function logReader(s, clean, request = fetch) {
   const origin = new URL(s.endpoint);
+  const splunk = s.provider === "Splunk";
   const loki = s.provider === "Loki";
   const selector = /^([a-zA-Z_][a-zA-Z0-9_]*)=([\w./:-]{1,180})$/.exec(s.scope);
   if (
@@ -66,7 +67,9 @@ export function logReader(s, clean, request = fetch) {
     origin.hash ||
     !s.token ||
     !["Bearer", "ApiKey", "Basic"].includes(s.auth) ||
-    !["Elasticsearch", "OpenSearch", "Loki"].includes(s.provider) ||
+    !["Elasticsearch", "OpenSearch", "Loki", "Splunk"].includes(s.provider) ||
+    (splunk &&
+      (s.auth !== "Bearer" || !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(s.scope))) ||
     (loki ? !selector : !/^[a-z0-9][a-z0-9._-]{0,150}\*?$/.test(s.scope))
   )
     throw Error("Invalid log source");
@@ -80,7 +83,11 @@ export function logReader(s, clean, request = fetch) {
       throw Error("Invalid search");
     const start = end - minutes * 60000;
     const url = new URL(
-      loki ? "/loki/api/v1/query_range" : "/" + s.scope + "/_search",
+      splunk
+        ? "/services/search/v2/jobs/export"
+        : loki
+          ? "/loki/api/v1/query_range"
+          : "/" + s.scope + "/_search",
       origin,
     );
     const opts = {
@@ -92,7 +99,19 @@ export function logReader(s, clean, request = fetch) {
         accept: "application/json",
       },
     };
-    if (loki) {
+    if (splunk) {
+      // Keep free text out of SPL. Match it locally on the bounded result set.
+      opts.body = new URLSearchParams({
+        search:
+          'search index="' +
+          s.scope +
+          '" | head 100 | fields _time _raw host source',
+        earliest_time: String(start / 1000),
+        latest_time: String(end / 1000),
+        output_mode: "json",
+        preview: "false",
+      });
+    } else if (loki) {
       const query =
         "{" +
         selector[1] +
@@ -136,7 +155,7 @@ export function logReader(s, clean, request = fetch) {
       body += chunk;
       if (body.length > 3000000) throw Error("Response too large");
     }
-    const data = JSON.parse(body),
+    const data = splunk ? null : JSON.parse(body),
       out = [];
     function add(time, identity, raw) {
       if (
@@ -154,7 +173,24 @@ export function logReader(s, clean, request = fetch) {
         key: digest([origin.origin, s.provider, s.scope, identity, time, row]),
       });
     }
-    if (loki) {
+    if (splunk) {
+      for (const line of body.split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.messages?.some((m) => ["ERROR", "FATAL"].includes(m.type)))
+          throw Error("Incomplete search");
+        const row = event.result;
+        if (event.preview || !row || typeof row._raw !== "string") continue;
+        if (!row._raw.toLowerCase().includes(term.toLowerCase())) continue;
+        const time = Number.isFinite(Number(row._time))
+          ? Number(row._time) * 1000
+          : Date.parse(row._time);
+        add(time, [row.source, event.offset], {
+          message: row._raw,
+          host: row.host,
+        });
+      }
+    } else if (loki) {
       if (data.status !== "success" || data.data?.resultType !== "streams")
         throw Error("Invalid streams");
       for (const { stream, values } of data.data.result) {

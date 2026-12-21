@@ -740,3 +740,13 @@ The gateway counters cover 24 hours. Successful retries count HTTP successes on 
 Connect a workspace-scoped Prometheus instance under Admin for aggregate CPU, memory and GPU utilization. CPU and memory use node exporter metrics. GPU utilization uses DCGM_FI_DEV_GPU_UTIL. Missing samples appear as unavailable. These values describe the monitored fleet.
 
 Monthly totals and P95 latency come from recorded model usage. Projections scale month-to-date usage by UTC calendar days, counting today as a full day. Current workspace prices apply to the whole month. A missing price suppresses the total cost estimate. Only administrators see the comparison across active workspaces.
+
+### Integration marketplace
+
+Open **Admin → Marketplace** to search the built-in catalog by name, saved connection, provider or category. Configured means a setting exists. Enabled reflects the saved switch. Check the individual connection for its latest test result. Storage-only entries do not activate runtime integrations. The audit panel starts with a text search for the integration family. Narrow it by connection name as needed.
+
+The Marketplace uses the existing admin APIs and secrets store. MCP tools still need approval and workspace access. Repository changes and CI actions retain their existing permissions and approval rules. Slack and Jira configuration applies to the administrator's current workspace. Selecting an integration does not install third-party code.
+
+**ServiceNow** supports one knowledge article per source. Enter the HTTPS Table API URL ending in `/api/now/table/kb_knowledge/<32-character sys_id>` and a read-only bearer token. Virgo requests the text field. Test reads the article without adding it to Knowledge. Use **Knowledge → Sync sources** to import it and review its Virgo audience separately from upstream permissions.
+
+**Splunk** uses the HTTPS management origin and a read-only bearer token for one exact index. The v2 export request limits results to 100 events within the selected time range. Virgo applies the search term locally as a case-insensitive substring, so matches beyond those events are omitted. Use **Operations → Log search** with workspace access and Log Search permission.

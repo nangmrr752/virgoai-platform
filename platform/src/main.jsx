@@ -66,6 +66,7 @@ import {
   Settings as SettingsSection,
   settingsSections,
 } from "./admin.jsx";
+import { Marketplace } from "./marketplace.jsx";
 import "./style.css";
 import "./refresh.css";
 import "./layout.css";
@@ -330,6 +331,9 @@ function Admin({ user, org, reload, fail }) {
         />
         <div className="admin-main stack">
           <h2 className="admin-title">{tab}</h2>
+          {tab === "Marketplace" && data && (
+            <Marketplace api={api} fail={fail} teams={data.teams} team={user.team} />
+          )}
           {tab==="Routing"&&data&&<Routing teams={data.teams} user={user} api={api} reload={reload}/>}
           {tab === "Governance" && data && (
             <Governance api={api} user={user} teams={data.teams} reload={reload} />
