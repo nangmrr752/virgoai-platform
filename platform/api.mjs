@@ -892,7 +892,7 @@ async function upstream(path, data, signal, user, privateOnly = false) {
   const voice = path.startsWith("/audio/");
   const base = voice ? VOICE_URL : MODEL_URL;
   check(!privateOnly||privateEndpoint(base),"This workload requires a private model endpoint",403);
-  if (path !== "/models") await ai.enforce(user, path, data, base);
+  if (path !== "/models") data = await ai.enforce(user, path, data, base);
   const secrets = await settingsStore.read("inference");
   const saved = secrets?.enabled && (voice ? secrets.voice_key : secrets.model_key);
   const key = saved || (voice ? VOICE_KEY : MODEL_KEY);

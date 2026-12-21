@@ -719,3 +719,12 @@ Administrators can configure **Admin → Connectors → Knowledge source** for o
 Start the first private import in **Knowledge → Sync sources**. The importing admin owns the document. Optional hourly refresh retains its Virgo audience. After a connector change the owner must reconnect manually and the imported document becomes private again.
 
 Chat keyword search considers the latest 100 accessible documents unless a document is selected. Hybrid search combines keyword matches with indexed passages when pgvector and EMBEDDING_MODEL are configured. Use **Index** after importing, editing or refreshing changed content. Older vectors are ignored. Page and sheet labels in citations come from markers in the extracted text.
+
+### Workspace data protection
+
+Open **Admin → Governance → Policy and budgets**. Select the workspace, choose a sensitive input policy, and save. The migration defaults to **Off** and preserves existing credential screening and local inference rules.
+
+- **Mask** replaces detected email addresses, likely credentials and checksum-valid payment card numbers in supported text fields before inference. **Block** rejects matching requests. Existing credential blocking takes priority.
+- Both modes reject audio uploads and sensitive values in unsupported structured fields. Text containing “Confidential”, “Restricted” or “Internal use only” requires a recognized private endpoint. Knowledge retrieval carries these markers into passages from other pages. A blocked request does not automatically reroute.
+- The checks apply to direct and routed model requests, including text sent for embedding. They do not sanitize stored originals, model responses or independent connector traffic. Pattern matching can miss split or unusually formatted values and can flag ordinary prose. Use local inference only when data must stay on private endpoints.
+- **Governance → Dashboard** and the exported summary count masked and blocked provider attempts. Protection audit events record the decision without copying the matched value. Retries can count more than once.

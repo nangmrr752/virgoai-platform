@@ -51,6 +51,11 @@ function summary(r) {
         " tokens",
     ),
     "",
+    "Data protection · current mode " + r.dlpMode,
+    number(r.blocks.masked) + " masked requests",
+    number(r.blocks.sensitive) + " sensitive or unsupported inputs blocked",
+    number(r.blocks.confidential) + " confidential requests blocked",
+    "",
     "Oversight",
     r.blocks.total +
       " policy blocks including " +
@@ -202,6 +207,29 @@ function Dashboard({ report: r }) {
           </div>
         ))}
       </div>
+      <section className="card stack">
+        <div className="row wrap">
+          <h2>Data protection</h2>
+          <span className="tag right">Current mode · {r.dlpMode}</span>
+        </div>
+        <div className="gov-cards">
+          {[
+            ["Masked requests", r.blocks.masked],
+            ["Sensitive or unsupported inputs blocked", r.blocks.sensitive],
+            ["Confidential requests blocked", r.blocks.confidential],
+            ["Credential blocks", r.blocks.credentials],
+          ].map(([label, value]) => (
+            <div className="gov-outcome" key={label}>
+              <strong>{number(value)}</strong>
+              <small>{label}</small>
+            </div>
+          ))}
+        </div>
+        <small>
+          Counts include each provider attempt during this period. A single
+          conversation can trigger several checks.
+        </small>
+      </section>
       {t.requests ? (
         <Trend report={r} />
       ) : (

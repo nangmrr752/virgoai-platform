@@ -1,3 +1,4 @@
+import { protect } from "./dlp.mjs";
 import { isIPv4 } from "node:net";
 
 // Deployment addresses only. Do not infer trust from DNS suffixes or from
@@ -46,6 +47,7 @@ const defaults = {
   models: [],
   local_only: false,
   screen_credentials: false,
+  dlp_mode: "off",
   prices: [],
 };
 
@@ -64,7 +66,7 @@ export function governance({
   async function policy(team) {
     return (
       (await one(
-        "select revision,models,local_only,screen_credentials,prices from ai_policies where team=$1",
+        "select revision,models,local_only,screen_credentials,prices,dlp_mode from ai_policies where team=$1",
         team,
       )) ?? defaults
     );
@@ -85,10 +87,19 @@ export function governance({
       reason = "Audio uploads are unavailable with credential screening";
     else if (rules.screen_credentials && containsCredential(data))
       reason = "Possible credential in model input";
+    if (!reason && rules.dlp_mode && rules.dlp_mode !== "off") {
+      const result = protect(data, rules.dlp_mode, privateEndpoint(url));
+      reason = result.reason;
+      if (!reason && result.changed) {
+        await event({ user }, "Governance", "Masked sensitive model input");
+        return result.payload;
+      }
+    }
     if (reason) {
       await event({ user }, "Governance", "Blocked inference: " + reason);
       check(false, reason, 403);
     }
+    return data;
   }
   async function workspace(name) {
     const team = field(name, 60);
@@ -136,10 +147,13 @@ export function governance({
         ...range,
       ),
       one(
-        `select count(*)::int total,
+        `select count(*) filter(where action like 'Blocked inference: %')::int total,
+        count(*) filter(where action='Masked sensitive model input')::int masked,
+        count(*) filter(where action like 'Blocked inference: Sensitive data%' or action='Blocked inference: Data protection requires text input')::int sensitive,
+        count(*) filter(where action='Blocked inference: Confidential text requires a private endpoint')::int confidential,
         count(*) filter(where action='Blocked inference: Possible credential in model input')::int credentials
         from audit_log where team=$1 and created between $2 and $3 and module='Governance'
-        and action like 'Blocked inference: %'`,
+        and (action like 'Blocked inference: %' or action='Masked sensitive model input')`,
         ...range,
       ),
       rows(
@@ -209,6 +223,7 @@ export function governance({
       end,
       days,
       policyRevision: rules.revision,
+      dlpMode: rules.dlp_mode,
       daily,
       totals: group(() => team)[0] ?? {
         requests: 0,
@@ -307,15 +322,17 @@ export function governance({
       "Duplicate price for a model",
       400,
     );
+    const mode = req.body.dlp_mode;
+    check(mode === undefined || ["off","mask","block"].includes(mode), "Invalid data protection mode", 400);
     const saved = await one(
       `with saved as (
-         insert into ai_policies as a(team,revision,models,local_only,screen_credentials,prices)
-         select $1,1,$3,$4,$5,$6 where $2::int=0 or exists
+         insert into ai_policies as a(team,revision,models,local_only,screen_credentials,prices,dlp_mode)
+         select $1,1,$3,$4,$5,$6,coalesce($9::text,'off') where $2::int=0 or exists
            (select 1 from ai_policies where team=$1 and revision=$2)
          on conflict(team) do update set revision=a.revision+1,models=excluded.models,
-           local_only=$4,screen_credentials=$5,prices=$6 where a.revision=$2 returning revision
+           local_only=$4,screen_credentials=$5,prices=$6,dlp_mode=coalesce($9,a.dlp_mode) where a.revision=$2 returning revision,dlp_mode
        ) insert into audit_log(person,team,module,action)
-         select $7,$1,'Governance','Updated policy v'||revision||$8::text from saved returning id`,
+         select $7,$1,'Governance','Updated policy v'||revision||$8::text||' · protection '||dlp_mode from saved returning id`,
       team,
       revision,
       allowed,
@@ -330,6 +347,7 @@ export function governance({
         " · " +
         allowed.length +
         " allowed model IDs",
+      mode ?? null,
     );
     check(saved, "Workspace policy changed. Reload and try again.", 409);
     res.json({ ok: true });

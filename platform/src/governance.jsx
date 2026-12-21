@@ -142,6 +142,7 @@ export function Governance({ api, user, teams, reload }) {
           revision,
           local_only,
           screen_credentials,
+          dlp_mode: data.dlp_mode,
           models: models
             .split(",")
             .map((m) => m.trim())
@@ -297,6 +298,49 @@ export function Governance({ api, user, teams, reload }) {
                 Check text for common tokens, private keys and password
                 assignments. This also blocks audio uploads. Detection is
                 approximate.
+              </small>
+            </section>
+            <section className="card stack">
+              <h2>Data protection</h2>
+              <label>
+                Sensitive model input
+                <select
+                  value={data.dlp_mode}
+                  onChange={(e) => edit({ dlp_mode: e.target.value })}
+                >
+                  <option value="off">Off</option>
+                  <option value="mask">Mask detected values</option>
+                  <option value="block">Block the request</option>
+                </select>
+              </label>
+              <small>
+                Checks outgoing text for likely credentials, email addresses and
+                payment card numbers. Credential blocking takes precedence over
+                masking.
+              </small>
+              {data.dlp_mode !== "off" && (
+                <div className="gov-outcome">
+                  <strong>
+                    {data.dlp_mode === "mask"
+                      ? "Example sent to the model"
+                      : "Example blocked before sending"}
+                  </strong>
+                  <code>
+                    {data.dlp_mode === "mask"
+                      ? "Contact [email] for approval."
+                      : "Contact reviewer@example.org for approval."}
+                  </code>
+                  <small>
+                    Text containing “Confidential”, “Restricted” or “Internal
+                    use only” requires a private endpoint. Audio uploads and
+                    sensitive tool metadata are blocked.
+                  </small>
+                </div>
+              )}
+              <small>
+                Detection is approximate. Original messages and files may remain
+                in Virgo. Connectors and tool destinations have separate
+                controls.
               </small>
             </section>
             <section className="card stack">

@@ -107,7 +107,7 @@ export function gateway({ rows, settings, ai, check, event, request = fetch }) {
         "Provider changed. Retry the request.",
         409,
       );
-      await ai.enforce(user, "/chat/completions", data, s.base_url);
+      const payload = await ai.enforce(user, "/chat/completions", data, s.base_url);
       const timeout = new AbortController();
       const timer = setTimeout(() => timeout.abort(), 30000);
       const started = Date.now();
@@ -117,7 +117,7 @@ export function gateway({ rows, settings, ai, check, event, request = fetch }) {
           method: "POST",
           headers: headers(s),
           redirect: "manual",
-          body: JSON.stringify(data),
+          body: JSON.stringify(payload),
           signal: signal
             ? AbortSignal.any([signal, timeout.signal])
             : timeout.signal,

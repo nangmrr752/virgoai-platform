@@ -1,3 +1,4 @@
+import { labeledText } from "./dlp.mjs";
 import {splitPassages} from "./features.mjs";
 export function groupRules(config) {
   const rules = JSON.parse(config || "[]");
@@ -128,13 +129,13 @@ export async function semanticIndex({ rows, one, check, upstream, model }) {
   return {
     async index(id, user) {
       const doc = await one(
-        "select body,revision from active_knowledge where id=$1 and knowledge_team=$2 and (author=$3 or ($4 and audience in ('all','admin')))",
+        "select title,body,revision from active_knowledge where id=$1 and knowledge_team=$2 and (author=$3 or ($4 and audience in ('all','admin')))",
         id,user.team,user.id,user.role==="admin",
       );
       check(doc, "Missing document", 404);
       const parts=splitPassages(doc.body);
       check(parts.length<=150,"Too many document sections",400);
-      const vectors=await embed(parts.map(p=>p.text),user);
+      const vectors=await embed(parts.map(p=>labeledText(doc,p.text)),user);
       const saved=await rows(
         `insert into passages(resource,model,part,content,embedding,location,doc_revision)
  select $1,$2,n,chunk,val::vector,loc,$6 from unnest($3::text[],$4::text[],$5::text[]) with ordinality as u(chunk,val,loc,n)
@@ -148,7 +149,7 @@ export async function semanticIndex({ rows, one, check, upstream, model }) {
     async search(query, user) {
       const [vector] = await embed([query], user);
       return rows(
-        `select r.id,r.title,r.revision,p.part,p.location,p.content as text from passages p join active_knowledge r on p.resource=r.id and p.doc_revision=r.revision
+        `select r.id,r.title,r.body,r.revision,p.part,p.location,p.content as text from passages p join active_knowledge r on p.resource=r.id and p.doc_revision=r.revision
  where r.knowledge_team=$6 and (r.author=$1 or r.audience in ('all',$2)) and p.model=$3
  and vector_dims(p.embedding)=$5 and (p.embedding <=> $4::vector)<0.8
  order by p.embedding <=> $4::vector limit 5`,
@@ -158,7 +159,7 @@ export async function semanticIndex({ rows, one, check, upstream, model }) {
         vector,
         JSON.parse(vector).length,
         user.team,
-      );
+      ).then(matches => matches.map(({body,...match}) => ({...match,text:labeledText({body,title:match.title},match.text)})));
     },
   };
 }

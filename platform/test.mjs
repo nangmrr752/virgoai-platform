@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -1200,6 +1200,8 @@ test(
     const govern = (body, as = admin) => request("admin/governance", body, as);
     assert.equal((await govern(policy, user)).status, 403);
     assert.equal((await govern({...policy, models:["blocked"]})).status,400);
+    assert.equal((await govern({...policy,dlp_mode:"invalid"})).status,400);
+    policy.dlp_mode = "mask";
     assert.equal((await govern(policy)).status, 200);
     assert.equal((await govern(policy)).status, 409);
     const overview = await (await request("admin/governance?team=General",null,admin)).json();
@@ -1209,6 +1211,9 @@ test(
     assert.ok(line.p95>=0);
     assert.deepEqual((await (await request("state",null,user)).json()).org.allowedModels,["local"]);
     const send = (prompt,model="local",as=user) => request("chat/Chat",{thread:randomUUID(),prompt,model},as);
+    assert.equal(overview.dlp_mode,"mask");
+    assert.equal((await send("Email person@example.org")).status,200);
+    assert.match(calls.at(-1).messages.at(-1).content,/Email \[email\]/);
     const beforeBlock=calls.length;
     assert.equal((await send("test","other")).status,403);
     assert.equal((await send("api_key=demo-private-value")).status,403);
@@ -1221,6 +1226,8 @@ test(
     assert.equal(stats.models.find(m=>m.label==="unpriced-example").usd,null);
     assert.ok(stats.endpoints.some(e=>e.label==="unknown"&&e.unpriced>0));
     assert.ok(stats.blocks.credentials>=1);
+    assert.ok(stats.blocks.masked>=1);
+
     assert.ok(stats.endpoints.some(e=>e.label==="private"&&e.requests>0));
     assert.ok(stats.models.find(m=>m.label==="local").usd>=0);
     assert.equal(stats.totals.tokens,stats.daily.reduce((n,r)=>n+Number(r.tokens),0));
@@ -1228,6 +1235,7 @@ test(
     assert.doesNotMatch(JSON.stringify(stats),/demo-private-value|example-credential/);
     const outsider=await (await request("admin/governance/report?days=7&team="+encodeURIComponent(other.team),null,admin)).json();
     assert.equal(outsider.blocks.credentials,0);
+    assert.equal(outsider.blocks.masked,0);
     assert.equal(outsider.totals.usd,null);
     const budget=(monthly_tokens,team="General")=>request("admin/governance/budget",{team,person:me.id,monthly_tokens},admin);
     assert.equal((await budget(1,other.team)).status,404);
@@ -1266,7 +1274,11 @@ test(
     assert.equal(lastAuthorization, "Bearer gateway-test-key");
     provider.config.route = true;
     assert.equal((await saveProvider({ secrets: {} })).status, 200);
-    assert.equal((await send("routed question")).status, 200);
+    assert.equal((await send("routed question 4111 1111 1111 1111")).status, 200);
+    assert.match(calls.at(-1).messages.at(-1).content,/\[payment number\]/);
+    assert.equal((await govern({...policy,revision:1,dlp_mode:"block"})).status,200);
+    assert.equal((await send("Email blocked@example.org")).status,403);
+    assert.equal((await govern({...policy,revision:2})).status,200);
     assert.equal(lastAuthorization, "Bearer gateway-test-key");
     const previewPool = await (
       await route({ rules: { Security: "local" }, simulate: "Security" })
@@ -5990,4 +6002,18 @@ test("draft masking removes likely credentials before submission", async () => {
   assert.equal(maskDraft("-----BEGIN PRIVATE KEY-----\nexample\n-----END PRIVATE KEY-----\nnext"), "[masked]\nnext");
   assert.equal(maskDraft("-----BEGIN OPENSSH PRIVATE KEY-----\nexample"), "[masked]");
   assert.equal(maskDraft("Reset my password"), "Reset my password");
+});
+
+test("Data protection handles embedding batches, classified passages and tool metadata", async () => {
+  const { protect } = await import("./dlp.mjs");
+  const { retrieve } = await import("./features.mjs");
+  const data = { input: ["password=example123", "contact a@example.org", "4111111111111112"] };
+  assert.deepEqual(protect(data, "mask", false).payload.input, ["[masked]", "contact [email]", "4111111111111112"]);
+  assert.equal(data.input[0], "password=example123");
+  assert.ok(protect(data, "block", true).reason);
+  const [part] = retrieve([{title:"Handbook",body:"Confidential\n" + "a".repeat(2500) + "\n\nincident procedure"}],"incident",false);
+  assert.ok(protect({input:[part.text]}, "mask", false).reason);
+  assert.ok(!protect({input:[part.text]}, "mask", true).reason);
+  assert.ok(protect({tools:[{name:"user@example.org"}]}, "mask", false).reason);
+  assert.ok(protect(new FormData(), "mask", true).reason);
 });

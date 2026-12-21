@@ -1,3 +1,4 @@
+import { labeledText } from "./dlp.mjs";
 // Administrator-defined, read-only sources. No client-controlled URLs or query DSL.
 const feeds = {
   Repository: ["Coder", "REPO_FILE", "text/plain"],
@@ -191,7 +192,7 @@ export function retrieve(docs, query, manual) {
       const lower = passage.text.toLowerCase();
       const score = terms.filter((t) => lower.includes(t)).length;
       if (score || manual)
-        ranked.push({ title:doc.title,id:doc.id,revision:doc.revision,...passage,score });
+        ranked.push({ title:doc.title,id:doc.id,revision:doc.revision,...passage,text:labeledText(doc,passage.text),score });
     }
   }
   return ranked.sort((a, b) => b.score - a.score).slice(0, 5);
