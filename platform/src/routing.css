@@ -1,0 +1,79 @@
+.route-editor {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.route-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.route-editor label,
+.route-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.route-editor select {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+.route-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.route-list button {
+  display: grid;
+  justify-content: start;
+  text-align: left;
+  gap: 5px;
+  padding: 12px;
+  white-space: normal;
+}
+.admin-main .route-list button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.route-path {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.route-path > div {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: 100%;
+  color: var(--text);
+}
+.route-path small,
+.route-path strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.route-path .route-target {
+  background: var(--soft);
+  border-left: 4px solid var(--accent);
+}
+.route-path [role="alert"] {
+  border-left: 4px solid #d88319;
+}
+@container (max-width:680px) {
+  .route-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .route-list button {
+    padding: 9px;
+    font-size: 0.88rem;
+  }
+  .route-editor .card {
+    padding: 14px;
+  }
+}

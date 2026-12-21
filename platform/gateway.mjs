@@ -54,25 +54,39 @@ export async function testProvider(s) {
     : "Model missing";
 }
 
+export async function providerPool(rows, team, model) {
+  const entries = await rows(
+    `select name,enabled,config,updated::text revision from settings
+    where kind='provider' and config->>'team'=$1 and config->'route'='true'::jsonb order by name`,
+    team,
+  );
+  const matches = entries.filter((s) =>
+    providerModels(s.config).includes(model),
+  );
+  // A configured private pool never spills over to an external host, even when disabled.
+  const local = matches.some((s) => privateEndpoint(s.config.base_url));
+  const pool = matches.filter(
+    (s) =>
+      s.enabled &&
+      privateEndpoint(s.config.base_url) === local &&
+      providerValid(s.config),
+  );
+  return { configured: matches.length > 0, local, pool };
+}
+
 export function gateway({ rows, settings, ai, check, event, request = fetch }) {
   const cursors = new Map();
-  return async function route(data, signal, user) {
-    const entries = await rows(
-      `select name,enabled,config,updated::text revision from settings
-    where kind='provider' and config->>'team'=$1 and config->'route'='true'::jsonb order by name`,
+  return async function route(data, signal, user, privateOnly = false) {
+    const { configured, local, pool } = await providerPool(
+      rows,
       user.team,
+      data.model,
     );
-    const matches = entries.filter((s) =>
-      providerModels(s.config).includes(data.model),
-    );
-    if (!matches.length) return null;
-    // A configured private pool never spills over to an external host, even when disabled.
-    const local = matches.some((s) => privateEndpoint(s.config.base_url));
-    const pool = matches.filter(
-      (s) =>
-        s.enabled &&
-        privateEndpoint(s.config.base_url) === local &&
-        providerValid(s.config),
+    if (!configured) return null;
+    check(
+      !privateOnly || local,
+      "This workload requires a private model endpoint",
+      403,
     );
     check(pool.length, "No enabled gateway provider for this model", 503);
     const key = JSON.stringify([user.team, data.model]);

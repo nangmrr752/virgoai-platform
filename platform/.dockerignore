@@ -12,6 +12,7 @@
 !gitlab-ci.mjs
 !governance.mjs
 !gateway.mjs
+!routing.mjs
 !access.mjs
 !agents.mjs
 !runbooks.mjs

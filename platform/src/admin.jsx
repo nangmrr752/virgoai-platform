@@ -36,6 +36,7 @@ export const adminGroups = [
       ["Governance", SlidersHorizontal],
       ["AI secrets", Lock],
       ["Providers", KeyRound],
+      ["Routing", GitBranch],
     ],
   },
   {

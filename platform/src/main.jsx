@@ -1,3 +1,4 @@
+import {Routing} from "./routing.jsx";
 import { Operations } from "./operations.jsx";
 import { Governance } from "./governance.jsx";
 import { Sessions } from "./sessions.jsx";
@@ -328,6 +329,7 @@ function Admin({ user, org, reload, fail }) {
         />
         <div className="admin-main stack">
           <h2 className="admin-title">{tab}</h2>
+          {tab==="Routing"&&data&&<Routing teams={data.teams} user={user} api={api} reload={reload}/>}
           {tab === "Governance" && data && (
             <Governance api={api} user={user} teams={data.teams} reload={reload} />
           )}
@@ -696,13 +698,24 @@ function Workspace({ page, user, org, fail }) {
   const [live, setLive] = useState([]);
   const [result, outcome] = useState("");
   const [create, creating] = useState(false);
+  const [mode, setMode] = useState("Chat");
+  const protectedThread = page === "Chat" && turns.some((t) => t.private_context);
+  const privateMode =
+    page === "Chat" &&
+    (protectedThread ||
+      mode === "Documents" ||
+      !!(selected && org.workloadRules?.Documents));
+  const workload =
+    page !== "Chat" ? page : privateMode || selected ? "Documents" : mode;
+  const assigned =
+    org.workloadRules?.[workload] || (page === "Chat" && org.workloadRules?.Chat);
   const [config, settings] = useState(false);
   const Icon = icons[page];
   const prompt = draft;
   const [talking, setTalking] = useState(false);
   const [indexStatus, indexed] = useState({});
   const [lang, language] = useState(localStorage.voiceLanguage || "default");
-  // Chat, Coder and Security can use any model the administrator allows.
+  // Show the active route when an administrator has fixed the model.
   const pickable = ["Chat", "Coder", "Security"].includes(page);
   const choices = [
     ...new Set(
@@ -723,6 +736,7 @@ function Workspace({ page, user, org, fail }) {
   };
   const [toolOptions, setToolOptions] = useState([]);
   const [chatTools, setChatTools] = useState([]);
+  useEffect(()=>{if(privateMode)setChatTools([])},[privateMode]);
   const path = "chat/" + page,
     kind = page === "Chat" ? "Knowledge" : page,
     library = kind === "Knowledge" || kind === "Studio" || kind === "Bots",
@@ -809,6 +823,7 @@ function Workspace({ page, user, org, fail }) {
       .then(recent)
       .catch(fail);
   function reset() {
+    setMode("Chat");
     progress([]);
     show([]);
     id(crypto.randomUUID());
@@ -837,6 +852,7 @@ function Workspace({ page, user, org, fail }) {
           thread,
           model,
           resource: selected || null,
+          mode:page==="Chat"?mode:undefined,
           ...(page === "Chat" && chatTools.length ? { tools: chatTools } : {}),
           ...(page === "Security" && about ? { incident: about.id } : {}),
         },
@@ -862,6 +878,7 @@ function Workspace({ page, user, org, fail }) {
             setStep(packet.step);
             meta = {
               model: packet.model,
+              private_context:packet.private_context,
               sources: packet.sources,
               tools: packet.tools,
             };
@@ -1396,7 +1413,25 @@ function Workspace({ page, user, org, fail }) {
                 ))}
             </div>
           )}
-          {page === "Chat" && config && !!toolOptions.length && (
+          {page === "Chat" && config && (
+            <div className="row picker">
+              <span className="picker-label">Routing</span>
+              <select
+                aria-label="Chat routing"
+                value={privateMode ? "Documents" : mode}
+                disabled={!!active || protectedThread || talking || !!(selected && org.workloadRules?.Documents)}
+                onChange={(e) => setMode(e.target.value)}
+              >
+                <option value="Chat">Standard</option>
+                {org.workloadRules?.Reasoning && <option value="Reasoning" disabled={!!selected}>Complex reasoning</option>}
+                <option value="Documents">Private documents</option>
+              </select>
+            </div>
+          )}
+          {privateMode && config && (
+            <small>Private inference only. Tools and voice are off. Start a new chat to leave a protected thread.</small>
+          )}
+          {page === "Chat" && !privateMode && config && !!toolOptions.length && (
             <fieldset className="chat-tools" disabled={!!active || talking}>
               <legend>Tools</legend>
               {toolOptions.map((tool) => (
@@ -1426,7 +1461,7 @@ function Workspace({ page, user, org, fail }) {
               </small>
             </fieldset>
           )}
-          {page === "Chat" && (org.stt || org.tts) && (
+          {page === "Chat" && !privateMode && (org.stt || org.tts) && (
             <div className="row voice-options">
               <select
                 hidden={!config}
@@ -1615,6 +1650,7 @@ function Workspace({ page, user, org, fail }) {
                     if (!f) return;
                     try {
                       const text = await extract(f, 31999 - prompt.length);
+                      if(page==="Chat"&&org.workloadRules?.Documents)setMode("Documents");
                       edit(prompt + "\n" + text);
                     } catch (err) {
                       fail(err);
@@ -1672,7 +1708,7 @@ function Workspace({ page, user, org, fail }) {
                   <X />
                 </button>
               )}
-              {page === "Chat" && org.stt && !active && !talking && (
+              {page === "Chat" && !privateMode && org.stt && !active && !talking && (
                 <Voice
                   language={lang}
                   key={thread + lang}
@@ -1680,7 +1716,7 @@ function Workspace({ page, user, org, fail }) {
                   fail={fail}
                 />
               )}
-              {page === "Chat" && org.stt && org.tts && (
+              {page === "Chat" && !privateMode && org.stt && org.tts && (
                 <Conversation
                   language={lang}
                   key={thread}
@@ -1690,7 +1726,11 @@ function Workspace({ page, user, org, fail }) {
                   fail={fail}
                 />
               )}
-              {pickable && choices.length > 1 ? (
+              {assigned || privateMode ? (
+                <small className="composer-model right" title="Workspace routing">
+                  {privateMode ? "Private · " : ""}{assigned || model}
+                </small>
+              ) : pickable && choices.length > 1 ? (
                 <select
                   className="composer-model right"
                   aria-label="Model"

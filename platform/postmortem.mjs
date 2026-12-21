@@ -424,6 +424,7 @@ export function installPostmortem({
           AbortSignal.timeout(90000),
           req.user,
         );
+        model = response.effectiveModel ?? model;
         const payload = await response.json();
         const content = payload.choices?.[0]?.message?.content;
         check(typeof content === "string" && content.trim().length > 80, "Model returned an empty draft", 502);

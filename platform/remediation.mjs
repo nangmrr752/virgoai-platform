@@ -548,6 +548,7 @@ export function installRemediation({
               { role: "user", content: "Propose a remediation plan from this data only:\n" + prompt },
             ],
           }, AbortSignal.timeout(90000), req.user);
+          model = response.effectiveModel ?? model;
           const payload = await response.json();
           plan = parseAiPlan(payload.choices?.[0]?.message?.content, analysis, seen);
           check(plan, "Model returned no valid catalog plan", 502);

@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -838,6 +838,81 @@ test(
       403,
     );
     await request("admin/models", { Chat: "local", choices: "other" }, admin);
+    const route = (body, as = admin) =>
+      request("admin/routing", { team: "General", ...body }, as);
+    const draftRoutes = {
+      revision: 0,
+      rules: {
+        Reasoning: "other",
+        Documents: "local",
+        Coder: "other",
+        Studio: "other",
+      },
+    };
+    assert.equal((await route(draftRoutes, user)).status, 403);
+    assert.equal(
+      (await request("admin/routing?team=General", null, user)).status,
+      403,
+    );
+    const prior = calls.length;
+    const simulated = await (
+      await route({ ...draftRoutes, simulate: "Reasoning" })
+    ).json();
+    assert.equal(simulated.model, "other");
+    assert.deepEqual(simulated.providers, ["Deployment default"]);
+    assert.equal(calls.length, prior);
+    assert.equal(
+      (await (await request("admin/routing?team=General", null, admin)).json())
+        .revision,
+      0,
+    );
+    assert.equal(
+      (await route({ revision: 0, rules: { Coder: "blocked" } })).status,
+      400,
+    );
+    assert.equal((await route(draftRoutes)).status, 200);
+    assert.equal((await route(draftRoutes)).status, 409);
+    const privateId = randomUUID();
+    for (const [mode, expected] of [
+      ["Reasoning", "other"],
+      ["Documents", "local"],
+      ["Reasoning", "local"],
+    ]) {
+      const result = await request(
+        "chat/Chat",
+        { thread: privateId, model: "local", prompt: "check routing", mode },
+        user,
+      );
+      assert.equal(result.status, 200);
+      await result.text();
+      assert.equal(calls.at(-1).model, expected);
+    }
+    const reopened = await (
+      await request("chat/Chat?thread=" + privateId, null, user)
+    ).json();
+    assert.deepEqual(
+      reopened.map((t) => t.private_context),
+      [false, true, true],
+    );
+    const routedCode = await request(
+      "chat/Coder",
+      { thread: randomUUID(), model: "local", prompt: "review" },
+      admin,
+    );
+    assert.equal(routedCode.status, 200);
+    await routedCode.text();
+    assert.equal(calls.at(-1).model, "other");
+    assert.equal((await route({ revision: 1, rules: {} })).status, 200);
+    assert.equal(
+      (
+        await request(
+          "chat/Chat",
+          { thread: privateId, tools: ["external"], prompt: "check" },
+          user,
+        )
+      ).status,
+      403,
+    );
     const answer = await (
       await request(
         "chat/Chat",
@@ -1168,6 +1243,15 @@ test(
     assert.equal((await saveProvider({ secrets: {} })).status, 200);
     assert.equal((await send("routed question")).status, 200);
     assert.equal(lastAuthorization, "Bearer gateway-test-key");
+    const previewPool = await (
+      await route({ rules: { Security: "local" }, simulate: "Security" })
+    ).json();
+    assert.deepEqual(previewPool.providers, ["Local"]);
+    assert.equal(previewPool.required, true);
+    assert.equal(
+      (await route({ revision: 2, rules: { Security: "local" } })).status,
+      200,
+    );
     const routes = await (await request("admin/settings", null, admin)).json();
     assert.ok(routes.items.find((r) => r.kind === "provider").traffic.attempts > 0);
     assert.equal((await send("different team", "local", foreign)).status, 200);
@@ -1205,6 +1289,14 @@ test(
     assert.doesNotMatch(
       await (await request("admin/audit", null, admin)).text(),
       /gateway-test-key/,
+    );
+    const rejectedPool = await (
+      await route({ rules: { Security: "local" }, simulate: "Security" })
+    ).json();
+    assert.match(rejectedPool.blocked, /private/);
+    assert.equal(
+      (await route({ revision: 3, rules: { Security: "local" } })).status,
+      409,
     );
     await request("logout", {}, user);
     assert.equal((await request("metrics", null, user)).status, 401);

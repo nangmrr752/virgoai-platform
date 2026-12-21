@@ -523,6 +523,7 @@ export function installRootCause({
           AbortSignal.timeout(90000),
           req.user,
         );
+        model = response.effectiveModel ?? model;
         const payload = await response.json();
         analysis = parseAnalysis(payload.choices?.[0]?.message?.content, evidence);
         check(analysis, "Model returned no citable hypotheses", 502);

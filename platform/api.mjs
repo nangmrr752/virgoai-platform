@@ -1,3 +1,4 @@
+import {installRouting} from "./routing.mjs";
 import {gateway} from "./gateway.mjs";
 import {installExecution} from "./execution.mjs";
 import {installRunbooks,matchingBooks} from "./runbooks.mjs";
@@ -315,6 +316,7 @@ app.get("/api/state", async (req, res) => {
     org: req.user
       ? {
           ...org,
+          workloadRules: (await routing.read(req.user.team)).rules,
           allowedModels: (await ai.policy(req.user.team)).models,
           semantic: !!vectors,
           stt: !!(VOICE_URL && STT_MODEL),
@@ -558,6 +560,16 @@ const settingsStore = installSettingsRoutes(app, { rows, one, event, check });
 const ai = governance({
   app, one, rows, check, field, event, modelUrl: MODEL_URL, voiceUrl: VOICE_URL, permittedModel,
 });
+const routing = installRouting({
+  app,
+  one,
+  rows,
+  ai,
+  check,
+  field,
+  permittedModel,
+  modelUrl: MODEL_URL,
+});
 installWorkspace({
   app,
   allow,
@@ -640,7 +652,13 @@ installSecurityRoutes({
   field,
   allow,
   event,
-  upstream,
+  upstream: async(path,data,signal,user)=>{
+    const {models}=await one("select models from org");
+    const {model,privateOnly}=await routing.select(user,"Security",data.model,models);
+    const response=await upstream(path,{...data,model},signal,user, privateOnly);
+    response.effectiveModel=model;
+    return response;
+  },
   reserveUsage,
   releaseUsage,
   estimateTokens,
@@ -863,15 +881,16 @@ app.post("/api/voice/speech", allow("Chat"), async (req, res) => {
   res.type("audio/mpeg").send(bytes);
 });
 const routeCompletion = gateway({rows, settings: settingsStore, ai, check, event});
-async function upstream(path, data, signal, user) {
+async function upstream(path, data, signal, user, privateOnly = false) {
   if (path === "/chat/completions") {
     requireApprovedModel(data?.model);
     check(user?.team, "Workspace required for model requests", 403);
-    const routed = await routeCompletion(data, signal, user);
+    const routed = await routeCompletion(data, signal, user, privateOnly);
     if (routed) return routed;
   }
   const voice = path.startsWith("/audio/");
   const base = voice ? VOICE_URL : MODEL_URL;
+  check(!privateOnly||privateEndpoint(base),"This workload requires a private model endpoint",403);
   if (path !== "/models") await ai.enforce(user, path, data, base);
   const secrets = await settingsStore.read("inference");
   const saved = secrets?.enabled && (voice ? secrets.voice_key : secrets.model_key);
@@ -1053,7 +1072,7 @@ app.get("/api/chat/:mod", async (req, res) => {
   res.json(
     req.query.thread
       ? await rows(
-          "select prompt,answer,model,sources,tools from turns where person=$1 and module=$2 and thread=$3 order by id",
+          "select prompt,answer,model,sources,tools,private_context from turns where person=$1 and module=$2 and thread=$3 order by id",
           ...args,
           req.query.thread,
         )
@@ -1163,14 +1182,50 @@ async function runChat(req, res) {
     return answer;
   }
   const { models } = await one("select models from org");
-  // Chat, Coder and Security let people pick any model the administrator
-  // allows; Studio and Bots always use their configured model.
-  const model =
+  // Validate the client preference before applying the workspace override.
+  const requestedModel =
     pickable.has(mod) && req.body.model
       ? field(req.body.model)
       : models[mod] || models.Chat;
   if (pickable.has(mod))
-    check(modelChoices(models, mod).includes(model), "Choose a model your administrator allows", 403);
+    check(
+      modelChoices(models, mod).includes(requestedModel),
+      "Choose a model your administrator allows",
+      403,
+    );
+  const history = await rows(
+    "select prompt,answer,bool_or(private_context) over () as private_context from turns where person=$1 and module=$2 and thread=$3 order by id desc limit 6",
+    person,
+    mod,
+    thread,
+  );
+  const protectedThread =
+    mod === "Chat" && history.some((turn) => turn.private_context);
+  const confidential = mod === "Chat" && req.body.mode === "Documents";
+  let workload = mod;
+  if (mod === "Chat") {
+    if (protectedThread || confidential) workload = "Documents";
+    else if (resource) workload = "Knowledge";
+    else if (req.body.mode === "Reasoning") workload = "Reasoning";
+  }
+  const { model, privateOnly } = await routing.select(
+    req.user,
+    workload,
+    requestedModel,
+    models,
+  );
+  if (mod === "Chat" && privateOnly) {
+    check(
+      !req.body.tools?.length,
+      "Remove tools before using a private document thread",
+      403,
+    );
+    check(
+      resource !== "semantic" || privateEndpoint(MODEL_URL),
+      "Private documents require a private embedding endpoint",
+      403,
+    );
+  }
   let graph, steps = [""];
   if (["Studio", "Bots"].includes(mod)) {
     const item = await one(
@@ -1268,12 +1323,6 @@ async function runChat(req, res) {
     ? (await chatTools(req.user)).filter((tool) => requestedTools.includes(tool.name))
     : [];
   check(toolDefs.length === new Set(requestedTools).size, "A selected tool is not available", 400);
-  const history = await rows(
-    "select prompt,answer from turns where person=$1 and module=$2 and thread=$3 order by id desc limit 6",
-    person,
-    mod,
-    thread,
-  );
   const reservedTokens = graph ? graph.calls * (
     MAX_RESPONSE_TOKENS + estimateTokens(JSON.stringify({prompt,history})) + 12000
   ) : Math.max(
@@ -1348,7 +1397,7 @@ async function runChat(req, res) {
             })),
             tool_choice: "auto",
           },
-          signal, req.user,
+          signal, req.user, privateOnly,
         );
         endpointClasses.add(response.endpointClass);
         const payload = await response.json();
@@ -1424,7 +1473,7 @@ async function runChat(req, res) {
     for await (const [i, step] of sequence) {
       if (toolAnswer) {
         answer = toolAnswer;
-        res?.write(JSON.stringify({ step: i + 1, model, sources, tools: usedTools }) + "\n");
+        res?.write(JSON.stringify({ step: i + 1, model, sources, private_context:mod==="Chat"&&privateOnly, tools: usedTools }) + "\n");
         res?.write(JSON.stringify({ text: answer }) + "\n");
         continue;
       }
@@ -1455,10 +1504,10 @@ async function runChat(req, res) {
         max_tokens: MAX_RESPONSE_TOKENS,
         ...(INCLUDE_MODEL_USAGE ? { stream_options: { include_usage: true } } : {}),
       };
-      const response = await upstream("/chat/completions", requestBody, signal, req.user);
+      const response = await upstream("/chat/completions", requestBody, signal, req.user, privateOnly);
       endpointClasses.add(response.endpointClass);
       if (res && !res.headersSent) res.type("application/x-ndjson");
-      res?.write(JSON.stringify({ step: i + 1, model, sources, tools: usedTools }) + "\n");
+      res?.write(JSON.stringify({ step: i + 1, model, sources, private_context:mod==="Chat"&&privateOnly, tools: usedTools }) + "\n");
       let pending = "",
         done = false,
         finished = false,
@@ -1508,7 +1557,7 @@ async function runChat(req, res) {
     }
     const elapsed = Date.now() - start;
     await rows(
-      "insert into turns(person,module,thread,prompt,answer,model,sources,tools) values($1,$2,$3,$4,$5,$6,$7,$8)",
+      "insert into turns(person,module,thread,prompt,answer,model,sources,tools,private_context) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
       person,
       mod,
       thread,
@@ -1517,6 +1566,7 @@ async function runChat(req, res) {
       model,
       JSON.stringify(sources),
       JSON.stringify(usedTools),
+      mod==="Chat"&&privateOnly,
     );
     await rows(
       "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
