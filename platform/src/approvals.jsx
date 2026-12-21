@@ -38,7 +38,8 @@ function requests(
       id: r.id,
       title: r.environment + " · " + r.title,
       time: r.created_at,
-      context: r.email + " · Version " + r.version,
+      context: r.email + " · Version " + r.version +
+        (r.target_incident ? " · Incident #" + r.target_incident : ""),
       detail: [
         ...(r.connector
           ? [

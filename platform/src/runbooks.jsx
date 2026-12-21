@@ -271,7 +271,8 @@ function RunbookEditor({ detail, history, api, save, busy }) {
   );
 }
 
-function RunbookPanel({ api, detail, openIncident }) {
+function RunbookPanel({ api, detail, openIncident, user, refresh }) {
+  const [selected, choose] = useState(null);
   const i = detail.incident,
     path = "runbooks/incident/" + i.id;
   const [data, set] = useState(null),
@@ -304,6 +305,19 @@ function RunbookPanel({ api, detail, openIncident }) {
   useEffect(() => {
     load();
   }, []);
+  if (selected)
+    return (
+      <Execution
+        api={api}
+        user={user}
+        book={selected}
+        incident={i.id}
+        back={() => {
+          choose(null);
+          refresh(i.id);
+        }}
+      />
+    );
   return (
     <section className="stack rb-panel">
       {error && <span role="alert">{error}</span>}
@@ -363,6 +377,12 @@ function RunbookPanel({ api, detail, openIncident }) {
             <details key={n}>
               <summary>{b.title}</summary>
               <div className="rb-copy">{b.body}</div>
+              {user.modules.includes("Studio") &&
+                !["resolved", "closed"].includes(i.status) && (
+                  <button className="primary" onClick={() => choose(b.id)}>
+                    Plan recovery for #{i.id}
+                  </button>
+                )}
             </details>
           ))}
           <strong>Similar resolved incidents</strong>
@@ -401,7 +421,7 @@ const checkLabels = {
   prometheus: "Prometheus · Active alerts",
   kubernetes: "Kubernetes · Deployment readiness",
 };
-function Execution({ api, user, book, back }) {
+function Execution({ api, user, book, back, incident }) {
   const [data, set] = useState(null),
     [id, select] = useState(null),
     [error, warn] = useState(""),
@@ -428,6 +448,7 @@ function Execution({ api, user, book, back }) {
         selected = (
           await api("executions", {
             book,
+            incident,
             verification,
             environment,
             rollback,
@@ -498,7 +519,7 @@ function Execution({ api, user, book, back }) {
     <section className="build rb">
       <div className="row wrap">
         <button onClick={back}>
-          <ArrowLeft /> Runbooks
+          <ArrowLeft /> {incident ? "Incident #" + incident : "Runbooks"}
         </button>
         <h1>
           {draft ? (preview ? "Dry run" : "Workflow draft") : "Run history"}
@@ -597,26 +618,31 @@ function Execution({ api, user, book, back }) {
           ) : (
             <div className="stack">
               {!data.runs.length && <p>No runs yet.</p>}
-              {data.runs.map((r) => (
-                <button
-                  key={r.id}
-                  className="rb-choice"
-                  aria-pressed={r.id === id}
-                  onClick={() => {
-                    select(r.id);
-                    record("");
-                    warn("");
-                  }}
-                  disabled={busy}
-                >
-                  <span>
-                    #{r.id} · {r.title}
-                    <small>
-                      {r.environment} · {r.status.replace("_", " ")}
-                    </small>
-                  </span>
-                </button>
-              ))}
+              {data.runs
+                .filter(
+                  (r) =>
+                    !incident || String(r.target_incident) === String(incident),
+                )
+                .map((r) => (
+                  <button
+                    key={r.id}
+                    className="rb-choice"
+                    aria-pressed={r.id === id}
+                    onClick={() => {
+                      select(r.id);
+                      record("");
+                      warn("");
+                    }}
+                    disabled={busy}
+                  >
+                    <span>
+                      #{r.id} · {r.title}
+                      <small>
+                        {r.environment} · {r.status.replace("_", " ")}
+                      </small>
+                    </span>
+                  </button>
+                ))}
             </div>
           )}
           {item ? (

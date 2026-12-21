@@ -8,7 +8,7 @@ export async function matchingBooks(rows, team, query) {
   const search = terms(query);
   if (!search) return [];
   return rows(
-    `select title||' · Runbook v'||version as title,title||E'\\n'||body as body
+    `select id,title||' · Runbook v'||version as title,title||E'\\n'||body as body
  from published_runbooks, to_tsquery('simple',$2) q where team=$1
  and to_tsvector('simple',title||' '||body) @@ q
  order by ts_rank(to_tsvector('simple',title||' '||body),q) desc,decided_at desc limit 10`,

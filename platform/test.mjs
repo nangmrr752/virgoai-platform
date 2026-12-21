@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -562,6 +562,21 @@ test(
     const preview=await (await request("executions?book="+latestBook,null,admin)).json();
     assert.equal(preview.runs.length,0);
     assert.deepEqual(preview.preview.steps,[draft.body]);
+    const linkedRun=incident=>request("executions",{...planRun,incident},admin);
+    assert.equal((await linkedRun(incidentId)).status,409);
+    const targetId=(await db.query("insert into security_incidents(team,group_key,source,title,severity) values('General','recovery-check','App','Checkout latency','medium') returning id")).rows[0].id;
+    const linked=(await (await linkedRun(targetId)).json()).id;
+    assert.equal((await stepRun(linked,"approve",0,secondAdmin)).status,200);
+    assert.equal((await stepRun(linked,"pass",0)).status,200);
+    const recovery=async id=>(await (await request("security/incidents/"+id,null,admin)).json());
+    const linkedDetail=await recovery(targetId);
+    assert.equal(linkedDetail.recovery[0].id,linked);
+    assert.equal(linkedDetail.recovery[0].initial,null);
+    assert.doesNotMatch(JSON.stringify(linkedDetail.timeline),/Checked/);
+    assert.deepEqual((await recovery(incidentId)).recovery,[]);
+    await db.query("update security_incidents set status='closed' where id=$1",[targetId]);
+    assert.equal((await stepRun(linked,"pass",1)).status,409);
+    assert.equal((await stepRun(linked,"fail",1)).status,200);
     const execution=(await (await startRun(admin)).json()).id;
     assert.equal((await stepRun(execution,"approve",0)).status,403);
     assert.equal((await stepRun(execution,"pass",0)).status,409);
@@ -5671,4 +5686,13 @@ test("change risk scoring, freeze gate, override inputs and correlation", async 
   assert.equal(correlateChangeIncident(change, {
     title: "before", first_seen: "2026-12-21T02:00:00Z",
   }), null);
+});
+
+test("Incident recovery compares latest checkpoint readings without operator notes",async()=>{
+ const {recoverySummary}=await import("./postmortem.mjs");
+ const reading=(position,note)=>({action:"observe",position,note,at:"2026-12-21"});
+ const summary=recoverySummary({final_position:3,history:[reading(0,"older"),reading(0,"3 firing"),reading(3,"1 firing"),{action:"pass",position:3,note:"private"}]});
+ assert.equal(summary.initial.summary,"3 firing");
+ assert.equal(summary.final.summary,"1 firing");
+ assert.doesNotMatch(JSON.stringify(summary),/private|older/);
 });

@@ -103,6 +103,12 @@ function report(d) {
         JSON.stringify(e.resource),
     ),
     "",
+    "Linked recovery runs (latest 20)",
+    ...(d.recovery||[]).flatMap(r=>[
+      "#"+r.id+" · "+r.title+" v"+r.version+" · "+r.environment+" · "+(r.kind||"Manual")+" · "+r.status,
+      ...["initial","final"].map(k=>k+" · "+(r[k]?r[k].at+" · "+r[k].summary:"No reading recorded"))
+    ]),
+    "",
     "Remediation tasks",
     ...d.tasks.map((t) => "#" + t.id + " · " + t.status + " · " + t.plan),
     "",
@@ -364,6 +370,68 @@ function Postmortem({ detail: d, api, refresh }) {
             <button disabled={busy}>Add action item</button>
           </form>
         </>
+      )}
+    </section>
+  );
+}
+
+function RecoveryEvidence({ runs, refresh }) {
+  const [selected, choose] = useState("");
+  const run = runs.find((r) => String(r.id) === selected) || runs[0];
+  if (!run) return null;
+  return (
+    <section className="stack recovery-evidence">
+      <div className="row wrap">
+        <h3>Recovery evidence</h3>
+        <button
+          className="right"
+          aria-label="Refresh recovery evidence"
+          title="Refresh recovery evidence"
+          onClick={refresh}
+        >
+          <RefreshCw size={16} />
+        </button>
+      </div>
+      {runs.length > 1 && (
+        <select
+          aria-label="Recovery run"
+          value={run.id}
+          onChange={(e) => choose(e.target.value)}
+        >
+          {runs.map((r) => (
+            <option key={r.id} value={r.id}>
+              #{r.id} · {r.environment} · {r.status.replaceAll("_", " ")}
+            </option>
+          ))}
+        </select>
+      )}
+      <strong>
+        #{run.id} · {run.title} · v{run.version}
+      </strong>
+      <small>
+        {run.environment} · {run.kind || "Manual"} ·{" "}
+        {run.status.replaceAll("_", " ")}
+      </small>
+      {run.kind ? (
+        <>
+          <div className="recovery-pair">
+            {["initial", "final"].map((key) => (
+              <div key={key}>
+                <small>
+                  {key === "initial" ? "Initial check" : "Final check"}
+                </small>
+                <strong>{run[key]?.summary || "No reading recorded"}</strong>
+                {run[key] && <small>{date(run[key].at)}</small>}
+              </div>
+            ))}
+          </div>
+          <small>
+            These readings come from the same connection. Verify service health
+            before resolving the incident.
+          </small>
+        </>
+      ) : (
+        <small>Manual run. No infrastructure readings were requested.</small>
       )}
     </section>
   );
@@ -716,11 +784,12 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
           <p>{i.resolution || "No notes recorded."}</p>
         </div>
       )}
+      <RecoveryEvidence runs={d.recovery||[]} refresh={()=>refresh(i.id)}/>
+      <RootCause detail={d} api={api} />
+      <IncidentRunbooks api={api} detail={d} user={user} refresh={refresh} openIncident={openIncident}/>
       <Integrations detail={d} api={api} refresh={refresh} />
       {done && <Postmortem detail={d} api={api} refresh={refresh} />}
-      <RootCause detail={d} api={api} />
       <Remediation detail={d} api={api} user={user} />
-      <IncidentRunbooks api={api} detail={d} openIncident={openIncident}/>
       {active.map((t) => (
         <section className="stack response-task" key={t.id}>
           <strong>

@@ -670,3 +670,9 @@ In Admin, set **Runbook checks** on a named infrastructure connection to Staging
 Operators with Operations access can attach one matching connection before requesting approval. The reviewer sees the connection name and type. An approved run requires a reading within five minutes of completing the first step and again at final verification. Changed or disabled connections block progress. Start a new request after a configuration change. Administrators can stop active runs to allow rollback documentation. Stopping a run cannot undo external work.
 
 The operator initiates each read and judges the results. Kubernetes reports deployment replica counts for a namespace. GitLab reports the latest project pipeline across branches. Prometheus counts active alerts. Grafana counts returned dashboards, which only tests visibility. Run history stores summaries without upstream payloads. A successful read does not certify service health.
+
+### Incident recovery evidence
+
+In Security → Incidents → Response, choose **Find similar incidents and runbooks**. Expand an approved match and select **Plan recovery** to attach a new request to the open incident. Operators need Security, Studio and the corresponding environment permission. Connector reads also require Operations. The reviewer sees the target incident number. Resolving or closing the incident blocks approval and advancement. Failure, cancellation and rollback documentation remain available in Knowledge → Runbooks → Run history.
+
+Response shows the latest 20 explicitly linked runs. Select a run to compare its latest initial and final readings. Manual runs have no readings. The timeline, downloadable report, root-cause evidence and postmortem drafts can include these summaries. Operator-entered execution notes stay in Run history. Earlier runs without a target remain there because the incident that inspired a procedure may be unrelated to its later use.

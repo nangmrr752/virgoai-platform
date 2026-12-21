@@ -121,6 +121,20 @@ export function installExecution({
     const u = req.user,
       { book, environment, verification, rollback } = req.body;
     check(environments(u).includes(environment));
+    const target = req.body.incident ?? null;
+    if (target !== null) {
+      check(u.modules.includes("Security"));
+      check(/^[1-9][0-9]{0,17}$/.test(String(target)), "Invalid incident", 400);
+      check(
+        await one(
+          "select id from security_incidents where id=$1 and team=$2 and status not in ('resolved','closed')",
+          target,
+          u.team,
+        ),
+        "Active incident unavailable",
+        409,
+      );
+    }
     let connector = null;
     if (req.body.connector != null) {
       const chosen = req.body.connector;
@@ -139,14 +153,17 @@ export function installExecution({
       "Verification\n" + clean(verification, 1000),
     ];
     const run = await one(
-      `insert into runbook_runs(book,operator,environment,steps,rollback,connector)
- select id,$2,$3,$4::jsonb,$5,$6::jsonb from published_runbooks where id=$1 returning id`,
+      `insert into runbook_runs(book,operator,environment,steps,rollback,connector,target_incident)
+ select id,$2,$3,$4::jsonb,$5,$6::jsonb,$7::bigint from published_runbooks where id=$1
+ and ($7::bigint is null or exists(select from security_incidents i where i.id=$7 and i.team=$8 and i.status not in ('resolved','closed'))) returning id`,
       draft.book,
       u.id,
       environment,
       JSON.stringify(steps),
       clean(rollback, 1000),
       connector ? JSON.stringify(connector) : null,
+      target,
+      u.team,
     );
     check(run, "Procedure changed", 409);
     await event(
@@ -168,6 +185,8 @@ export function installExecution({
     const review = ["approve", "reject"].includes(action);
     let status,
       advance = false;
+    if (r.target_incident && ["pass", "observe"].includes(action))
+      check(u.modules.includes("Security"));
     let evidence;
     const checkpoint =
       r.connector && (r.position === 0 || r.position === r.steps.length - 1);
@@ -260,6 +279,8 @@ export function installExecution({
       `with changed as (
  update runbook_runs set status=$1,position=position+$2,history=history||$3::jsonb
  where id=$4 and status=$5 and position=$6 and jsonb_array_length(history)=$11
+ and (target_incident is null or $1 not in ('active','completed') or exists(
+ select from security_incidents i where i.id=target_incident and i.team=$9 and i.status not in ('resolved','closed')))
  and (connector is null or $1 not in ('active','completed') or exists(
  select from settings s where s.enabled and s.kind=connector->>'kind' and s.name=connector->>'name'
  and s.updated::text=connector->>'revision' and s.config->>'team'=$9 and s.config->>'runbookScope'=environment))
@@ -283,7 +304,7 @@ export function installExecution({
     );
     check(
       result,
-      "Execution or published version changed. Refresh to continue.",
+      "Execution, incident or published version changed. Refresh to continue.",
       409,
     );
     await event(

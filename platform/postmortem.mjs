@@ -75,7 +75,7 @@ export function buildTimeline({
   for (const r of runs) {
     push(
       r.created_at,
-      "Runbook run #" + r.id + " started",
+      "Runbook run #" + r.id + " requested",
       [r.title, r.environment].filter(Boolean).join(" · "),
       r.operator_email,
     );
@@ -84,7 +84,7 @@ export function buildTimeline({
         h.at || h.created_at,
         "Runbook run #" + r.id + " step",
         [h.action, h.note, h.status].filter(Boolean).join(" · "),
-        h.by || r.operator_email,
+        h.by || (h.actor ? "User #" + h.actor : r.operator_email),
       );
   }
   // Notification/escalation senders audit with the incident id in the
@@ -219,6 +219,16 @@ export function templatePostmortem(incident, timeline, triage = []) {
   return lines.join("\n");
 }
 
+export function recoverySummary(run) {
+  const {id,title,version,environment,status,kind,created_at}=run;
+  const reading = (position) => {
+    const item=run.history.findLast(h=>h.action==="observe" && h.position===position);
+    return item ? {at:item.at,summary:item.note} : null;
+  };
+  return {id,title,version,environment,status,kind,created_at,
+    initial:reading(0),final:reading(run.final_position)};
+}
+
 export async function postmortemDetails(rows, incident, detail) {
   const [runbooks, runs, audit, postmortem] = await Promise.all([
     rows(
@@ -229,12 +239,13 @@ export async function postmortemDetails(rows, incident, detail) {
       incident.id,
     ).catch(() => []),
     rows(
-      `select r.id,r.environment,r.status,r.history,r.created_at,b.title,
+      `select r.id,r.environment,r.status,r.history,r.created_at,b.title,b.version,r.connector->>'kind' as kind,
+        jsonb_array_length(r.steps)-1 as final_position,
         (select email from people where id=r.operator) operator_email
        from runbook_runs r join runbook_versions b on b.id=r.book
-       where b.incident_id=$1 order by r.id`,
-      incident.id,
-    ).catch(() => []),
+       where r.target_incident=$1 and b.team=$2 order by r.id desc limit 20`,
+      incident.id, incident.team,
+    ),
     rows(
       `select a.action,a.created,(select email from people where id=a.person) email
        from audit_log a where a.team=$1 and a.action like '%#' || $2 || '%'
@@ -256,7 +267,7 @@ export async function postmortemDetails(rows, incident, detail) {
     events: detail.events,
     tasks: detail.tasks,
     runbooks,
-    runs,
+    runs: runs.map(r => ({...r, history:r.history.map(h=>h.action==="observe"?h:{...h,note:""})})),
     audit: audit.filter((a) =>
       new RegExp("#" + incident.id + "(\\D|$)").test(a.action),
     ),
@@ -267,7 +278,7 @@ export async function postmortemDetails(rows, incident, detail) {
       "select * from postmortem_actions where postmortem_id=$1 order by done,id",
       postmortem[0].id,
     ).catch(() => []);
-  return { timeline, postmortem: postmortem[0] || null, postmortem_actions: actions };
+  return { recovery:runs.map(recoverySummary), timeline, postmortem: postmortem[0] || null, postmortem_actions: actions };
 }
 
 export function installPostmortem({

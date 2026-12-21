@@ -90,3 +90,25 @@
 .response-integrations a {
   overflow-wrap: anywhere;
 }
+
+.recovery-evidence {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+}
+.recovery-evidence h3 { margin: 0; }
+.recovery-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 175px),1fr));
+  gap: 10px;
+}
+.recovery-pair > div {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 10px;
+  border-top: 3px solid var(--line);
+}
+.recovery-pair > div:last-child { border-color: var(--accent); }
+.response .rb-layout { grid-template-columns:minmax(0,1fr); }
