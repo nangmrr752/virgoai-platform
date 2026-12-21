@@ -213,7 +213,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -375,6 +375,7 @@ test(
       model: "local",
       audience: "all",
       tools: ["agents.delegate"],
+      delegate_ids: [childAgent.id],
       memory_enabled: false,
       allow_delegation: true,
       max_tool_rounds: 2,
@@ -394,6 +395,18 @@ test(
     assert.equal(delegatedRuns.length, 1);
     assert.equal(Number(delegatedRuns[0].parent_run), Number(delegation.id));
     assert.equal(delegatedRuns[0].status, "succeeded");
+    assert.deepEqual(parentAgent.delegate_ids,[childAgent.id]);
+    assert.equal(delegation.cost_usd,null);
+    assert.equal(delegation.children.length,1);
+    const updateParent=body=>request("agents/"+parentAgent.id+"/update",{...parentAgent,...body},admin);
+    assert.equal((await updateParent({delegate_ids:[parentAgent.id]})).status,400);
+    assert.equal((await updateParent({delegate_ids:[]})).status,400);
+    assert.equal((await updateParent({delegate_ids:[999999]})).status,400);
+    delegatedAgentId=memoryAgent.id;
+    const refusedDelegate=await (await request("agents/"+parentAgent.id+"/run",{prompt:"delegate note"},user)).json();
+    assert.match(refusedDelegate.tool_trace[0].result.error,/delegation scope/);
+    assert.deepEqual(refusedDelegate.children,[]);
+    delegatedAgentId=childAgent.id;
 
     // Durable queue: start without waiting, follow the run, cancel and recover.
     const waitForRun = async (id) => {
@@ -1215,6 +1228,9 @@ test(
     assert.ok(line.p95>=0);
     assert.deepEqual((await (await request("state",null,user)).json()).org.allowedModels,["local"]);
     const send = (prompt,model="local",as=user) => request("chat/Chat",{thread:randomUUID(),prompt,model},as);
+    const priced=await (await request("agents/runs/"+delegation.id,null,user)).json();
+    const pricedChild=priced.children[0];
+    assert.ok(Math.abs(priced.cost_usd-(priced.input_tokens+2*priced.output_tokens+Number(pricedChild.input_tokens)+2*pricedChild.output_tokens)/1e6)<1e-10);
     assert.equal(overview.dlp_mode,"mask");
     assert.equal((await send("Email person@example.org")).status,200);
     assert.match(calls.at(-1).messages.at(-1).content,/Email \[email\]/);

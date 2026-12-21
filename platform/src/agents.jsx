@@ -7,12 +7,13 @@ import {
   Archive,
   Brain,
   History,
-  Wrench,
+  Copy,
   Trash2,
   ArrowLeft,
   RefreshCw,
   Pencil,
 } from "lucide-react";
+import { Starters, ToolBuilder, RunCost } from "./agent-builder.jsx";
 import "./agents.css";
 
 const FINISHED = new Set(["succeeded", "failed", "cancelled"]);
@@ -24,7 +25,8 @@ const STATUS_LABEL = {
 
 export function AgentWorkspace({ user, org, fail, api }) {
   const [agents, setAgents] = useState([]);
-  const [skills, setSkills] = useState([]);
+  const [skills, setSkills] = useState(null);
+  const viewing = React.useRef(null);
   const [selectedId, setSelectedId] = useState("");
   const [selected, setSelected] = useState(null);
   const [runs, setRuns] = useState([]);
@@ -33,6 +35,8 @@ export function AgentWorkspace({ user, org, fail, api }) {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
+  const [preset, setPreset] = useState(null);
+  const [replay, setReplay] = useState(null);
   const [editingId, setEditingId] = useState("");
   const [tab, setTab] = useState("run");
   const [approvals, setApprovals] = useState([]);
@@ -53,19 +57,22 @@ export function AgentWorkspace({ user, org, fail, api }) {
 
   async function loadRuns(id) {
     try {
-      setRuns(await api("agents/" + id + "/runs"));
+      const history = await api("agents/" + id + "/runs");
+      if (id === viewing.current) setRuns(history);
     } catch (error) {
       fail(error);
     }
   }
 
   async function loadMemories(id, enabled) {
+    if (id !== viewing.current) return;
     if (!enabled) {
       setMemories([]);
       return;
     }
     try {
-      setMemories(await api("agents/" + id + "/memory"));
+      const memory = await api("agents/" + id + "/memory");
+      if (id === viewing.current) setMemories(memory);
     } catch (error) {
       fail(error);
     }
@@ -99,6 +106,10 @@ export function AgentWorkspace({ user, org, fail, api }) {
   }
 
   function choose(agent) {
+    viewing.current = agent.id;
+    setReplay(null);
+    setRuns([]);
+    setMemories([]);
     setSelected(agent);
     setSelectedId(String(agent.id));
     setResult(null);
@@ -108,25 +119,40 @@ export function AgentWorkspace({ user, org, fail, api }) {
     loadMemories(agent.id, agent.memory_enabled);
   }
 
-  function newAgent() {
+  function newAgent(template = null) {
+    setPreset(template);
+    setReplay(null);
+    setResult(null);
+    setPrompt("");
+    setTab("run");
     setEditingId("");
     setShowEditor(true);
     setSelected(null);
   }
 
   function editAgent(agent) {
+    setPreset(null);
     setEditingId(String(agent.id));
     setShowEditor(true);
   }
 
   async function saveAgent(event) {
     event.preventDefault();
+    if (!skills) return;
     const form = new FormData(event.currentTarget);
     const data = Object.fromEntries(form.entries());
     data.tools = form.getAll("tool");
     data.memory_enabled = form.has("memory_enabled");
     data.allow_delegation = form.has("allow_delegation");
     data.require_approval = form.has("require_approval");
+    data.delegate_ids =
+      data.allow_delegation && data.scope === "named"
+        ? form.getAll("delegate").map(Number)
+        : null;
+    if (data.delegate_ids?.length === 0) {
+      fail(new Error("Choose at least one specialist for delegation."));
+      return;
+    }
     data.max_tool_rounds = Number(data.max_tool_rounds || 3);
     try {
       const saved = await api(
@@ -134,6 +160,7 @@ export function AgentWorkspace({ user, org, fail, api }) {
         data,
       );
       setShowEditor(false);
+      viewing.current = saved.id;
       setSelected(saved);
       setSelectedId(String(saved.id));
       await reloadAgents();
@@ -182,8 +209,10 @@ export function AgentWorkspace({ user, org, fail, api }) {
     setLoading(true);
     setResult(null);
     setAsked(prompt);
+    setReplay(null);
     try {
       const response = await api("agents/" + selected.id + "/run", { prompt });
+      if (viewing.current !== selected.id) return;
       setResult(response);
       setPrompt("");
       showResult();
@@ -207,6 +236,7 @@ export function AgentWorkspace({ user, org, fail, api }) {
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       const run = await api("agents/runs/" + id);
+      if (viewing.current !== selected?.id) return;
       setResult(run);
       if (FINISHED.has(run.status) || run.status === "waiting_approval")
         return run;
@@ -237,17 +267,9 @@ export function AgentWorkspace({ user, org, fail, api }) {
   }
 
   async function openRun(run) {
-    setResult({
-      id: run.id,
-      answer: run.answer,
-      tool_trace: run.tool_trace || [],
-      input_tokens: run.input_tokens,
-      output_tokens: run.output_tokens,
-      estimated: run.estimated,
-      status: run.status,
-      error: run.error,
-      prompt: run.prompt,
-    });
+    setReplay(null);
+    setAsked(run.prompt);
+    setResult(run);
     setTab("run");
     showResult();
     if (!FINISHED.has(run.status))
@@ -259,14 +281,14 @@ export function AgentWorkspace({ user, org, fail, api }) {
   if (showEditor) {
     const current = editingId
       ? agents.find((agent) => String(agent.id) === editingId)
-      : null;
+      : preset;
     return (
       <section className="stack agent-page">
         <div className="row wrap page-head">
           <button type="button" onClick={() => setShowEditor(false)}>
             <ArrowLeft /> Back
           </button>
-          <h1>{current ? "Configure agent" : "Create agent"}</h1>
+          <h1>{editingId ? "Configure agent" : "Create agent"}</h1>
         </div>
         <form className="card stack agent-editor" onSubmit={saveAgent}>
           <div className="agent-form-grid">
@@ -316,7 +338,13 @@ export function AgentWorkspace({ user, org, fail, api }) {
           <div className="agent-form-grid">
             <label>
               Audience
-              <select name="audience" defaultValue={current?.audience || "all"}>
+              <select
+                name="audience"
+                defaultValue={
+                  current?.audience ||
+                  (user.role === "reviewer" ? "builder" : user.role)
+                }
+              >
                 <option value="all">All workspace members</option>
                 <option value="member">Members</option>
                 <option value="builder">Builders</option>
@@ -339,95 +367,16 @@ export function AgentWorkspace({ user, org, fail, api }) {
               </select>
             </label>
           </div>
-          <div className="stack">
-            <h3>
-              <Wrench /> Allowed tools
-            </h3>
-            <p>
-              Only selected tools are exposed to the model. External MCP tools
-              must be approved by an administrator. Availability is checked
-              again for the user running the agent.
-            </p>
-            <div className="agent-tool-grid">
-              {skills.map((skill) => (
-                <label className="agent-tool" key={skill.name}>
-                  <input
-                    type="checkbox"
-                    name="tool"
-                    value={skill.name}
-                    defaultChecked={(current?.tools || []).includes(skill.name)}
-                  />
-                  <span>
-                    <strong>
-                      {skill.name}
-                      {skill.external && (
-                        <em className="agent-tool-tag">
-                          {skill.effect === "write"
-                            ? "External · can change data"
-                            : "External"}
-                        </em>
-                      )}
-                      {skill.approval_required && (
-                        <em className="agent-tool-tag">
-                          Needs approval for each call
-                        </em>
-                      )}
-                    </strong>
-                    <small>{skill.description}</small>
-                  </span>
-                </label>
-              ))}
-            </div>
-            <label className="agent-toggle">
-              <input
-                type="checkbox"
-                name="memory_enabled"
-                defaultChecked={current?.memory_enabled || false}
-              />
-              <span>
-                <strong>Enable personal memory</strong>
-                <small>
-                  Memories are isolated per user and per agent. Credentials are
-                  rejected.
-                </small>
-              </span>
-            </label>
-            <label className="agent-toggle">
-              <input
-                type="checkbox"
-                name="allow_delegation"
-                defaultChecked={current?.allow_delegation || false}
-              />
-              <span>
-                <strong>Allow one-level delegation</strong>
-                <small>
-                  The agent may delegate a subtask to another agent visible to
-                  the same user. Child agents cannot delegate further.
-                </small>
-              </span>
-            </label>
-            <label className="agent-toggle">
-              <input
-                type="checkbox"
-                name="require_approval"
-                defaultChecked={current?.require_approval || false}
-              />
-              <span>
-                <strong>Require approval for every tool call</strong>
-                <small>
-                  The run pauses before each tool call until the person running
-                  it approves or denies it. Tools that can change data always
-                  need approval unless an administrator allowed them without
-                  review.
-                </small>
-              </span>
-            </label>
-          </div>
+          {skills ? (
+            <ToolBuilder current={current} skills={skills} agents={agents} />
+          ) : (
+            <p role="status">Waiting for tool permissions…</p>
+          )}
           <div className="row wrap">
             <button type="button" onClick={() => setShowEditor(false)}>
               Cancel
             </button>
-            <button className="primary right">
+            <button className="primary right" disabled={!skills}>
               <Save /> Save agent
             </button>
           </div>
@@ -453,7 +402,7 @@ export function AgentWorkspace({ user, org, fail, api }) {
         </div>
         {canBuild && !selected && (
           <div className="row build-actions">
-            <button className="primary" onClick={newAgent}>
+            <button className="primary" onClick={() => newAgent()}>
               <Plus /> Create agent
             </button>
           </div>
@@ -476,6 +425,10 @@ export function AgentWorkspace({ user, org, fail, api }) {
         </section>
       )}
 
+      {!selected && canBuild && (
+        <Starters create={newAgent} hasAgents={agents.length > 0} />
+      )}
+      {!selected && canBuild && agents.length > 0 && <h2>Workspace agents</h2>}
       {!selected && (
         <div className="agent-card-grid">
           {agents.map((agent) => (
@@ -518,6 +471,21 @@ export function AgentWorkspace({ user, org, fail, api }) {
                         <Pencil /> Edit
                       </button>
                       <button
+                        onClick={() =>
+                          newAgent({
+                            ...agent,
+                            id: undefined,
+                            name: agent.name.slice(0, 73) + " copy",
+                            audience: user.role,
+                            memory_enabled: agent.memory_enabled,
+                          })
+                        }
+                        title="Use as template"
+                        aria-label={"Use " + agent.name + " as template"}
+                      >
+                        <Copy />
+                      </button>
+                      <button
                         className="build-remove"
                         aria-label={"Archive " + agent.name}
                         title="Archive"
@@ -530,20 +498,11 @@ export function AgentWorkspace({ user, org, fail, api }) {
               </div>
             </article>
           ))}
-          {!agents.length && (
+          {!agents.length && !canBuild && (
             <div className="card agent-empty">
               <Bot />
               <h2>No agents published yet</h2>
-              <p>
-                {canBuild
-                  ? "Create your first specialist agent and choose its tools."
-                  : "Ask a workspace builder to publish an agent for your team."}
-              </p>
-              {canBuild && (
-                <button className="primary" onClick={newAgent}>
-                  <Plus /> Create first agent
-                </button>
-              )}
+              <p>Ask a workspace builder to publish an agent for your team.</p>
             </div>
           )}
         </div>
@@ -555,6 +514,7 @@ export function AgentWorkspace({ user, org, fail, api }) {
             <button
               className="crumb"
               onClick={() => {
+                viewing.current = null;
                 setSelected(null);
                 setSelectedId("");
                 setResult(null);
@@ -607,6 +567,12 @@ export function AgentWorkspace({ user, org, fail, api }) {
             <div className="grid agent-run-layout">
               <div className="card stack">
                 <h3>Task</h3>
+                {replay && (
+                  <p role="status">
+                    Draft from run #{replay}. Review before submitting. The
+                    current agent settings, permissions and approvals apply.
+                  </p>
+                )}
                 <form className="stack" onSubmit={runAgent}>
                   <textarea
                     rows="6"
@@ -614,6 +580,7 @@ export function AgentWorkspace({ user, org, fail, api }) {
                     required
                     value={prompt}
                     onChange={(event) => setPrompt(event.target.value)}
+                    aria-label="Agent task"
                     placeholder="Describe the task for this specialist..."
                   />
                   <button
@@ -690,6 +657,22 @@ export function AgentWorkspace({ user, org, fail, api }) {
                       output tokens{" "}
                       {result.estimated ? "· estimated" : "· provider reported"}
                     </small>
+                    <RunCost run={result} />
+                    {!!result.children?.length && (
+                      <details>
+                        <summary>Delegated runs</summary>
+                        {result.children.map((child) => (
+                          <p key={child.id}>
+                            #{child.id} · {child.model} · {child.status} ·{" "}
+                            {(
+                              Number(child.input_tokens) +
+                              Number(child.output_tokens)
+                            ).toLocaleString()}{" "}
+                            tokens
+                          </p>
+                        ))}
+                      </details>
+                    )}
                     {!!(result.tool_trace || []).length && (
                       <details>
                         <summary>
@@ -717,20 +700,49 @@ export function AgentWorkspace({ user, org, fail, api }) {
                   <RefreshCw /> Refresh
                 </button>
               </div>
+              <small>
+                Estimated USD costs use current workspace rates and include
+                delegated runs. Missing rates are shown as unpriced.
+              </small>
               {runs.map((run) => (
-                <button
-                  className="agent-run-row"
-                  key={run.id}
-                  onClick={() => openRun(run)}
-                >
-                  <span>
-                    <strong>
-                      #{run.id} · {run.status}
-                    </strong>
-                    <small>{run.prompt.slice(0, 140)}</small>
-                  </span>
-                  <small>{new Date(run.created_at).toLocaleString()}</small>
-                </button>
+                <div className="agent-history-line" key={run.id}>
+                  <button
+                    className="agent-run-row"
+                    onClick={() => openRun(run)}
+                  >
+                    <span>
+                      <strong>
+                        #{run.id} · {run.status}
+                      </strong>
+                      <small>{run.prompt.slice(0, 140)}</small>
+                      <RunCost run={run} />
+                    </span>
+                    <small>{new Date(run.created_at).toLocaleString()}</small>
+                  </button>
+                  {FINISHED.has(run.status) && (
+                    <button
+                      disabled={loading}
+                      onClick={() => {
+                        if (
+                          prompt &&
+                          !confirm("Replace your draft with this task?")
+                        )
+                          return;
+                        setReplay(run.id);
+                        setResult(null);
+                        setPrompt(run.prompt);
+                        setTab("run");
+                        requestAnimationFrame(() =>
+                          document
+                            .querySelector(".agent-run-layout textarea")
+                            ?.focus(),
+                        );
+                      }}
+                    >
+                      Review &amp; rerun
+                    </button>
+                  )}
+                </div>
               ))}
               {!runs.length && <p className="muted">No runs yet.</p>}
             </div>
@@ -768,7 +780,8 @@ export function AgentWorkspace({ user, org, fail, api }) {
 }
 
 function ApprovalCard({ approval, decide }) {
-  if (approval.independent) return <p role="status">Waiting for another reviewer.</p>;
+  if (approval.independent)
+    return <p role="status">Waiting for another reviewer.</p>;
   return (
     <div
       className="agent-approval"

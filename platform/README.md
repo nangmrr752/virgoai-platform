@@ -750,3 +750,11 @@ The Marketplace uses the existing admin APIs and secrets store. MCP tools still 
 **ServiceNow** supports one knowledge article per source. Enter the HTTPS Table API URL ending in `/api/now/table/kb_knowledge/<32-character sys_id>` and a read-only bearer token. Virgo requests the text field. Test reads the article without adding it to Knowledge. Use **Knowledge → Sync sources** to import it and review its Virgo audience separately from upstream permissions.
 
 **Splunk** uses the HTTPS management origin and a read-only bearer token for one exact index. The v2 export request limits results to 100 events within the selected time range. Virgo applies the search term locally as a case-insensitive substring, so matches beyond those events are omitted. Use **Operations → Log search** with workspace access and Log Search permission.
+
+### Building and reusing agents
+
+Use **Agents → Start from a template** to create a DevOps reviewer, security analyst, IT support agent or incident coordinator. Templates start with per-call approval turned on. Review the audience, model and allowed tools before saving. On phones with existing agents, tap **Show templates**. **Use as template** copies an editable definition without transferring run history or memories. Choose a unique name for each agent.
+
+Select **agents.delegate** and choose up to 12 specialists. The server checks both the selected list and the caller's current workspace and audience access. Older agents with no list retain their existing scope. Delegation is one level deep. A delegated specialist cannot pause for approval, so tools requiring approval cannot run inside a child task. Marketplace tools must already be approved for this workspace.
+
+**Run history → Review & rerun** copies the original task into an editable draft. A new run uses the current agent definition, tools, permissions and approval policy. Previous decisions and outputs are not replayed. Review the task before submitting, especially when tools can change data. Estimated costs apply current Governance rates to recorded input and output tokens. Parent costs include delegated runs, so avoid counting them again. A missing model rate makes the total unpriced.

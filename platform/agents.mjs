@@ -111,6 +111,7 @@ function publicAgent(row) {
     tools: row.tools || [],
     memory_enabled: row.memory_enabled,
     allow_delegation: row.allow_delegation,
+    delegate_ids: row.delegate_ids?.map(Number) ?? null,
     max_tool_rounds: row.max_tool_rounds,
     require_approval: row.require_approval === true,
     active: row.active,
@@ -245,6 +246,24 @@ export function installAgentRoutes({
     return row;
   }
 
+  async function delegateScope(body, definition, user, current) {
+    if (!definition.allow_delegation) return null;
+    const ids = body.delegate_ids === undefined ? current?.delegate_ids?.map(Number) : body.delegate_ids;
+    if (ids == null) return null;
+    check(Array.isArray(ids) && ids.length > 0 && ids.length <= 12 &&
+      ids.every(id => Number.isSafeInteger(id) && id > 0 && id !== Number(current?.id)) &&
+      new Set(ids).size === ids.length, "Choose 1 to 12 distinct specialists other than this agent", 400);
+    const visible = await visibleDelegates(ids, user);
+    check(visible.length === ids.length, "A selected specialist is unavailable", 400);
+    return ids;
+  }
+
+  function visibleDelegates(ids, user) {
+    return rows(`select id,name from agents where id=any($1::bigint[]) and team=$2 and active
+      and (owner=$3 or audience='all' or audience=$4 or $5) order by name`,
+      ids, user.team, user.id, user.role, user.role === "admin");
+  }
+
   async function loadMemories(agentId, person) {
     return rows(
       "select memory_key,memory_value,updated_at from agent_memories where agent_id=$1 and person=$2 order by updated_at desc limit 30",
@@ -269,6 +288,23 @@ export function installAgentRoutes({
       .map((name) => TOOL_CATALOG.find((tool) => tool.name === name))
       .filter(Boolean)
       .concat(mcpTools);
+    const delegation = activeTools.findIndex(tool => tool.name === "agents.delegate");
+    if (delegation >= 0 && agent.delegate_ids) {
+      const options = await visibleDelegates(agent.delegate_ids, user);
+      if (!options.length) activeTools.splice(delegation, 1);
+      else {
+        const tool = activeTools[delegation];
+        activeTools[delegation] = {
+          ...tool,
+          description: tool.description + " Available specialists (IDs and names only): " +
+            JSON.stringify(options.map(row => [Number(row.id), row.name])),
+          parameters: { ...tool.parameters, properties: {
+            ...tool.parameters.properties,
+            agent_id: { type: "integer", enum: options.map(row => Number(row.id)) },
+          } },
+        };
+      }
+    }
     const toolByFunction = new Map(activeTools.map((tool) => [tool.functionName, tool]));
     const mcpClients = new Map();
 
@@ -502,6 +538,7 @@ export function installAgentRoutes({
                 check(depth === 0 && agent.allow_delegation, "Delegation is disabled", 403);
                 const targetId = Number(args.agent_id);
                 check(Number.isSafeInteger(targetId) && targetId > 0, "Invalid delegate agent", 400);
+                check(!agent.delegate_ids || agent.delegate_ids.includes(targetId), "Specialist is outside this agent's delegation scope", 403);
                 const task = field(args.task, 6000);
                 const childRow = await readVisibleAgent(targetId, user);
                 check(Number(childRow.id) !== agent.id, "An agent cannot delegate to itself", 400);
@@ -649,8 +686,8 @@ export function installAgentRoutes({
     const mcpNames = new Set((await usableTools(rows, req.user.team)).map((tool) => tool.name));
     const definition = validateDefinition(req.body, req.user, allowedModels, check, field, mcpNames);
     const created = await one(
-      `insert into agents(team,owner,name,description,instructions,model,audience,tools,memory_enabled,allow_delegation,max_tool_rounds,require_approval)
-       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning *`,
+      `insert into agents(team,owner,name,description,instructions,model,audience,tools,memory_enabled,allow_delegation,max_tool_rounds,require_approval,delegate_ids)
+       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *`,
       req.user.team,
       req.user.id,
       definition.name,
@@ -663,6 +700,7 @@ export function installAgentRoutes({
       definition.allow_delegation,
       definition.max_tool_rounds,
       definition.require_approval,
+      await delegateScope(req.body, definition, req.user),
     );
     await event(req, "Agents", "Created agent: " + definition.name);
     res.status(201).json(publicAgent(created));
@@ -676,7 +714,7 @@ export function installAgentRoutes({
     const mcpNames = new Set((await usableTools(rows, req.user.team)).map((tool) => tool.name));
     const definition = validateDefinition(req.body, req.user, allowedModels, check, field, mcpNames);
     const updated = await one(
-      `update agents set name=$1,description=$2,instructions=$3,model=$4,audience=$5,tools=$6,memory_enabled=$7,allow_delegation=$8,max_tool_rounds=$9,require_approval=$12,updated_at=now()
+      `update agents set name=$1,description=$2,instructions=$3,model=$4,audience=$5,tools=$6,memory_enabled=$7,allow_delegation=$8,max_tool_rounds=$9,require_approval=$12,delegate_ids=$13,updated_at=now()
        where id=$10 and team=$11 returning *`,
       definition.name,
       definition.description,
@@ -690,6 +728,7 @@ export function installAgentRoutes({
       agent.id,
       req.user.team,
       definition.require_approval,
+      await delegateScope(req.body, definition, req.user, agent),
     );
     await event(req, "Agents", "Updated agent: " + definition.name);
     res.json(publicAgent(updated));
@@ -703,13 +742,37 @@ export function installAgentRoutes({
     res.json({ ok: true });
   });
 
+  // Price each run with its own model. Missing rates suppress partial totals.
+  async function priceRuns(runs, user) {
+    if (!runs.length) return;
+    const [policy, children] = await Promise.all([
+      one("select prices from ai_policies where team=$1", user.team),
+      rows(`select id,parent_run,model,status,input_tokens,output_tokens from agent_runs
+        where parent_run=any($1::bigint[]) and team=$2 and person=$3 order by id`,
+        runs.map(r => r.id), user.team, user.id),
+    ]);
+    const rates = new Map((policy?.prices || []).map(p => [p.model, p]));
+    for (const run of runs) {
+      run.children = children.filter(c => String(c.parent_run) === String(run.id));
+      let total = 0;
+      for (const item of [run, ...run.children]) {
+        const rate = rates.get(item.model);
+        if (!rate) { total = null; break; }
+        total += (item.input_tokens * rate.input + item.output_tokens * rate.output) / 1e6;
+      }
+      run.cost_usd = total;
+    }
+  }
+
   app.get("/api/agents/:id/runs", async (req, res) => {
     const agent = await readVisibleAgent(req.params.id, req.user);
     const runs = await rows(
-      "select id,parent_run,status,prompt,answer,model,tool_trace,input_tokens,output_tokens,estimated,error,created_at,completed_at from agent_runs where agent_id=$1 and person=$2 order by id desc limit 50",
+      "select id,parent_run,status,prompt,answer,model,tool_trace,input_tokens,output_tokens,estimated,error,created_at,completed_at from agent_runs where agent_id=$1 and person=$2 and team=$3 order by id desc limit 50",
       agent.id,
       req.user.id,
+      req.user.team,
     );
+    await priceRuns(runs, req.user);
     res.json(runs);
   });
 
@@ -809,6 +872,9 @@ export function installAgentRoutes({
   function runView(run) {
     return {
       id: Number(run.id),
+      model: run.model,
+      cost_usd: run.cost_usd,
+      children: run.children,
       status: run.status,
       answer: run.answer,
       tool_trace: run.tool_trace || [],
@@ -823,7 +889,8 @@ export function installAgentRoutes({
   }
 
   const readRun = async (id, user) => {
-    const run = await one("select * from agent_runs where id=$1 and person=$2", id, user.id);
+    const run = await one("select * from agent_runs where id=$1 and person=$2 and team=$3", id, user.id, user.team);
+    if (run && FINAL_STATUSES.has(run.status)) await priceRuns([run], user);
     if (run?.status === "waiting_approval")
       run.approval = await one(
         "select id,tool,arguments,reason,expires_at,tool like 'mcp.%' and independent_review($2,'MCP') as independent from agent_approvals where run_id=$1 and status='pending' order by id limit 1",
