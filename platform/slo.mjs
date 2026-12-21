@@ -216,27 +216,33 @@ export function createSloService({ pool, one, rows, settings, notify, request })
   }
 
   async function snapshot(def, math) {
-    const last = await one(
-      "select checked_at from slo_snapshots where slo_id=$1 order by checked_at desc limit 1",
-      def.id,
-    );
-    if (last && Date.now() - new Date(last.checked_at).getTime() < SNAPSHOT_MS)
-      return;
-    await one(
-      `insert into slo_snapshots(slo_id,team,sli,budget_remaining,burn_rate,status)
-       values($1,$2,$3,$4,$5,$6) returning id`,
-      def.id,
-      def.team,
-      math.sli,
-      math.budget_remaining,
-      math.burn_rate,
-      math.status,
-    );
-    await rows(
-      "delete from slo_snapshots where slo_id=$1 and checked_at < now() - make_interval(days => $2) returning id",
-      def.id,
-      def.window_days + 7,
-    );
+    // Scheduled and interactive refreshes may overlap across replicas.
+    // Lock first, then check the window with the database's own clock.
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("select id from slo_definitions where id=$1 for update", [def.id]);
+      const result = await client.query(
+        `insert into slo_snapshots(slo_id,team,sli,budget_remaining,burn_rate,status)
+         select id,team,$3,$4,$5,$6 from slo_definitions
+         where id=$1 and team=$2 and not exists (
+           select 1 from slo_snapshots where slo_id=$1
+           and checked_at > now() - $7::int * interval '1 millisecond'
+         )`,
+        [def.id, def.team, math.sli, math.budget_remaining, math.burn_rate, math.status, SNAPSHOT_MS],
+      );
+      if (result.rowCount)
+        await client.query(
+          "delete from slo_snapshots where slo_id=$1 and checked_at < now() - make_interval(days => $2)",
+          [def.id, def.window_days + 7],
+        );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   // Mirror Alertmanager semantics: one open incident per SLO (group key),

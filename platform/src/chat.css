@@ -286,13 +286,15 @@
 
 /* Empty state: welcome, suggestions and composer sit together in the middle. */
 .thread.is-empty {
-  justify-content: center;
+  justify-content: safe center;
+  overflow-y: auto;
 }
 .thread.is-empty .log {
   flex: 0 0 auto;
   overflow: visible;
 }
 .thread.is-empty > .tools {
+  flex-shrink: 0;
   margin-bottom: auto;
 }
 .thread.is-empty > .composer {

@@ -1,5 +1,4 @@
 .ops {
-  width: min(100%, 1160px);
   margin: 0 auto;
   padding: clamp(14px, 2.5vw, 30px);
 }

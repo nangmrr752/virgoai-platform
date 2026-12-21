@@ -6,12 +6,11 @@
 :root {
   --header-h: 65px;
   --page-pad: clamp(16px, 2vw, 36px);
-  --page-max: 2200px;
   --read: 880px;
 }
 @media (max-width: 760px) {
   :root {
-    --header-h: 53px;
+    --header-h: 58px;
     --page-pad: 16px;
   }
 }
@@ -26,7 +25,9 @@ section.agent-page,
 section.security-dashboard,
 section.security-assistant {
   width: 100%;
-  max-width: var(--page-max);
+  max-width: none;
+  min-width: 0;
+  flex-grow: 1;
   margin-inline: auto;
   padding: var(--page-pad);
 }
@@ -130,5 +131,38 @@ section > .page-head:first-child {
   }
   .veil {
     z-index: 40;
+  }
+}
+
+/* Allow a short viewport to scroll past the page heading to the active pane. */
+@media (max-height: 540px) {
+  main > section > .page-head,
+  main > section.security-console > .page-head {
+    position: static;
+  }
+  main > section.security-console.sc-chat {
+    height: auto;
+    overflow: visible;
+  }
+  .security-console.sc-chat > .sc-body {
+    flex: 1 0 auto;
+    min-height: 320px;
+  }
+  main > .conversation {
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 360px) {
+  .build-title .build-badge {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .build .build-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .build .build-actions {
+    justify-content: start;
   }
 }

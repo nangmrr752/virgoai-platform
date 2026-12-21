@@ -1671,8 +1671,6 @@ section:has(> .launches) .hero {
    detail on the right when one is open. */
 .security-console.sc-chat .sc-body {
   grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-  height: calc(100dvh - var(--header-h, 64px) - 120px);
-  min-height: 520px;
 }
 .security-console.sc-chat.has-detail .sc-body {
   grid-template-columns: minmax(290px, 340px) minmax(0, 1fr) minmax(
@@ -1791,8 +1789,8 @@ section:has(> .launches) .hero {
     display: none;
   }
   .security-console.sc-chat .sc-assistant {
-    height: calc(100dvh - var(--header-h, 56px) - 190px);
-    min-height: 420px;
+    flex: 1;
+    min-height: 280px;
   }
 }
 /* Security polish: one-line filters, roomier titles, readable phone stats */
@@ -1861,4 +1859,15 @@ section:has(> .launches) .hero {
 .va > .row.wrap > .va-intro + button {
   flex: none;
   width: auto;
+}
+
+/* Let the assistant use the space left by the header and phone dock. */
+@media (max-width: 860px) {
+  main > section.security-console.sc-chat.show-assistant:not(.has-detail) {
+    flex: 1 0 0;
+    min-height: min-content;
+  }
+  .security-console.sc-chat.show-assistant .sc-assistant {
+    flex: 1 0 280px;
+  }
 }

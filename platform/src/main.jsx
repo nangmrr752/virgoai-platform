@@ -1,3 +1,4 @@
+import { maskDraft } from "./mask.js";
 import {Routing} from "./routing.jsx";
 import { Operations } from "./operations.jsx";
 import { Governance } from "./governance.jsx";
@@ -712,6 +713,7 @@ function Workspace({ page, user, org, fail }) {
   const [config, settings] = useState(false);
   const Icon = icons[page];
   const prompt = draft;
+  const maskedDraft = maskDraft(draft);
   const [talking, setTalking] = useState(false);
   const [indexStatus, indexed] = useState({});
   const [lang, language] = useState(localStorage.voiceLanguage || "default");
@@ -1618,6 +1620,15 @@ function Workspace({ page, user, org, fail }) {
             </div>
           )}
           <form className="card composer" onSubmit={send}>
+            {draft !== maskedDraft && (
+              <div className="row wrap" role="status">
+                <small>Possible credential in draft. Review before sending.</small>
+                <button type="button" disabled={!!active || talking}
+                  onClick={() => { edit(maskedDraft); composerBox.current?.focus(); }}>
+                  Mask credentials
+                </button>
+              </div>
+            )}
             <textarea
               disabled={!!active || talking}
               rows="1"
@@ -1861,6 +1872,18 @@ function App() {
     [dark, theme] = useState(localStorage.theme === "dark"),
     [account, setAccount] = useState(false);
   const drawerRef = useRef(null);
+  useEffect(() => {
+    const narrow = matchMedia("(max-width: 1100px)");
+    const phone = matchMedia("(max-width: 760px)");
+    const resize = () => compact(narrow.matches);
+    const closeDrawer = () => open(false);
+    narrow.addEventListener("change", resize);
+    phone.addEventListener("change", closeDrawer);
+    return () => {
+      narrow.removeEventListener("change", resize);
+      phone.removeEventListener("change", closeDrawer);
+    };
+  }, []);
   const fail = (e) => warn(e.message);
   const reload = () => api("state").then(set);
   useEffect(() => {

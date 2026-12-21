@@ -311,13 +311,8 @@ aside .account-text small {
 }
 
 .review-center {
-  max-width: 960px;
   margin: 0 auto;
   padding: clamp(16px, 3vw, 32px);
-}
-.review-center [aria-pressed="true"] {
-  background: var(--soft);
-  border-color: var(--accent);
 }
 .review-center summary {
   cursor: pointer;

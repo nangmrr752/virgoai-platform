@@ -4339,7 +4339,7 @@ test(
 
     const list = async (cookie = owner) =>
       (await request("operations/slos?refresh=1", undefined, cookie)).json();
-    let view = await list();
+    let [view] = await Promise.all([list(), list(), list()]);
     assert.equal(view.admin, true);
     assert.deepEqual(view.connections, ["metrics"]);
     assert.equal(view.slos.length, 1);
@@ -5980,4 +5980,14 @@ test("Knowledge adapters isolate read-only tokens and reject oversized or binary
   assert.equal(body,"example");
   for(const invalid of ["\0","x".repeat(50001)])await assert.rejects(downloadSource(source,async()=>new Response(invalid)));
  }
+});
+
+test("draft masking removes likely credentials before submission", async () => {
+  const { maskDraft } = await import("./src/mask.js");
+  const input = 'Review password="example with spaces" and Bearer abcdef123456';
+  assert.equal(maskDraft(input), "Review [masked] and [masked]");
+  assert.equal(maskDraft("api_key=testvalue"), "[masked]");
+  assert.equal(maskDraft("-----BEGIN PRIVATE KEY-----\nexample\n-----END PRIVATE KEY-----\nnext"), "[masked]\nnext");
+  assert.equal(maskDraft("-----BEGIN OPENSSH PRIVATE KEY-----\nexample"), "[masked]");
+  assert.equal(maskDraft("Reset my password"), "Reset my password");
 });
