@@ -13,6 +13,7 @@
 !governance.mjs
 !gateway.mjs
 !routing.mjs
+!knowledge.mjs
 !access.mjs
 !agents.mjs
 !runbooks.mjs

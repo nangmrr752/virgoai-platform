@@ -14,7 +14,7 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=3080
 COPY --from=build --chown=node:node /app/dist dist
 COPY --from=build --chown=node:node /app/node_modules node_modules
-COPY --chown=node:node alertmanager.mjs slo.mjs incident-notify.mjs oncall.mjs rotation.mjs log-search.mjs monitoring.mjs gitlab-ci.mjs operations.mjs governance.mjs gateway.mjs routing.mjs access.mjs api.mjs automations.mjs metrics.mjs workflow.mjs agents.mjs runbooks.mjs execution.mjs incident-response.mjs postmortem.mjs status-page.mjs commands.mjs security.mjs pentest.mjs root-cause.mjs slack-jira.mjs remediation.mjs change-intelligence.mjs features.mjs capabilities.mjs integrations.mjs mcp.mjs settings.mjs notify.mjs mfa.mjs duo.mjs workspace.mjs schema.sql migrate.mjs ./
+COPY --chown=node:node alertmanager.mjs slo.mjs incident-notify.mjs oncall.mjs rotation.mjs log-search.mjs monitoring.mjs gitlab-ci.mjs operations.mjs governance.mjs gateway.mjs routing.mjs knowledge.mjs access.mjs api.mjs automations.mjs metrics.mjs workflow.mjs agents.mjs runbooks.mjs execution.mjs incident-response.mjs postmortem.mjs status-page.mjs commands.mjs security.mjs pentest.mjs root-cause.mjs slack-jira.mjs remediation.mjs change-intelligence.mjs features.mjs capabilities.mjs integrations.mjs mcp.mjs settings.mjs notify.mjs mfa.mjs duo.mjs workspace.mjs schema.sql migrate.mjs ./
 COPY --chown=node:node migrations ./migrations
 USER node
 EXPOSE 3080

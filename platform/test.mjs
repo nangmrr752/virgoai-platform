@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -945,6 +945,31 @@ test(
       ).text();
       assert.match(found, /Demo/);
       assert.doesNotMatch(found, /Internal/);
+    }
+    const kb={kind:"Knowledge",title:"Capacity handbook",body:"[Page 1]\nIntroduction\n[Page 2]\nvolumemarker expansion",audience:"private"};
+    assert.equal((await request("library",kb,admin)).status,200);
+    const document=(await (await request("library",null,admin)).json())[0];
+    const changeDoc=(patch,who=admin)=>request("library/"+document.id+"/revise",{...kb,revision:1,...patch},who);
+    const visible=async()=> (await (await request("library",null,user)).json()).some(x=>x.id===document.id);
+    assert.equal(await visible(),false);
+    assert.equal((await changeDoc({audience:"all"},user)).status,403);
+    assert.equal((await changeDoc({expires_on:"2026-02-30"})).status,400);
+    assert.equal((await changeDoc({audience:"all"})).status,200);
+    assert.equal((await changeDoc({audience:"all"})).status,409);
+    assert.equal(await visible(),true);
+    const docQuery=()=>request("chat/Chat",{thread:randomUUID(),resource:document.id,prompt:"volumemarker"},user);
+    assert.match(await (await docQuery()).text(),/Page 2/);
+    if(process.env.TEST_VECTOR) assert.equal((await request("library/index",{id:document.id},admin)).status,200);
+    assert.equal((await changeDoc({revision:2,audience:"all",expires_on:"2001-01-01"})).status,200);
+    assert.equal(await visible(),false);
+    assert.equal((await docQuery()).status,403);
+    assert.equal((await request("library/index",{id:document.id},admin)).status,403);
+    const versions=await (await request("library/"+document.id+"/versions",null,admin)).json();
+    assert.deepEqual(versions.map(x=>x.revision),[2,1]);
+    assert.equal((await request("library/"+document.id+"/versions",null,secondAdmin)).status,404);
+    if(process.env.TEST_VECTOR){
+      const after=await request("chat/Chat",{thread:randomUUID(),resource:"semantic",prompt:"volumemarker"},user);
+      assert.doesNotMatch(await after.text(),/Capacity handbook/);
     }
     const body =
       "virgo-flow:1\n" +
@@ -5933,4 +5958,26 @@ test("Gateway rotates within a private pool and never retries after accepting a 
     providerValid({ ...config, base_url: "https://example.org/v1?secret=x" }),
     false,
   );
+});
+
+test("Knowledge fusion deduplicates revisions and preserves page and sheet locations",async()=>{
+ const {hybrid}=await import("./knowledge.mjs");
+ const {splitPassages}=await import("./features.mjs");
+ const parts=splitPassages("[Page 1]\nFirst\n[Page 2]\nSecond\n[Sheet Data]\n123");
+ assert.deepEqual(parts.map(p=>p.location),["Page 1","Page 2","Sheet Data"]);
+ const [a,b,c]=parts;
+ assert.deepEqual(hybrid([a,b],[c,b]),[b,a,c]);
+});
+test("Knowledge adapters isolate read-only tokens and reject oversized or binary content",async()=>{
+ const {downloadSource}=await import("./knowledge.mjs");
+ for(const provider of ["GitLab","Confluence","SharePoint"]){
+  const source={provider,endpoint:"https://example.org/file",token:"fixture"};
+  const body=await downloadSource(source,async(_url,opts)=>{
+    assert.equal(opts.redirect,"error");
+    assert.equal(provider==="GitLab"?opts.headers["PRIVATE-TOKEN"]:opts.headers.Authorization,provider==="GitLab"?"fixture":"Bearer fixture");
+    return new Response(provider==="Confluence"?JSON.stringify({body:{storage:{value:"<p>example</p>"}}}):"example");
+  });
+  assert.equal(body,"example");
+  for(const invalid of ["\0","x".repeat(50001)])await assert.rejects(downloadSource(source,async()=>new Response(invalid)));
+ }
 });

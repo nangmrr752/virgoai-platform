@@ -1,3 +1,4 @@
+import {splitPassages} from "./features.mjs";
 export function groupRules(config) {
   const rules = JSON.parse(config || "[]");
   if (
@@ -94,6 +95,7 @@ export async function semanticIndex({ rows, one, check, upstream, model }) {
  resource integer references resources on delete cascade, model text not null,
  part integer not null, content text not null, embedding vector not null,
  primary key(resource,model,part))`);
+  await rows("alter table passages add column if not exists doc_revision int not null default 1, add column if not exists location text");
   async function embed(input, user) {
     const r = await upstream(
       "/embeddings",
@@ -126,30 +128,28 @@ export async function semanticIndex({ rows, one, check, upstream, model }) {
   return {
     async index(id, user) {
       const doc = await one(
-        "select body from resources where id=$1 and kind='Knowledge'",
-        id,
+        "select body,revision from active_knowledge where id=$1 and knowledge_team=$2 and (author=$3 or ($4 and audience in ('all','admin')))",
+        id,user.team,user.id,user.role==="admin",
       );
       check(doc, "Missing document", 404);
-      const parts = [];
-      for (let i = 0; i < doc.body.length; i += 1400)
-        parts.push(doc.body.slice(i, i + 1550));
-      const vectors = await embed(parts, user);
-      await rows(
-        `insert into passages(resource,model,part,content,embedding)
- select $1,$2,n,chunk,val::vector from unnest($3::text[],$4::text[]) with ordinality as u(chunk,val,n)
- on conflict(resource,model,part) do update set embedding=excluded.embedding,content=excluded.content`,
-        id,
-        model,
-        parts,
-        vectors,
-      );
+      const parts=splitPassages(doc.body);
+      check(parts.length<=150,"Too many document sections",400);
+      const vectors=await embed(parts.map(p=>p.text),user);
+      const saved=await rows(
+        `insert into passages(resource,model,part,content,embedding,location,doc_revision)
+ select $1,$2,n,chunk,val::vector,loc,$6 from unnest($3::text[],$4::text[],$5::text[]) with ordinality as u(chunk,val,loc,n)
+ where exists(select from active_knowledge where id=$1 and revision=$6)
+ on conflict(resource,model,part) do update set embedding=excluded.embedding,content=excluded.content,location=excluded.location,doc_revision=excluded.doc_revision
+ where passages.doc_revision<=excluded.doc_revision returning part`,
+        id,model,parts.map(p=>p.text),vectors,parts.map(p=>p.location??null),doc.revision);
+      check(saved.length===parts.length,"Document changed. Index again.",409);
       return parts.length;
     },
     async search(query, user) {
       const [vector] = await embed([query], user);
       return rows(
-        `select r.title,p.part,p.content as text from passages p join resources r on p.resource=r.id
- where r.kind='Knowledge' and r.author in (select id from people where team=$6) and (r.author=$1 or r.audience in ('all',$2)) and p.model=$3
+        `select r.id,r.title,r.revision,p.part,p.location,p.content as text from passages p join active_knowledge r on p.resource=r.id and p.doc_revision=r.revision
+ where r.knowledge_team=$6 and (r.author=$1 or r.audience in ('all',$2)) and p.model=$3
  and vector_dims(p.embedding)=$5 and (p.embedding <=> $4::vector)<0.8
  order by p.embedding <=> $4::vector limit 5`,
         user.id,

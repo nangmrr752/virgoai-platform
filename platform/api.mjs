@@ -1,3 +1,4 @@
+import {installKnowledge, expiry, hybrid} from "./knowledge.mjs";
 import {installRouting} from "./routing.mjs";
 import {gateway} from "./gateway.mjs";
 import {installExecution} from "./execution.mjs";
@@ -958,10 +959,11 @@ app.get("/api/metrics", async (req, res) => {
     ),
   );
 });
+const stopKnowledge=installKnowledge({app,one,rows,check,field,event,allow,settings:settingsStore});
 app.post("/api/library/index", allow("Studio"), async (req, res) => {
   check(
     await one(
-      "select id from resources where id=$1 and kind='Knowledge' and author in (select id from people where team=$4) and (author=$2 or ($3 and audience in ('all','admin')))",
+      "select id from active_knowledge where id=$1 and knowledge_team=$4 and (author=$2 or ($3 and audience in ('all','admin')))",
       req.body.id,
       req.user.id,
       req.user.role === "admin",
@@ -976,7 +978,14 @@ app.post("/api/library/index", allow("Studio"), async (req, res) => {
 app.get("/api/library", async (req, res) =>
   res.json(
     await rows(
-      "select id,kind,title,body,author,audience,revision from resources where author=$1 or (author in (select id from people where team=$3) and kind in ('Knowledge','Bots') and audience in ('all',$2)) order by id desc",
+      `select id,kind,title,body,author,audience,revision,expires_on::text,
+        coalesce(expires_on<=(now() at time zone 'UTC')::date,false) expired,
+        case when author=$1 then sync_name end sync_name,synced_at,sync_failed
+       from resources where
+       (kind='Knowledge' and knowledge_team=$3 and (author=$1 or
+        (audience in ('all',$2) and (expires_on is null or expires_on>(now() at time zone 'UTC')::date))))
+       or (kind<>'Knowledge' and (author=$1 or (author in (select id from people where team=$3)
+          and kind='Bots' and audience in ('all',$2)))) order by id desc`,
       req.user.id,
       req.user.role,
       req.user.team,
@@ -1010,7 +1019,7 @@ app.post("/api/studio/:id/save", allow("Studio"), async (req,res) => {
 app.post("/api/library", async (req, res) => {
   const { kind, title, body, id, audience = "all" } = req.body;
   check(
-    ["all", "member", "builder", "analyst", "developer", "admin"].includes(
+    (kind==="Knowledge"&&audience==="private")||["all", "member", "builder", "analyst", "developer", "admin"].includes(
       audience,
     ),
   );
@@ -1029,7 +1038,7 @@ app.post("/api/library", async (req, res) => {
   if (id)
     check(
       await one(
-        "delete from resources where id=$1 and kind=$2 and (author=$3 or ($4 and author in (select id from people where team=$5))) returning id",
+        "delete from resources where id=$1 and kind=$2 and (kind<>'Knowledge' or knowledge_team=$5) and (author=$3 or ($4 and author in (select id from people where team=$5))) returning id",
         id,
         kind,
         req.user.id,
@@ -1039,12 +1048,13 @@ app.post("/api/library", async (req, res) => {
     );
   else
     await rows(
-      "insert into resources(kind,title,body,author,audience) values($1,$2,$3,$4,$5)",
+      "insert into resources(kind,title,body,author,audience,expires_on) values($1,$2,$3,$4,$5,$6)",
       kind,
       field(title),
       field(body, 50000),
       req.user.id,
       audience,
+      kind==="Knowledge"?expiry(req.body.expires_on,check):null,
     );
   await event(req, kind, id ? "removed" : "created");
   res.json({ ok: true });
@@ -1248,30 +1258,27 @@ async function runChat(req, res) {
     const semantic = resource === "semantic";
     check(!semantic || vectors, "Embeddings disabled", 400);
     const auto = resource === "auto" || semantic;
-    const docs = semantic
-      ? []
-      : await rows(
-          "select title,body from resources where kind='Knowledge' and ($1::int is null or id=$1) and author in (select id from people where team=$4) and (author=$2 or audience in ('all',$3)) order by id desc limit 100",
+    const docs = await rows(
+          "select id,title,body,revision from active_knowledge where ($1::int is null or id=$1) and knowledge_team=$4 and (author=$2 or audience in ('all',$3)) order by id desc limit 100",
           auto ? null : resource,
           person,
           req.user.role,
           req.user.team,
         );
-    if(auto && !semantic)docs.unshift(...await matchingBooks(rows,req.user.team,prompt));
+    if(auto)docs.unshift(...await matchingBooks(rows,req.user.team,prompt));
     check(auto || docs.length);
-    const passages = semantic
-      ? await vectors.search(prompt, req.user)
-      : retrieve(docs, prompt, !auto);
-    sources = passages.map(({ title, part }) => ({ title, part }));
+    const keyword=retrieve(docs,prompt,!auto);
+    const passages=semantic?hybrid(keyword,await vectors.search(prompt,req.user)):keyword;
+    sources = passages.map(({ title, part, location,revision }) => ({ title, part,location,revision }));
     context = passages
       .map(
-        ({ title, part, text }, i) =>
+        ({ title, part, location,text }, i) =>
           "\nReference document [" +
           (i + 1) +
           "] " +
           title +
-          " section " +
-          part +
+          " · " +
+          (location||"section "+part) +
           ":\n" +
           text,
       )
@@ -1461,12 +1468,12 @@ async function runChat(req, res) {
       },
       async knowledge(query) {
         const docs = await rows(
-          "select title,body from resources where kind='Knowledge' and author in (select id from people where team=$3) and (author=$1 or audience in ('all',$2)) order by id desc limit 100",
+          "select id,title,body,revision from active_knowledge where knowledge_team=$3 and (author=$1 or audience in ('all',$2)) order by id desc limit 100",
           person, req.user.role, req.user.team,
         );
         docs.unshift(...await matchingBooks(rows,req.user.team,query));
         const matches = retrieve(docs,query,false);
-        sources.push(...matches.map(({title,part})=>({title,part})));
+        sources.push(...matches.map(({title,part,location,revision})=>({title,part,location,revision})));
         return matches.map(({title,text})=>title+"\n"+text).join("\n").slice(0,4000) || "No matching sources";
       },
     }) : steps.entries();
@@ -1628,6 +1635,7 @@ function shutdown(signal) {
   shuttingDown = true;
   console.info("Virgo API shutting down:", signal);
   // Stop claiming agent runs; unfinished ones are recovered after restart.
+  stopKnowledge();
   const workersDone = Promise.all([agentQueue.stopWorker(30000),stopStudio()]);
   const forceTimer = setTimeout(() => {
     console.error("Graceful shutdown deadline reached; closing remaining connections.");

@@ -187,13 +187,23 @@ export function retrieve(docs, query, manual) {
   ].slice(0, 24);
   const ranked = [];
   for (const doc of docs) {
-    for (let i = 0; i < doc.body.length; i += 1400) {
-      const text = doc.body.slice(i, i + 1550),
-        lower = text.toLowerCase();
+    for (const passage of splitPassages(doc.body)) {
+      const lower = passage.text.toLowerCase();
       const score = terms.filter((t) => lower.includes(t)).length;
       if (score || manual)
-        ranked.push({ title: doc.title, part: i / 1400 + 1, text, score });
+        ranked.push({ title:doc.title,id:doc.id,revision:doc.revision,...passage,score });
     }
   }
   return ranked.sort((a, b) => b.score - a.score).slice(0, 5);
+}
+
+export function splitPassages(body) {
+ const parts=[];
+ for(const block of body.split(/(?=^\[(?:Page \d+|Sheet .{1,60})\]$)/m)){
+  const location=block.match(/^\[(Page \d+|Sheet .{1,60})\]$/m)?.[1];
+  for(let i=0;i<block.length;i+=1400){
+   parts.push({part:parts.length+1,text:block.slice(i,i+1550),location});
+  }
+ }
+ return parts;
 }

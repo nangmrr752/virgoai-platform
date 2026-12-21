@@ -1,6 +1,8 @@
+import {DocumentEditor,Imports} from "./documents.jsx";
 import {RunbookLibrary} from "./runbooks.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  RefreshCw, BookOpen,
   Plus,
   Search,
   Play,
@@ -40,6 +42,7 @@ const copy = {
 };
 
 export const AUDIENCE_LABEL = {
+  private:"Only me",
   all: "Workspace",
   member: "Members",
   analyst: "Analysts",
@@ -88,6 +91,7 @@ export function describe(kind, item, graphPrefix) {
 }
 
 export function Library({
+  reload,
   api,
   kind,
   Icon,
@@ -107,6 +111,7 @@ export function Library({
   onRemove,
   onIndex,
 }) {
+  const [manage,openDoc]=useState(null),[imports,openSources]=useState(false);
   const [books,showBooks]=useState(false);
   const text = copy[kind];
   const [query, setQuery] = useState("");
@@ -130,7 +135,7 @@ export function Library({
   const owns = (x) => x.author === user.id;
   const shown = items.filter((x) => {
     const d = describe(kind, x, graphPrefix);
-    const matches = (x.title + " " + d.excerpt)
+    const matches = (x.title + " " + (kind==="Knowledge"?x.body:d.excerpt))
       .toLowerCase()
       .includes(query.trim().toLowerCase());
     const typed =
@@ -155,7 +160,8 @@ export function Library({
           </div>
         </div>
         <div className="row build-actions">
-          {kind==="Knowledge"&&<button onClick={()=>showBooks(true)}>Runbooks</button>}
+          {kind==="Knowledge"&&user.role==="admin"&&<button title="Sync sources" aria-label="Sync sources" onClick={()=>openSources(true)}><RefreshCw size={17}/>Sync sources</button>}
+          {kind==="Knowledge"&&<button title="Runbooks" aria-label="Runbooks" onClick={()=>showBooks(true)}><BookOpen size={17}/>Runbooks</button>}
           {onAutomations && (
             <button onClick={onAutomations}>
               <Clock /> Automations
@@ -243,6 +249,11 @@ export function Library({
                   </small>
                 </div>
               </div>
+              {kind==="Knowledge"&&<div className="doc-meta" data-expired={x.expired}>
+                <b>v{x.revision}</b>
+                {x.expired?"Expired":x.expires_on?"Expires "+x.expires_on:"No expiry"}
+                {x.synced_at&&<span>· Synced</span>}
+              </div>}
               <p className="build-excerpt">{d.excerpt || "No description."}</p>
               {indexStatus?.[x.id] && (
                 <small className="build-note">{indexStatus[x.id]}</small>
@@ -272,7 +283,8 @@ export function Library({
                     <Eye /> View
                   </button>
                 )}
-                {kind === "Knowledge" && semantic && mine && (
+                {kind==="Knowledge"&&owns(x)&&canWrite&&<button onClick={()=>openDoc(x)}>Manage</button>}
+                {kind === "Knowledge" && semantic && mine && !x.expired && (
                   <button
                     onClick={() => onIndex(x)}
                     title="Index for semantic search"
@@ -363,6 +375,10 @@ export function Library({
           </div>
         )
       )}
+      {manage&&<Sheet title="Manage document" close={()=>openDoc(null)}>
+        <DocumentEditor doc={manage} api={api} finish={async()=>{await reload();openDoc(null)}}/>
+      </Sheet>}
+      {imports&&<Sheet title="Sync sources" close={()=>openSources(false)}><Imports api={api} reload={reload}/></Sheet>}
       {preview && (
         <Sheet title={preview.title} close={() => setPreview(null)}>
           <pre className="build-preview">{preview.body}</pre>

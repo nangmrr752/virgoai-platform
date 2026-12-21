@@ -707,3 +707,15 @@ Use **Admin → Routing** to choose a workspace, select a workload, and preview 
 - Plain pasted text has no automatic sensitivity label. Use private mode explicitly or enforce local-only inference in Governance. Document indexing, agent models and non-Chat file handling retain their existing configuration. Private endpoint detection follows the configured address rules in Governance.
 
 Existing workspaces start with no overrides. Removing an override restores the module preference or applicable general Chat rule. Review **Admin → Models** and **Admin → Providers** before activating rules. Reload open Chat sessions after administrative changes. The server checks live rules on each new request.
+
+### Knowledge documents and sync
+
+Use **Knowledge → Add document** to review extracted text from PDF (up to 100 pages, no OCR), DOCX, XLSX, Markdown or plain text. Uploads are limited to 5 MB and the document to 50,000 characters. Excel extraction skips hidden sheets, rows and columns and reads cached values without executing formulas. Check the preview before publishing.
+
+New documents default to private in the UI. Owners can share with a role or their team, set an expiry date and review up to 20 prior revisions in **Manage**. Expiry starts at midnight UTC on the selected date. It excludes the document from future retrieval and scheduled refreshes. Prior messages and document history remain available to their respective readers. Reusing an earlier local version copies its text into the editor.
+
+Administrators can configure **Admin → Connectors → Knowledge source** for one HTTPS resource per connector. Use a read-only token and a direct endpoint without redirects. GitLab expects a raw text file and a PRIVATE-TOKEN header. SharePoint expects a text file response and Confluence expects page JSON with body.storage.value. Both use bearer tokens. Responses must fit within 500,000 bytes. Virgo does not crawl directories, renew tokens or copy upstream access permissions.
+
+Start the first private import in **Knowledge → Sync sources**. The importing admin owns the document. Optional hourly refresh retains its Virgo audience. After a connector change the owner must reconnect manually and the imported document becomes private again.
+
+Chat keyword search considers the latest 100 accessible documents unless a document is selected. Hybrid search combines keyword matches with indexed passages when pgvector and EMBEDDING_MODEL are configured. Use **Index** after importing, editing or refreshing changed content. Older vectors are ignored. Page and sheet labels in citations come from markers in the extracted text.

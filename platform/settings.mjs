@@ -116,6 +116,11 @@ export const catalog = {
       secret("voice_key", "Voice API key"),
     ],
   },
+  knowledge_source: {
+    section:"Connectors",label:"Knowledge source",status:"live",many:true,
+    description:"One HTTPS file or page per source. Use a GitLab raw file API, SharePoint REST file content or Confluence page with storage body. Import from Knowledge after saving.",
+    fields:[text("team","Workspace",{required:true}),select("provider","Provider",["GitLab","SharePoint","Confluence"],{required:true}),url("endpoint","Read-only API URL",{required:true,https:true}),secret("token","Read-only token",{required:true}),flag("hourly","Refresh hourly after first import")]
+  },
   provider: {
     section: "Providers",
     label: "AI provider",
@@ -524,7 +529,7 @@ export function installSettingsRoutes(
         );
       secrets = open(key, row.secrets, aad(kind, name));
     }
-    return { enabled: row.enabled, ...row.config, ...secrets, ...((catalog[kind]?.connection||kind==="provider") ? {revision:row.revision} : {}) };
+    return { enabled: row.enabled, ...row.config, ...secrets, ...((catalog[kind]?.connection||kind==="provider"||kind==="knowledge_source") ? {revision:row.revision} : {}) };
   }
 
   app.get("/api/admin/settings", async (req, res) => {
@@ -650,6 +655,13 @@ export function installSettingsRoutes(
           400,
         );
       }
+    }
+    if(kind==="knowledge_source"){
+      const url=new URL(config.endpoint);
+      check(!url.hash&&[...url.searchParams.keys()].every(k=>["ref","expand","body-format"].includes(k)),"Use the token field for credentials and a direct API URL",400);
+      check(await one("select 1 from teams where name=$1",config.team),"Unknown workspace",400);
+      if(existing&&!secrets.token&&["endpoint","team","provider"].some(k=>config[k]!==existing.config[k]))
+        bad("Re-enter the source token when changing destination or workspace");
     }
     if (spec.connection) {
       if (spec.fields.some(f => f.type !== "secret" && f.required && !config[f.name]))

@@ -747,7 +747,7 @@ function Workspace({ page, user, org, fail }) {
       : null;
   const load = () =>
     api("library")
-      .then((data) => list(data.filter((x) => x.kind === kind)))
+      .then((data) => list(data.filter((x) => x.kind === kind && (page==="Knowledge"||!x.expired))))
       .catch(fail);
   const recent = () => api(path).then(history).catch(fail);
   useEffect(() => {
@@ -1161,6 +1161,7 @@ function Workspace({ page, user, org, fail }) {
     return (
       <>
         <Library
+          reload={load}
           api={api}
           kind={kind}
           Icon={Icon}
@@ -1369,7 +1370,7 @@ function Workspace({ page, user, org, fail }) {
                 )}
                 {page === "Chat" && org.semantic && (
                   <option value="semantic">
-                    Semantic search · indexed documents
+                    Hybrid search · keywords and vectors
                   </option>
                 )}
                 {items.map((x) => (

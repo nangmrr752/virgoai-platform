@@ -447,7 +447,7 @@ export function installAgentRoutes({
               case "knowledge.search": {
                 const query = field(args.query, 500, 2);
                 const docs = await rows(
-                  "select title,body from resources where kind='Knowledge' and author in (select id from people where team=$3) and (author=$1 or audience in ('all',$2)) order by id desc limit 100",
+                  "select id,title,body,revision from active_knowledge where knowledge_team=$3 and (author=$1 or audience in ('all',$2)) order by id desc limit 100",
                   user.id,
                   user.role,
                   user.team,

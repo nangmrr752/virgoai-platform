@@ -106,7 +106,7 @@ const intro = {
   "Source control":
     "Repositories for Coder and agents. Stored now; PROJECT_* environment settings still apply.",
   Connectors:
-    "Log, telemetry and security tools. Stored now; data flows ship connector by connector.",
+    "Configure knowledge sources, telemetry and security tools. Start document imports from Knowledge.",
 };
 
 export function Settings({ section, api, fail, teams }) {
@@ -140,7 +140,7 @@ export function Settings({ section, api, fail, teams }) {
         </p>
       )}
       {kinds.map(([kind, spec]) => {
-        if ((spec.connection || spec.gateway) && teams?.length)
+        if ((spec.connection || spec.gateway || kind==="knowledge_source") && teams?.length)
           spec = {
             ...spec,
             fields: spec.fields.map((f) =>

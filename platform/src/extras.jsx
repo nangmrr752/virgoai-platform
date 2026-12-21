@@ -10,9 +10,9 @@ export async function extract(file, limit) {
   if (file.size > 5000000) throw Error("Choose a file up to 5 MB");
   let text = "";
   if (/\.pdf$/i.test(file.name)) {
-    const pdf = await import("pdfjs-dist");
+    const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs");
     pdf.GlobalWorkerOptions.workerSrc = (
-      await import("pdfjs-dist/build/pdf.worker.min.mjs?url")
+      await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")
     ).default;
     const task = pdf.getDocument({
       data: await file.arrayBuffer(),
@@ -23,14 +23,18 @@ export async function extract(file, limit) {
       if (doc.numPages > 100) throw Error("Choose up to 100 pages");
       for (let n = 1; n <= doc.numPages; n++) {
         const page = await doc.getPage(n);
-        text +=
-          (await page.getTextContent()).items.map((x) => x.str).join(" ") +
-          "\n";
+        const content = (await page.getTextContent()).items
+          .map((x) => x.str)
+          .join(" ")
+          .trim();
+        if (content) text += "[Page " + n + "]\n" + content + "\n";
         if (text.length > limit) break;
       }
     } finally {
       await task.destroy();
     }
+  } else if (/\.xlsx$/i.test(file.name)) {
+    text=await (await import("./spreadsheet.js")).spreadsheet(file,limit);
   } else if (/\.docx$/i.test(file.name)) {
     const mammoth = await import("mammoth/mammoth.browser.js");
     text = (
@@ -40,7 +44,7 @@ export async function extract(file, limit) {
     ).value;
   } else text = await file.text();
   if (!text.trim() || text.includes("\0"))
-    throw Error("Choose a text-based PDF, DOCX or plain text file");
+    throw Error("Choose a text-based PDF, DOCX, XLSX or plain text file");
   if (text.length > limit)
     throw Error("Select a shorter document. Limit " + limit + " characters.");
   return text;
@@ -125,7 +129,7 @@ export function Answer({ turn, fail, edit, preview }) {
       {html && <Preview html={html} />}
       {turn.sources?.map((s, i) => (
         <small key={i}>
-          [{i + 1}] {s.title} · §{s.part}{" "}
+          [{i + 1}] {s.title}{s.revision?" · v"+s.revision:""} · {s.location||"§"+s.part}{" "}
         </small>
       ))}
       <div className="row wrap">
@@ -148,7 +152,7 @@ export function Answer({ turn, fail, edit, preview }) {
     </div>
   );
 }
-const AUDIENCES = [
+export const AUDIENCES = [
   ["all", "Everyone in the workspace"],
   ["member", "Members"],
   ["analyst", "Analysts"],
@@ -166,6 +170,7 @@ export function LibraryEditor({ kind, fail, initial }) {
       <label>
         Who can see it
         <select name="audience">
+          {doc&&<option value="private">Only me</option>}
           {AUDIENCES.map(([value, label]) => (
             <option value={value} key={value}>
               {label}
@@ -176,13 +181,14 @@ export function LibraryEditor({ kind, fail, initial }) {
           You can always see what you publish.
         </small>
       </label>
+      {doc && <label>Expires at midnight UTC (optional)<input type="date" name="expires_on"/></label>}
       {doc && (
         <div className="lib-file">
           <label className="lib-file-button">
             <Paperclip /> {file ? "Replace file" : "Attach a file"}
             <input
               type="file"
-              accept=".pdf,.txt,.md,.csv,.json,.log,.html,.xml,.yaml,.yml"
+              accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json,.log,.html,.xml,.yaml,.yml"
               onChange={async (e) => {
                 const f = e.target.form;
                 const picked = e.target.files[0];
@@ -208,7 +214,7 @@ export function LibraryEditor({ kind, fail, initial }) {
               ? "Reading file…"
               : file
                 ? file + " · text added below, edit before publishing"
-                : "PDF or text, up to 5 MB. Read in your browser; nothing is uploaded until you publish."}
+                : "PDF, DOCX, XLSX, Markdown or text up to 5 MB. Review extracted text before publishing."}
           </small>
         </div>
       )}

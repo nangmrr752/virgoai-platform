@@ -1,0 +1,60 @@
+.doc-editor {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.doc-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+}
+.doc-editor label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.doc-editor :is(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+.doc-editor textarea {
+  line-height: 1.5;
+  resize: vertical;
+}
+.doc-editor details,
+.doc-source {
+  background: var(--soft);
+  padding: 13px;
+  border-radius: 12px;
+}
+.doc-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.doc-editor pre {
+  margin: 12px 0;
+}
+.doc-source small {
+  display: block;
+  margin-top: 5px;
+}
+.build-card .doc-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.doc-meta b {
+  background: var(--soft);
+  color: var(--accent);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.doc-meta[data-expired="true"] b {
+  color: #b45119;
+}
+.build-card .build-card-actions {
+  flex-wrap: wrap;
+}
