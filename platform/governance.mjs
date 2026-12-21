@@ -99,6 +99,135 @@ export function governance({
     );
     return team;
   }
+  app.get(base + "/report", async (req, res) => {
+    const team = await workspace(req.query.team);
+    const days = Number(req.query.days);
+    check([7, 30, 90].includes(days), "Choose 7, 30 or 90 days", 400);
+    const end = new Date();
+    const start = new Date(end);
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - days + 1);
+    const range = [team, start, end];
+    const [
+      rules,
+      usage,
+      daily,
+      blocks,
+      agents,
+      approvals,
+      automation,
+      incidents,
+      recovery,
+    ] = await Promise.all([
+      policy(team),
+      rows(
+        `select u.model, u.person, p.email, coalesce(u.endpoint_class,'unknown') endpoint,
+        count(*)::int requests, sum(input_tokens) as input,sum(output_tokens) as output,
+        count(*) filter(where estimated)::int estimated
+        from model_usage u left join people p on p.id=u.person and p.team=u.team
+        where u.team=$1 and u.created between $2 and $3
+        group by u.model,u.person,p.email,u.endpoint_class order by u.model,u.person`,
+        ...range,
+      ),
+      rows(
+        `select (created at time zone 'UTC')::date::text as "day",
+        sum(input_tokens+output_tokens) tokens,count(*)::int requests
+        from model_usage where team=$1 and created between $2 and $3 group by 1 order by 1`,
+        ...range,
+      ),
+      one(
+        `select count(*)::int total,
+        count(*) filter(where action='Blocked inference: Possible credential in model input')::int credentials
+        from audit_log where team=$1 and created between $2 and $3 and module='Governance'
+        and action like 'Blocked inference: %'`,
+        ...range,
+      ),
+      rows(
+        `select name,audience,require_approval,allow_delegation,tools from agents
+        where team=$1 and active order by name`,
+        team,
+      ),
+      rows(
+        `select a.status,count(*)::int total from agent_approvals a join agent_runs r on a.run_id=r.id
+        where r.team=$1 and a.created_at between $2 and $3 group by a.status`,
+        ...range,
+      ),
+      rows(
+        `select r.status,count(*)::int total from studio_runs r join studio_automations a on a.id=r.automation
+        join people p on p.id=a.person where p.team=$1 and r.created between $2 and $3 group by r.status`,
+        ...range,
+      ),
+      one(
+        `select count(*)::int resolved,round(percentile_cont(0.5) within group
+        (order by extract(epoch from (resolved_at-created_at))/60))::int minutes
+        from security_incidents where team=$1 and resolved_at between $2 and $3
+        and status in ('resolved','closed') and resolved_at>=created_at`,
+        ...range,
+      ),
+      rows(
+        `select r.status,count(*)::int total from runbook_runs r join runbook_versions b on b.id=r.book
+        where b.team=$1 and r.target_incident is not null and r.created_at between $2 and $3 group by r.status`,
+        ...range,
+      ),
+    ]);
+    const group = (key) => {
+      const result = new Map();
+      for (const row of usage) {
+        const label = key(row);
+        const item = result.get(label) ?? {
+          label,
+          requests: 0,
+          tokens: 0,
+          estimated: 0,
+          unpriced: 0,
+          usd: 0,
+        };
+        item.requests += row.requests;
+        item.estimated += row.estimated;
+        item.tokens += Number(row.input) + Number(row.output);
+        const rate = rules.prices.find((p) => p.model === row.model);
+        if (rate)
+          item.usd +=
+            (Number(row.input) * rate.input +
+              Number(row.output) * rate.output) /
+            1e6;
+        else item.unpriced += row.requests;
+        result.set(label, item);
+      }
+      return [...result.values()]
+        .sort((a, b) => b.tokens - a.tokens)
+        .map((item) => ({
+          ...item,
+          usd: item.requests === item.unpriced ? null : item.usd,
+        }));
+    };
+    const counts = (list) =>
+      Object.fromEntries(list.map((r) => [r.status, r.total]));
+    res.set("Cache-Control", "no-store").json({
+      team,
+      start,
+      end,
+      days,
+      policyRevision: rules.revision,
+      daily,
+      totals: group(() => team)[0] ?? {
+        requests: 0,
+        tokens: 0,
+        estimated: 0,
+        unpriced: 0,
+        usd: null,
+      },
+      models: group((r) => r.model),
+      people: group((r) => r.email ?? "Unattributed"),
+      endpoints: group((r) => r.endpoint),
+      blocks,
+      agents,
+      approvals: counts(approvals),
+      automation: counts(automation),
+      incidents,
+      recovery: counts(recovery),
+    });
+  });
   app.get(base, async (req, res) => {
     const team = await workspace(req.query.team);
     const config = await policy(team);

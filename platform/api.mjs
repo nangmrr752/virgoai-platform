@@ -8,7 +8,7 @@ import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.m
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
 import { createSlackJira, installSlackJiraWebhooks, installSlackJiraAdmin } from "./slack-jira.mjs";
 import { createEscalator } from "./oncall.mjs";
-import { governance } from "./governance.mjs";
+import { governance, privateEndpoint } from "./governance.mjs";
 import { installAccess } from "./access.mjs";
 import { installWorkspace } from "./workspace.mjs";
 import {installAutomations,installWebhook} from "./automations.mjs";
@@ -61,6 +61,7 @@ const poolMax = Math.max(
 );
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
+  options: [process.env.PGOPTIONS, "-c virgo.endpoint_class=" + (privateEndpoint(MODEL_URL) ? "private" : "external")].filter(Boolean).join(" "),
   max: poolMax,
   connectionTimeoutMillis: 5000,
   idleTimeoutMillis: 30000,

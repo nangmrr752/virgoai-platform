@@ -676,3 +676,11 @@ The operator initiates each read and judges the results. Kubernetes reports depl
 In Security → Incidents → Response, choose **Find similar incidents and runbooks**. Expand an approved match and select **Plan recovery** to attach a new request to the open incident. Operators need Security, Studio and the corresponding environment permission. Connector reads also require Operations. The reviewer sees the target incident number. Resolving or closing the incident blocks approval and advancement. Failure, cancellation and rollback documentation remain available in Knowledge → Runbooks → Run history.
 
 Response shows the latest 20 explicitly linked runs. Select a run to compare its latest initial and final readings. Manual runs have no readings. The timeline, downloadable report, root-cause evidence and postmortem drafts can include these summaries. Operator-entered execution notes stay in Run history. Earlier runs without a target remain there because the incident that inspired a procedure may be unrelated to its later use.
+
+### Governance reporting
+
+Administrators can open Admin → Governance → Dashboard and choose a workspace and 7, 30 or 90 UTC calendar days including today. The chart supports arrow keys. Usage covers recorded model requests. Costs apply current USD prices to recorded tokens, including estimates. Missing prices are excluded. Earlier requests have unknown endpoint type. New records use the configured model address and the existing private endpoint rules. External addresses do not establish cloud hosting.
+
+Studio runs use the current owner's workspace. The success rate divides completed runs by completed plus failed runs. Agent permissions reflect active configuration. Approval and recovery counts reflect current status for requests created during the period. Median resolution time uses incidents resolved in the period. Policy blocks count recorded enforcement events, including suspected credential matches.
+
+The executive text summary omits individual accounts and agent names. The detailed JSON includes emails and configured agent permissions. Restrict distribution of this file. Neither export includes prompts, model responses, approval arguments or operator notes.

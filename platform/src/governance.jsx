@@ -1,3 +1,4 @@
+import { GovernanceReport } from "./governance-report.jsx";
 import React, { useEffect, useState } from "react";
 import { Activity, Plus, Trash2 } from "lucide-react";
 const base = "admin/governance";
@@ -65,6 +66,7 @@ function Budget({ people, save, busy }) {
 }
 
 export function Governance({ api, user, teams, reload }) {
+  const [dashboard, show] = useState(true);
   const [team, select] = useState(user.team),
     [data, set] = useState(null);
   const [models, editModels] = useState(""),
@@ -197,7 +199,18 @@ export function Governance({ api, user, teams, reload }) {
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data && !error && <small>Loading policy…</small>}
-      {data && (
+      <div className="tabs">
+        <button aria-pressed={dashboard} onClick={() => show(true)}>
+          Dashboard
+        </button>
+        <button aria-pressed={!dashboard} onClick={() => show(false)}>
+          Policy and budgets{dirty ? " *" : ""}
+        </button>
+      </div>
+      {dashboard && (
+        <GovernanceReport key={team + ":" + version} team={team} api={api} />
+      )}
+      {data && !dashboard && (
         <>
           <section className="card stack">
             <div className="row wrap">

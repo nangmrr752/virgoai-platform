@@ -209,7 +209,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -1113,6 +1113,22 @@ test(
     assert.equal((await send("test","other")).status,403);
     assert.equal((await send("api_key=demo-private-value")).status,403);
     assert.equal((await request("admin/probe",{model:"other"},admin)).status,403);
+    const reportPath="admin/governance/report?team=General&days=";
+    assert.equal((await request(reportPath+"7",null,user)).status,403);
+    assert.equal((await request(reportPath+"8",null,admin)).status,400);
+    await db.query("insert into model_usage(team,module,model,input_tokens,output_tokens,endpoint_class) values('General','Chat','unpriced-example',10,5,null)");
+    const stats=await (await request(reportPath+"30",null,admin)).json();
+    assert.equal(stats.models.find(m=>m.label==="unpriced-example").usd,null);
+    assert.ok(stats.endpoints.some(e=>e.label==="unknown"&&e.unpriced>0));
+    assert.ok(stats.blocks.credentials>=1);
+    assert.ok(stats.endpoints.some(e=>e.label==="private"&&e.requests>0));
+    assert.ok(stats.models.find(m=>m.label==="local").usd>=0);
+    assert.equal(stats.totals.tokens,stats.daily.reduce((n,r)=>n+Number(r.tokens),0));
+    assert.equal(stats.totals.requests,stats.people.reduce((n,r)=>n+r.requests,0));
+    assert.doesNotMatch(JSON.stringify(stats),/demo-private-value|example-credential/);
+    const outsider=await (await request("admin/governance/report?days=7&team="+encodeURIComponent(other.team),null,admin)).json();
+    assert.equal(outsider.blocks.credentials,0);
+    assert.equal(outsider.totals.usd,null);
     const budget=(monthly_tokens,team="General")=>request("admin/governance/budget",{team,person:me.id,monthly_tokens},admin);
     assert.equal((await budget(1,other.team)).status,404);
     assert.equal((await budget(1)).status,200);
