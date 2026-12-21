@@ -1,0 +1,136 @@
+import { privateEndpoint } from "./governance.mjs";
+
+export const providerModels = (config) =>
+  (config.models || "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+export function providerValid(config) {
+  if (!["openai-compatible", "openai", "ollama", "vllm"].includes(config.type))
+    return false;
+  try {
+    const url = new URL(config.base_url);
+    return (
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      (url.protocol === "https:" || privateEndpoint(config.base_url)) &&
+      !["169.254.169.254", "0.0.0.0", "[::]"].includes(url.hostname) &&
+      !url.hostname.startsWith("169.254.")
+    );
+  } catch {
+    return false;
+  }
+}
+function headers(s) {
+  return {
+    "Content-Type": "application/json",
+    ...(s.api_key ? { Authorization: "Bearer " + s.api_key } : {}),
+  };
+}
+const endpoint = (s, path) => s.base_url.replace(/\/+$/, "") + path;
+
+export async function testProvider(s) {
+  if (!providerValid(s)) return "Failed";
+  const res = await fetch(endpoint(s, "/models"), {
+    headers: headers(s),
+    redirect: "error",
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!res.ok) {
+    await res.body?.cancel();
+    return "Failed";
+  }
+  let body = "";
+  const decoder = new TextDecoder();
+  for await (const chunk of res.body) {
+    body += decoder.decode(chunk, { stream: true });
+    if (body.length > 1048576) throw Error("Model list too large");
+  }
+  const ids = JSON.parse(body + decoder.decode()).data.map((m) => m.id);
+  return providerModels(s).every((id) => ids.includes(id))
+    ? "Connected"
+    : "Model missing";
+}
+
+export function gateway({ rows, settings, ai, check, event, request = fetch }) {
+  const cursors = new Map();
+  return async function route(data, signal, user) {
+    const entries = await rows(
+      `select name,enabled,config,updated::text revision from settings
+    where kind='provider' and config->>'team'=$1 and config->'route'='true'::jsonb order by name`,
+      user.team,
+    );
+    const matches = entries.filter((s) =>
+      providerModels(s.config).includes(data.model),
+    );
+    if (!matches.length) return null;
+    // A configured private pool never spills over to an external host, even when disabled.
+    const local = matches.some((s) => privateEndpoint(s.config.base_url));
+    const pool = matches.filter(
+      (s) =>
+        s.enabled &&
+        privateEndpoint(s.config.base_url) === local &&
+        providerValid(s.config),
+    );
+    check(pool.length, "No enabled gateway provider for this model", 503);
+    const key = JSON.stringify([user.team, data.model]);
+    const start = (cursors.get(key) || 0) % pool.length;
+    if (cursors.size >= 4096) cursors.clear();
+    cursors.set(key, start + 1);
+    for (let i = 0; i < Math.min(pool.length, 3); i++) {
+      signal?.throwIfAborted();
+      const entry = pool[(start + i) % pool.length];
+      const s = await settings.read("provider", entry.name);
+      check(
+        s?.enabled &&
+          s.revision === entry.revision &&
+          s.team === user.team &&
+          s.route &&
+          providerValid(s) &&
+          providerModels(s).includes(data.model),
+        "Provider changed. Retry the request.",
+        409,
+      );
+      await ai.enforce(user, "/chat/completions", data, s.base_url);
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(), 30000);
+      const started = Date.now();
+      let response;
+      try {
+        response = await request(endpoint(s, "/chat/completions"), {
+          method: "POST",
+          headers: headers(s),
+          redirect: "manual",
+          body: JSON.stringify(data),
+          signal: signal
+            ? AbortSignal.any([signal, timeout.signal])
+            : timeout.signal,
+        });
+      } catch {
+        signal?.throwIfAborted();
+      } finally {
+        clearTimeout(timer);
+      }
+      await event(
+        { user },
+        "Gateway",
+        entry.name +
+          " · " +
+          (response ? "HTTP " + response.status : "Connection failed") +
+          " · attempt " +
+          (i + 1),
+        Date.now() - started,
+      );
+      if (response?.ok) {
+        response.endpointClass = local ? "private" : "external";
+        return response;
+      }
+      await response?.body?.cancel();
+      if (response && response.status !== 429 && response.status < 500)
+        check(false, "Provider returned HTTP " + response.status, 502);
+    }
+    check(false, "Gateway providers unavailable. Try again later.", 503);
+  };
+}

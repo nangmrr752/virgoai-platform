@@ -533,13 +533,14 @@ export function installRootCause({
           Number.isSafeInteger(providerInput) && providerInput >= 0 &&
           Number.isSafeInteger(providerOutput) && providerOutput >= 0;
         await rows(
-          "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms) values($1,$2,'Security',$3,$4,$5,$6,0)",
+          "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class) values($1,$2,'Security',$3,$4,$5,$6,0,$7)",
           req.user.id,
           req.user.team,
           model,
           reported ? providerInput : estimateTokens(prompt),
           reported ? providerOutput : estimateTokens(JSON.stringify(analysis)),
           !reported,
+          response.endpointClass,
         ).catch(() => {});
       } finally {
         await releaseUsage(reservationId).catch(() => {});

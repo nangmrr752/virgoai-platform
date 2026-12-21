@@ -304,6 +304,7 @@ export function installAgentRoutes({
     const activeBefore = Number(existing?.active_ms || 0);
     const trace = Array.isArray(existing?.tool_trace) ? existing.tool_trace : [];
     let answer = "";
+    const endpointClasses = new Set();
     let inputTokens = Number(existing?.input_tokens || 0);
     let outputTokens = Number(existing?.output_tokens || 0);
     let estimated = Boolean(existing?.estimated && existing?.messages);
@@ -371,6 +372,7 @@ export function installAgentRoutes({
           request,
           abort, user,
         );
+        endpointClasses.add(response.endpointClass);
         const payload = await response.json();
         const choice = payload.choices?.[0];
         check(choice?.message, "Agent model returned no message", 502);
@@ -554,7 +556,7 @@ export function installAgentRoutes({
         activeMs(),
       );
       await rows(
-        "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms) values($1,$2,'Agents',$3,$4,$5,$6,$7)",
+        "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class) values($1,$2,'Agents',$3,$4,$5,$6,$7,$8)",
         user.id,
         user.team,
         agent.model,
@@ -562,6 +564,7 @@ export function installAgentRoutes({
         outputTokens,
         estimated,
         elapsed,
+        endpointClasses.size === 1 ? [...endpointClasses][0] : null,
       );
       await event({ user }, "Agents", "Agent run succeeded: " + agent.name, elapsed);
       return { id: runId, answer, tool_trace: trace, input_tokens: inputTokens, output_tokens: outputTokens, estimated };

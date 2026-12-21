@@ -390,7 +390,7 @@ export function installSecurityRoutes({
       );
       check(created, "Incident was resolved during analysis", 409);
       await rows(
-        "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms) values($1,$2,'Security',$3,$4,$5,$6,$7)",
+        "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class) values($1,$2,'Security',$3,$4,$5,$6,$7,$8)",
         req.user.id,
         req.user.team,
         model,
@@ -398,6 +398,7 @@ export function installSecurityRoutes({
         outputTokens,
         !reported,
         elapsed,
+        response.endpointClass,
       );
       await event(req, "Security", "Generated AI triage for incident #" + incident.id, elapsed);
       res.status(201).json({

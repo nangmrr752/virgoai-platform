@@ -1,3 +1,4 @@
+import {providerModels,providerValid,testProvider} from "./gateway.mjs";
 import { connectionReader } from "./operations.mjs";
 // Admin settings store: typed configuration per integration, with secret
 // fields encrypted (AES-256-GCM) under SETTINGS_KEY, which never touches the
@@ -118,14 +119,14 @@ export const catalog = {
   provider: {
     section: "Providers",
     label: "AI provider",
-    status: "stored",
+    status: "live", test:true, gateway:true,
     many: true,
-    description: "Model endpoints with their own credentials.",
+    description: "Use an OpenAI-compatible base URL including /v1. Test model discovery before enabling routing.",
     fields: [
       select(
         "type",
         "Type",
-        ["openai-compatible", "openai", "anthropic", "azure-openai", "ollama"],
+        ["openai-compatible", "openai", "anthropic", "azure-openai", "ollama", "vllm"],
         { required: true },
       ),
       url("base_url", "Base URL", {
@@ -133,6 +134,8 @@ export const catalog = {
         placeholder: "https://api.example.com/v1",
       }),
       secret("api_key", "API key"),
+      text("team","Workspace"),
+      flag("route","Route completion requests for these models"),
       text("models", "Models (comma separated)", {
         placeholder: "model-a, model-b",
       }),
@@ -521,13 +524,24 @@ export function installSettingsRoutes(
         );
       secrets = open(key, row.secrets, aad(kind, name));
     }
-    return { enabled: row.enabled, ...row.config, ...secrets, ...(catalog[kind]?.connection ? {revision:row.revision} : {}) };
+    return { enabled: row.enabled, ...row.config, ...secrets, ...((catalog[kind]?.connection||kind==="provider") ? {revision:row.revision} : {}) };
   }
 
   app.get("/api/admin/settings", async (req, res) => {
     const items = await rows(
       "select s.kind,s.name,s.enabled,s.config,s.secrets,s.key_id,s.updated,p.email updated_by from settings s left join people p on p.id=s.updated_by order by s.kind,s.name",
     );
+    const traffic = items.some((x) => x.kind === "provider")
+      ? await rows(
+          `select s.name,count(*)::int attempts,
+            count(*) filter(where split_part(a.action,' · ',2) not like 'HTTP 2%')::int failures,
+            percentile_disc(0.5) within group(order by a.ms) ms
+            from audit_log a join settings s on s.kind='provider' and s.config->>'team'=a.team
+            and s.name=split_part(a.action,' · ',1)
+            where a.module='Gateway' and a.created>=now()-interval '24 hours' and a.created>=s.updated
+            group by s.name`,
+        )
+      : [];
     res.json({
       encryption: { enabled: !!key },
       catalog,
@@ -550,6 +564,7 @@ export function installSettingsRoutes(
           name: x.name,
           enabled: x.enabled,
           config: x.config,
+          ...(x.kind==="provider"?{traffic:traffic.find(t=>t.name===x.name)}:{}),
           secrets: saved,
           locked: !!x.secrets && !readable,
           updated: x.updated,
@@ -603,6 +618,39 @@ export function installSettingsRoutes(
         (f.type === "secret" ? !merged[f.name] : config[f.name] === undefined)
       )
         bad(f.label + " is required");
+    if (kind === "provider") {
+      check(
+        !/[?#]/.test(config.base_url),
+        "Remove query strings and fragments from the provider URL",
+        400,
+      );
+      if (
+        existing &&
+        merged.api_key &&
+        !secrets.api_key &&
+        ["base_url", "team", "type"].some((k) => existing.config[k] !== config[k])
+      )
+        bad(
+          "Re-enter the provider key when changing destination, type or workspace",
+        );
+      if (config.route) {
+        check(
+          providerValid(config),
+          "Use a compatible provider with HTTPS or a private HTTP endpoint",
+          400,
+        );
+        check(
+          providerModels(config).length > 0,
+          "Specify at least one model ID",
+          400,
+        );
+        check(
+          await one("select 1 from teams where name=$1", config.team),
+          "Select a workspace",
+          400,
+        );
+      }
+    }
     if (spec.connection) {
       if (spec.fields.some(f => f.type !== "secret" && f.required && !config[f.name]))
         bad("Complete all connection fields");
@@ -667,21 +715,24 @@ export function installSettingsRoutes(
     const s = await read(kind, name);
     check(s, "Save this setting first", 404);
     const started = Date.now();
-    if (spec.connection) {
+    if (spec.connection || kind==="provider") {
       let result = "Failed";
       try {
-        const reader = connectionReader(kind, s);
-        if (reader.test) {
-          await reader.test();
-          result = "Connected";
-        } else if (kind === "jenkins" || kind === "gitlab_ci") {
-          await reader.history();
-          result = "Connected";
-        } else {
-          const snapshot = await reader.snapshot();
-          if (snapshot.pods || snapshot.deployments)
-            result = snapshot.pods && snapshot.deployments && snapshot.metrics
-              ? "Connected" : "Partial access";
+        if(kind==="provider")result=await testProvider(s);
+        else {
+          const reader = connectionReader(kind, s);
+          if (reader.test) {
+            await reader.test();
+            result = "Connected";
+          } else if (kind === "jenkins" || kind === "gitlab_ci") {
+            await reader.history();
+            result = "Connected";
+          } else {
+            const snapshot = await reader.snapshot();
+            if (snapshot.pods || snapshot.deployments)
+              result = snapshot.pods && snapshot.deployments && snapshot.metrics
+                ? "Connected" : "Partial access";
+          }
         }
       } catch { /* Never expose upstream errors or credentials. */ }
       const health = { result, ms: Date.now() - started, checked: new Date() };

@@ -654,7 +654,7 @@ export function installOperations({
       );
       const elapsed = Date.now() - started;
       await rows(
-        "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms) values($1,$2,$8,$3,$4,$5,$6,$7)",
+        "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class) values($1,$2,$8,$3,$4,$5,$6,$7,$9)",
         req.user.id,
         req.user.team,
         model,
@@ -663,6 +663,7 @@ export function installOperations({
         !exact,
         elapsed,
         runbook ? "Knowledge" : "Operations",
+        response.endpointClass,
       );
       await event(
         req,

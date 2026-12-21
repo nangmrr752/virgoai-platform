@@ -684,3 +684,15 @@ Administrators can open Admin → Governance → Dashboard and choose a workspac
 Studio runs use the current owner's workspace. The success rate divides completed runs by completed plus failed runs. Agent permissions reflect active configuration. Approval and recovery counts reflect current status for requests created during the period. Median resolution time uses incidents resolved in the period. Policy blocks count recorded enforcement events, including suspected credential matches.
 
 The executive text summary omits individual accounts and agent names. The detailed JSON includes emails and configured agent permissions. Restrict distribution of this file. Neither export includes prompts, model responses, approval arguments or operator notes.
+
+### Workspace model gateway
+
+1. In **Admin → Providers**, add an OpenAI-compatible, OpenAI, Ollama or vLLM server. Enter its compatible base URL including the version path, for example `http://ollama:11434/v1`. Use HTTPS for external destinations. Enter credentials only in the API key field. Use a separate entry per workspace and server.
+2. Set the workspace and exact comma-separated model IDs. Save with routing off and select **Test** to verify the saved endpoint's GET `/models` response. This sends the provider key and no prompts. Re-enter the key when changing the address, type or workspace.
+3. Edit the entry, select **Route completion requests** and save. Choose matching model IDs under **Admin → Models**. Global and workspace model restrictions and local-only rules apply. Only activate destinations approved to receive the workspace's messages, document excerpts and tool results.
+
+Existing provider entries remain inactive until opted in. Only POST `/chat/completions` uses the gateway. Models without matching routes use the deployment default. Model discovery for setup, voice and embeddings retain their existing endpoints. Native Azure and Anthropic settings remain storage only.
+
+For each workspace and model, each API process rotates the starting server among enabled matches. Private addresses take precedence. Even disabled private routes prevent external fallback. Disabling every server in a pool blocks requests. Unchecking routing or removing the last matching entry restores default routing. Governance's private-address classification is based on the configured URL. Use network egress controls and trusted destinations.
+
+Virgo tries up to three distinct servers on transport errors, 30-second header timeouts, HTTP 429 or 5xx responses, subject to the caller's deadline. It does not replay accepted responses or follow redirects. An upstream may charge for work even when its response fails. The Providers panel shows the last manual discovery result and completion attempts for the past 24 hours since the last edit. Failures and median latency refer to obtaining response headers. Gateway audit records contain provider names, attempt numbers, response status and timing. They omit credentials and prompts.

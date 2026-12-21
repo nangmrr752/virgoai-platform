@@ -1,3 +1,4 @@
+import {gateway} from "./gateway.mjs";
 import {installExecution} from "./execution.mjs";
 import {installRunbooks,matchingBooks} from "./runbooks.mjs";
 import { installOperations } from "./operations.mjs";
@@ -861,14 +862,21 @@ app.post("/api/voice/speech", allow("Chat"), async (req, res) => {
   await event(req, "Chat", "speech");
   res.type("audio/mpeg").send(bytes);
 });
+const routeCompletion = gateway({rows, settings: settingsStore, ai, check, event});
 async function upstream(path, data, signal, user) {
+  if (path === "/chat/completions") {
+    requireApprovedModel(data?.model);
+    check(user?.team, "Workspace required for model requests", 403);
+    const routed = await routeCompletion(data, signal, user);
+    if (routed) return routed;
+  }
   const voice = path.startsWith("/audio/");
   const base = voice ? VOICE_URL : MODEL_URL;
   if (path !== "/models") await ai.enforce(user, path, data, base);
   const secrets = await settingsStore.read("inference");
   const saved = secrets?.enabled && (voice ? secrets.voice_key : secrets.model_key);
   const key = saved || (voice ? VOICE_KEY : MODEL_KEY);
-  if (path === "/chat/completions") requireApprovedModel(data?.model);
+
   const response = await fetch(base.replace(/\/$/, "") + path, {
     method: data ? "POST" : "GET",
     redirect: "error",
@@ -890,6 +898,7 @@ async function upstream(path, data, signal, user) {
       : "Model returned HTTP " + response.status,
     response.status === 429 ? 429 : 502,
   );
+  response.endpointClass = privateEndpoint(base) ? "private" : "external";
   return response;
 }
 app.get("/api/admin/models", async (req, res) =>
@@ -1279,6 +1288,7 @@ async function runChat(req, res) {
   const start = Date.now(),
     abort = new AbortController(),
     signal = AbortSignal.any([abort.signal, AbortSignal.timeout(180000)]);
+  const endpointClasses = new Set();
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
   let allStepsReportedUsage = true;
@@ -1340,6 +1350,7 @@ async function runChat(req, res) {
           },
           signal, req.user,
         );
+        endpointClasses.add(response.endpointClass);
         const payload = await response.json();
         const message = payload.choices?.[0]?.message;
         check(message, "Model returned no message", 502);
@@ -1445,6 +1456,7 @@ async function runChat(req, res) {
         ...(INCLUDE_MODEL_USAGE ? { stream_options: { include_usage: true } } : {}),
       };
       const response = await upstream("/chat/completions", requestBody, signal, req.user);
+      endpointClasses.add(response.endpointClass);
       if (res && !res.headersSent) res.type("application/x-ndjson");
       res?.write(JSON.stringify({ step: i + 1, model, sources, tools: usedTools }) + "\n");
       let pending = "",
@@ -1507,7 +1519,7 @@ async function runChat(req, res) {
       JSON.stringify(usedTools),
     );
     await rows(
-      "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms) values($1,$2,$3,$4,$5,$6,$7,$8)",
+      "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
       person,
       req.user.team,
       mod,
@@ -1516,6 +1528,7 @@ async function runChat(req, res) {
       totalOutputTokens,
       !allStepsReportedUsage,
       elapsed,
+      endpointClasses.size === 1 ? [...endpointClasses][0] : null,
     );
     await event(req, mod, "completed", elapsed);
     stopModel(false);

@@ -11,6 +11,7 @@
 !log-search.mjs
 !gitlab-ci.mjs
 !governance.mjs
+!gateway.mjs
 !access.mjs
 !agents.mjs
 !runbooks.mjs

@@ -1141,6 +1141,71 @@ test(
     assert.equal(lastAuthorization,"Bearer example-credential");
     assert.doesNotMatch(await (await request("admin/settings",null,admin)).text(),/example-credential/);
     assert.doesNotMatch(await (await request("admin/audit",null,admin)).text(),/demo-private-value|example-credential/);
+    const provider = {
+      kind: "provider",
+      name: "Local",
+      config: {
+        type: "ollama",
+        team: "General",
+        models: "local",
+        base_url: "http://127.0.0.1:" + model.address().port + "/v1",
+      },
+      secrets: { api_key: "gateway-test-key" },
+    };
+    const saveProvider = (changes = {}) =>
+      request("admin/settings", { ...provider, ...changes }, admin);
+    assert.equal((await saveProvider()).status, 200);
+    assert.equal((await send("before activation")).status, 200);
+    assert.equal(lastAuthorization, "Bearer example-credential");
+    const health = await request(
+      "admin/settings/test",
+      { kind: "provider", name: "Local" },
+      admin,
+    );
+    assert.equal((await health.json()).health.result, "Connected");
+    assert.equal(lastAuthorization, "Bearer gateway-test-key");
+    provider.config.route = true;
+    assert.equal((await saveProvider({ secrets: {} })).status, 200);
+    assert.equal((await send("routed question")).status, 200);
+    assert.equal(lastAuthorization, "Bearer gateway-test-key");
+    const routes = await (await request("admin/settings", null, admin)).json();
+    assert.ok(routes.items.find((r) => r.kind === "provider").traffic.attempts > 0);
+    assert.equal((await send("different team", "local", foreign)).status, 200);
+    assert.equal(lastAuthorization, "Bearer example-credential");
+    assert.equal(
+      (
+        await saveProvider({
+          config: { ...provider.config, base_url: "https://example.org/v1" },
+          secrets: {},
+        })
+      ).status,
+      400,
+    );
+    assert.equal((await saveProvider({ enabled: false })).status, 200);
+    assert.equal(
+      (await request("admin/probe", { model: "local" }, admin)).status,
+      503,
+    );
+    assert.equal(
+      (
+        await saveProvider({
+          config: { ...provider.config, base_url: "https://example.org/v1" },
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await request("admin/probe", { model: "local" }, admin)).status,
+      403,
+    );
+    assert.doesNotMatch(
+      await (await request("admin/settings", null, admin)).text(),
+      /gateway-test-key/,
+    );
+    assert.doesNotMatch(
+      await (await request("admin/audit", null, admin)).text(),
+      /gateway-test-key/,
+    );
     await request("logout", {}, user);
     assert.equal((await request("metrics", null, user)).status, 401);
   },
@@ -5711,4 +5776,69 @@ test("Incident recovery compares latest checkpoint readings without operator not
  assert.equal(summary.initial.summary,"3 firing");
  assert.equal(summary.final.summary,"1 firing");
  assert.doesNotMatch(JSON.stringify(summary),/private|older/);
+});
+
+test("Gateway rotates within a private pool and never retries after accepting a stream", async () => {
+  const { gateway, providerValid } = await import("./gateway.mjs");
+  const config = { type: "vllm", route: true, models: "chat", team: "General" };
+  const entries = [
+    "http://127.0.0.1:5001/v1",
+    "http://127.0.0.1:5002/v1",
+    "https://example.org/v1",
+  ].map((base_url, i) => ({
+    name: String(i),
+    enabled: true,
+    revision: "a",
+    config: { ...config, base_url },
+  }));
+  const attempts = [];
+  let status = 503;
+  const route = gateway({
+    rows: async () => entries,
+    settings: {
+      read: async (_, name) => ({
+        ...entries[name].config,
+        enabled: true,
+        revision: "a",
+        api_key: name,
+      }),
+    },
+    ai: { enforce: async () => {} },
+    event: async () => {},
+    check: (ok, msg) => {
+      if (!ok) throw Error(msg);
+    },
+    request: async (url, opts) => {
+      assert.equal(opts.redirect, "manual");
+      assert.equal(
+        opts.headers.Authorization,
+        url.includes("5001") ? "Bearer 0" : "Bearer 1",
+      );
+      attempts.push(url);
+      return new Response("ok", {
+        status: url.includes("5001") ? status : 200,
+      });
+    },
+  });
+  const send = () =>
+    route({ model: "chat", stream: true }, undefined, { team: "General" });
+  assert.equal((await send()).endpointClass, "private");
+  assert.equal(attempts.length, 2);
+  assert.equal(await (await send()).text(), "ok");
+  assert.equal(attempts.length, 3);
+  status = 401;
+  await assert.rejects(send(), /401/);
+  assert.equal(attempts.length, 4);
+  assert.equal(
+    await route({ model: "other" }, undefined, { team: "General" }),
+    null,
+  );
+  assert.equal(
+    providerValid({ ...config, base_url: "http://example.org/v1" }),
+    false,
+  );
+  assert.equal(
+    providerValid({ ...config, base_url: "https://example.org/v1?secret=x" }),
+    false,
+  );
 });

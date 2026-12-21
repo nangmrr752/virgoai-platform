@@ -556,10 +556,11 @@ export function installRemediation({
           const pout = Number(payload.usage?.completion_tokens ?? payload.usage?.output_tokens);
           const reported = Number.isSafeInteger(pin) && pin >= 0 && Number.isSafeInteger(pout) && pout >= 0;
           await rows(
-            "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms) values($1,$2,'Security',$3,$4,$5,$6,0)",
+            "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class) values($1,$2,'Security',$3,$4,$5,$6,0,$7)",
             req.user.id, req.user.team, model,
             reported ? pin : estimateTokens(prompt),
             reported ? pout : estimateTokens(JSON.stringify(plan)), !reported,
+            response.endpointClass,
           ).catch(() => {});
         } finally {
           await releaseUsage(reservationId).catch(() => {});

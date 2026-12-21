@@ -95,7 +95,7 @@ const intro = {
   "AI secrets":
     "Manage encrypted keys for deployment-wide inference. Saved keys are never displayed.",
   Providers:
-    "Model endpoints and their keys. Chat still uses MODEL_URL until provider routing ships.",
+    "Route model requests by workspace. Matching servers share traffic. Private routes take precedence and never fail over to external servers.",
   "Sign-in":
     "Use OIDC for Entra ID or an Active Directory identity broker. Map group claims in Roles & groups. Direct LDAP settings are stored only.",
   "Two-step":
@@ -122,6 +122,15 @@ export function Settings({ section, api, fail, teams }) {
   return (
     <div className="stack">
       <p className="admin-intro">{intro[section]}</p>
+      {section==="Providers"&&<details className="gateway-guide">
+        <summary>How to activate a route</summary>
+        <ol>
+          <li>Save an Ollama, vLLM or OpenAI-compatible endpoint. Use a separate entry for each server.</li>
+          <li>Test discovery, then edit the entry and enable routing for its workspace and exact model IDs.</li>
+          <li>Choose those IDs under Models. Governance and deployment allowlists still apply.</li>
+        </ol>
+        <small>Disabling the last server pauses its routes. Removing all matching routes restores the default endpoint. Anthropic and native Azure configurations are storage only.</small>
+      </details>}
       {!data.encryption.enabled && (
         <p className="admin-warn" role="note">
           <Lock /> Secret storage is off. Set <code>SETTINGS_KEY</code> (32
@@ -130,7 +139,7 @@ export function Settings({ section, api, fail, teams }) {
         </p>
       )}
       {kinds.map(([kind, spec]) => {
-        if (spec.connection && teams?.length)
+        if ((spec.connection || spec.gateway) && teams?.length)
           spec = {
             ...spec,
             fields: spec.fields.map((f) =>
@@ -197,6 +206,7 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel }) {
   const [clear, setClear] = useState([]);
   const [note, setNote] = useState("");
   const isNew = !entry;
+  const connection = spec.connection || spec.gateway;
   function submit(e) {
     e.preventDefault();
     const f = e.currentTarget.elements;
@@ -232,7 +242,7 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel }) {
   const [testing, setTesting] = useState(false);
   const health = entry?.config.health;
   const test = () => {
-    if (spec.connection) {
+    if (connection) {
       setTesting(true);
       setNote("");
       api("admin/settings/test", { kind, name: entry.name })
@@ -255,25 +265,61 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel }) {
       .catch(fail);
   if (!open)
     return (
-      <div className={spec.connection ? "admin-entry connection-entry" : "admin-entry row wrap"}>
+      <div className={connection ? "admin-entry connection-entry" : "admin-entry row wrap"}>
         <span
           className={"admin-dot" + (entry.enabled ? " on" : "")}
           aria-hidden="true"
         />
         <strong>{spec.single ? spec.label : entry.name}</strong>
-        {spec.connection && (
+        {connection && (
           <div className="connection-info">
-            <small>
-              {entry.config.team} ·{" "}
-              {entry.config.provider || entry.config.namespace || entry.config.username || (entry.config.project ? "Project #" + entry.config.project : "Read-only")}
-              {kind === "gitlab_ci" && (entry.secrets.retry_token ? " · Duo retries enabled" : " · Read-only")}
-            </small>
-            <small>{entry.config.endpoint}</small>
+            {spec.gateway ? (
+              <>
+                <small>
+                  {entry.config.team || "No workspace"} · {entry.config.type} ·{" "}
+                  {entry.config.route
+                    ? entry.enabled
+                      ? "Routing enabled"
+                      : "Routing paused"
+                    : "Saved only"}
+                </small>
+                <small>{entry.config.base_url}</small>
+                <strong>{entry.config.models || "No models assigned"}</strong>
+                {entry.traffic ? (
+                  <small
+                    className={entry.traffic.failures ? "gateway-failed" : "gateway-ok"}
+                  >
+                    Completions · 24h · {entry.traffic.attempts}{" "}
+                    {entry.traffic.attempts === 1 ? "attempt" : "attempts"} ·{" "}
+                    {entry.traffic.failures} failed · {entry.traffic.ms} ms median
+                  </small>
+                ) : (
+                  <small>No recent completion attempts</small>
+                )}
+              </>
+            ) : (
+              <>
+                <small>
+                  {entry.config.team} ·{" "}
+                  {entry.config.provider ||
+                    entry.config.namespace ||
+                    entry.config.username ||
+                    (entry.config.project
+                      ? "Project #" + entry.config.project
+                      : "Read-only")}
+                  {kind === "gitlab_ci" &&
+                    (entry.secrets.retry_token
+                      ? " · Duo retries enabled"
+                      : " · Read-only")}
+                </small>
+                <small>{entry.config.endpoint}</small>
+              </>
+            )}
             <small
               role="status"
-              className={health?.result === "Failed" ? "admin-warn" : ""}
+              className={["Failed","Model missing"].includes(health?.result) ? "admin-warn" : ""}
             >
-              {testing
+              {spec.gateway && "Discovery · "}{testing
                 ? "Testing connection…"
                 : health
                   ? health.result +
@@ -295,7 +341,7 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel }) {
           {note && <small role="status">{note}</small>}
           {spec.test && (
             <button disabled={testing} onClick={test}>
-              {spec.connection ? <Plug /> : <Send />} Test
+              {connection ? <Plug /> : <Send />} Test
             </button>
           )}
           <button onClick={() => setOpen(true)}>Edit</button>
@@ -405,7 +451,8 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel }) {
           </label>
         );
       })}
-      {spec.connection && entry && (
+      {spec.gateway && <small>External addresses require HTTPS. Only activate providers trusted to receive this workspace’s prompts and tool results.</small>}
+      {connection && entry && (
         <small>
           Re-enter all saved tokens if you change the destination, account or
           workspace.

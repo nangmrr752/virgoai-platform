@@ -433,3 +433,26 @@ a.button svg,
     flex-wrap: wrap;
   }
 }
+
+.gateway-guide {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 12px 16px;
+  line-height: 1.55;
+}
+.gateway-guide summary {cursor:pointer;font-weight:600}
+.gateway-guide ol {padding-left:20px}
+.admin-kind .connection-info strong {
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.connection-info .gateway-failed,
+.connection-info .gateway-ok {
+  width: fit-content;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+  border-left: 3px solid #159571;
+}
+.connection-info .gateway-failed { border-color: #df8819; }
