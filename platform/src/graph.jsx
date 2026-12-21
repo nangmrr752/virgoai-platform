@@ -13,6 +13,7 @@ import "@xyflow/react/dist/style.css";
 import {
   Play,
   Sparkles,
+  Bot,
   GitBranch,
   BookOpen,
   Globe,
@@ -27,6 +28,7 @@ export const graphPrefix = "virgo-flow:2\n";
 const types = {
   start: ["Input", Play],
   model: ["Model", Sparkles],
+  agent: ["Agent review", Bot],
   if: ["Condition", GitBranch],
   knowledge: ["Knowledge", BookOpen],
   http: ["HTTP GET", Globe],
@@ -58,6 +60,17 @@ const templates = {
       "report",
     ),
     node("report", "model", 760, 108, "Summarize {{last}}"),
+  ],
+  "Incident handoff": [
+    node("input", "start", 0, 0, "", "search"),
+    node("search", "knowledge", 240, 0, "{{input}}", "review"),
+    node("review", "agent", 480, 0, "Assess impact and missing evidence for {{input}} using the runbook excerpts in {{last}}.", "handoff"),
+    node("handoff", "model", 720, 0, "Draft an on-call handoff from {{last}}. Separate confirmed facts, hypotheses and next checks."),
+  ],
+  "Release readiness": [
+    node("input", "start", 0, 0, "", "review"),
+    node("review", "agent", 240, 0, "Review test coverage, change risk and rollback readiness for {{input}}.", "decision"),
+    node("decision", "model", 480, 0, "Use {{last}} to draft a release checklist. Flag missing evidence and approvals for the change owner."),
   ],
   "Knowledge Q&A": [
     node("input", "start", 0, 0, "", "search"),
@@ -150,11 +163,13 @@ export function Graph({ item, api, close, saved }) {
   const [current, pick] = useState(item ? nodes[0].id : "gate"),
     [title, rename] = useState(item?.title || "Branch review"),
     [sources, setSources] = useState([]),
+    [agents, setAgents] = useState([]),
     [history, versions] = useState([]),
     [error, fail] = useState(""),
     [busy, saving] = useState(false);
   useEffect(() => {
     dialog.current.showModal();
+    api("agents").then(setAgents).catch(() => setAgents(null));
     api("studio/sources")
       .then(setSources)
       .catch((e) => fail(e.message));
@@ -209,7 +224,7 @@ export function Graph({ item, api, close, saved }) {
       change(current, { no: id });
     setNodes((ns) => [
       ...ns,
-      ...layout([node(id, kind, x, y, kind === "model" ? "{{last}}" : "")]),
+      ...layout([node(id, kind, x, y, ["model", "agent"].includes(kind) ? "{{last}}" : "")]),
     ]);
     pick(id);
     flow?.setCenter(x + 95, y + 64, { zoom: 0.92, duration: 250 });
@@ -421,6 +436,34 @@ export function Graph({ item, api, close, saved }) {
               </option>
             ))}
           </select>
+          {selected.kind === "agent" && (
+            <label>
+              Specialist
+              <select value={agents?.find(a => a.id === selected.agentId && a.updated_at === selected.version)?.id ?? ""}
+                onChange={e => {
+                  const agent = agents.find(a => a.id === Number(e.target.value));
+                  change(current, { agentId: agent.id, version: agent.updated_at });
+                }}>
+                <option disabled value="">{selected.agentId ? "Reselect specialist" : "Choose a specialist"}</option>
+                {agents?.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+              <small>{!agents ? "Unable to load specialists. Check Agents access." :
+                !agents.length ? "Create a specialist in Agents first." :
+                "Studio uses this version of the agent’s instructions with your workflow model. Tools and private memory are off."}</small>
+            </label>
+          )}
+          {["http", "parallel"].includes(selected.kind) && (
+            <label>
+              Retries per source
+              <select value={selected.retries ?? 0}
+                onChange={e => change(current, { retries: Number(e.target.value) })}>
+                <option value="0">No retries</option>
+                <option value="1">Retry once</option>
+                <option value="2">Retry twice</option>
+              </select>
+              <small>Only for timeouts and temporary HTTP errors.</small>
+            </label>
+          )}
           {selected.kind === "variable" && (
             <label>
               Variable name
@@ -482,6 +525,7 @@ export function Graph({ item, api, close, saved }) {
                   {
                     if: "Last value contains",
                     model: "Instruction",
+                    agent: "Review task",
                     knowledge: "Search query",
                     variable: "Value",
                   }[selected.kind]

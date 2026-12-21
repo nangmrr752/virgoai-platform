@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 export const prefix = "virgo-flow:2\n";
 const endpoints = JSON.parse(process.env.STUDIO_HTTP_SOURCES || "{}");
 const validName = /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/;
@@ -23,6 +24,7 @@ export function parseGraph(body, check) {
       [
         "start",
         "model",
+        "agent",
         "if",
         "knowledge",
         "http",
@@ -37,7 +39,7 @@ export function parseGraph(body, check) {
         Math.abs(n.y) < 50000,
     );
     require(typeof n.text === "string" && n.text.length <= 4000);
-    if (["model", "variable", "if"].includes(n.kind))
+    if (["model", "agent", "variable", "if"].includes(n.kind))
       require(n.text.trim(), "Fill in each instruction and condition");
     if (n.kind === "variable")
       require(typeof n.name === "string" &&
@@ -47,6 +49,12 @@ export function parseGraph(body, check) {
         ), "Choose a valid variable name");
     if (n.kind === "model")
       require(Number.isInteger(n.repeat) && n.repeat >= 1 && n.repeat <= 3);
+    if (n.kind === "agent")
+      require(Number.isSafeInteger(n.agentId) && n.agentId > 0 &&
+        typeof n.version === "string", "Select a specialist for each agent review");
+    if (["http", "parallel"].includes(n.kind))
+      require(n.retries === undefined || (Number.isInteger(n.retries) &&
+        n.retries >= 0 && n.retries <= 2), "Choose zero to two retries");
     if (n.kind === "parallel") {
       const names = n.text.split(",");
       require(names.length >= 2 &&
@@ -77,7 +85,7 @@ export function parseGraph(body, check) {
     if (n.kind === "model" && (n.next == null || n.next === ""))
       total = n.repeat;
     else {
-      total = walk(n.next) + (n.kind === "model" ? n.repeat : 0);
+      total = walk(n.next) + (n.kind === "model" ? n.repeat : n.kind === "agent" ? 1 : 0);
       if (n.kind === "if") total = Math.max(total, walk(n.no));
     }
     visiting.delete(id);
@@ -90,17 +98,31 @@ export function parseGraph(body, check) {
   return { start, byId, calls };
 }
 
-async function readSource(name, signal, check) {
+async function readSource(name, signal, check, node, report, attempt = 0) {
   const url = new URL(endpoints[name]);
   check(
     url.protocol === "https:" && !url.username && !url.password,
     "Invalid source configuration",
     502,
   );
-  const response = await fetch(url, {
-    redirect: "error",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    });
+  } catch (error) {
+    if (error.name !== "TimeoutError") throw error;
+  }
+  if (!response?.ok) {
+    await response?.body?.cancel();
+    signal.throwIfAborted();
+    const temporary = !response || [408, 429, 500, 502, 503, 504].includes(response.status);
+    check(temporary && attempt < (node.retries ?? 0), "HTTP source unavailable", 502);
+    report(node, name + " · Retry " + (attempt + 1) + "/" + node.retries);
+    await delay(500 * 2 ** attempt, undefined, { signal });
+    return readSource(name, signal, check, node, report, attempt + 1);
+  }
   check(response.ok && response.body, "HTTP source unavailable", 502);
   let size = 0;
   const chunks = [];
@@ -139,6 +161,15 @@ export async function* executeGraph(
         .includes(expand(n.text).toLowerCase());
       next = yes ? n.next : n.no;
       report(n, yes ? "Yes" : "No");
+    } else if (n.kind === "agent") {
+      const agent = graph.reviewers.get(n.agentId);
+      report(n, agent.name);
+      yield [i++, {
+        prompt: agent.instructions + "\nProvide a read-only review. You have no tools or private memory.",
+        task: expand(n.text),
+        final: false,
+      }];
+      variables.set("last", answer());
     } else if (n.kind === "model") {
       for (let iteration = 1; iteration <= n.repeat; iteration++) {
         variables.set("iteration", String(iteration));
@@ -167,13 +198,13 @@ export async function* executeGraph(
               async (name) =>
                 name +
                 ": " +
-                (await readSource(name, signal, check)).slice(0, 950),
+                (await readSource(name, signal, check, n, report)).slice(0, 950),
             ),
         );
         variables.set("last", results.join("\n"));
       }
       if (n.kind === "http")
-        variables.set("last", await readSource(n.text, signal, check));
+        variables.set("last", await readSource(n.text, signal, check, n, report));
     }
     n = graph.byId.get(next);
   }

@@ -758,3 +758,9 @@ Use **Agents → Start from a template** to create a DevOps reviewer, security a
 Select **agents.delegate** and choose up to 12 specialists. The server checks both the selected list and the caller's current workspace and audience access. Older agents with no list retain their existing scope. Delegation is one level deep. A delegated specialist cannot pause for approval, so tools requiring approval cannot run inside a child task. Marketplace tools must already be approved for this workspace.
 
 **Run history → Review & rerun** copies the original task into an editable draft. A new run uses the current agent definition, tools, permissions and approval policy. Previous decisions and outputs are not replayed. Review the task before submitting, especially when tools can change data. Estimated costs apply current Governance rates to recorded input and output tokens. Parent costs include delegated runs, so avoid counting them again. A missing model rate makes the total unpriced.
+
+### Studio specialist reviews and source retries
+
+Open Studio → Open canvas and choose **Incident handoff** or **Release readiness**. Select the Agent review node and choose a specialist. Each review uses one of the eight model calls allowed per path. It uses the specialist’s instructions with the workflow model, without agent tools, delegation or private memory. Finish the path with a Model node to return the result. Studio checks access and the saved specialist version at save and run time. If a specialist changes, reselect it, review the task and save a new workflow revision.
+
+HTTP GET and Parallel nodes default to zero retries. Choose up to two retries per source for response header timeouts or HTTP 408, 429, 500, 502, 503 and 504. Retries wait 0.5 seconds and then 1 second. Successful parallel reads are preserved. Exhausting retries stops the workflow.

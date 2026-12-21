@@ -1008,6 +1008,18 @@ test(
     await talk("Studio", admin, flow.id);
     assert.match(calls.at(-2).messages[0].content, /match$/);
     assert.match(calls.at(-1).messages[0].content, /correct$/);
+    const reviewFlow = version => ({kind:"Studio", title:"Incident review",
+      body:"virgo-flow:2\n"+JSON.stringify({nodes:[
+        {id:"start",kind:"start",text:"",next:"review"},
+        {id:"review",kind:"agent",agentId:childAgent.id,version,text:"Assess {{input}}",next:"summary"},
+        {id:"summary",kind:"model",text:"Summarize {{last}}",repeat:1},
+      ].map(n=>({...n,x:0,y:0}))})});
+    assert.equal((await request("library",reviewFlow("stale"),admin)).status,409);
+    assert.equal((await request("library",reviewFlow(childAgent.updated_at),admin)).status,200);
+    const review = (await (await request("library",null,admin)).json())[0];
+    await talk("Studio",admin,review.id);
+    assert.ok(calls.at(-2).messages[0].content.includes(childAgent.instructions));
+    assert.match(calls.at(-1).messages.at(-1).content,/Summarize Hello Virgo/);
     const graphBody = (condition) => "virgo-flow:2\n" + JSON.stringify({
       nodes: [
         { id:"input", kind:"start", text:"", next:"gate" },
@@ -2093,6 +2105,21 @@ test("Studio reads only named sources and passes data between nodes", async (t) 
   });
   for await(const [,step] of run) assert.equal(step.task,"Review reference");
   assert.deepEqual(path,["entry","fetch","lookup","reply"]);
+  const retryBody = retries => prefix + JSON.stringify({nodes:[
+    data[0], {...data[1], retries, next:"reply"}, data[3],
+  ]});
+  assert.throws(()=>parseGraph(retryBody(3),check), /retries/);
+  let status = 503, attempts = 0;
+  t.mock.method(globalThis,"fetch",async()=>new Response("ok",{status:++attempts===1?status:200}));
+  const read = () => executeGraph(parseGraph(retryBody(1),check),{
+    input:"test", signal:new AbortController().signal, check, report:()=>{},
+  }).next();
+  assert.equal((await read()).value[1].task,"Review ok");
+  assert.equal(attempts,2);
+  attempts=0;
+  status=403;
+  await assert.rejects(read(),/unavailable/);
+  assert.equal(attempts,1);
   let opened = 0;
   const both = Promise.withResolvers();
   t.mock.method(globalThis, "fetch", async (url) => {

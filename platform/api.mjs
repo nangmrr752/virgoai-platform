@@ -992,6 +992,24 @@ app.get("/api/library", async (req, res) =>
     ),
   ),
 );
+async function studioGraph(body, user) {
+  const graph = parseGraph(body, check);
+  const reviews = [...graph.byId.values()].filter(n => n.kind === "agent");
+  if (!reviews.length) return graph;
+  check(user.modules.includes("Agents"));
+  const agents = await rows(
+    `select id,name,instructions,updated_at from agents
+     where id=any($1::bigint[]) and team=$2 and active
+     and (owner=$3 or audience='all' or audience=$4 or $5)`,
+    reviews.map(n => n.agentId), user.team, user.id, user.role, user.role === "admin",
+  );
+  graph.reviewers = new Map(agents.map(a => [Number(a.id), a]));
+  for (const n of reviews)
+    check(graph.reviewers.get(n.agentId)?.updated_at.toISOString() === n.version,
+      "Specialist changed or unavailable. Reselect it in the canvas.", 409);
+  return graph;
+}
+
 app.get("/api/studio/sources", allow("Studio"), (_, res) => res.json(sourceNames));
 app.get("/api/studio/:id/history", allow("Studio"), async (req,res) => {
   res.json(await rows(
@@ -1002,7 +1020,7 @@ app.get("/api/studio/:id/history", allow("Studio"), async (req,res) => {
 app.post("/api/studio/:id/save", allow("Studio"), async (req,res) => {
   const body = field(req.body.body, 50000);
   check(body.startsWith(prefix));
-  parseGraph(body,check);
+  await studioGraph(body, req.user);
   const saved = await one(
     `with old as (
        select id,revision,title,body from resources where id=$1 and author=$2 and kind='Studio' and revision=$3 and starts_with(body,$6) for update
@@ -1028,7 +1046,7 @@ app.post("/api/library", async (req, res) => {
       ["Studio", "Knowledge", "Bots"].includes(kind),
   );
   if (!id && kind === "Studio" && field(body,50000).startsWith(prefix))
-    parseGraph(body.trim(),check);
+    await studioGraph(body.trim(), req.user);
   else if (!id && kind === "Studio")
     check(
       parseSteps(field(body, 50000), check).length <= 5,
@@ -1248,7 +1266,7 @@ async function runChat(req, res) {
     );
     check(item, "Choose an available assistant", resource ? 403 : 400);
     if (req.automationRevision) check(item.revision === req.automationRevision,"Workflow changed. Reconfigure automation.",409);
-    if (mod === "Studio" && item.body.startsWith(prefix)) graph = parseGraph(item.body,check);
+    if (mod === "Studio" && item.body.startsWith(prefix)) graph = await studioGraph(item.body, req.user);
     else steps = mod === "Studio" ? parseSteps(item.body, check) : [item.body];
     check(steps.length <= 5, "Use at most five steps", 400);
   }
@@ -1332,7 +1350,9 @@ async function runChat(req, res) {
   check(toolDefs.length === new Set(requestedTools).size, "A selected tool is not available", 400);
   const reservedTokens = graph ? graph.calls * (
     MAX_RESPONSE_TOKENS + estimateTokens(JSON.stringify({prompt,history})) + 12000
-  ) : Math.max(
+  ) + [...graph.byId.values()].reduce((sum, n) => n.kind === "agent"
+    ? sum + estimateTokens(JSON.stringify(graph.reviewers.get(n.agentId).instructions)) + 100
+    : sum, 0) : Math.max(
     1,
     Math.ceil(
       estimateTokens(JSON.stringify({ prompt, context, history, instruction: instructions[mod], steps })) *
