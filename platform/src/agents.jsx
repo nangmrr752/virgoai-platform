@@ -498,6 +498,19 @@ export function AgentWorkspace({ user, org, fail, api }) {
               </div>
             </article>
           ))}
+          {!agents.length && canBuild && (
+            <div className="card agent-empty">
+              <Bot />
+              <h2>Create your first agent</h2>
+              <p>
+                Start blank, or pick a template above. You choose the model,
+                tools and who can run it.
+              </p>
+              <button className="primary" onClick={() => newAgent()}>
+                <Plus /> Create agent
+              </button>
+            </div>
+          )}
           {!agents.length && !canBuild && (
             <div className="card agent-empty">
               <Bot />

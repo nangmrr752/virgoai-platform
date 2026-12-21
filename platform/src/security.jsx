@@ -365,7 +365,7 @@ export function SecurityDashboard({
       <div className="sc-switch" role="tablist" aria-label="Security view">
         {[
           ["assistant", "Assistant"],
-          ["queue", "Incidents"],
+          ["queue", "Incident queue"],
         ].map(([value, name]) => (
           <button
             key={value}
