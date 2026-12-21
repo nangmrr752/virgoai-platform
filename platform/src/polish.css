@@ -451,3 +451,39 @@ pre{background:color-mix(in srgb,var(--navy) 94%,black);color:#dbe7ff;padding:14
 aside button[aria-current]{background:linear-gradient(90deg,rgb(241 198 116/.18),#27477c 48%);color:#fff}
 button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:var(--shadow-sm)}
 [data-theme="dark"] button[aria-pressed="true"]{background:var(--soft);color:var(--text)}
+
+/* ===== UI audit pass (2026-12-21) =====
+   Every route checked desktop/mobile/dark, empty/loading/error.
+   Fixes below are the gaps that audit actually found. */
+/* Boot / loading / fatal-error state was unstyled plain text */
+.boot{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:radial-gradient(900px 600px at 50% 38%,#2a5aa8 0%,#102447 58%,#081733 100%);color:#eaf0ff}
+.boot p{margin:0;color:#c4d2e8}
+/* Secret-storage warning: flex made every text node/code its own column */
+.admin-warn{display:block;line-height:1.6}
+.admin-warn svg{display:inline-block;vertical-align:-3px;margin-right:8px}
+.admin-warn code{overflow-wrap:anywhere}
+/* Inline error spans were plain red text with no surface */
+main span[role="alert"]{display:block;padding:12px 14px;border:1px solid color-mix(in srgb,#c0392b 35%,var(--line));border-radius:12px;background:color-mix(in srgb,#c0392b 8%,var(--surface));color:color-mix(in srgb,#c0392b 82%,var(--text));overflow-wrap:anywhere}
+main span[role="status"]{color:var(--muted)}
+/* Empty states: one centered, dashed, actionable pattern */
+.agent-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:36px 24px;border-style:dashed;grid-column:1/-1}
+.agent-empty svg{width:28px;height:28px;color:var(--accent)}
+.agent-empty h2,.agent-empty p{margin:0}
+.agent-empty p{color:var(--muted);max-width:44ch}
+/* Keyboard focus must be visible on every control, not just inputs */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+details.card>summary{cursor:pointer;min-height:40px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+details.card>summary:hover{color:var(--accent)}
+/* Long unbroken strings (URLs, IDs, emails) must never widen a card */
+.card,.build-card,.pt-card,.rb-panel{min-width:0;overflow-wrap:break-word}
+td,th{overflow-wrap:anywhere}
+@media(max-width:760px){
+  /* Keep content clear of the fixed bottom dock */
+  main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* Wide tables scroll inside their card instead of crushing columns */
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* Admin account rows: let role/workspace wrap under the email */
+  .people .row,.admin-kind .row{flex-wrap:wrap}
+  .tabs{scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+}

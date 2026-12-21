@@ -1949,7 +1949,18 @@ function App() {
     open(false);
     warn("");
   }
-  if (!state) return <p>{error || "Opening Virgo…"}</p>;
+  if (!state)
+    return (
+      <main className="boot" role={error ? "alert" : "status"}>
+        <Brand />
+        <p>{error || "Opening Virgo…"}</p>
+        {error && (
+          <button className="primary" onClick={() => location.reload()}>
+            Try again
+          </button>
+        )}
+      </main>
+    );
   if (!state.user) return <Login {...state} reload={reload} />;
   if (state.user.mfaSetupRequired)
     return (

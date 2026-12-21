@@ -5,7 +5,7 @@
 // names/descriptions/status, active and recently resolved incident titles
 // with severity and times, and maintenance windows. Internal evidence,
 // assignees, summaries and workspace details never leave through it, and
-// a disabled or unknown slug is a plain 404.
+// a disabled or unknown slug is an indistinguishable styled 404.
 //
 // Service status derivation (deterministic, documented in
 // docs/status-page.md):
@@ -299,6 +299,12 @@ async function publicPayload({ one, rows }, slug, now = new Date()) {
   };
 }
 
+const NOT_FOUND_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Status page not found</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fb;color:#14264a;font:16px/1.55 system-ui,sans-serif}main{max-width:420px;margin:24px;padding:32px;background:#fff;border:1px solid #dfe7f2;border-top:4px solid #c6a15b;border-radius:20px;box-shadow:0 16px 40px rgb(16 36 71/.10);text-align:center}h1{margin:0 0 8px;font-size:1.5rem}p{margin:0;color:#5a6b84}</style></head><body><main><h1>Status page not found</h1><p>This status page does not exist or is not published.</p></main></body></html>`;
+function notFound(res) {
+  res.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+  return res.status(404).type("html").send(NOT_FOUND_HTML);
+}
+
 export function installStatusPagePublic(app, deps) {
   const hits = new Map();
   app.get("/status/:slug", async (req, res) => {
@@ -313,10 +319,10 @@ export function installStatusPagePublic(app, deps) {
     try {
       slug = validateSlug(req.params.slug);
     } catch {
-      return res.status(404).type("text").send("Not found");
+      return notFound(res);
     }
     const payload = await publicPayload(deps, slug).catch(() => null);
-    if (!payload) return res.status(404).type("text").send("Not found");
+    if (!payload) return notFound(res);
     res.set("Cache-Control", "public, max-age=30");
     if (req.query.format === "json") return res.json(payload);
     res.set(
