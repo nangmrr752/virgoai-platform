@@ -1,3 +1,4 @@
+import { installAiOperations } from "./ai-operations.mjs";
 import { logReader, canSearch, installSearch } from "./log-search.mjs";
 import { monitoring, recordAlert } from "./monitoring.mjs";
 import { gitlabCI, installGitlab } from "./gitlab-ci.mjs";
@@ -376,6 +377,7 @@ export function installOperations({
     if (!s?.enabled || s.team !== team) return null;
     return connectionReader(kind, s);
   }
+  installAiOperations({app,base,one,rows,settings,pool,check,allow,event,resolve,upstream});
   for (const kind of ["prometheus", "grafana"]) {
     app.get(base + "/" + kind, async (req, res) => {
       const hours = Number(req.query.hours ?? 1);

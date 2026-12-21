@@ -1,3 +1,4 @@
+import { AiOperations } from "./ai-operations.jsx";
 import { LogSearch } from "./log-search.jsx";
 import { Monitoring } from "./monitoring.jsx";
 import { GitlabCI } from "./gitlab-ci.jsx";
@@ -570,7 +571,7 @@ function Dashboard({ api, org, list, openIncident }) {
       {error && <span role="alert">{error}</span>}
       {data && (
         <>
-          <small>
+          <small hidden={tab==="ai"}>
             {data.team} · Health updated{" "}
             {new Date(data.updated).toLocaleString(undefined, {
               dateStyle: "short",
@@ -584,6 +585,7 @@ function Dashboard({ api, org, list, openIncident }) {
             >
               Health
             </button>
+            <button aria-pressed={tab === "ai"} onClick={() => show("ai")}>AI services</button>
             <button
               aria-pressed={tab === "monitoring"}
               onClick={() => show("monitoring")}
@@ -615,6 +617,7 @@ function Dashboard({ api, org, list, openIncident }) {
               Log analysis
             </button>
           </div>
+          {tab === "ai" && <AiOperations api={api} list={list} openIncident={openIncident} />}
           <div hidden={tab !== "search"}>
             <LogSearch
               api={api}

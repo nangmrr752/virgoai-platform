@@ -175,3 +175,28 @@
     grid-column: 1/-1;
   }
 }
+
+.ai-ops { container-type: inline-size; overflow-wrap: anywhere; }
+.ai-stats, .ai-panes {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 14px;
+}
+.ai-stats .card { gap: 6px; padding: 16px; }
+.ai-stats strong { font-size: clamp(1.15rem, 3cqw, 1.65rem); font-variant-numeric: tabular-nums; }
+.ai-ops section { width: 100%; min-width: 0; }
+.ai-service { border-top: 1px solid var(--line); padding-top: 12px; }
+.ai-service small { display: block; margin: 4px 0 8px 29px; }
+.ai-ok { color: #18936a; }
+.ai-warn { color: #d97706; }
+.ai-ops progress { width: 100%; height: 10px; accent-color: var(--bar); }
+.ai-table { overflow-x: auto; }
+.ai-table table { white-space: nowrap; }
+@container (min-width: 780px) {
+  .ai-stats { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@container (max-width: 650px) {
+  .ai-panes { grid-template-columns: minmax(0,1fr); }
+  .ai-stats { gap: 8px; }
+  .ai-stats .card { padding: 12px; }
+}

@@ -728,3 +728,15 @@ Open **Admin → Governance → Policy and budgets**. Select the workspace, choo
 - Both modes reject audio uploads and sensitive values in unsupported structured fields. Text containing “Confidential”, “Restricted” or “Internal use only” requires a recognized private endpoint. Knowledge retrieval carries these markers into passages from other pages. A blocked request does not automatically reroute.
 - The checks apply to direct and routed model requests, including text sent for embedding. They do not sanitize stored originals, model responses or independent connector traffic. Pattern matching can miss split or unusually formatted values and can flag ordinary prose. Use local inference only when data must stay on private endpoints.
 - **Governance → Dashboard** and the exported summary count masked and blocked provider attempts. Protection audit events record the decision without copying the matched value. Retries can count more than once.
+
+### AI operations center
+
+Open **Operations → AI services** with Operations access. The view refreshes every minute while open. Discovery results are shared for 25 seconds per workspace and app process. Checks read the deployment model list and verify configured IDs for up to eight enabled routed providers in name order. Discovery does not exercise inference. A missing model, timeout or failed model-list request can trigger an alert even when generation still works.
+
+Operators with Security access can open an incident from a failed check. Virgo repeats discovery before writing evidence. Reports for the same endpoint in the same workspace and UTC day link to one incident, including after closure. Resolution is manual. The dashboard does not run background probes when closed.
+
+The gateway counters cover 24 hours. Successful retries count HTTP successes on a second or third provider attempt. Existing routing rules keep private traffic inside the private provider pool. This view does not change provider configuration.
+
+Connect a workspace-scoped Prometheus instance under Admin for aggregate CPU, memory and GPU utilization. CPU and memory use node exporter metrics. GPU utilization uses DCGM_FI_DEV_GPU_UTIL. Missing samples appear as unavailable. These values describe the monitored fleet.
+
+Monthly totals and P95 latency come from recorded model usage. Projections scale month-to-date usage by UTC calendar days, counting today as a full day. Current workspace prices apply to the whole month. A missing price suppresses the total cost estimate. Only administrators see the comparison across active workspaces.

@@ -34,9 +34,13 @@ test(
       voices = [];
     let delegatedAgentId = null;
     let securityEventId = null;
-    let lastAuthorization;
+    let lastAuthorization, discoveryDown = false;
     const model = createServer(async (req, res) => {
       lastAuthorization=req.headers.authorization;
+      if (discoveryDown && req.url === "/v1/models" && lastAuthorization==="Bearer gateway-test-key") {
+        res.writeHead(503);
+        return res.end();
+      }
       if (req.url === "/api/tags" || req.url === "/api/ps")
         return res.end('{"models":[{"name":"local","size_vram":242}]}');
       if (req.url === "/api/generate") return res.end("{}");
@@ -1280,6 +1284,25 @@ test(
     assert.equal((await send("Email blocked@example.org")).status,403);
     assert.equal((await govern({...policy,revision:2})).status,200);
     assert.equal(lastAuthorization, "Bearer gateway-test-key");
+    assert.equal((await request("operations/ai",null,user)).status,403);
+    discoveryDown=true;
+    const center=await (await request("operations/ai",null,admin)).json();
+    assert.equal(center.team,"General");
+    assert.ok(center.departments.some(row=>row.team===other.team));
+    assert.ok(center.departments.some(row=>row.team===center.team&&Number(row.tokens)===center.tokens));
+    assert.deepEqual(center.services.map(s=>s.status),["Connected","Failed"]);
+    assert.ok(center.traffic.attempts>0);
+    assert.ok(center.tokens>0);
+    assert.equal(center.projectedCost,null);
+    assert.deepEqual(center.hardware,[null,null,null]);
+    assert.doesNotMatch(JSON.stringify(center),/gateway-test-key|127\.0\.0\.1|example-credential/);
+    const incidentFor=name=>request("operations/ai/incident",{name},admin);
+    assert.equal((await incidentFor(null)).status,409);
+    const outage=await (await incidentFor("Local")).json();
+    assert.ok(outage.created);
+    assert.equal((await (await incidentFor("Local")).json()).id,outage.id);
+    discoveryDown=false;
+    assert.equal((await incidentFor("Local")).status,409);
     const previewPool = await (
       await route({ rules: { Security: "local" }, simulate: "Security" })
     ).json();
@@ -6016,4 +6039,16 @@ test("Data protection handles embedding batches, classified passages and tool me
   assert.ok(!protect({input:[part.text]}, "mask", true).reason);
   assert.ok(protect({tools:[{name:"user@example.org"}]}, "mask", false).reason);
   assert.ok(protect(new FormData(), "mask", true).reason);
+});
+
+test("AI operations forecasts use UTC calendar days and reject incomplete totals", async () => {
+  const { forecast } = await import("./ai-operations.mjs");
+  const usage=[{model:"one",input:"1000000",output:"500000",requests:3,p95:120}];
+  const date=new Date("2028-02-10T22:00:00Z");
+  const result=forecast(usage,[{model:"one",input:1,output:2}],date);
+  assert.equal(result.cost,2);
+  assert.equal(result.projectedCost,5.8);
+  assert.equal(result.projectedTokens,4350000);
+  assert.equal(forecast(usage,[],date).unpriced,3);
+  assert.equal(forecast(usage,[],date).cost,null);
 });
