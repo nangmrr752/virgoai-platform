@@ -4,6 +4,8 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+## [0.5.0-alpha] - 2026-12-22
+
 ### Added
 - Studio specialist reviews, IT templates and source retries: **Incident handoff** and **Release readiness** canvas templates include an Agent review node that runs a chosen specialist's instructions on the workflow model (one of the eight model calls per path, no agent tools, delegation or private memory), with access and the saved specialist version re-checked at save and run time — a changed specialist must be reselected and the workflow re-saved. HTTP GET and Parallel source nodes can retry up to twice (default zero) on header timeouts or HTTP 408/429/500/502/503/504, preserving successful parallel reads; exhausting retries stops the workflow. See `docs/studio-reviews.md`.
 - Agent templates with scoped delegation, cost tracking and reviewed reruns: **Agents → Start from a template** creates a DevOps reviewer, security analyst, IT support agent or incident coordinator with per-call approval on by default, and **Use as template** copies a definition without history/memories. `agents.delegate` can name up to 12 specialists, checked against the caller's workspace/audience access; delegation is one level deep and children cannot pause for approval, so approval-requiring tools cannot run in delegated tasks. **Review & rerun** re-runs an editable copy of the task under the current definition/permissions (nothing replayed), with estimated costs at current Governance rates (parent includes children; missing rate = unpriced). See `docs/agent-templates.md`.
