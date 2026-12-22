@@ -1874,7 +1874,10 @@ function App() {
     [drawer, open] = useState(false),
     [error, warn] = useState(""),
     [dark, theme] = useState(localStorage.theme === "dark"),
-    [account, setAccount] = useState(false);
+    [account, setAccount] = useState(false),
+    [palette, setPalette] = useState(false),
+    [query, setQuery] = useState(""),
+    [cursor, setCursor] = useState(0);
   const drawerRef = useRef(null);
   useEffect(() => {
     const narrow = matchMedia("(max-width: 1100px)");
@@ -1904,6 +1907,16 @@ function App() {
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
   }, [state?.user?.id]);
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setQuery(""); setCursor(0); setPalette((v) => !v); }
+      else if (e.key === "Escape") setPalette(false);
+      else if (!typing && e.key === "?") { e.preventDefault(); setQuery(""); setPalette(true); }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     localStorage.theme = document.documentElement.dataset.theme;
@@ -2061,8 +2074,11 @@ function App() {
             <PanelLeft />
           </button>
           <strong>{page}</strong>
+          <button className="palette-trigger right" onClick={() => { setQuery(""); setCursor(0); setPalette(true); }} aria-label="Open command palette">
+            <Search /> <span>Search or jump to…</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
+          </button>
           <button
-            className="right"
+            className=""
             aria-label="Toggle theme"
             onClick={() => theme(!dark)}
           >
@@ -2102,6 +2118,35 @@ function App() {
         ) : (
           <Workspace key={page} {...props} />
         )}
+        {palette && (() => {
+          const items = [
+            ...Object.keys(icons).filter((k) => k === "Overview" || state.user.modules.includes(k)).map((k) => ({ label: k, hint: tips[k] || "Open " + k, run: () => go(k) })),
+            { label: dark ? "Switch to light theme" : "Switch to dark theme", hint: "Appearance", run: () => theme(!dark) },
+            { label: "Account and two-step sign-in", hint: "Settings", run: () => setAccount(true) },
+          ].filter((i) => (i.label + " " + i.hint).toLowerCase().includes(query.toLowerCase()));
+          const pick = (i) => { setPalette(false); i?.run(); };
+          return (
+            <div className="palette-veil" onClick={() => setPalette(false)}>
+              <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onClick={(e) => e.stopPropagation()}>
+                <div className="palette-input"><Search /><input autoFocus value={query} placeholder="Search pages and actions…" aria-label="Search pages and actions"
+                  onChange={(e) => { setQuery(e.target.value); setCursor(0); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") { e.preventDefault(); setCursor((c) => Math.min(c + 1, items.length - 1)); }
+                    else if (e.key === "ArrowUp") { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
+                    else if (e.key === "Enter") pick(items[cursor]);
+                  }} /><kbd>esc</kbd></div>
+                <div className="palette-list" role="listbox">
+                  {items.length ? items.map((i, n) => (
+                    <button key={i.label} role="option" aria-selected={n === cursor} className={n === cursor ? "active" : ""} onMouseEnter={() => setCursor(n)} onClick={() => pick(i)}>
+                      <strong>{i.label}</strong><small>{i.hint}</small>
+                    </button>
+                  )) : <p className="palette-empty">No matches for “{query}”</p>}
+                </div>
+                <footer><span><kbd>↑↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>?</kbd> shortcuts</span><span><kbd>⌘K</kbd> palette</span></footer>
+              </div>
+            </div>
+          );
+        })()}
         <nav className="dock">
           {["Overview", "Chat", "Coder", "Bots", "Agents"]
             .filter((k) => k === "Overview" || state.user.modules.includes(k))
