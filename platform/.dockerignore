@@ -54,5 +54,6 @@
 !remediation.mjs
 !commander.mjs
 !change-intelligence.mjs
+!iac.mjs
 !dlp.mjs
 !ai-operations.mjs
