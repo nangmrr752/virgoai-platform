@@ -5,6 +5,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 ## [Unreleased]
 
 ### Added
+- Live-validation harness (`scripts/validate-integrations.mjs`, `docs/live-validation.md`): env-credential checks for Slack/Jira/ServiceNow/Splunk that never print secrets, recorded API-shape contract fixtures/tests, and a credential-free model-pool failover proof against two local stub model servers (primary HTTP 500 → secondary HTTP 200). Live tenants remain unproven until an operator runs it with real credentials.
 - Command palette (**Ctrl/⌘ K** or **?**, also the header search button): fuzzy-jump to any module you can access, switch theme, or open account settings, with arrow-key/Enter navigation and Escape to close.
 
 ### Changed

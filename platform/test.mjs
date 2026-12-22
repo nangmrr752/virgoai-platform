@@ -6131,3 +6131,29 @@ test("ServiceNow knowledge requests only the article text and rejects other tabl
   await assert.rejects(downloadSource({...source,endpoint:source.endpoint.replace("kb_knowledge","incident")},read));
   await assert.rejects(downloadSource(source,async()=>Response.json({result:[]})));
 });
+
+test("recorded API shapes: Splunk export, ServiceNow kb, Slack/Jira payloads", async () => {
+  const shapes = JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../scripts/fixtures/api-shapes.json", import.meta.url), "utf8"));
+  assert.equal(shapes.slack_auth_test.ok, true);
+  assert.match(shapes.jira_create_issue.key, /^[A-Z]+-\d+$/);
+  const { logReader } = await import("./log-search.mjs");
+  const end = 1700000600000;
+  const line = JSON.stringify({ ...shapes.splunk_export_line, result: { ...shapes.splunk_export_line.result, _time: String((end - 60000) / 1000) } });
+  const reader = logReader(
+    { provider: "Splunk", endpoint: "https://splunk.example.org", scope: "main", auth: "Bearer", token: "fixture" },
+    (s) => s,
+    async (url, opts) => {
+      assert.match(String(opts.body.get("search")), /index="main"/);
+      return new Response(line + "\n", { headers: { "content-type": "application/json" } });
+    },
+  );
+  const rows = await reader.search({ minutes: 15, end, term: "checkout" });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].host, "web-1");
+  const { downloadSource } = await import("./knowledge.mjs");
+  const text = await downloadSource(
+    { provider: "ServiceNow", endpoint: "https://support.example.org/api/now/table/kb_knowledge/" + "b".repeat(32), token: "fixture" },
+    async () => Response.json(shapes.servicenow_kb),
+  );
+  assert.match(text, /Restart the\s+api\s+service/);
+});
