@@ -61,5 +61,6 @@
 !capacity.mjs
 !chaos.mjs
 !vendor-risk.mjs
+!cert-watch.mjs
 !dlp.mjs
 !ai-operations.mjs

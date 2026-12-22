@@ -8,6 +8,22 @@ import pg from "pg";
 import { setTimeout as wait } from "node:timers/promises";
 // Captured before any test can mock the global.
 const realFetch = globalThis.fetch;
+// Boot runs every migration, so a cold CI runner can need well over the
+// old 10s readiness window; wait up to 60s and fail with the child's exit
+// state instead of proceeding into a bare "fetch failed" sign-in.
+async function waitReady(origin, child) {
+  let last;
+  for (let i = 0; i < 600; i++) {
+    if (child && child.exitCode !== null)
+      assert.fail("Server exited before readiness: exit=" + child.exitCode +
+        (last ? " last=" + (last.cause?.code || last.message) : ""));
+    if ((await realFetch(origin + "/health/ready").catch((e) => ((last = e), null)))?.ok) return;
+    await wait(100);
+  }
+  assert.fail("Server did not become ready in 60s: " +
+    (last?.cause?.code || last?.message || "no response") +
+    " exit=" + (child ? child.exitCode : "unknown"));
+}
 if (process.env.CI)
   test.afterEach((t) => {
     if (t.error)
@@ -213,7 +229,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -2020,11 +2036,8 @@ test("shared admission and shutdown across replicas", { skip: !process.env.TEST_
       headers: { origin, cookie, "content-type": "application/json" },
       body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
     });
-    for (let i = 0; i < 100; i++) {
-      if ((await request("/health/ready").catch(() => null))?.ok) return request;
-      await wait(50);
-    }
-    assert.fail("Replica did not become ready");
+    await waitReady(origin, child);
+    return request;
   }
   const a = await start(32871, 2);
   const b = await start(32872, 1);
@@ -2183,12 +2196,8 @@ test("Studio run cancellation, races and paginated history across replicas", { s
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000),
     });
-    let last;
-    for (let i = 0; i < 200; i++) {
-      if ((await realFetch(origin + "/health/ready").catch((e) => ((last = e), null)))?.ok) return request;
-      await wait(50);
-    }
-    assert.fail("Replica did not become ready: " + (last?.cause?.code || last?.message) + " exit=" + child.exitCode);
+    await waitReady(origin, child);
+    return request;
   }
   const a = await start(32881);
   const b = await start(32882);
@@ -2374,7 +2383,7 @@ test("Studio run cancellation, races and paginated history across replicas", { s
   assert.equal((await b(base + "/runs/" + oldest, null, people.rival)).status, 403);
 });
 
-test("Admin settings encrypt secrets, never return them and send signed tests", { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }, async (t) => {
+test("Admin settings encrypt secrets, never return them and send signed tests", { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 }, async (t) => {
   const { createHmac } = await import("node:crypto");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
@@ -2414,11 +2423,8 @@ test("Admin settings encrypt secrets, never return them and send signed tests", 
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
     });
-    for (let i = 0; i < 200; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) return request;
-      await wait(50);
-    }
-    assert.fail("Server did not become ready");
+    await waitReady(origin, child);
+    return request;
   }
   const a = await start(32891, "ab".repeat(32));
   const signin = await a("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" });
@@ -2555,7 +2561,7 @@ test("Admin settings encrypt secrets, never return them and send signed tests", 
   assert.equal(view.items.find((x) => x.name === "ops").locked, true);
 });
 
-test("Notifications announce approvals, incidents and triage once across replicas", { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }, async (t) => {
+test("Notifications announce approvals, incidents and triage once across replicas", { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 }, async (t) => {
   const { createHmac } = await import("node:crypto");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
@@ -2595,11 +2601,8 @@ test("Notifications announce approvals, incidents and triage once across replica
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
     });
-    for (let i = 0; i < 200; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) return request;
-      await wait(50);
-    }
-    assert.fail("Server did not become ready");
+    await waitReady(origin, child);
+    return request;
   }
   const a = await start(32895);
   await start(32896); // a second replica competes for the same items
@@ -2665,7 +2668,7 @@ test("Two-step sign-in with authenticator codes, recovery codes and policy", { s
     headers: { origin, cookie, "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
   });
-  for (let i = 0; i < 200 && !(await realFetch(origin + "/health/ready").catch(() => null))?.ok; i++) await wait(50);
+  await waitReady(origin, child);
   const cookieOf = (r) => r.headers.get("set-cookie")?.split(";")[0];
   const code = (secret, offset = 0) => totp(fromBase32(secret), Math.floor(Date.now() / 30000) + offset);
   const owner = cookieOf(await call("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" }));
@@ -2747,7 +2750,7 @@ test("Two-step sign-in with authenticator codes, recovery codes and policy", { s
   assert.match(audit, /Signed in with two-step \(recovery code\)/);
 });
 
-test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }, async (t) => {
+test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 }, async (t) => {
   const { signJwt, verifyJwt, signAuthApi } = await import("./duo.mjs");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
@@ -2809,7 +2812,7 @@ test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: 
     headers: { origin, cookie, "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
   });
-  for (let i = 0; i < 200 && !(await realFetch(origin + "/health/ready").catch(() => null))?.ok; i++) await wait(50);
+  await waitReady(origin, child);
   const cookieOf = (r) => r.headers.getSetCookie().find((c) => c.startsWith("virgo="))?.split(";")[0];
   const owner = cookieOf(await call("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" }));
 
@@ -2885,7 +2888,7 @@ test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: 
   assert.match(audit, /Duo sign-in refused: Duo approved a different user/);
 });
 
-test("Email: SMTP test, notification recipients and Studio owner approvals", { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }, async (t) => {
+test("Email: SMTP test, notification recipients and Studio owner approvals", { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 }, async (t) => {
   const net = await import("node:net");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
@@ -2941,7 +2944,7 @@ test("Email: SMTP test, notification recipients and Studio owner approvals", { s
     headers: { origin, cookie, "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
   });
-  for (let i = 0; i < 200 && !(await realFetch(origin + "/health/ready").catch(() => null))?.ok; i++) await wait(50);
+  await waitReady(origin, child);
   const owner = (await call("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" })).headers.get("set-cookie").split(";")[0];
   const config = { host: "127.0.0.1", port: smtp.address().port, security: "none", username: "mailer", from: "virgo@example.org", to: "secops@example.org, oncall@example.org" };
   assert.equal((await call("admin/settings", { kind: "smtp", config: { ...config, from: "not an address" }, secrets: { password: "p" } }, owner)).status, 400);
@@ -3451,7 +3454,7 @@ test("Alertmanager payloads are bounded, sanitized and severity-mapped", async (
 
 test(
   "Alertmanager webhook creates, dedupes and resolves workspace incidents",
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 },
   async (t) => {
     const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
     await db.connect();
@@ -4318,7 +4321,7 @@ test("SLO budget math, thresholds and query validation", async () => {
 
 test(
   "SLO checks compute budgets, dedupe incidents and auto-resolve per workspace",
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 },
   async (t) => {
     const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
     await db.connect();
@@ -4378,10 +4381,7 @@ test(
       });
       return r;
     };
-    for (let i = 0; i < 100; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
-      await wait(100);
-    }
+    await waitReady(origin, app);
     const signin = await request("signin", {
       setup: true, email: "owner@example.org", key,
       password: "owner-password-1", name: "Example", model: "local",
@@ -4557,7 +4557,7 @@ test("Status page slug, derivation, maintenance and rendering rules", async () =
 
 test(
   "Public status page serves curated data only and respects enable/admin",
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 },
   async (t) => {
     const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
     await db.connect();
@@ -4586,10 +4586,7 @@ test(
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
-    for (let i = 0; i < 100; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
-      await wait(100);
-    }
+    await waitReady(origin, app);
     const signin = await request("signin", {
       setup: true, email: "owner@example.org", key, password: "owner-password-1",
       name: "Acme", model: "local",
@@ -4838,7 +4835,7 @@ test("Pentest phase 2 active canaries flag vulnerable dummy, spare safe dummy", 
 
 test(
   "Pentest engagement runs approved passive checks with budget, evidence and isolation",
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 },
   async (t) => {
     const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
     await db.connect();
@@ -4905,10 +4902,7 @@ test(
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
-    for (let i = 0; i < 100; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
-      await wait(100);
-    }
+    await waitReady(origin, app);
     const signin = await request("signin", {
       setup: true, email: "owner@example.org", key,
       name: "Pentest Org", model: "local", password: "owner-password-1",
@@ -5773,9 +5767,7 @@ test(
       if (set) cookie = set.split(";")[0];
       return r;
     };
-    for (let i = 0; i < 100; i++) {
-      try { await request("state"); break; } catch { await wait(100); }
-    }
+    await waitReady(origin, app);
     assert.equal((await request("signin", {
       setup: true, email: "owner@example.org", key,
       password: "owner-password-1", name: "Example", model: "local",
@@ -6431,4 +6423,49 @@ test("vendor risk: SLA credit tiers, claim draft, risk score", async () => {
     exit_plan: "Export zone file, repoint registrar", backup_provider: "OtherDNS",
     renewal_date: "2028-01-01" }), { total_fee: 5000, credit: ok });
   assert.equal(safe.level, "low");
+});
+
+test("cert watchdog: domain validation, expiry status, SSRF guard", async () => {
+  const { validateDomain, expiryStatus, assess, probeTls, RENEWAL_STEPS } =
+    await import("./cert-watch.mjs");
+  const d = validateDomain({ domain: "https://App.Example.com/login", owner: "ops",
+    domain_expiry: "2027-06-01", warn_days: 30 });
+  assert.equal(d.domain, "app.example.com"); assert.equal(d.port, 443);
+  assert.throws(() => validateDomain({ domain: "localhost" }), /valid domain|Internal/);
+  assert.throws(() => validateDomain({ domain: "10.0.0.5" }), /valid domain/);
+  assert.throws(() => validateDomain({ domain: "host.internal" }), /Internal/);
+  assert.equal(expiryStatus(-2).level, "expired");
+  assert.equal(expiryStatus(5).severity, "critical");
+  assert.equal(expiryStatus(10).severity, "high");
+  assert.equal(expiryStatus(25, 30).severity, "medium");
+  assert.equal(expiryStatus(90, 30).severity, null);
+  assert.equal(expiryStatus(null).level, "unknown");
+  const now = Date.parse("2026-12-22T00:00:00Z");
+  const a = assess({ domain_expiry: "2027-06-01", warn_days: 30 },
+    { valid_to: "2026-12-27T00:00:00Z" }, now);
+  assert.equal(a.cert_days, 5); assert.equal(a.level, "critical"); assert.equal(a.alert, true);
+  const healthy = assess({ domain_expiry: "2027-06-01", warn_days: 30 },
+    { valid_to: "2027-03-01T00:00:00Z" }, now);
+  assert.equal(healthy.level, "ok"); assert.equal(healthy.alert, false);
+  assert.equal(RENEWAL_STEPS.length, 6);
+  // SSRF: a name resolving to a private address is refused before connecting.
+  await assert.rejects(probeTls("rebind.example.com", 443,
+    { resolve: async () => [{ address: "169.254.169.254" }] }), /SSRF guard/);
+  await assert.rejects(probeTls("127.0.0.1", 443), /not an IP/);
+  // Pinned connect: socket goes to the validated IP, SNI is the hostname.
+  const { EventEmitter } = await import("node:events");
+  let seen = null;
+  const fake = await probeTls("app.example.com", 443, {
+    resolve: async () => [{ address: "93.184.216.34" }],
+    connect: (opts, cb) => { seen = opts; const sock = new EventEmitter();
+      sock.getPeerCertificate = () => ({ subject: { CN: "app.example.com" },
+        issuer: { O: "Example CA" }, subjectaltname: "DNS:app.example.com",
+        valid_from: "Jan  1 00:00:00 2026 GMT", valid_to: "Jan  1 00:00:00 2027 GMT",
+        fingerprint256: "AA:BB", serialNumber: "01" });
+      sock.getProtocol = () => "TLSv1.3"; sock.authorized = true; sock.end = () => {};
+      queueMicrotask(cb); return sock; } });
+  assert.equal(seen.host, "93.184.216.34"); assert.equal(seen.servername, "app.example.com");
+  assert.equal(fake.issuer, "Example CA"); assert.equal(fake.valid_to, "2027-01-01T00:00:00.000Z");
+  const unchecked = assess({ domain_expiry: "2027-06-01", warn_days: 30 }, null, now);
+  assert.equal(unchecked.level, "unknown");
 });
