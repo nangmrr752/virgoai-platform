@@ -64,5 +64,6 @@
 !cert-watch.mjs
 !db-health.mjs
 !feature-flags.mjs
+!secrets-rotation.mjs
 !dlp.mjs
 !ai-operations.mjs

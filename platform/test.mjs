@@ -229,7 +229,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_secrets_rotation"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6538,4 +6538,44 @@ test("feature flags: rollout bucketing, targeting, kill, approval gate", async (
   assert.equal(needsApproval(killed.detail, detail), true); // un-kill
   assert.match(sdkSnippet("https://v.example.com"), /\/api\/flags\/evaluate/);
   assert.throws(() => validateFlag({ key: "1bad", name: "x" }), /Flag key/);
+});
+
+test("secrets rotation: metadata only, age policy, approval gate", async () => {
+  const { validateSecret, assessSecret, looksLikeSecret, needsApproval, ROTATION_STEPS } =
+    await import("./secrets-rotation.mjs");
+  const now = Date.parse("2026-12-23T00:00:00Z");
+  const d = validateSecret({ name: "Payments API key", kind: "api-key",
+    system: "Payments provider", environment: "production", owner: "platform",
+    location: "vault:prod/payments", consumers: ["checkout-api"],
+    criticality: "high", last_rotated: "2026-09-24", policy_days: 90 });
+  assert.equal(d.policy_days, 90);
+  // 90 days after 2026-09-24 is 2026-12-23: due today = due-soon, not overdue.
+  const due = assessSecret(d, now);
+  assert.equal(due.age_days, 90); assert.equal(due.level, "due-soon");
+  assert.equal(due.alert, false);
+  const ok = assessSecret({ ...d, last_rotated: "2026-12-01" }, now);
+  assert.equal(ok.level, "ok"); assert.equal(ok.due_date, "2027-03-01");
+  const over = assessSecret({ ...d, last_rotated: "2026-09-01" }, now);
+  assert.equal(over.level, "overdue"); assert.equal(over.alert, true);
+  const crit = assessSecret({ ...d, last_rotated: "2026-01-01" }, now);
+  assert.equal(crit.level, "critical"); assert.equal(crit.alert, true);
+  const unknown = assessSecret({ ...d, last_rotated: "" }, now);
+  assert.equal(unknown.level, "unknown"); assert.equal(unknown.age_days, null);
+  // Default policy by kind.
+  assert.equal(validateSecret({ name: "Deploy key", kind: "ssh-key" }).policy_days, 365);
+  assert.equal(validateSecret({ name: "Hook", kind: "webhook" }).policy_days, 180);
+  // Secret values are never accepted, in any field.
+  assert.throws(() => validateSecret({ name: "x", value: "abc" }), /never receives/);
+  assert.throws(() => validateSecret({ name: "x", password: "hunter2" }), /never receives/);
+  assert.throws(() => validateSecret({ name: "sk-1234567890abcdefghij" }), /secret material/);
+  assert.throws(() => validateSecret({ name: "x", location: "ghp_1234567890abcdefghij1234" }), /secret material/);
+  assert.throws(() => validateSecret({ name: "x", notes: "-----BEGIN PRIVATE KEY-----" }), /secret material/);
+  assert.equal(looksLikeSecret("vault:prod/payments"), false);
+  assert.equal(looksLikeSecret("AKIAIOSFODNN7EXAMPLE"), true);
+  assert.throws(() => validateSecret({ name: "x", last_rotated: "2999-01-01" }), /future/);
+  // Approval only for critical production secrets.
+  assert.equal(needsApproval({ criticality: "critical", environment: "production" }), true);
+  assert.equal(needsApproval({ criticality: "critical", environment: "staging" }), false);
+  assert.equal(needsApproval({ criticality: "high", environment: "production" }), false);
+  assert.equal(ROTATION_STEPS.length, 7);
 });

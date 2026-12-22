@@ -13,6 +13,7 @@ import { Vendors } from "./vendor.jsx";
 import { Certs } from "./certs.jsx";
 import { DbHealth } from "./database.jsx";
 import { Flags } from "./flags.jsx";
+import { Secrets } from "./secrets.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -653,6 +654,9 @@ function Dashboard({ api, org, list, openIncident }) {
             <button aria-pressed={tab === "flags"} onClick={() => show("flags")}>
               Flags
             </button>
+            <button aria-pressed={tab === "secrets"} onClick={() => show("secrets")}>
+              Secrets
+            </button>
             <button
               aria-pressed={tab === "search"}
               onClick={() => show("search")}
@@ -686,6 +690,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "certs" && <Certs api={api} />}
           {tab === "database" && <DbHealth api={api} />}
           {tab === "flags" && <Flags api={api} />}
+          {tab === "secrets" && <Secrets api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
