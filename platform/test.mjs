@@ -213,7 +213,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6310,4 +6310,21 @@ test("dr drills: evidence parsing, readiness, outcome, redaction", async () => {
   ], now);
   assert.equal(r.overdue, 1); assert.equal(r.never, 1); assert.ok(r.score > 40 && r.score < 80);
   assert.throws(() => parseEvidence(""), /evidence/);
+});
+
+test("compliance: assess, gaps, attestation, export pack", async () => {
+  const { assess, exportPack, CONTROLS, DISCLAIMER } = await import("./compliance.mjs");
+  const empty = assess({});
+  assert.equal(empty.summary.gap, CONTROLS.length); assert.equal(empty.summary.score, 0);
+  const full = assess(Object.fromEntries(CONTROLS.map(c => [c.source, 99])));
+  assert.equal(full.summary.score, 100); assert.equal(full.gaps.length, 0);
+  const att = assess({}, { "CC7.4": { status: "attested", note: "Restore report in Drive" } });
+  assert.equal(att.controls.find(c => c.id === "CC7.4").status, "attested");
+  const partial = assess({ audit: 3 });
+  assert.equal(partial.controls.find(c => c.id === "A.5.35").status, "partial");
+  const md = exportPack(full, "md", "Angkor Studio");
+  assert.match(md, /not SOC 2/); assert.match(md, /CC7\.4/);
+  assert.match(exportPack(empty, "csv", "T"), /^control,framework,iso/);
+  assert.equal(JSON.parse(exportPack(full, "json", "T")).summary.score, 100);
+  assert.match(DISCLAIMER, /not SOC 2/);
 });
