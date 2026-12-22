@@ -213,7 +213,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6388,4 +6388,47 @@ test("chaos: plan validation, risk gate, evidence parsing, resilience score", as
   const badRun = scoreResult(plan, { hypothesis_held: false, alerts_fired: false,
     error_rate_percent: 9, abort_error_rate_percent: 2, aborted: false });
   assert.ok(badRun.score < 30); assert.match(badRun.notes.join(" "), /exceeded abort/);
+});
+
+test("vendor risk: SLA credit tiers, claim draft, risk score", async () => {
+  const { validateVendor, validateOutage, creditFor, riskScore, claimDraft } =
+    await import("./vendor-risk.mjs");
+  const v = validateVendor({ name: "Acme Cloud", service: "Managed Kubernetes",
+    criticality: "critical", monthly_fee: 1200, sla_target_percent: 99.9,
+    owner: "platform-team", data_sensitivity: "confidential" });
+  assert.equal(v.currency, "USD");
+  assert.throws(() => validateVendor({ name: "x" }), /service/);
+  assert.throws(() => validateVendor({ name: "x", service: "y", sla_target_percent: 100 }), /below 100/);
+  assert.throws(() => validateOutage({ started_at: "2026-12-01T00:00Z",
+    ended_at: "2026-12-01T00:00Z" }), /after its start/);
+  // Dec 2026 = 44640 minutes; 99.9% allows 44m. 60m outage -> 99.8656% -> 10% tier.
+  const o1 = validateOutage({ started_at: "2026-12-10T00:00Z",
+    ended_at: "2026-12-10T01:00Z", severity: "major", summary: "API down" });
+  assert.equal(o1.minutes, 60);
+  const c1 = creditFor(v, [o1], "2026-12");
+  assert.equal(c1.allowed_minutes, 44); assert.equal(c1.breach, true);
+  assert.equal(c1.credit_percent, 10); assert.equal(c1.credit_amount, 120);
+  const ok = creditFor(v, [], "2026-12");
+  assert.equal(ok.breach, false); assert.equal(ok.credit_amount, 0);
+  assert.equal(claimDraft(v, ok), "");
+  // 10h outage -> uptime 98.6559%, shortfall 1.24 -> 25% tier; month-boundary split.
+  const o2 = validateOutage({ started_at: "2026-12-31T20:00Z",
+    ended_at: "2027-01-01T06:00Z" });
+  const cDec = creditFor(v, [o2], "2026-12"), cJan = creditFor(v, [o2], "2027-01");
+  assert.equal(cDec.downtime_minutes, 240); assert.equal(cJan.downtime_minutes, 360);
+  const big = creditFor(v, [validateOutage({ started_at: "2026-12-05T00:00Z",
+    ended_at: "2026-12-05T10:00Z" })], "2026-12");
+  assert.equal(big.credit_percent, 25); assert.equal(big.credit_amount, 300);
+  const claim = claimDraft(v, c1);
+  assert.match(claim, /SLA credit claim/); assert.match(claim, /USD 120\.00/);
+  assert.match(claim, /review contract terms/);
+  const risky = riskScore(v, { total_fee: 1500, credit: c1 }); // 80% concentration
+  assert.equal(risky.level, "high"); assert.ok(risky.score >= 70);
+  assert.match(risky.reasons.join(" "), /concentration 80%/);
+  assert.match(risky.reasons.join(" "), /No exit plan/);
+  const safe = riskScore(validateVendor({ name: "DnsCo", service: "DNS",
+    criticality: "low", monthly_fee: 20, sla_target_percent: 99.99, owner: "ops",
+    exit_plan: "Export zone file, repoint registrar", backup_provider: "OtherDNS",
+    renewal_date: "2028-01-01" }), { total_fee: 5000, credit: ok });
+  assert.equal(safe.level, "low");
 });
