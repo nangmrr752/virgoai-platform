@@ -12,6 +12,7 @@ import { Chaos } from "./chaos.jsx";
 import { Vendors } from "./vendor.jsx";
 import { Certs } from "./certs.jsx";
 import { DbHealth } from "./database.jsx";
+import { Flags } from "./flags.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -649,6 +650,9 @@ function Dashboard({ api, org, list, openIncident }) {
             <button aria-pressed={tab === "database"} onClick={() => show("database")}>
               Database
             </button>
+            <button aria-pressed={tab === "flags"} onClick={() => show("flags")}>
+              Flags
+            </button>
             <button
               aria-pressed={tab === "search"}
               onClick={() => show("search")}
@@ -681,6 +685,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "vendors" && <Vendors api={api} />}
           {tab === "certs" && <Certs api={api} />}
           {tab === "database" && <DbHealth api={api} />}
+          {tab === "flags" && <Flags api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}

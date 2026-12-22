@@ -63,5 +63,6 @@
 !vendor-risk.mjs
 !cert-watch.mjs
 !db-health.mjs
+!feature-flags.mjs
 !dlp.mjs
 !ai-operations.mjs
