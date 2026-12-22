@@ -48,3 +48,5 @@ is still readable for its expiry date.
   origin hostnames separately if they terminate TLS independently.
 
 Migration `0051_cert_watch`.
+
+CI re-run note: expiry incidents dedupe per registry entry.
