@@ -1,0 +1,14 @@
+.ff-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
+.ff-card{border-radius:18px;background:linear-gradient(160deg,rgba(201,162,39,.07),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
+.ff-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
+.ff-on{color:#17663a;background:rgba(46,160,90,.15)}
+.ff-off{color:#666;background:rgba(120,120,120,.14)}
+.ff-killed{color:#fff;background:#b3261e}
+.ff-pending{color:#9a6206;background:rgba(245,176,65,.22)}
+.ff-stale{color:#b3540a;background:rgba(245,130,32,.18)}
+.ff-env{display:grid;grid-template-columns:110px 70px 1fr;gap:8px;align-items:center}
+.ff-bar{height:8px;border-radius:999px;background:rgba(20,40,90,.1);overflow:hidden}
+.ff-bar i{display:block;height:100%;background:linear-gradient(90deg,#b8912a,#e3c565)}
+.ff-code{display:block;overflow-x:auto;white-space:pre;font-size:12.5px;background:rgba(10,20,50,.05);border-radius:12px;padding:10px 12px}
+.flags input[type=range]{accent-color:#b8912a}
+@media(max-width:640px){.ff-env{grid-template-columns:90px 60px 1fr}}

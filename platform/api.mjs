@@ -16,6 +16,7 @@ import { installChaos } from "./chaos.mjs";
 import { installVendors } from "./vendor-risk.mjs";
 import { installCerts } from "./cert-watch.mjs";
 import { installDbHealth } from "./db-health.mjs";
+import { installFeatureFlags, installFlagEvaluate } from "./feature-flags.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
 import { createSlackJira, installSlackJiraWebhooks, installSlackJiraAdmin } from "./slack-jira.mjs";
@@ -278,6 +279,7 @@ const notifyIncident=(team,events)=>{incidentNotifier?.notify(team,events);slack
 installSlackJiraWebhooks(app,{one,check,service:slackJira});
 installAlertmanagerWebhook(app,{pool,one,check,notify:notifyIncident});
 installStatusPagePublic(app,{one,rows});
+installFlagEvaluate(app,{one,rows});
 app.use("/api", express.json({ limit: "256kb" }), async (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (req.method !== "GET")
@@ -652,6 +654,7 @@ installCapacity(app,{one,rows,allow,check,event});
 installChaos(app,{one,rows,allow,check,event});
 installVendors(app,{one,rows,allow,check,event});
 installCerts(app,{one,rows,allow,check,event});
+installFeatureFlags(app,{one,rows,allow,check,event,origin:ORIGIN});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installNotificationAdmin(app,{check,allow,event,notifier:incidentNotifier});
