@@ -9,6 +9,7 @@ import { Dr } from "./dr.jsx";
 import { Compliance } from "./compliance.jsx";
 import { Capacity } from "./capacity.jsx";
 import { Chaos } from "./chaos.jsx";
+import { Vendors } from "./vendor.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -637,6 +638,9 @@ function Dashboard({ api, org, list, openIncident }) {
             <button aria-pressed={tab === "chaos"} onClick={() => show("chaos")}>
               Chaos
             </button>
+            <button aria-pressed={tab === "vendors"} onClick={() => show("vendors")}>
+              Vendors
+            </button>
             <button
               aria-pressed={tab === "search"}
               onClick={() => show("search")}
@@ -666,6 +670,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "compliance" && <Compliance api={api} />}
           {tab === "capacity" && <Capacity api={api} />}
           {tab === "chaos" && <Chaos api={api} />}
+          {tab === "vendors" && <Vendors api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
