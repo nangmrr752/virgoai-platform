@@ -1,5 +1,6 @@
 import {IncidentRunbooks} from "./runbooks.jsx";
 import {Remediation} from "./remediation.jsx";
+import {Commander} from "./commander.jsx";
 import React, { useEffect, useState } from "react";
 import { Download, Clock3, MessagesSquare, SquareKanban, ExternalLink, RefreshCw } from "lucide-react";
 import "./incident-response.css";
@@ -785,6 +786,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
         </div>
       )}
       <RecoveryEvidence runs={d.recovery||[]} refresh={()=>refresh(i.id)}/>
+      <Commander detail={d} api={api} user={user} refresh={refresh} />
       <RootCause detail={d} api={api} />
       <IncidentRunbooks api={api} detail={d} user={user} refresh={refresh} openIncident={openIncident}/>
       <Integrations detail={d} api={api} refresh={refresh} />

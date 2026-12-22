@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { installPentest } from "./pentest.mjs";
 import { installRootCause } from "./root-cause.mjs";
 import { installRemediation } from "./remediation.mjs";
+import { installCommander } from "./commander.mjs";
 
 const INGEST_LOCK = 72840119;
 function safeText(value, max = 12000) {
@@ -461,6 +462,7 @@ export function installSecurityRoutes({
   installPostmortem({app,one,rows,check,field,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
   installRootCause({app,one,rows,check,event,settings,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser});
   installRemediation({app,one,rows,check,event,settings,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens,incidentForUser,confirm,notify:notifyEscalate});
+  installCommander({app,one,rows,check,event,incidentForUser});
 
   const scheduler = setInterval(() => {
     ingestFeeds().catch(() => {});

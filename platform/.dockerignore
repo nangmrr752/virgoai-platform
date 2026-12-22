@@ -52,6 +52,7 @@
 !root-cause.mjs
 !slack-jira.mjs
 !remediation.mjs
+!commander.mjs
 !change-intelligence.mjs
 !dlp.mjs
 !ai-operations.mjs

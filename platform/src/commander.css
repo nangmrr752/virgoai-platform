@@ -1,0 +1,14 @@
+.commander{border:1px solid var(--line,#d9dee8);border-radius:18px;padding:18px;background:linear-gradient(160deg,rgba(201,162,39,.08),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
+.commander-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.commander-head strong{font-size:17px;letter-spacing:-.01em}
+.commander-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
+.commander-head button{margin-left:auto}
+.commander-head button+button{margin-left:0}
+.commander-brief{line-height:1.55}
+.commander-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.commander-action{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line,#e6eaf2)}
+.commander-action span{flex:1}
+.commander-check{display:flex;gap:9px;align-items:flex-start;padding:5px 0;cursor:pointer}
+.commander-check input{margin-top:3px;width:16px;height:16px;flex:none}
+.commander label.commander-check{display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:9px!important;text-align:left}
+.commander label.commander-check input[type="checkbox"]{width:16px!important;height:16px!important;min-height:0!important;padding:0!important;margin:3px 0 0!important;flex:none!important}
