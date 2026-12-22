@@ -213,7 +213,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6327,4 +6327,33 @@ test("compliance: assess, gaps, attestation, export pack", async () => {
   assert.match(exportPack(empty, "csv", "T"), /^control,framework,iso/);
   assert.equal(JSON.parse(exportPack(full, "json", "T")).summary.score, 100);
   assert.match(DISCLAIMER, /not SOC 2/);
+});
+
+test("capacity: parse CSV/Prometheus, forecast exhaustion, HPA/VPA advice", async () => {
+  const { parseSeries, forecast, analyze } = await import("./capacity.mjs");
+  const rows = ["timestamp,resource,metric,value,capacity"];
+  for (let d = 29; d >= 0; d--)
+    rows.push(`${new Date(Date.UTC(2026, 10, 23) + (29 - d) * 864e5).toISOString()},api,cpu_percent,${40 + (29 - d) * 1.5},100`);
+  const csv = parseSeries(rows.join("\n"));
+  assert.equal(csv.length, 1); assert.equal(csv[0].points.length, 30);
+  const f = forecast(csv[0].points, 100);
+  assert.ok(Math.abs(f.slope_per_day - 1.5) < 0.01); assert.equal(f.current, 83.5);
+  assert.ok(f.days_to_exhaustion >= 10 && f.days_to_exhaustion <= 12); // (100-83.5)/1.5 = 11
+  assert.equal(f.status, "warning"); assert.equal(f.confidence, "high");
+  assert.equal(f.seasonal, null); // pure linear: no seasonal amplitude
+  const prom = parseSeries(JSON.stringify({ data: { result: [{ metric: { __name__: "node_disk_gb", instance: "db1" },
+    values: [[1763596800, "400"], [1763683200, "410"]] }] } }));
+  assert.equal(prom[0].resource, "db1"); assert.equal(prom[0].points[1].value, 410);
+  const expo = parseSeries('node_cpu_percent{instance="web1"} 72');
+  assert.equal(expo[0].metric, "node_cpu_percent");
+  const flat = forecast([{ t: 0, value: 50 }, { t: 864e5, value: 50 }], 100);
+  assert.equal(flat.days_to_exhaustion, null); assert.equal(flat.status, "ok");
+  const hot = analyze(rows.join("\n"), { replicas: 3 });
+  const kinds = hot.series[0].advice.map(a => a.kind);
+  assert.ok(kinds.includes("HPA") && kinds.includes("VPA") && kinds.includes("headroom"));
+  assert.match(hot.series[0].advice.find(a => a.kind === "HPA").yaml, /HorizontalPodAutoscaler/);
+  assert.match(hot.series[0].advice.find(a => a.kind === "VPA").yaml, /updateMode: "Off"/);
+  assert.equal(hot.summary.warning, 1);
+  assert.throws(() => parseSeries(""), /Paste metrics/);
+  assert.throws(() => parseSeries("a,b\n1,2"), /timestamp and value/);
 });

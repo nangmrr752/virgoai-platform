@@ -7,6 +7,7 @@ import { Iac } from "./iac.jsx";
 import { Cost } from "./cost.jsx";
 import { Dr } from "./dr.jsx";
 import { Compliance } from "./compliance.jsx";
+import { Capacity } from "./capacity.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -629,6 +630,9 @@ function Dashboard({ api, org, list, openIncident }) {
             <button aria-pressed={tab === "compliance"} onClick={() => show("compliance")}>
               Compliance
             </button>
+            <button aria-pressed={tab === "capacity"} onClick={() => show("capacity")}>
+              Capacity
+            </button>
             <button
               aria-pressed={tab === "search"}
               onClick={() => show("search")}
@@ -656,6 +660,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "cost" && <Cost api={api} />}
           {tab === "dr" && <Dr api={api} />}
           {tab === "compliance" && <Compliance api={api} />}
+          {tab === "capacity" && <Capacity api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
