@@ -50,3 +50,5 @@ is still readable for its expiry date.
 Migration `0051_cert_watch`.
 
 CI re-run note: expiry incidents dedupe per registry entry.
+
+Expiry status uses the worse of certificate and domain-registration dates.
