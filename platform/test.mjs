@@ -213,7 +213,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6291,4 +6291,23 @@ test("cloud cost: AWS/GCP/Azure parsing, waste rules, savings, budgets, cited su
   // Half-month export scales to monthly.
   assert.equal(aggregate(aws.lines, 15)[0].monthly_cost,
     Math.round(aggregate(aws.lines, 30)[0].monthly_cost * 2 * 100) / 100);
+});
+
+test("dr drills: evidence parsing, readiness, outcome, redaction", async () => {
+  const { parseEvidence, readiness, drillOutcome, CHECKLIST } = await import("./dr-drills.mjs");
+  const ev = parseEvidence("Restore complete\nIntegrity verified checksum match\nSmoke passed health check 200\nDuration: 95 minutes\npassword=hunter2\n0 errors");
+  assert.equal(ev.verdict, "passed"); assert.equal(ev.duration_minutes, 95);
+  assert.doesNotMatch(ev.excerpt, /hunter2/);
+  const checklist = CHECKLIST.map(label => ({ label, done: true }));
+  assert.equal(drillOutcome({ evidence: ev, rto_minutes: 240, checklist }).result, "passed");
+  assert.equal(drillOutcome({ evidence: ev, rto_minutes: 60, checklist }).result, "failed");
+  assert.equal(parseEvidence("restore failed corrupt").verdict, "failed");
+  assert.equal(parseEvidence("Duration: 2 hours").duration_minutes, 120);
+  const now = new Date("2026-12-22T00:00:00Z");
+  const r = readiness([
+    { last_result: "passed", last_drill_at: now, next_drill_at: new Date("2027-01-01"), rpo_minutes: 60, rto_minutes: 240 },
+    { last_result: null, last_drill_at: null, next_drill_at: new Date("2026-12-01"), rpo_minutes: 60, rto_minutes: 240 },
+  ], now);
+  assert.equal(r.overdue, 1); assert.equal(r.never, 1); assert.ok(r.score > 40 && r.score < 80);
+  assert.throws(() => parseEvidence(""), /evidence/);
 });
