@@ -8,6 +8,22 @@ import pg from "pg";
 import { setTimeout as wait } from "node:timers/promises";
 // Captured before any test can mock the global.
 const realFetch = globalThis.fetch;
+// Boot runs every migration, so a cold CI runner can need well over the
+// old 10s readiness window; wait up to 60s and fail with the child's exit
+// state instead of proceeding into a bare "fetch failed" sign-in.
+async function waitReady(origin, child) {
+  let last;
+  for (let i = 0; i < 600; i++) {
+    if (child && child.exitCode !== null)
+      assert.fail("Server exited before readiness: exit=" + child.exitCode +
+        (last ? " last=" + (last.cause?.code || last.message) : ""));
+    if ((await realFetch(origin + "/health/ready").catch((e) => ((last = e), null)))?.ok) return;
+    await wait(100);
+  }
+  assert.fail("Server did not become ready in 60s: " +
+    (last?.cause?.code || last?.message || "no response") +
+    " exit=" + (child ? child.exitCode : "unknown"));
+}
 if (process.env.CI)
   test.afterEach((t) => {
     if (t.error)
@@ -2020,11 +2036,8 @@ test("shared admission and shutdown across replicas", { skip: !process.env.TEST_
       headers: { origin, cookie, "content-type": "application/json" },
       body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
     });
-    for (let i = 0; i < 100; i++) {
-      if ((await request("/health/ready").catch(() => null))?.ok) return request;
-      await wait(50);
-    }
-    assert.fail("Replica did not become ready");
+    await waitReady(origin, child);
+    return request;
   }
   const a = await start(32871, 2);
   const b = await start(32872, 1);
@@ -2183,12 +2196,8 @@ test("Studio run cancellation, races and paginated history across replicas", { s
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000),
     });
-    let last;
-    for (let i = 0; i < 200; i++) {
-      if ((await realFetch(origin + "/health/ready").catch((e) => ((last = e), null)))?.ok) return request;
-      await wait(50);
-    }
-    assert.fail("Replica did not become ready: " + (last?.cause?.code || last?.message) + " exit=" + child.exitCode);
+    await waitReady(origin, child);
+    return request;
   }
   const a = await start(32881);
   const b = await start(32882);
@@ -2374,7 +2383,7 @@ test("Studio run cancellation, races and paginated history across replicas", { s
   assert.equal((await b(base + "/runs/" + oldest, null, people.rival)).status, 403);
 });
 
-test("Admin settings encrypt secrets, never return them and send signed tests", { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }, async (t) => {
+test("Admin settings encrypt secrets, never return them and send signed tests", { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 }, async (t) => {
   const { createHmac } = await import("node:crypto");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
@@ -2414,11 +2423,8 @@ test("Admin settings encrypt secrets, never return them and send signed tests", 
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
     });
-    for (let i = 0; i < 200; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) return request;
-      await wait(50);
-    }
-    assert.fail("Server did not become ready");
+    await waitReady(origin, child);
+    return request;
   }
   const a = await start(32891, "ab".repeat(32));
   const signin = await a("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" });
@@ -2555,7 +2561,7 @@ test("Admin settings encrypt secrets, never return them and send signed tests", 
   assert.equal(view.items.find((x) => x.name === "ops").locked, true);
 });
 
-test("Notifications announce approvals, incidents and triage once across replicas", { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }, async (t) => {
+test("Notifications announce approvals, incidents and triage once across replicas", { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 }, async (t) => {
   const { createHmac } = await import("node:crypto");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
@@ -2595,11 +2601,8 @@ test("Notifications announce approvals, incidents and triage once across replica
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
     });
-    for (let i = 0; i < 200; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) return request;
-      await wait(50);
-    }
-    assert.fail("Server did not become ready");
+    await waitReady(origin, child);
+    return request;
   }
   const a = await start(32895);
   await start(32896); // a second replica competes for the same items
@@ -2665,7 +2668,7 @@ test("Two-step sign-in with authenticator codes, recovery codes and policy", { s
     headers: { origin, cookie, "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
   });
-  for (let i = 0; i < 200 && !(await realFetch(origin + "/health/ready").catch(() => null))?.ok; i++) await wait(50);
+  await waitReady(origin, child);
   const cookieOf = (r) => r.headers.get("set-cookie")?.split(";")[0];
   const code = (secret, offset = 0) => totp(fromBase32(secret), Math.floor(Date.now() / 30000) + offset);
   const owner = cookieOf(await call("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" }));
@@ -2747,7 +2750,7 @@ test("Two-step sign-in with authenticator codes, recovery codes and policy", { s
   assert.match(audit, /Signed in with two-step \(recovery code\)/);
 });
 
-test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }, async (t) => {
+test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 }, async (t) => {
   const { signJwt, verifyJwt, signAuthApi } = await import("./duo.mjs");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
@@ -2809,7 +2812,7 @@ test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: 
     headers: { origin, cookie, "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
   });
-  for (let i = 0; i < 200 && !(await realFetch(origin + "/health/ready").catch(() => null))?.ok; i++) await wait(50);
+  await waitReady(origin, child);
   const cookieOf = (r) => r.headers.getSetCookie().find((c) => c.startsWith("virgo="))?.split(";")[0];
   const owner = cookieOf(await call("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" }));
 
@@ -2885,7 +2888,7 @@ test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: 
   assert.match(audit, /Duo sign-in refused: Duo approved a different user/);
 });
 
-test("Email: SMTP test, notification recipients and Studio owner approvals", { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 }, async (t) => {
+test("Email: SMTP test, notification recipients and Studio owner approvals", { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 }, async (t) => {
   const net = await import("node:net");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
@@ -2941,7 +2944,7 @@ test("Email: SMTP test, notification recipients and Studio owner approvals", { s
     headers: { origin, cookie, "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
   });
-  for (let i = 0; i < 200 && !(await realFetch(origin + "/health/ready").catch(() => null))?.ok; i++) await wait(50);
+  await waitReady(origin, child);
   const owner = (await call("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" })).headers.get("set-cookie").split(";")[0];
   const config = { host: "127.0.0.1", port: smtp.address().port, security: "none", username: "mailer", from: "virgo@example.org", to: "secops@example.org, oncall@example.org" };
   assert.equal((await call("admin/settings", { kind: "smtp", config: { ...config, from: "not an address" }, secrets: { password: "p" } }, owner)).status, 400);
@@ -3451,7 +3454,7 @@ test("Alertmanager payloads are bounded, sanitized and severity-mapped", async (
 
 test(
   "Alertmanager webhook creates, dedupes and resolves workspace incidents",
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 },
   async (t) => {
     const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
     await db.connect();
@@ -4318,7 +4321,7 @@ test("SLO budget math, thresholds and query validation", async () => {
 
 test(
   "SLO checks compute budgets, dedupe incidents and auto-resolve per workspace",
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 },
   async (t) => {
     const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
     await db.connect();
@@ -4378,10 +4381,7 @@ test(
       });
       return r;
     };
-    for (let i = 0; i < 100; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
-      await wait(100);
-    }
+    await waitReady(origin, app);
     const signin = await request("signin", {
       setup: true, email: "owner@example.org", key,
       password: "owner-password-1", name: "Example", model: "local",
@@ -4557,7 +4557,7 @@ test("Status page slug, derivation, maintenance and rendering rules", async () =
 
 test(
   "Public status page serves curated data only and respects enable/admin",
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 },
   async (t) => {
     const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
     await db.connect();
@@ -4586,10 +4586,7 @@ test(
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
-    for (let i = 0; i < 100; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
-      await wait(100);
-    }
+    await waitReady(origin, app);
     const signin = await request("signin", {
       setup: true, email: "owner@example.org", key, password: "owner-password-1",
       name: "Acme", model: "local",
@@ -4838,7 +4835,7 @@ test("Pentest phase 2 active canaries flag vulnerable dummy, spare safe dummy", 
 
 test(
   "Pentest engagement runs approved passive checks with budget, evidence and isolation",
-  { skip: !process.env.TEST_DATABASE_URL, timeout: 60000 },
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 120000 },
   async (t) => {
     const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
     await db.connect();
@@ -4905,10 +4902,7 @@ test(
       headers: { origin, cookie, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
-    for (let i = 0; i < 100; i++) {
-      if ((await realFetch(origin + "/health/ready").catch(() => null))?.ok) break;
-      await wait(100);
-    }
+    await waitReady(origin, app);
     const signin = await request("signin", {
       setup: true, email: "owner@example.org", key,
       name: "Pentest Org", model: "local", password: "owner-password-1",
@@ -5773,9 +5767,7 @@ test(
       if (set) cookie = set.split(";")[0];
       return r;
     };
-    for (let i = 0; i < 100; i++) {
-      try { await request("state"); break; } catch { await wait(100); }
-    }
+    await waitReady(origin, app);
     assert.equal((await request("signin", {
       setup: true, email: "owner@example.org", key,
       password: "owner-password-1", name: "Example", model: "local",
