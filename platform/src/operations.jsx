@@ -4,6 +4,7 @@ import { Monitoring } from "./monitoring.jsx";
 import { GitlabCI } from "./gitlab-ci.jsx";
 import { Changes } from "./changes.jsx";
 import { Iac } from "./iac.jsx";
+import { Cost } from "./cost.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -615,6 +616,12 @@ function Dashboard({ api, org, list, openIncident }) {
               IaC
             </button>
             <button
+              aria-pressed={tab === "cost"}
+              onClick={() => show("cost")}
+            >
+              Cost
+            </button>
+            <button
               aria-pressed={tab === "search"}
               onClick={() => show("search")}
             >
@@ -638,6 +645,7 @@ function Dashboard({ api, org, list, openIncident }) {
           </div>
           {tab === "changes" && <Changes api={api} />}
           {tab === "iac" && <Iac api={api} />}
+          {tab === "cost" && <Cost api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}

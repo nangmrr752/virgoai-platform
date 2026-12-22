@@ -55,5 +55,6 @@
 !commander.mjs
 !change-intelligence.mjs
 !iac.mjs
+!cloud-cost.mjs
 !dlp.mjs
 !ai-operations.mjs
