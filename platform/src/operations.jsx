@@ -8,6 +8,7 @@ import { Cost } from "./cost.jsx";
 import { Dr } from "./dr.jsx";
 import { Compliance } from "./compliance.jsx";
 import { Capacity } from "./capacity.jsx";
+import { Chaos } from "./chaos.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -633,6 +634,9 @@ function Dashboard({ api, org, list, openIncident }) {
             <button aria-pressed={tab === "capacity"} onClick={() => show("capacity")}>
               Capacity
             </button>
+            <button aria-pressed={tab === "chaos"} onClick={() => show("chaos")}>
+              Chaos
+            </button>
             <button
               aria-pressed={tab === "search"}
               onClick={() => show("search")}
@@ -661,6 +665,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "dr" && <Dr api={api} />}
           {tab === "compliance" && <Compliance api={api} />}
           {tab === "capacity" && <Capacity api={api} />}
+          {tab === "chaos" && <Chaos api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}

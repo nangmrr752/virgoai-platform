@@ -213,7 +213,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6356,4 +6356,36 @@ test("capacity: parse CSV/Prometheus, forecast exhaustion, HPA/VPA advice", asyn
   assert.equal(hot.summary.warning, 1);
   assert.throws(() => parseSeries(""), /Paste metrics/);
   assert.throws(() => parseSeries("a,b\n1,2"), /timestamp and value/);
+});
+
+test("chaos: plan validation, risk gate, evidence parsing, resilience score", async () => {
+  const { validatePlan, riskScore, parseEvidence, scoreResult, TEMPLATES } = await import("./chaos.mjs");
+  assert.ok(TEMPLATES.length >= 8);
+  const plan = validatePlan({ kind: "pod-kill", service: "api", environment: "staging",
+    blast_percent: 25, duration_minutes: 30, owner: "on-call",
+    abort_criteria: "Abort if error rate exceeds 2% for 2 minutes",
+    rollback: "Stop experiment; deployment recreates pod" });
+  assert.match(plan.hypothesis, /replica/); // template hypothesis filled
+  assert.equal(plan.guardrails.length, 8);
+  assert.match(plan.yaml, /PodChaos/); assert.match(plan.yaml, /never applies/);
+  assert.equal(plan.risk.gate, "proceed"); // 20 + 8 blast = 28
+  const risky = riskScore({ kind: "az-failure", environment: "production",
+    blast_percent: 50, duration_minutes: 120 });
+  assert.equal(risky.gate, "block"); assert.ok(risky.score >= 70);
+  assert.throws(() => validatePlan({ service: "api", hypothesis: "short",
+    fault: "x", abort_criteria: "y", rollback: "z" }), /hypothesis/);
+  assert.throws(() => validatePlan({ kind: "pod-kill", service: "api",
+    environment: "production", blast_percent: 80,
+    abort_criteria: "a", rollback: "b" }), /capped at 50%/);
+  assert.throws(() => validatePlan({ kind: "pod-kill", service: "api" }), /Abort criteria/);
+  const ev = parseEvidence("alert fired, detected in 3 min, error rate 0.4%, recovered in 12 min\napi_key=should-not-store");
+  assert.equal(ev.error_rate_percent, 0.4); assert.equal(ev.detection_minutes, 3);
+  assert.equal(ev.recovery_minutes, 12); assert.equal(ev.alerts_fired, true);
+  assert.doesNotMatch(ev.observations, /should-not-store/);
+  const full = { ...plan, guardrails: plan.guardrails.map(g => ({ ...g, done: true })) };
+  const good = scoreResult(full, { ...ev, hypothesis_held: true });
+  assert.equal(good.score, 100); assert.equal(good.verdict, "resilient");
+  const badRun = scoreResult(plan, { hypothesis_held: false, alerts_fired: false,
+    error_rate_percent: 9, abort_error_rate_percent: 2, aborted: false });
+  assert.ok(badRun.score < 30); assert.match(badRun.notes.join(" "), /exceeded abort/);
 });
