@@ -62,5 +62,6 @@
 !chaos.mjs
 !vendor-risk.mjs
 !cert-watch.mjs
+!db-health.mjs
 !dlp.mjs
 !ai-operations.mjs

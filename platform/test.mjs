@@ -229,7 +229,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6468,4 +6468,30 @@ test("cert watchdog: domain validation, expiry status, SSRF guard", async () => 
   assert.equal(fake.issuer, "Example CA"); assert.equal(fake.valid_to, "2027-01-01T00:00:00.000Z");
   const unchecked = assess({ domain_expiry: "2027-06-01", warn_days: 30 }, null, now);
   assert.equal(unchecked.level, "unknown");
+});
+
+test("db health: fingerprint redaction, ingest, flags, score", async () => {
+  const { fingerprint, parseIngest, aggregate, healthScore, parseAiSummary } =
+    await import("./db-health.mjs");
+  const fp = fingerprint("SELECT * FROM orders WHERE email='a@example.com' AND id IN (1,2,3) AND total > 99.5 -- secret note");
+  assert.ok(!fp.includes("a@example.com") && !fp.includes("99.5") && !fp.includes("secret"));
+  assert.match(fp, /in \(\?\)/);
+  const csv = `query,calls,total_exec_time,mean_exec_time,max_exec_time,rows
+"SELECT * FROM orders WHERE customer_email = 'x@y.com' ORDER BY created_at DESC",100,50000,500,900,100
+"SELECT id FROM invoices WHERE tenant_id = 7 AND status = 'open'",5000,15000,3,20,5000`;
+  const parsed = parseIngest(csv); assert.equal(parsed.format, "csv");
+  const qs = aggregate(parsed.entries);
+  assert.equal(qs[0].ref, "Q1"); assert.ok(qs[0].share_pct > 70);
+  assert.ok(!JSON.stringify(qs).includes("x@y.com"));
+  assert.ok(qs[0].flags.some(f => f.code === "select-star"));
+  assert.ok(qs[0].flags.some(f => f.code === "slow"));
+  assert.match(qs[1].index_suggestion, /CREATE INDEX CONCURRENTLY .* ON invoices \(tenant_id, status\)/);
+  const log = parseIngest("2026-12-22 10:00:00 LOG:  duration: 1234.5 ms  statement: SELECT * FROM events WHERE user_id = 5");
+  assert.equal(log.format, "slow-log"); assert.equal(log.entries[0].total_ms, 1234.5);
+  const json = parseIngest(JSON.stringify([{ query: "SELECT 1", calls: 2, total_exec_time: 4, mean_exec_time: 2 }]));
+  assert.equal(json.format, "json");
+  assert.throws(() => parseIngest("hello world"), /query column|duration/);
+  const h = healthScore(qs); assert.ok(h.score < 85); assert.ok(h.reasons.length);
+  assert.equal(parseAiSummary("Fix [Q1] and [Q99] now", qs), "Fix [Q1] and now");
+  assert.equal(parseAiSummary("no citations", qs), null);
 });
