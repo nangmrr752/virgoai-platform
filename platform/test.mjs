@@ -6432,3 +6432,48 @@ test("vendor risk: SLA credit tiers, claim draft, risk score", async () => {
     renewal_date: "2028-01-01" }), { total_fee: 5000, credit: ok });
   assert.equal(safe.level, "low");
 });
+
+test("cert watchdog: domain validation, expiry status, SSRF guard", async () => {
+  const { validateDomain, expiryStatus, assess, probeTls, RENEWAL_STEPS } =
+    await import("./cert-watch.mjs");
+  const d = validateDomain({ domain: "https://App.Example.com/login", owner: "ops",
+    domain_expiry: "2027-06-01", warn_days: 30 });
+  assert.equal(d.domain, "app.example.com"); assert.equal(d.port, 443);
+  assert.throws(() => validateDomain({ domain: "localhost" }), /valid domain|Internal/);
+  assert.throws(() => validateDomain({ domain: "10.0.0.5" }), /valid domain/);
+  assert.throws(() => validateDomain({ domain: "host.internal" }), /Internal/);
+  assert.equal(expiryStatus(-2).level, "expired");
+  assert.equal(expiryStatus(5).severity, "critical");
+  assert.equal(expiryStatus(10).severity, "high");
+  assert.equal(expiryStatus(25, 30).severity, "medium");
+  assert.equal(expiryStatus(90, 30).severity, null);
+  assert.equal(expiryStatus(null).level, "unknown");
+  const now = Date.parse("2026-12-22T00:00:00Z");
+  const a = assess({ domain_expiry: "2027-06-01", warn_days: 30 },
+    { valid_to: "2026-12-27T00:00:00Z" }, now);
+  assert.equal(a.cert_days, 5); assert.equal(a.level, "critical"); assert.equal(a.alert, true);
+  const healthy = assess({ domain_expiry: "2027-06-01", warn_days: 30 },
+    { valid_to: "2027-03-01T00:00:00Z" }, now);
+  assert.equal(healthy.level, "ok"); assert.equal(healthy.alert, false);
+  assert.equal(RENEWAL_STEPS.length, 6);
+  // SSRF: a name resolving to a private address is refused before connecting.
+  await assert.rejects(probeTls("rebind.example.com", 443,
+    { resolve: async () => [{ address: "169.254.169.254" }] }), /SSRF guard/);
+  await assert.rejects(probeTls("127.0.0.1", 443), /not an IP/);
+  // Pinned connect: socket goes to the validated IP, SNI is the hostname.
+  const { EventEmitter } = await import("node:events");
+  let seen = null;
+  const fake = await probeTls("app.example.com", 443, {
+    resolve: async () => [{ address: "93.184.216.34" }],
+    connect: (opts, cb) => { seen = opts; const sock = new EventEmitter();
+      sock.getPeerCertificate = () => ({ subject: { CN: "app.example.com" },
+        issuer: { O: "Example CA" }, subjectaltname: "DNS:app.example.com",
+        valid_from: "Jan  1 00:00:00 2026 GMT", valid_to: "Jan  1 00:00:00 2027 GMT",
+        fingerprint256: "AA:BB", serialNumber: "01" });
+      sock.getProtocol = () => "TLSv1.3"; sock.authorized = true; sock.end = () => {};
+      queueMicrotask(cb); return sock; } });
+  assert.equal(seen.host, "93.184.216.34"); assert.equal(seen.servername, "app.example.com");
+  assert.equal(fake.issuer, "Example CA"); assert.equal(fake.valid_to, "2027-01-01T00:00:00.000Z");
+  const unchecked = assess({ domain_expiry: "2027-06-01", warn_days: 30 }, null, now);
+  assert.equal(unchecked.level, "unknown");
+});
