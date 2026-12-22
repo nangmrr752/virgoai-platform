@@ -4,6 +4,12 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- Command palette (**Ctrl/⌘ K** or **?**, also the header search button): fuzzy-jump to any module you can access, switch theme, or open account settings, with arrow-key/Enter navigation and Escape to close.
+
+### Changed
+- Premium UI pass across every page: refined navy/gold gradient accents, glass header, deeper soft shadows, gold KPI accents, gradient primary buttons, table row hover, toast-style error banner, skeleton shimmer on the boot screen, and a richer dark theme. CSS and palette only; no feature behavior changes.
+
 ## [0.5.0-alpha] - 2026-12-22
 
 ### Added
