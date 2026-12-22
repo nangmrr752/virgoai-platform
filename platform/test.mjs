@@ -213,7 +213,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6234,4 +6234,61 @@ test("iac plans: terraform/ansible parsing, risk gate, drift compare, no raw val
   assert.equal(drift.removed.length, 2);
   assert.deepEqual(drift.changed, ["aws_security_group.web"]);
   assert.equal(drift.drifted, 4);
+});
+
+test("cloud cost: AWS/GCP/Azure parsing, waste rules, savings, budgets, cited summary", async () => {
+  const { parseBilling, aggregate, wasteFindings, summarizeCost, budgetStatus,
+    templateSummary, parseAiSummary, parseCsv } = await import("./cloud-cost.mjs");
+  const aws = parseBilling([
+    "lineItem/ProductCode,lineItem/ResourceId,lineItem/UnblendedCost,product/instanceType,cpu_util_percent,status,age_days,resourceTags/user:environment,resourceTags/user:owner",
+    "AmazonEC2,i-idle,182.40,m5.xlarge,2,running,,production,platform",
+    "AmazonEC2,i-big,365.00,m5.2xlarge,14,running,,production,platform",
+    "AmazonEC2,i-dev,121.00,t3.large,38,running,,dev,",
+    "AmazonEBS,vol-free,48.60,gp3,,available,,production,platform",
+    "AmazonEBS,vol-legacy,60.00,gp2,,in-use,,production,platform",
+    "AmazonEC2,snap-old,36.00,snapshot,,,210,production,platform",
+    "AmazonRDS,db-main,420.00,db.r6g.large,55,available,,production,data",
+    'AmazonS3,"bucket,one",12.00,standard,,,,production,platform',
+  ].join("\n"));
+  assert.equal(aws.provider, "aws");
+  assert.equal(aws.lines.length, 8);
+  const items = aggregate(aws.lines, 30);
+  const findings = wasteFindings(items);
+  const rules = findings.map((f) => f.rule);
+  for (const r of ["idle", "oversized", "nonprod-schedule", "unattached", "legacy-storage", "old-snapshot"])
+    assert.ok(rules.includes(r), "rule fires: " + r);
+  assert.equal(findings[0].ref, "C1");
+  assert.ok(findings[0].savings_monthly >= findings[1].savings_monthly, "sorted by savings");
+  const summary = summarizeCost(items, findings);
+  assert.ok(summary.savings_monthly > 300, "savings estimated: " + summary.savings_monthly);
+  assert.equal(summary.savings_yearly, Math.round(summary.savings_monthly * 12 * 100) / 100);
+  assert.match(templateSummary(summary, findings), /\[C1\]/);
+  assert.match(parseAiSummary("Delete idle [C1] and ignore [C99].", findings), /\[C1\]/);
+  assert.doesNotMatch(parseAiSummary("Delete idle [C1] and ignore [C99].", findings), /C99/);
+  assert.equal(parseAiSummary("No citations here.", findings), null);
+  const budgets = budgetStatus([
+    { id: 1, provider: "aws", service: null, monthly_limit: 1000, threshold_pct: 80 },
+    { id: 2, provider: "all", service: "RDS", monthly_limit: 1000, threshold_pct: 80 },
+  ], items);
+  assert.equal(budgets[0].status, "exceeded");
+  assert.equal(budgets[1].status, "ok");
+  const gcp = parseBilling(JSON.stringify([
+    { service: { description: "Compute Engine" }, sku: { description: "N1 instance" },
+      project: { id: "prod" }, cost: 200, currency: "USD", cpu_util_percent: 3,
+      resource: { name: "vm-idle" }, labels: [{ key: "owner", value: "platform" }] },
+  ]));
+  assert.equal(gcp.provider, "gcp");
+  assert.equal(wasteFindings(aggregate(gcp.lines))[0].rule, "idle");
+  const azure = parseBilling([
+    "ConsumedService,ResourceId,CostInBillingCurrency,Currency,MeterSubCategory,status",
+    "Microsoft.Compute,/subscriptions/x/vm1,150.00,USD,D4s v3,stopped",
+  ].join("\n"));
+  assert.equal(azure.provider, "azure");
+  assert.equal(wasteFindings(aggregate(azure.lines))[0].rule, "stopped");
+  assert.equal(parseCsv('a,b\n"x,""y""",2')[0].a, 'x,"y"');
+  assert.throws(() => parseBilling("a,b\n1,2"), /No cost column/);
+  assert.throws(() => parseBilling("{bad"), /not valid JSON/);
+  // Half-month export scales to monthly.
+  assert.equal(aggregate(aws.lines, 15)[0].monthly_cost,
+    Math.round(aggregate(aws.lines, 30)[0].monthly_cost * 2 * 100) / 100);
 });

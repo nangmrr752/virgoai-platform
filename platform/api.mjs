@@ -8,6 +8,7 @@ import { installAlertmanagerWebhook, installAlertmanagerAdmin } from "./alertman
 import { installSlos } from "./slo.mjs";
 import { installChanges } from "./change-intelligence.mjs";
 import { installIac } from "./iac.mjs";
+import { installCloudCost } from "./cloud-cost.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
 import { createSlackJira, installSlackJiraWebhooks, installSlackJiraAdmin } from "./slack-jira.mjs";
@@ -638,6 +639,7 @@ if (Number(process.env.SLO_INTERVAL_MS)!==0)
   sloService.start(Math.max(1000,Number(process.env.SLO_INTERVAL_MS)||300000));
 installChanges(app,{one,rows,settings:settingsStore,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installIac(app,{one,rows,allow,check,event});
+installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installNotificationAdmin(app,{check,allow,event,notifier:incidentNotifier});
 installSlackJiraAdmin(app,{check,allow,event,service:slackJira,one});
 installStatusPageAdmin(app,{one,rows,allow,check,event,origin:ORIGIN});
