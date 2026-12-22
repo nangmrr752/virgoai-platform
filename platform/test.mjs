@@ -213,7 +213,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6183,4 +6183,55 @@ test("incident commander triage: severity, duplicates, brief, approval-gated act
   assert.ok(brief.actions.some(a => a.key === "assign" && a.owner === 3));
   assert.ok(brief.actions.some(a => a.key === "severity"));
   assert.equal(brief.roles.commander, "oncall@example.org");
+});
+
+test("iac plans: terraform/ansible parsing, risk gate, drift compare, no raw values", async () => {
+  const { parseTerraformPlan, parseAnsibleCheck, scoreIac, compareSnapshots } = await import("./iac.mjs");
+  const plan = parseTerraformPlan(JSON.stringify({ terraform_version: "1.9.0", resource_changes: [
+    { address: "aws_security_group.web", type: "aws_security_group", change: { actions: ["update"],
+      before: { ingress: [{ cidr_blocks: ["10.0.0.0/8"] }] },
+      after: { ingress: [{ cidr_blocks: ["0.0.0.0/0"] }], admin_password: "should-not-be-stored" } } },
+    { address: "aws_db_instance.main", type: "aws_db_instance", change: { actions: ["delete", "create"],
+      before: { instance_class: "db.t3.micro" }, after: { instance_class: "db.t3.small" } } },
+    { address: "aws_s3_bucket.assets", type: "aws_s3_bucket", change: { actions: ["create"],
+      before: null, after: { acl: "public-read" } } },
+    { address: "aws_vpc.main", type: "aws_vpc", change: { actions: ["no-op"], before: {}, after: {} } },
+  ] }));
+  assert.equal(plan.resources.length, 3);
+  assert.equal(plan.resources[0].public_exposure, true);
+  assert.equal(plan.resources[0].sensitive, true);
+  assert.equal(plan.resources[1].action, "replace");
+  assert.equal(plan.resources[1].destructive, true);
+  assert.doesNotMatch(JSON.stringify(plan), /should-not-be-stored/);
+  const scored = scoreIac(plan.resources);
+  assert.equal(scored.gate, "block");
+  assert.ok(scored.score >= 50, "risky plan scores high: " + scored.score);
+  assert.equal(scored.counts.public_exposure, 2);
+  const safe = scoreIac(parseTerraformPlan({ resource_changes: [
+    { address: "aws_cloudwatch_log_group.app", type: "aws_cloudwatch_log_group",
+      change: { actions: ["create"], before: null, after: { retention_in_days: 30 } } }] }).resources);
+  assert.equal(safe.gate, "proceed");
+  assert.throws(() => parseTerraformPlan("{}"), /resource_changes/);
+  assert.throws(() => parseTerraformPlan("not json"), /terraform show -json/);
+  const ansible = parseAnsibleCheck([
+    "PLAY [web] ***", "TASK [Install nginx] ***", "changed: [web-1]",
+    "TASK [Remove old package] ***", "changed: [web-1]",
+    "TASK [Restart app] ***", "failed: [web-2] => {\"msg\": \"boom\"}",
+    "PLAY RECAP ***", "web-1 : ok=3 changed=2 failed=0",
+  ].join("\n"));
+  assert.equal(ansible.resources.length, 3);
+  assert.equal(ansible.resources[1].destructive, true);
+  assert.equal(scoreIac(ansible.resources).counts.failed, 1);
+  const ansibleJson = parseAnsibleCheck(JSON.stringify({ plays: [{ tasks: [
+    { task: { name: "Copy config" }, hosts: { "web-1": { changed: true }, "web-2": { changed: false } } }] }] }));
+  assert.equal(ansibleJson.resources.length, 1);
+  assert.throws(() => parseAnsibleCheck("hello world"), /not recognised/);
+  const drift = compareSnapshots(plan.resources, [
+    { ...plan.resources[0], changed_attrs: ["tags"] },
+    { address: "aws_lambda_function.api", type: "aws_lambda_function", action: "create", changed_attrs: [] },
+  ]);
+  assert.deepEqual(drift.added, ["aws_lambda_function.api"]);
+  assert.equal(drift.removed.length, 2);
+  assert.deepEqual(drift.changed, ["aws_security_group.web"]);
+  assert.equal(drift.drifted, 4);
 });
