@@ -76,7 +76,8 @@
   color: var(--accent-text);
 }
 .mcp label.check input[type="checkbox"] {
-  width: auto;
+  width: 18px;
+  height: 18px;
   flex: none;
   margin: 0;
 }

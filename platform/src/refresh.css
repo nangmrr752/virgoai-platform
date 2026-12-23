@@ -539,9 +539,6 @@ section {
   .banner h1 {
     max-width: 55%;
   }
-  .banner {
-    background-position: 65% center;
-  }
 }
 @media (max-width: 760px) {
   .collapse {

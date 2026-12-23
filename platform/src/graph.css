@@ -216,3 +216,7 @@
     grid-template-rows: 100%;
   }
 }
+/* The library's own icon colour is fixed; follow the theme instead. */
+.vg .react-flow__controls button svg {
+  fill: var(--text);
+}

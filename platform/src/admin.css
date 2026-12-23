@@ -153,6 +153,7 @@
   min-height: 42px;
 }
 .admin-check input {
+  flex: none;
   width: 18px;
   height: 18px;
 }

@@ -5,7 +5,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 ## [Unreleased]
 
 ### Added
-- Conversation folders: file, rename and search conversations in personal folders in the sidebar and the phone history panel. Deleting a folder keeps its conversations, and filed conversations stay listed beyond the 250 most recent. Migration `0059_chat_folders`.
+- Conversation folders: start new conversations in, file, rename and search conversations in personal folders in the sidebar and the phone history panel. Deleting a folder keeps its conversations, and filed conversations stay listed beyond the 250 most recent. Migration `0059_chat_folders`.
 - Service desk (`docs/service-desk.md`): workspace tickets with priority deadlines, assignment, escalation, second-operator plan review, history and audit log; AI triage suggestions, agent task drafts, related knowledge, and read-only Jira/ServiceNow import. Operators need Operations access; other people see only their own tickets. Migration `0057_service_desk`.
 - Service desk notifications: opt-in email to the people on a ticket, and webhook, Teams or Telegram messages for new, escalated and overdue tickets without their title or text. Links open the ticket. Migration `0058_desk_notifications`.
 - Feature flags & kill switches (`docs/feature-flags.md`, Operations → Flags): per-environment (production/staging/development) enablement, deterministic percentage rollout (stable subject bucketing — raising % only adds subjects), user/group allow targeting and deny lists, and an emergency kill switch that overrides everything and applies instantly for administrators. Increasing production exposure (enable, raise rollout, add allow targets, un-kill) needs a different administrator's approval; safe-direction changes apply immediately; every change is audit-logged with per-flag history and stale-flag badging. Token-authenticated SDK evaluate API (`POST /api/flags/evaluate`, Bearer `virgo_ff_` token shown once and stored hashed, 15s cache, rate-capped) with a copy-ready snippet and an in-UI evaluate tester. Migration `0053_feature_flags`.
@@ -29,6 +29,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Premium UI pass across every page: refined navy/gold gradient accents, glass header, deeper soft shadows, gold KPI accents, gradient primary buttons, table row hover, toast-style error banner, skeleton shimmer on the boot screen, and a richer dark theme. CSS and palette only; no feature behavior changes.
 
 ### Fixed
+- Studio canvas steps were stacked in one corner for people whose system has reduced motion turned on.
+- Sign-in heading and hints were unreadable in dark mode; canvas zoom icons were invisible in dark mode.
+- The phone menu now shows the account name, long notification options keep a full-size checkbox, and the workflow title and command palette have accessible names.
 - Selected tabs stay readable on hover and are visible in the dark theme; status chips and badges meet 4.5:1 contrast in both themes; the Pentest heading, routing rules and the Overview banner button no longer lose their text.
 - Malformed or out-of-range IDs return HTTP 400 or 404 instead of 502.
 - Non-JSON error pages from a proxy or restart show a readable message.

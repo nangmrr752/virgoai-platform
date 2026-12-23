@@ -435,6 +435,9 @@ pre{background:color-mix(in srgb,var(--navy) 94%,black);color:#dbe7ff;padding:14
 /* Login: solid readable card (was washed-out during entry animation) */
 .login{background:radial-gradient(900px 600px at 50% 38%,#2a5aa8 0%,#102447 58%,#081733 100%)}
 .login .card{background:#fff;color:#14264a;border:0;border-top:4px solid var(--gold);border-radius:20px;box-shadow:0 30px 80px rgb(0 0 0/.38);opacity:1;animation:none;width:min(430px,calc(100vw - 32px))}
+/* The sign-in card is white in both themes, so it uses the light tokens. */
+[data-theme] .login .card{background:#fff;--surface:#fff;--soft:#e8efff;--line:#d7e1ef;--muted:#5a6b84;--text:#14264a}
+main.login{scrollbar-gutter:auto}
 .login .card p,.login .card small{color:#5a6b84}
 .login input{background:#f7f9fd;border-color:#d7e1ef;color:#14264a}
 .login .primary{min-height:48px;font-size:1rem}

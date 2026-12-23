@@ -25,6 +25,7 @@ import {
   ChevronRight,
   AudioLines,
   Headphones,
+  Folder,
 } from "lucide-react";
 import { Runtime, Repository } from "./tools.jsx";
 import { McpServers } from "./mcp.jsx";
@@ -698,6 +699,7 @@ function Workspace({ page, user, org, fail }) {
     [selected, choose] = useState(""),
     [threads, history] = useState([]),
     [folders, setFolders] = useState([]),
+    [target, setTarget] = useState(null),
     [thread, id] = useState(() => crypto.randomUUID()),
     [turns, show] = useState([]),
     [draft, edit] = useState(""),
@@ -868,8 +870,18 @@ function Workspace({ page, user, org, fail }) {
     save: organize,
     saveFolder,
     move,
+    startIn: (folder) => {
+      reset();
+      setTarget(folder.id);
+      requestAnimationFrame(() =>
+        document.querySelector(".composer textarea")?.focus(),
+      );
+    },
   };
+  // The folder a new conversation will be saved in, until its first answer.
+  const targetFolder = !turns.length && folders.find((f) => f.id === target);
   function reset() {
+    setTarget(null);
     setMode("Chat");
     progress([]);
     show([]);
@@ -899,6 +911,7 @@ function Workspace({ page, user, org, fail }) {
           thread,
           model,
           resource: selected || null,
+          folder: targetFolder?.id,
           mode:page==="Chat"?mode:undefined,
           ...(page === "Chat" && chatTools.length ? { tools: chatTools } : {}),
           ...(page === "Security" && about ? { incident: about.id } : {}),
@@ -972,6 +985,7 @@ function Workspace({ page, user, org, fail }) {
         <input
           required
           name="title"
+          aria-label="Workflow title"
           placeholder={
             kind === "Bots"
               ? "e.g. HR policy helper"
@@ -1592,6 +1606,21 @@ function Workspace({ page, user, org, fail }) {
                             ? "Attach a source file for a text review."
                             : "Conversations are saved to your account."}
                 </p>
+                {targetFolder && (
+                  <p className="folder-target">
+                    <Folder aria-hidden="true" />
+                    <span>
+                      New {page === "Coder" ? "session" : "chat"} in{" "}
+                      <strong>{targetFolder.name}</strong>
+                    </span>
+                    <button
+                      aria-label="Do not save in this folder"
+                      onClick={() => setTarget(null)}
+                    >
+                      <X />
+                    </button>
+                  </p>
+                )}
               </div>
             )}
             {turns.map((t, i) => (
@@ -2185,7 +2214,7 @@ function App() {
                     else if (e.key === "ArrowUp") { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
                     else if (e.key === "Enter") pick(items[cursor]);
                   }} /><kbd>esc</kbd></div>
-                <div className="palette-list" role="listbox">
+                <div className="palette-list" role="listbox" aria-label="Pages and actions">
                   {items.length ? items.map((i, n) => (
                     <button key={i.label} role="option" aria-selected={n === cursor} className={n === cursor ? "active" : ""} onMouseEnter={() => setCursor(n)} onClick={() => pick(i)}>
                       <strong>{i.label}</strong><small>{i.hint}</small>

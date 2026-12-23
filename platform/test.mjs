@@ -1280,7 +1280,24 @@ test(
       await chat("/move",{thread,folder:again});
       assert.equal((await chat("/clear",{thread})).status,200);
       assert.equal((await db.query("select 1 from chat_folder_threads where thread=$1",[thread])).rowCount,0);
+      // A new conversation can start in a folder; a bad or foreign folder never captures it.
+      const start=async(extra,who=user)=>{
+        const fresh=randomUUID();
+        const response=await chat("",{thread:fresh,prompt:"Folder start fixture",...extra},who);
+        await response.text();
+        return [response.status,(await db.query("select folder from chat_folder_threads where thread=$1",[fresh])).rows[0]?.folder,fresh];
+      };
+      const [,filed,started]=await start({folder:again});
+      assert.equal(filed,again);
+      assert.equal((await start({prompt:"/status",folder:again}))[1],again);
+      await chat("/move",{thread:started,folder:null});
+      await (await chat("",{thread:started,prompt:"Folder start fixture"})).text();
+      assert.equal((await db.query("select 1 from chat_folder_threads where thread=$1",[started])).rowCount,0);
+      assert.deepEqual((await start({folder:again},admin)).slice(0,2),[200,undefined]);
+      assert.equal((await start({folder:"x"}))[0],400);
       await chat("/folders",{id:again,remove:true});
+      assert.deepEqual((await start({folder:again})).slice(0,2),[200,undefined]);
+      await db.query("delete from turns where prompt in ('Folder start fixture','/status')");
       await db.query("delete from turns where prompt in ('Filler','Admin fixture')");
     }
     const other = {

@@ -1257,14 +1257,28 @@ async function acquireLease(person) {
 }
 app.post("/api/chat/:mod", (req,res)=>runChat(req,res));
 const stopStudio = installAutomations({app,one,rows,check,allow,field,event,access,runChat,confirm:(req,summary)=>duo.confirm(req.user,summary)});
+// Files a new conversation once its first turn is saved. A folder deleted in the
+// meantime matches nothing, and an existing choice is never overwritten.
+const fileThread = (person, mod, thread, folder) =>
+  folder &&
+  rows(
+    `insert into chat_folder_threads(person,module,thread,folder)
+      select $1,$2,$3,id from chat_folders where person=$1 and module=$2 and id=$4 on conflict do nothing`,
+    person, mod, thread, folder,
+  );
 async function runChat(req, res) {
   const mod = req.params.mod,
     person = req.user.id,
-    { thread, resource } = req.body,
+    { thread, resource, folder = null } = req.body,
     prompt = field(req.body.prompt, 32000);
   check(
     /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(thread),
     "Invalid conversation",
+    400,
+  );
+  check(
+    folder === null || (Number.isInteger(folder) && folder > 0 && folder <= 2147483647),
+    "Invalid folder",
     400,
   );
   const cmd = parseCommand(prompt);
@@ -1294,6 +1308,7 @@ async function runChat(req, res) {
       JSON.stringify([]),
       JSON.stringify([]),
     );
+    await fileThread(person, mod, thread, folder);
     if (res) {
       res.type("application/x-ndjson");
       res.write(JSON.stringify({ text: answer }) + "\n");
@@ -1678,6 +1693,7 @@ async function runChat(req, res) {
       JSON.stringify(usedTools),
       mod==="Chat"&&privateOnly,
     );
+    await fileThread(person, mod, thread, folder);
     await rows(
       "insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
       person,

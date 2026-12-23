@@ -78,7 +78,14 @@ function Conversation({ t, folders, current, busy, select, save, move }) {
 }
 
 // Searchable conversations by folder; shared by the sidebar and history panel.
-export function Conversations({ label, threads, folders, saveFolder, ...row }) {
+export function Conversations({
+  label,
+  threads,
+  folders,
+  saveFolder,
+  startIn,
+  ...row
+}) {
   const [filter, set] = useState("");
   const store = "closedFolders:" + label;
   const [closed, setClosed] = useState(() => {
@@ -164,6 +171,14 @@ export function Conversations({ label, threads, folders, saveFolder, ...row }) {
                   <small>{items.length}</small>
                 </button>
                 <span className="thread-actions">
+                  <button
+                    aria-label={"New conversation in " + f.name}
+                    title="New conversation here"
+                    disabled={row.busy}
+                    onClick={() => startIn(f)}
+                  >
+                    <Plus />
+                  </button>
                   <button
                     aria-label={"Rename folder " + f.name}
                     onClick={() => {

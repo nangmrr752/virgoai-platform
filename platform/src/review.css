@@ -50,6 +50,12 @@ aside .account-text small {
 .collapsed aside .account-text {
   display: none;
 }
+/* The phone menu is always full width, whatever the desktop sidebar state. */
+@media (max-width: 760px) {
+  .collapsed aside .account-text {
+    display: flex;
+  }
+}
 
 /* Chat, Bots and Studio: toolbar, suggestions and composer share one column. */
 .conversation:not(.area-Coder) .thread > .tools {
