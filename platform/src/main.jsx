@@ -62,6 +62,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Palette } from "./palette.jsx";
+import { Notices } from "./notices.jsx";
 import { ThreadList, Conversations, Suggestions, Steps, Typing } from "./chatui.jsx";
 import { Library, Sheet, AUDIENCE_LABEL, describe } from "./build.jsx";
 import { CodeStep, TwoStep } from "./account.jsx";
@@ -1968,7 +1969,8 @@ function App() {
     [palette, setPalette] = useState(false),
     [query, setQuery] = useState(""),
     // The conversation, document or bot to show, chosen in search.
-    [target, setTarget] = useState(null);
+    [target, setTarget] = useState(null),
+    [visit, setVisit] = useState(0);
   const drawerRef = useRef(null);
   useEffect(() => {
     const narrow = matchMedia("(max-width: 1100px)");
@@ -2069,10 +2071,15 @@ function App() {
   function openResult(r) {
     if (r.page === "Service Desk") {
       // The page follows its own ticket links.
-      location.hash = "#Service%20Desk/" + r.id;
+      const link = "#Service%20Desk/" + r.id;
+      // Already on this ticket: load it again to show what changed.
+      if (location.hash === link) dispatchEvent(new HashChangeEvent("hashchange"));
+      else location.hash = link;
       return;
     }
     go(r.page);
+    // Approvals loads its list once, so opening it again needs a fresh page.
+    if (r.page === "Approvals") return setVisit((n) => n + 1);
     if (r.type === "Incidents") selectIncident({ id: r.id });
     else setTarget(r.thread ? { thread: r.thread } : { item: r.id });
   }
@@ -2209,6 +2216,7 @@ function App() {
           <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label="Search or jump to">
             <Search /> <span>Search or jump to…</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
           </button>
+          <Notices user={state.user} api={api} openResult={openResult} />
           <button
             className=""
             aria-label="Toggle theme"
@@ -2239,7 +2247,7 @@ function App() {
         ) : page === "Service Desk" ? (
           <ServiceDesk api={api} user={state.user} handoff={draft => go("Agents", draft)} />
         ) : page === "Approvals" ? (
-          <Approvals user={state.user} api={api} />
+          <Approvals key={visit} user={state.user} api={api} />
         ) : page === "Agents" ? (
           <AgentWorkspace {...props} api={api} draft={deskDraft} />
         ) : page === "Security" ? (

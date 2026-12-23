@@ -28,6 +28,7 @@
 - Reviewed incident runbooks publish to workspace knowledge, agents and Studio workflows.
 - Approved runbook execution is guided by scoped checkpoints with recorded verification — Virgo never runs raw commands.
 - **My work:** Overview lists your open tickets, pending approvals and assigned incidents, with overdue items marked.
+- **Notifications:** the bell in the header shows ticket replies and assignments, approvals waiting for you and incidents, on every page. Details: [docs/notifications.md](docs/notifications.md)
 - **Workspace search:** one search box for your conversations and the tickets, incidents, documents and bots you can open. Details: [docs/search.md](docs/search.md)
 - **Service desk:** workspace tickets with priority deadlines, assignment, escalation and second-operator plan review, plus AI triage suggestions and read-only Jira/ServiceNow import. Setup: [docs/service-desk.md](docs/service-desk.md).
 - **Change intelligence:** Operations → Changes scores every planned or synced (GitLab/Jenkins) change 0–100 from diff size, criticality, incidents, SLO budget, on-call, time window, rollback plan and tests, with a proceed/caution/block gate, freeze windows, audited admin overrides and change-before-incident correlation. Setup: [docs/change-intelligence.md](docs/change-intelligence.md).

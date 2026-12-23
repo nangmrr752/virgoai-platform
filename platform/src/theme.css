@@ -531,3 +531,122 @@ section > .page-head:first-child {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
 }
+
+/* ---------- Notifications ---------- */
+.notices {
+  position: relative;
+  flex: none;
+}
+.notices-count {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #c0271f;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.notices-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  max-height: min(600px, calc(100dvh - var(--header-h) - 24px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.notices-panel:focus {
+  outline: none;
+}
+.notices-panel h2 {
+  margin: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.notices-panel > p {
+  margin: 0;
+  padding: 16px;
+}
+.notices-panel ul {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.notices-panel li + li {
+  border-top: 1px solid var(--line);
+}
+.notices-panel li > button {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+.notices-panel li > button[data-new] {
+  background: var(--soft);
+}
+.notices-panel li > button:focus-visible {
+  outline-offset: -2px;
+}
+.notices-panel li svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--accent-text);
+}
+.notices-panel li span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.notices-panel li :is(strong, small) {
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.notices-panel li strong {
+  color: var(--text);
+  font-size: 0.93rem;
+}
+.notices-panel li small {
+  color: var(--muted);
+}
+.notices-panel li b {
+  color: var(--accent-text);
+}
+.notices-panel .notices-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (max-width: 760px) {
+  .notices-panel {
+    position: fixed;
+    top: calc(var(--header-h) + 6px);
+    right: 10px;
+    left: 10px;
+    width: auto;
+    max-height: calc(100dvh - var(--header-h) - 90px);
+  }
+}

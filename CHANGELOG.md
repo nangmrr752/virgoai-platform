@@ -5,6 +5,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 ## [Unreleased]
 
 ### Added
+- Notifications (`docs/notifications.md`): a bell in the header with a count of new ticket replies, assignments and escalations, plans and approvals waiting for you, incidents assigned to you and unassigned high or critical incidents. Each entry opens its item; opening the bell clears the count.
 - My work on Overview: open tickets you requested, are assigned or can review, approvals waiting for your decision, and incidents assigned to you, with overdue items marked and each item one click away.
 - Workspace search: the header search (**Ctrl/⌘ K** or **?**) finds words inside your own Chat, Coder and Security conversations and the tickets, incidents, documents and bots you can open, and jumps to the exact item. Results follow each page's access rules (`docs/search.md`).
 - Conversation folders: start new conversations in, file, rename and search conversations in personal folders in the sidebar and the phone history panel. Deleting a folder keeps its conversations, and filed conversations stay listed beyond the 250 most recent. Migration `0059_chat_folders`.

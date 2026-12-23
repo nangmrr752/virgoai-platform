@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -1283,6 +1283,53 @@ test(
       assert.equal((await fetch(origin+"/api/my-work")).status,401);
       for(const table of ["desk_tickets","security_incidents"])await db.query(`delete from ${table} where title like 'Work %'`);
       await db.query("delete from teams where name='Work other'");
+    }
+    // The bell announces other people's actions to the people involved, once.
+    {
+      const bell=async who=>(await (await request("notices",null,who)).json());
+      const [me,owner]=(await db.query("select id,team from people where email in ('user@example.org','owner@example.org') order by email desc")).rows;
+      const {modules}=(await (await request("state",null,user)).json()).user;
+      const of=(list,title)=>list.items.filter(x=>x.title==="Bell "+title).map(x=>x.what.split(" ")[0]+" "+x.what.split(" ")[1]);
+      const before=await bell(admin);
+      const ticket=async(title,by,to,team=me.team)=>(await db.query("insert into desk_tickets(team,requester,assignee,title,description,category,priority,status,due) values($1,$2,$3,$4,'x','Other','Low','In progress',now()+interval '1 day') returning id",[team,by,to,"Bell "+title])).rows[0].id;
+      const act=(id,revision,actor,action)=>db.query("insert into desk_history(ticket,revision,actor,action,note) values($1,$2,$3,$4,'note')",[id,revision,actor,action]);
+      const a=await ticket("handled",me.id,owner.id);
+      await act(a,2,owner.id,"Assign");await act(a,3,me.id,"Comment");await act(a,4,owner.id,"Comment");
+      await ticket("unassigned",me.id,null);
+      await db.query("insert into teams(name) values('Bell other') on conflict do nothing");
+      await act(await ticket("foreign",me.id,owner.id,"Bell other"),2,me.id,"Comment");
+      const incident=async(title,values)=>(await db.query("insert into security_incidents(team,group_key,source,title,severity,assigned_to) values($1,$2,'test',$3,$4,$5) returning id",[values.team||me.team,"bell "+title,"Bell "+title,values.severity||"high",values.to])).rows[0].id;
+      await incident("given",{to:owner.id,severity:"low"});
+      await incident("open",{});await incident("quiet",{severity:"low"});await incident("elsewhere",{team:"Bell other"});
+      const taken=await incident("taken",{severity:"low"});
+      await db.query("with x as (update security_incidents set assigned_to=$2 where id=$1) insert into incident_journal(incident_id,author,action,body) values($1,$2,'assign','x')",[taken,owner.id]);
+      const now=await bell(admin);
+      assert.deepEqual(of(now,"handled"),["Reply from"]);
+      assert.deepEqual(of(now,"unassigned"),["New low-priority"]);
+      assert.deepEqual(of(now,"given"),["Incident assigned"]);
+      assert.deepEqual(of(now,"open"),["New incident,"]);
+      for(const hidden of ["foreign","quiet","elsewhere","taken"])assert.deepEqual(of(now,hidden),[]);
+      assert.equal(now.fresh-before.fresh,4);
+      const mine=await bell(user);
+      if(modules.includes("Service Desk"))assert.deepEqual(of(mine,"handled").sort(),["Assigned to","Reply from"]);
+      if(!modules.includes("Operations"))assert.deepEqual(of(mine,"unassigned"),[]);
+      if(!modules.includes("Security"))assert.ok(mine.items.every(x=>x.page!=="Security"));
+      // Opening the bell clears it for that person only, and never moves back.
+      const seen=(until,who=admin)=>request("notices/seen",{until},who);
+      assert.equal((await seen(now.now)).status,200);
+      assert.equal((await bell(admin)).fresh,0);
+      assert.equal((await bell(user)).fresh,mine.fresh);
+      assert.equal((await seen("2020-01-01T00:00:00.000Z")).status,200);
+      assert.equal((await bell(admin)).fresh,0);
+      for(const bad of [undefined,5,"soon","2026-13-45T99:99:99Z"])assert.equal((await seen(bad)).status,400);
+      // A time in the future is held to now, so later events still count.
+      await seen("2999-01-01T00:00:00.000Z");
+      await act(a,5,me.id,"Comment");
+      assert.equal((await bell(admin)).fresh,1);
+      assert.equal((await fetch(origin+"/api/notices")).status,401);
+      await db.query("delete from incident_journal where incident_id=$1",[taken]);
+      for(const table of ["desk_tickets","security_incidents"])await db.query(`delete from ${table} where title like 'Bell %'`);
+      await db.query("delete from teams where name='Bell other'");
     }
     // Search returns only what the person can already open.
     {
