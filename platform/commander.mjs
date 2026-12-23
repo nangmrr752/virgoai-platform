@@ -74,7 +74,7 @@ export function buildBrief(incident, ctx = {}) {
   const brief = [
     `Incident #${incident.id}: ${title}.`,
     `Severity ${incident.severity || "low"}${severity.changed ? `, commander suggests ${severity.severity} (${severity.reasons.join("; ")})` : ""}.`,
-    `Status ${incident.status || "open"}, source ${incident.source || "unknown"}, ${incident.occurrence_count || 1} occurrence(s).`,
+    `Status ${incident.status || "open"}, source ${incident.source || "unknown"}, ${incident.occurrence_count || 1} occurrence${(incident.occurrence_count || 1) === 1 ? "" : "s"}.`,
     oncall ? `On-call: ${oncall.email}.` : "No on-call rotation holder found.",
     duplicates.length ? `Possible duplicates: ${duplicates.map((d) => "#" + d.id).join(", ")}.` : "No likely duplicates.",
     ctx.latestRca ? `Latest root-cause analysis v${ctx.latestRca.version} exists.` : "No root-cause analysis yet.",

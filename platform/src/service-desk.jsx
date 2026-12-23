@@ -1,3 +1,4 @@
+import { fmtShort as date } from "./format.js";
 import React, { useEffect, useState } from "react";
 import {
   Plus,
@@ -12,13 +13,6 @@ import {
 } from "lucide-react";
 import "./service-desk.css";
 
-const date = (x) =>
-  new Date(x).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 const late = (t) => !t.resolved && Date.parse(t.due) < Date.now();
 function Classification({ form, set, data }) {
   return (
@@ -459,7 +453,7 @@ export function ServiceDesk({ api, user, handoff }) {
         {ticket ? (
           <button disabled={busy} onClick={() => run(() => view())}>
             <ArrowLeft size={16} />
-            Queue
+            Tickets
           </button>
         ) : (
           <h1>{data?.manage ? "Service Desk" : "My tickets"}</h1>

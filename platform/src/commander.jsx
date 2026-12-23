@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useEffect, useState } from "react";
 import "./commander.css";
 
@@ -81,7 +82,7 @@ export function Commander({ detail: d, api, user, refresh }) {
         {b.timeline?.length > 0 && <div>
           <strong>Timeline brief</strong>
           {b.timeline.slice(0, 6).map((t, n) => (
-            <p key={n}><small>{t.at ? new Date(t.at).toLocaleString() : ""} · {t.action} — {t.body}</small></p>
+            <p key={n}><small>{t.at ? fmtDate(t.at) : ""} · {t.action} — {t.body}</small></p>
           ))}
         </div>}
       </>}

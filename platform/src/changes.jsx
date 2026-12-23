@@ -1,3 +1,4 @@
+import { fmtDate, plural } from "./format.js";
 import React, { useEffect, useState } from "react";
 import {
   CalendarClock, RefreshCw, ShieldAlert, Snowflake, Sparkles, Link2,
@@ -6,10 +7,7 @@ import "./changes.css";
 
 const date = (v) =>
   v
-    ? new Date(v).toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
+    ? fmtDate(v)
     : "—";
 const day = (v) =>
   new Date(v).toLocaleDateString(undefined, {
@@ -98,7 +96,7 @@ export function Changes({ api }) {
             : "No GitLab or Jenkins connection to sync from.",
         );
       else if (body.action === "link")
-        say(r.linked + " change–incident link(s) found.");
+        say(plural(r.linked, "change–incident link") + " found.");
       else if (okMsg) say(okMsg);
       return r;
     } catch (e) {
@@ -228,7 +226,7 @@ export function Changes({ api }) {
             </button>
           ),
         )}
-        <small className="right">{shown.length} change(s)</small>
+        <small className="right">{plural(shown.length, "change")}</small>
       </div>
 
       {!shown.length && (
@@ -255,10 +253,10 @@ export function Changes({ api }) {
                 {c.service} · {c.environment} · {c.criticality} criticality ·{" "}
                 {c.status.replace("_", " ")} · {c.source}
                 {c.tests_status ? " · tests " + c.tests_status : ""}
-                {c.diff_files != null ? " · " + c.diff_files + " files" : ""}
+                {c.diff_files != null ? " · " + plural(c.diff_files, "file") : ""}
               </small>
               {c.reasons?.length > 0 && (
-                <small className="chg-reasons">{c.reasons.join(" · ")}</small>
+                <small className="chg-reasons">{c.reasons.map((r) => r.replace(/^\[F\d+\] /, "")).join(" · ")}</small>
               )}
               {c.ai_summary && (
                 <p className="chg-summary">

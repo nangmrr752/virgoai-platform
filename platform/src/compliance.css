@@ -1,6 +1,5 @@
-.comp-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
 .comp-met,.comp-attested,.comp-audit-ready{color:#17663a;background:rgba(46,160,90,.15)}
 .comp-gap,.comp-starting{color:#a11;background:rgba(220,60,60,.14)}
 .comp-partial,.comp-progressing,.comp-early{color:#9a6206;background:rgba(245,176,65,.2)}
-.comp-score{font-size:34px;font-weight:800}
+.comp-score{font-size:var(--fs-2xl);font-weight:800}
 .comp-disclaimer{display:flex;gap:8px;align-items:flex-start}

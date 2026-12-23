@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useEffect, useState } from "react";
 import { ClipboardCheck, RefreshCw } from "lucide-react";
 
@@ -221,7 +222,7 @@ export function Approvals({ api, user }) {
               </strong>
               <small>
                 {h.source === "Security" ? "Incident" : "Run"} #{h.run_id} ·{" "}
-                {new Date(h.decided_at).toLocaleString()}
+                {fmtDate(h.decided_at)}
               </small>
               {h.note && <p>{h.note}</p>}
             </article>
@@ -244,9 +245,9 @@ export function Approvals({ api, user }) {
                 </strong>
                 <div>{item.context}</div>
                 <small>
-                  {new Date(item.time).toLocaleString()}
+                  {fmtDate(item.time)}
                   {item.expires &&
-                    " · Expires " + new Date(item.expires).toLocaleString()}
+                    " · Expires " + fmtDate(item.expires)}
                 </small>
               </summary>
               <form className="stack" onSubmit={(e) => decide(e, item)}>

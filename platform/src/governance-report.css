@@ -24,12 +24,12 @@
   padding: 14px;
 }
 .gov-cards strong {
-  font-size: clamp(1.1rem, 3cqw, 1.6rem);
+  font-size: var(--fs-2xl);
   font-variant-numeric: tabular-nums;
 }
 .gov-outcome {
   background: var(--soft);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .gov-outcome span::first-letter {
   text-transform: uppercase;
@@ -60,7 +60,7 @@
 }
 .gov-bars span {
   width: 100%;
-  border-radius: 4px 4px 0 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: var(--accent);
   opacity: 0.6;
 }
@@ -97,16 +97,16 @@
   }
 }
 .gov-checks .gov-outcome strong {
-  font-size: 1.35rem;
+  font-size: var(--fs-xl);
   font-variant-numeric: tabular-nums;
 }
 .gov-finding {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, #e19b25 12%, transparent);
 }
 .gov-finding svg {
@@ -121,7 +121,7 @@
   gap: 12px;
   padding: 14px;
   background: var(--soft);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .gov-rule small {
   display: block;

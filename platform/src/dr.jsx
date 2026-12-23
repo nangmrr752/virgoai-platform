@@ -1,3 +1,4 @@
+import { fmtDate, fmtDay, plural } from "./format.js";
 import React,{useEffect,useState} from "react";
 import {DatabaseBackup,ShieldCheck,TriangleAlert} from "lucide-react";
 import "./dr.css";
@@ -16,12 +17,13 @@ export function Dr({api}){
   <small>Register backup targets with RPO/RTO, run scheduled restore-test drills in isolated environments, paste evidence, and track readiness. Overdue drills raise incidents.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <article className="card row wrap"><div><div className="dr-score">{r.score}</div><span className={"dr-pill dr-"+r.level}>{r.level} readiness</span></div>
-   <div className="stack"><span>{r.total||0} targets · {r.passed||0} passed · {r.failed||0} failed · {r.never||0} never drilled</span>
+   <div className="stack"><span>{plural(r.total||0,"target")} · {r.passed||0} passed · {r.failed||0} failed · {r.never||0} never drilled</span>
    <span>{r.overdue||0} overdue · {r.due_soon||0} due within 7 days</span></div>
    <div className="right row wrap"><button disabled={busy} onClick={()=>act({action:"sample"},"Sample target added.")}>Load sample target</button>
    <button disabled={busy} onClick={()=>act({action:"check_overdue"},"Overdue check complete.")}><TriangleAlert size={15}/> Check overdue</button></div></article>
   <form className="card stack" onSubmit={e=>{e.preventDefault();act({action:"create_target",...form,rpo_minutes:+form.rpo_minutes,rto_minutes:+form.rto_minutes,schedule_days:+form.schedule_days},"DR target registered.");}}>
-   <div className="row wrap">
+   <strong>Register a backup target</strong>
+   <div className="field-grid">
     <label>Name<input required value={form.name} onChange={set("name")} placeholder="prod-postgres"/></label>
     <label>Kind<select value={form.kind} onChange={set("kind")}><option value="database">Database</option><option value="kubernetes">Kubernetes</option><option value="object-storage">Object storage</option><option value="vm">VM</option><option value="files">Files</option><option value="saas">SaaS</option><option value="other">Other</option></select></label>
     <label>Service<input value={form.service} onChange={set("service")} placeholder="checkout"/></label>
@@ -39,7 +41,7 @@ export function Dr({api}){
    {t.overdue&&<span className="dr-pill dr-overdue">overdue</span>}
    <small className="right">{t.service} · {t.environment}{t.owner?" · "+t.owner:""}</small></div>
    <div className="row wrap"><span>RPO {t.rpo_minutes}m</span><span>RTO {t.rto_minutes}m</span><span>every {t.schedule_days}d</span>
-   <span>next {t.next_drill_at?new Date(t.next_drill_at).toLocaleDateString():"—"}</span>
+   <span>next {t.next_drill_at?fmtDay(t.next_drill_at):"—"}</span>
    {t.backup_location&&<code>{t.backup_location}</code>}</div>
    <div className="row wrap"><button className="primary" disabled={busy} onClick={()=>act({action:"start_drill",target_id:t.id},"Drill started — restore in an isolated environment.")}>Start drill</button>
    {data.admin&&<button disabled={busy} onClick={()=>act({action:"delete_target",id:t.id},"Target deleted.")}>Delete</button>}</div>
@@ -48,8 +50,8 @@ export function Dr({api}){
    <div className="row wrap"><ShieldCheck/><strong>Drill · {d.target_name}</strong><span className="dr-pill">{d.status}</span>
    {d.result&&<span className={"dr-pill dr-"+d.result}>{d.result}</span>}
    {d.duration_minutes!=null&&<span>{d.duration_minutes} min {d.within_rto?"· within RTO":"· over RTO"}</span>}
-   <small className="right">{new Date(d.created_at).toLocaleString()}</small></div>
-   <div className="dr-check">{(d.checklist||[]).map((c,i)=><label key={i}><input type="checkbox" checked={!!c.done} disabled={d.status!=="running"||busy}
+   <small className="right">{fmtDate(d.created_at)}</small></div>
+   <div className="dr-check">{(d.checklist||[]).map((c,i)=><label key={i} className="check"><input type="checkbox" checked={!!c.done} disabled={d.status!=="running"||busy}
      onChange={()=>act({action:"toggle_step",id:d.id,index:i})}/>{c.label}</label>)}</div>
    {d.status==="running"&&<><label>Restore evidence<textarea rows={5} value={evidence[d.id]||""} placeholder={SAMPLE}
      onChange={e=>setEvidence({...evidence,[d.id]:e.target.value})}/></label>

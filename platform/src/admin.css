@@ -22,7 +22,7 @@
 }
 .admin-nav-group small {
   padding: 0 12px 4px;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -33,7 +33,7 @@
   min-height: 38px;
   padding: 7px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--muted);
   font-weight: 600;
@@ -59,7 +59,7 @@
 }
 .admin-title {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: var(--fs-xl);
 }
 .admin-intro {
   margin: 0;
@@ -71,7 +71,7 @@
   margin: 0;
   padding: 12px 14px;
   border: 1px solid #e0b453;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, #e0b453 14%, var(--surface));
 }
 .admin-warn svg {
@@ -81,13 +81,13 @@
 }
 .admin-kind h2 {
   margin: 0 0 2px;
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
 }
 .admin-status {
   margin-left: 6px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   vertical-align: middle;
   border: 1px solid var(--line);
@@ -101,7 +101,7 @@
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .admin-entry-actions {
   gap: 6px;
@@ -110,7 +110,7 @@
 .admin-entry-actions button {
   min-height: 34px;
   padding: 5px 12px;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   background: transparent;
   border: 1px solid var(--line);
 }
@@ -133,7 +133,7 @@
   gap: 12px 16px;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--soft) 35%, var(--surface));
 }
 .admin-form label {
@@ -141,7 +141,7 @@
   flex-direction: column;
   gap: 6px;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .admin-form label > span.row {
   gap: 8px;
@@ -172,7 +172,7 @@
   background: none !important;
   border: 0 !important;
   color: var(--accent-text);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   text-decoration: underline;
 }
 .admin-form-actions {
@@ -211,7 +211,7 @@
 /* Two-step sign-in */
 .code-input {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   letter-spacing: 0.25em;
 }
 .link-button {
@@ -234,13 +234,13 @@
   flex-wrap: wrap;
 }
 .mfa-qr img {
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: white;
   padding: 6px;
   border: 1px solid var(--line);
 }
 .mfa-key {
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
   word-break: break-all;
   user-select: all;
 }
@@ -263,10 +263,10 @@
   margin: 0;
   padding: 12px 12px 12px 36px;
   border: 1px dashed var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .recovery-codes code {
-  font-size: 1rem;
+  font-size: var(--fs-lg);
 }
 aside button.account {
   justify-content: flex-start;
@@ -286,7 +286,7 @@ a.button {
   gap: 6px;
   padding: 8px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   color: var(--text);
   text-decoration: none;
   font-weight: 600;
@@ -305,7 +305,7 @@ a.button svg,
   gap: 12px;
 }
 .audit-event {
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 190px;
   border-top: 1px solid var(--line);
   padding-top: 12px;
   align-items: center;
@@ -348,7 +348,7 @@ a.button svg,
   min-height: 44px;
   cursor: pointer;
   padding: 6px 10px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 .access-editor .grant:has(:checked) {
@@ -437,21 +437,21 @@ a.button svg,
 .gateway-guide {
   border: 1px solid var(--line);
   background: var(--soft);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 12px 16px;
   line-height: 1.55;
 }
 .gateway-guide summary {cursor:pointer;font-weight:600}
 .gateway-guide ol {padding-left:20px}
 .admin-kind .connection-info strong {
-  font-size: .9rem;
+  font-size: var(--fs-md);
   overflow-wrap: anywhere;
 }
 .connection-info .gateway-failed,
 .connection-info .gateway-ok {
   width: fit-content;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--soft);
   border-left: 3px solid #159571;
 }
@@ -459,12 +459,12 @@ a.button svg,
 .model-hub { container-type: inline-size; overflow-wrap: anywhere; }
 .model-hub .row > :is(input,select) { flex: 1 1 215px; min-width: 0; max-width: 100%; }
 .hub-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
-.hub-stats > div { background: var(--soft); border-radius: 12px; padding: 12px; }
-.hub-stats strong { display: block; font-size: clamp(16px,3cqw,24px); margin-top: 6px; }
+.hub-stats > div { background: var(--soft); border-radius: var(--radius); padding: 12px; }
+.hub-stats strong { display: block; font-size: var(--fs-2xl); margin-top: 6px; }
 .hub-model { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .hub-model small { display: block; margin-top: 4px; }
 @container (max-width: 480px) {
   .model-hub .row > button { flex: 1 1 auto; min-height: 44px; }
   .hub-stats > div { padding: 8px; }
-  .hub-stats small { font-size: 11px; }
+  .hub-stats small { font-size: var(--fs-xs); }
 }

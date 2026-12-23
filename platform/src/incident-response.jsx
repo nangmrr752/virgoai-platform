@@ -1,3 +1,4 @@
+import { fmtDate, plural, fmtShort } from "./format.js";
 import {IncidentRunbooks} from "./runbooks.jsx";
 import {Remediation} from "./remediation.jsx";
 import {Commander} from "./commander.jsx";
@@ -5,7 +6,7 @@ import React, { useEffect, useState } from "react";
 import { Download, Clock3, MessagesSquare, SquareKanban, ExternalLink, RefreshCw } from "lucide-react";
 import "./incident-response.css";
 
-const date = (value) => (value ? new Date(value).toLocaleString() : "—");
+const date = (value) => (value ? fmtDate(value) : "—");
 const local = (value) =>
   value
     ? new Date(Date.parse(value) - new Date(value).getTimezoneOffset() * 60000)
@@ -22,7 +23,7 @@ export function deadline(i, now = Date.now()) {
       : Date.parse(i.resolved_at) <= due
         ? "Met"
         : "Missed";
-  return due < now ? "Overdue" : "Due " + date(i.due_at);
+  return due < now ? "Overdue" : "Due " + fmtShort(i.due_at);
 }
 function timeline(d) {
   if (Array.isArray(d.timeline) && d.timeline.length)
@@ -609,7 +610,7 @@ function Integrations({ detail: d, api, refresh }) {
             <small>
               {links.jira.status ? "Jira status: " + links.jira.status : "Linked"}
               {links.jira.synced_at
-                ? " · synced " + new Date(links.jira.synced_at).toLocaleString()
+                ? " · synced " + fmtDate(links.jira.synced_at)
                 : ""}
             </small>
             <button
@@ -618,7 +619,7 @@ function Integrations({ detail: d, api, refresh }) {
                 act("jira/sync", (r) =>
                   "Synced " + r.key + ": " + (r.status || "unknown status") +
                   (r.applied ? " · incident " + r.applied : "") +
-                  (r.comments ? " · " + r.comments + " new comment(s)" : "") + ".",
+                  (r.comments ? " · " + plural(r.comments, "new comment") : "") + ".",
                 )
               }
             >

@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useState, useEffect } from "react";
 import { RefreshCw, ExternalLink, Sparkles, Activity, Copy, BellRing, CalendarClock, ArrowUp, ArrowDown, X, Plus, Gauge, Globe } from "lucide-react";
 import "./monitoring.css";
@@ -6,10 +7,7 @@ import { SlackJiraCards } from "./slack-jira.jsx";
 const fmt = (n) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const stamp = (t) =>
-  new Date(t * 1000).toLocaleString(undefined, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  fmtDate(t * 1000);
 function summarize(metric) {
   const samples = metric.values?.filter((v) => v !== null) || [];
   return {
@@ -312,7 +310,7 @@ function Snapshot({ api, source, hours, model, openIncident }) {
                 </div>
                 <small>
                   {a.severity}{" "}
-                  {a.since && " · since " + new Date(a.since).toLocaleString()}
+                  {a.since && " · since " + fmtDate(a.since)}
                 </small>
                 {openIncident && (
                   <AlertIncident
@@ -445,7 +443,7 @@ function AlertmanagerCard({ api }) {
               ? "Configured" +
                 (status.last_used_at
                   ? " · last delivery " +
-                    new Date(status.last_used_at).toLocaleString()
+                    fmtDate(status.last_used_at)
                   : " · no deliveries yet")
               : "Not configured"}
           </small>
@@ -1250,7 +1248,7 @@ function SloSection({ api, openIncident }) {
                   </>
                 )}
                 <small>
-                  Checked {new Date(check.checked_at).toLocaleString()}
+                  Checked {fmtDate(check.checked_at)}
                 </small>
                 <div className="row wrap">
                   {check.incident && openIncident && (
@@ -1587,8 +1585,8 @@ function StatusPageCard({ api }) {
                   <strong>{m.title}</strong>
                   {m.service ? " · " + m.service : " · all services"}
                   {" · " + m.state + " · " +
-                    new Date(m.starts_at).toLocaleString() + " – " +
-                    new Date(m.ends_at).toLocaleString()}
+                    fmtDate(m.starts_at) + " – " +
+                    fmtDate(m.ends_at)}
                   {admin && (
                     <>{" "}<button type="button" disabled={busy}
                       onClick={() => act({ action: "delete-maintenance", id: m.id }, "Maintenance deleted.")}>

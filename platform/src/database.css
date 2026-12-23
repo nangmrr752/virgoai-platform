@@ -1,9 +1,8 @@
-.db-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
 .db-healthy{color:#17663a;background:rgba(46,160,90,.15)}
 .db-watch{color:#9a6206;background:rgba(245,176,65,.2)}
 .db-at-risk{color:#b3540a;background:rgba(245,130,32,.18)}
 .db-critical{color:#a11;background:rgba(220,60,60,.14)}
-.db-sql{display:block;overflow-x:auto;white-space:pre-wrap;word-break:break-word;font-size:12.5px;background:rgba(10,20,50,.05);border-radius:12px;padding:10px 12px}
+.db-sql{display:block;overflow-x:auto;white-space:pre-wrap;word-break:break-word;font-size:var(--fs-sm);background:rgba(10,20,50,.05);border-radius:var(--radius);padding:10px 12px}
 .db-share{height:8px;border-radius:999px;background:rgba(20,40,90,.1);overflow:hidden}
 .db-share i{display:block;height:100%;background:var(--accent)}
-.database textarea{width:100%;min-height:130px;font-family:ui-monospace,monospace;font-size:12.5px}
+.database textarea{width:100%;min-height:130px;font-family:ui-monospace,monospace;font-size:var(--fs-sm)}

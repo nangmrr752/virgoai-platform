@@ -81,7 +81,7 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
           [
             CheckCircle2,
             "Success rate",
-            total ? (((total - failed) * 100) / total).toFixed(1) + "%" : "—",
+            total ? +(((total - failed) * 100) / total).toFixed(1) + "%" : "—",
           ],
           [TriangleAlert, "Failures", failed],
         ].map(([Icon, name, value]) => (

@@ -56,14 +56,14 @@
   align-items: center;
   gap: 8px;
   padding: 16px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .desk-stats svg {
   color: var(--accent-text);
 }
 .desk-stats strong {
   grid-column: 1/-1;
-  font-size: 26px;
+  font-size: var(--fs-2xl);
 }
 .desk .desk-list {
   padding: 0;
@@ -102,7 +102,7 @@
   line-height: 1.65;
 }
 .desk-list strong {
-  font-size: 15px;
+  font-size: var(--fs-md);
 }
 .desk-list [data-level="Critical"],
 .desk-list [data-level="High"] {
@@ -148,7 +148,7 @@
   .desk-stats .card {
     padding: 10px;
     gap: 5px;
-    font-size: 12px;
+    font-size: var(--fs-xs);
   }
   .desk .desk-list button {
     padding: 12px;
@@ -164,7 +164,7 @@ main > .desk {
 }
 @container (max-width: 400px) {
   .desk > .row h2 {
-    font-size: 16px;
+    font-size: var(--fs-lg);
   }
   .desk > .row .primary {
     padding-inline: 10px;

@@ -21,7 +21,7 @@
   overflow: auto;
   cursor: grab;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: radial-gradient(var(--line) 1.25px, transparent 1.4px) 0 0/15px
     15px var(--bg);
 }
@@ -64,7 +64,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 .graph .wire {
@@ -76,14 +76,14 @@
 .terminal {
   flex: 0 0 56px;
   flex-direction: column;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 .terminal svg {
   width: 36px;
   height: 36px;
   padding: 8px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: #193b76;
   color: #ffda86;
 }

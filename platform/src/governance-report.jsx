@@ -1,3 +1,4 @@
+import { plural } from "./format.js";
 import { Controls, risks } from "./governance-controls.jsx";
 import React, { useEffect, useState } from "react";
 import { Download } from "lucide-react";
@@ -200,7 +201,7 @@ function Dashboard({ report: r, ...controls }) {
             number(t.requests),
             number(t.estimated) + " with estimated tokens",
           ],
-          ["Tokens", number(t.tokens), r.models.length + " models"],
+          ["Tokens", number(t.tokens), plural(r.models.length, "model")],
           [
             "Estimated cost",
             t.requests ? money(t.usd) : "—",
@@ -359,23 +360,22 @@ export function GovernanceReport({ team, api, ...props }) {
     <div className="gov-report stack">
       <div className="row wrap">
         <h2>Workspace activity</h2>
-        <div className="tabs right">
+        <select
+          className="right compact"
+          value={days}
+          aria-label="Reporting period"
+          onChange={(e) => {
+            set(null);
+            warn("");
+            range(+e.target.value);
+          }}
+        >
           {[7, 30, 90].map((n) => (
-            <button
-              key={n}
-              aria-pressed={days === n}
-              onClick={() => {
-                if (n !== days) {
-                  set(null);
-                  warn("");
-                  range(n);
-                }
-              }}
-            >
-              {n} days
-            </button>
+            <option key={n} value={n}>
+              Last {n} days
+            </option>
           ))}
-        </div>
+        </select>
       </div>
       {error ? (
         <p role="alert">{error}</p>

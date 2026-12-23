@@ -1,3 +1,4 @@
+import { fmtDay } from "./format.js";
 import {DocumentEditor,Imports,KnowledgePanel} from "./documents.jsx";
 import {RunbookLibrary} from "./runbooks.jsx";
 import React, { useEffect, useRef, useState } from "react";
@@ -275,7 +276,7 @@ export function Library({
               {kind==="Knowledge"&&<div className="doc-meta" data-expired={x.expired}>
                 <b>v{x.revision}</b>
                 {x.collection && <span>{x.collection} · </span>}
-                {x.expired?"Expired":x.expires_on?"Expires "+x.expires_on:"No expiry"}
+                {x.expired?"Expired":x.expires_on?"Expires "+fmtDay(x.expires_on):"No expiry"}
                 {x.synced_at&&<span>· Synced</span>}
               </div>}
               <p className="build-excerpt">{d.excerpt || "No description."}</p>

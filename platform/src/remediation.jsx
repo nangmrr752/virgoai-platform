@@ -1,7 +1,8 @@
+import { fmtDate } from "./format.js";
 import React, { useEffect, useState } from "react";
 import "./remediation.css";
 
-const date = (v) => (v ? new Date(v).toLocaleString() : "—");
+const date = (v) => (v ? fmtDate(v) : "—");
 const targetLine = (s) => {
   const p = s.params || {};
   return [p.connection, p.namespace && p.deployment ? p.namespace + "/" + p.deployment : "",

@@ -1,7 +1,6 @@
-.commander{border:1px solid var(--line,#d9dee8);border-radius:18px;padding:18px;background:linear-gradient(160deg,rgba(201,162,39,.08),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
+.commander{border:1px solid var(--line);border-radius:var(--radius);padding:16px;background:var(--surface)}
 .commander-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.commander-head strong{font-size:17px;letter-spacing:-.01em}
-.commander-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
+.commander-head strong{font-size:var(--fs-lg);letter-spacing:-.01em}
 .commander-head button{margin-left:auto}
 .commander-head button+button{margin-left:0}
 .commander-brief{line-height:1.55}

@@ -1,3 +1,4 @@
+import { fmtDate, plural } from "./format.js";
 import React,{useEffect,useState} from "react";
 import {Flag,OctagonX,Play,Plus,ShieldCheck,KeyRound,Copy} from "lucide-react";
 import "./flags.css";
@@ -39,27 +40,27 @@ export function Flags({api}){
    disabling, lowering rollout and killing apply instantly.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <div className="row wrap">
-   <span className="ff-pill">{s.total||0} flags</span>
-   <span className="ff-pill ff-on">{s.production_on||0} on in production</span>
-   <span className="ff-pill ff-killed">{s.killed||0} killed</span>
-   <span className="ff-pill ff-pending">{s.pending||0} pending approval</span>
-   <span className="ff-pill ff-stale">{s.stale||0} stale</span>
+   <span className="ff-pill">{plural(s.total||0,"flag")}</span>
+   <span className={"ff-pill"+(s.production_on?" ff-on":"")}>{s.production_on||0} on in production</span>
+   <span className={"ff-pill"+(s.killed?" ff-killed":"")}>{s.killed||0} killed</span>
+   <span className={"ff-pill"+(s.pending?" ff-pending":"")}>{s.pending||0} pending approval</span>
+   <span className={"ff-pill"+(s.stale?" ff-stale":"")}>{s.stale||0} stale</span>
   </div>
   <article className="card stack ff-card">
    <strong>New flag</strong>
-   <div className="row wrap">
-    <input value={form.key} placeholder="key e.g. new-checkout" aria-label="Flag key"
-     onChange={e=>setForm({...form,key:e.target.value})}/>
-    <input value={form.name} placeholder="Name" aria-label="Flag name" style={{flex:1,minWidth:160}}
-     onChange={e=>setForm({...form,name:e.target.value})}/>
-    <select value={form.kind} aria-label="Kind" onChange={e=>setForm({...form,kind:e.target.value})}>
+   <div className="field-grid">
+    <label>Key<input value={form.key} placeholder="new-checkout"
+     onChange={e=>setForm({...form,key:e.target.value})}/></label>
+    <label>Name<input value={form.name} placeholder="New checkout flow"
+     onChange={e=>setForm({...form,name:e.target.value})}/></label>
+    <label>Kind<select value={form.kind} onChange={e=>setForm({...form,kind:e.target.value})}>
      <option value="release">Release</option><option value="experiment">Experiment</option>
-     <option value="ops">Ops</option><option value="kill-switch">Kill switch</option></select>
-    <input value={form.owner} placeholder="Owner" aria-label="Owner"
-     onChange={e=>setForm({...form,owner:e.target.value})}/>
+     <option value="ops">Ops</option><option value="kill-switch">Kill switch</option></select></label>
+    <label>Owner<input value={form.owner} placeholder="platform-team"
+     onChange={e=>setForm({...form,owner:e.target.value})}/></label>
    </div>
-   <input value={form.description} placeholder="What does this flag control?"
-    aria-label="Description" onChange={e=>setForm({...form,description:e.target.value})}/>
+   <label>Description<input value={form.description} placeholder="What does this flag control?"
+     onChange={e=>setForm({...form,description:e.target.value})}/></label>
    <div className="row wrap">
     <button className="primary" disabled={busy||!form.key||!form.name}
      onClick={async()=>{await act({action:"create",flag:{...form,environments:{
@@ -68,7 +69,7 @@ export function Flags({api}){
        development:{enabled:true,rollout_percent:100}}}},
        "Flag created — production 10% pending approval, staging/dev on.");
       setForm({key:"",name:"",kind:"release",owner:"",description:""});}}>
-     <Plus size={15}/> Create (prod 10% needs approval)</button>
+     <Plus size={15}/> Create flag</button>
     <button disabled={busy} onClick={()=>act({action:"create",flag:{
       key:"new-checkout",name:"New checkout flow",kind:"release",owner:"platform",
       description:"Gradual rollout of the redesigned checkout",
@@ -93,30 +94,29 @@ export function Flags({api}){
    {ENVS.map(env=><div className="ff-env" key={env}>
     <span className={"ff-pill "+(f.detail.environments?.[env]?.enabled&&!f.detail.killed?"ff-on":"ff-off")}>
      {env}</span>
-    <label><input type="checkbox" checked={e[env].enabled}
+    <label className="check"><input type="checkbox" checked={e[env].enabled}
      onChange={ev=>setEnv(f,env,{enabled:ev.target.checked})}/> on</label>
     <span className="row wrap">
      <input type="range" min="0" max="100" value={e[env].rollout_percent}
       aria-label={env+" rollout percent"}
       onChange={ev=>setEnv(f,env,{rollout_percent:Number(ev.target.value)})}/>
      <strong>{e[env].rollout_percent}%</strong>
-     <span className="ff-bar" style={{flex:1,minWidth:80}}>
-      <i style={{width:e[env].rollout_percent+"%"}}/></span>
     </span>
     <span className="row wrap ff-targets">
-     <input value={e[env].allow_users} placeholder="allow users (comma list)"
+     <input value={e[env].allow_users} placeholder="Allow users"
       aria-label={env+" allow users"} style={{flex:1,minWidth:140}}
       onChange={ev=>setEnv(f,env,{allow_users:ev.target.value})}/>
-     <input value={e[env].allow_groups} placeholder="allow groups"
+     <input value={e[env].allow_groups} placeholder="Allow groups"
       aria-label={env+" allow groups"} style={{flex:1,minWidth:120}}
       onChange={ev=>setEnv(f,env,{allow_groups:ev.target.value})}/>
-     <input value={e[env].deny_users} placeholder="deny users"
+     <input value={e[env].deny_users} placeholder="Deny users"
       aria-label={env+" deny users"} style={{flex:1,minWidth:120}}
       onChange={ev=>setEnv(f,env,{deny_users:ev.target.value})}/>
     </span>
    </div>)}
+   <small>Separate several users or groups with commas.</small>
    <div className="row wrap">
-    <button disabled={busy} onClick={()=>act({action:"update",id:f.id,
+    <button className="primary" disabled={busy} onClick={()=>act({action:"update",id:f.id,
       flag:{name:f.name,kind:f.detail.kind,owner:f.detail.owner,
        description:f.detail.description,environments:e}},"Flag updated.")}>
      <ShieldCheck size={15}/> Save environments</button>
@@ -137,19 +137,21 @@ export function Flags({api}){
      {f.status==="archived"?"Restore":"Archive"}</button>}
    </div>
    {(f.history||[]).length>0&&<small>History: {f.history.slice(-4)
-     .map(h=>`${h.action} by ${h.actor} ${(h.at||"").slice(0,16).replace("T"," ")}`)
+     .map(h=>`${h.action} by ${h.actor} ${fmtDate(h.at)}`)
      .join(" · ")}</small>}
   </article>;})}
   <article className="card stack ff-card">
-   <strong>Evaluate tester</strong>
-   <div className="row wrap">
-    <select value={test.environment} aria-label="Environment"
+   <strong>Test a flag</strong>
+   <div className="field-grid">
+    <label>Environment<select value={test.environment}
      onChange={e=>setTest({...test,environment:e.target.value})}>
-     {ENVS.map(e=><option key={e} value={e}>{e}</option>)}</select>
-    <input value={test.subject} aria-label="Subject"
-     onChange={e=>setTest({...test,subject:e.target.value})}/>
-    <input value={test.groups} placeholder="groups (comma list)" aria-label="Groups"
-     onChange={e=>setTest({...test,groups:e.target.value})}/>
+     {ENVS.map(e=><option key={e} value={e}>{e}</option>)}</select></label>
+    <label>User<input value={test.subject}
+     onChange={e=>setTest({...test,subject:e.target.value})}/></label>
+    <label>Groups<input value={test.groups} placeholder="Comma-separated"
+     onChange={e=>setTest({...test,groups:e.target.value})}/></label>
+   </div>
+   <div className="row">
     <button disabled={busy} onClick={async()=>{
       const r=await act({action:"evaluate",...test},"Evaluated.");
       if(r)setResult(r.flags);}}>Evaluate</button>

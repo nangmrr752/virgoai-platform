@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useEffect, useState } from "react";
 import { Layers, ShieldAlert, GitCompareArrows, Upload } from "lucide-react";
 import "./iac.css";
@@ -61,7 +62,7 @@ export function Iac({ api }) {
         act({ action: "ingest", ...form }, "Plan ingested — review the gate, then approve or reject.")
           .then(() => setForm({ ...form, content: "" }));
       }}>
-        <div className="row wrap">
+        <div className="field-grid">
           <label>Kind
             <select value={form.kind} onChange={set("kind")}>
               <option value="terraform">Terraform plan JSON</option>
@@ -71,9 +72,6 @@ export function Iac({ api }) {
           <label>Name<input required value={form.name} onChange={set("name")} placeholder="prod-network" /></label>
           <label>Service<input value={form.service} onChange={set("service")} placeholder="checkout" /></label>
           <label>Environment<input value={form.environment} onChange={set("environment")} /></label>
-          <label className="iac-upload"><Upload size={15} /> Upload
-            <input type="file" accept=".json,.txt,.log" onChange={onFile} />
-          </label>
         </div>
         <label>Plan output
           <textarea required rows={7} value={form.content} onChange={set("content")}
@@ -81,6 +79,9 @@ export function Iac({ api }) {
         </label>
         <div className="row wrap">
           <button className="primary" disabled={busy}>{busy ? "Scoring…" : "Ingest & score plan"}</button>
+          <label className="upload"><Upload size={15} /> Upload file
+            <input type="file" accept=".json,.txt,.log" onChange={onFile} />
+          </label>
           {form.kind === "terraform" &&
             <button type="button" onClick={() => setForm({ ...form, name: form.name || "prod-network", service: form.service || "checkout", content: SAMPLE_TF })}>
               Load sample plan
@@ -95,7 +96,7 @@ export function Iac({ api }) {
             <span className={"iac-risk iac-" + p.risk_level}>{p.risk_score} · {p.risk_level}</span>
             <span className={"iac-gate iac-gate-" + p.gate}>{p.gate}</span>
             <span className={"iac-approval iac-" + p.approval_status}>{p.approval_status}</span>
-            <small className="right">{p.service} · {p.environment} · {new Date(p.created_at).toLocaleString()}</small>
+            <small className="right">{p.service} · {p.environment} · {fmtDate(p.created_at)}</small>
           </div>
           <div className="iac-counts">
             <span>{p.summary.total} changes</span><span>+{p.summary.create} create</span>

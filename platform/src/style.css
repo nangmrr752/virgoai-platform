@@ -42,12 +42,12 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: clamp(1.5rem, 3vw, 2.15rem);
+  font-size: var(--fs-2xl);
   line-height: 1.28;
   letter-spacing: -0.035em;
 }
 h2 {
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
   margin: 12px 0;
 }
 small,
@@ -70,11 +70,11 @@ button,
   border: none;
   cursor: pointer;
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--fs-md);
   font-weight: 550;
   color: inherit;
   background: var(--soft);
-  border-radius: 12px;
+  border-radius: var(--radius);
   transition:
     transform 0.16s,
     filter 0.16s;
@@ -99,7 +99,7 @@ textarea {
   background: var(--surface);
   color: inherit;
   padding: 10px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   border: 1px solid var(--line);
   width: 100%;
 }
@@ -108,7 +108,7 @@ textarea {
   max-height: 30dvh;
 }
 label {
-  font-size: 0.94rem;
+  font-size: var(--fs-md);
 }
 :focus-visible {
   outline: 3px solid #c6a15b;
@@ -130,13 +130,13 @@ label {
 }
 .card {
   background: var(--surface);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--line);
   padding: clamp(16px, 2vw, 26px);
   box-shadow: 0 4px 20px #11254206;
 }
 .brand {
-  font-size: 1.35rem;
+  font-size: var(--fs-xl);
   letter-spacing: -0.04em;
 }
 .brand img {
@@ -215,22 +215,22 @@ section {
   text-align: left;
   justify-content: stretch;
   gap: 12px;
-  font-size: 1rem;
+  font-size: var(--fs-lg);
 }
 .tile svg:first-child {
   background: var(--soft);
   padding: 9px;
   width: 38px;
   height: 38px;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .stat {
-  font-size: 1.6rem;
+  font-size: var(--fs-2xl);
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
 .stat small {
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   font-weight: 400;
 }
 .login {
@@ -283,7 +283,7 @@ pre {
   margin-left: auto;
   background: var(--soft);
   padding: 12px 18px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
 }
 .composer {
   padding: 10px;
@@ -360,7 +360,7 @@ label.row select {
   input,
   textarea,
   select {
-    font-size: 16px;
+    font-size: var(--fs-lg);
   }
   .welcome {
     padding-top: 3vh;
@@ -397,7 +397,7 @@ label.row select {
   overflow: auto;
   padding: 14px;
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .markdown code {
   font: 14px/1.5 monospace;
@@ -449,7 +449,7 @@ progress {
   }
   .dock button {
     background: transparent;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     flex-direction: column;
     gap: 3px;
     padding: 7px 4px;
@@ -477,7 +477,7 @@ progress {
   width: 100%;
   height: 420px;
   background: white;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .preview.phone {
   max-width: 375px;
@@ -488,7 +488,7 @@ progress {
   flex-shrink: 0;
   padding: 12px;
   background: var(--surface);
-  border-radius: 14px;
+  border-radius: var(--radius);
 }
 .lab textarea {
   font-family: monospace;
@@ -517,7 +517,7 @@ progress {
   border-left: 3px solid #c6a15b;
   background: var(--bg);
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   position: relative;
 }
 .node + .node:before {

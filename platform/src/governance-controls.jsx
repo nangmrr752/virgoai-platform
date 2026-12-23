@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useState } from "react";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 
@@ -270,7 +271,7 @@ export function Controls({ r, api, user, models, refresh, money, openPolicy }) {
             .map((a) => (
               <p key={a.id}>
                 #{a.id} · {a.role} · {a.status} · {modelsText(a.models)} ·{" "}
-                {new Date(a.decided_at).toLocaleString()}
+                {fmtDate(a.decided_at)}
               </p>
             ))}
         </details>
@@ -312,7 +313,7 @@ export function Controls({ r, api, user, models, refresh, money, openPolicy }) {
               {a.reviewed_at ? (
                 <small>
                   Reviewed by account #{a.reviewer} ·{" "}
-                  {new Date(a.reviewed_at).toLocaleString()}
+                  {fmtDate(a.reviewed_at)}
                 </small>
               ) : (
                 <button

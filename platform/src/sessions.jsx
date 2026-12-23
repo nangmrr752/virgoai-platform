@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 
@@ -106,8 +107,8 @@ export function Sessions({ api, admin = false }) {
             </div>
             <small>
               {s.started &&
-                "Signed in " + new Date(s.started).toLocaleString() + " · "}
-              Expires {new Date(s.expires).toLocaleString()}
+                "Signed in " + fmtDate(s.started) + " · "}
+              Expires {fmtDate(s.expires)}
             </small>
           </div>
           {!s.current && (

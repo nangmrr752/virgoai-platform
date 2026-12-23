@@ -1,3 +1,4 @@
+import { fmtDate, plural } from "./format.js";
 import React,{useEffect,useState} from "react";
 import {Database,Sparkles,Trash2,Upload} from "lucide-react";
 import "./database.css";
@@ -33,9 +34,8 @@ export function DbHealth({api}){
    <div className="row wrap">
     <input value={name} onChange={e=>setName(e.target.value)} placeholder="Import name" aria-label="Import name"
      style={{flex:1,minWidth:180}}/>
-    <label className="db-pill"><Upload size={14}/> Upload
-     <input type="file" accept=".csv,.json,.log,.txt" style={{display:"none"}}
-      onChange={async e=>{const f=e.target.files?.[0];if(f)setContent(await f.text());}}/></label>
+    <label className="upload"><Upload size={15}/> Upload file
+     <input type="file" accept=".csv,.json,.log,.txt"       onChange={async e=>{const f=e.target.files?.[0];if(f)setContent(await f.text());}}/></label>
     <button disabled={busy} onClick={()=>setContent(SAMPLE)}>Sample snapshot</button>
    </div>
    <textarea value={content} onChange={e=>setContent(e.target.value)}
@@ -54,11 +54,11 @@ export function DbHealth({api}){
     <div className="row wrap"><strong>{imp.name}</strong>
      <span className={"db-pill db-"+(h.level||"watch")}>health {h.score??"—"}/100 · {h.level}</span>
      <span className="db-pill">{imp.format}</span>
-     <span className="db-pill">{s.fingerprints||0} fingerprints</span>
-     <span className="db-pill">{s.calls||0} calls</span>
+     <span className="db-pill">{plural(s.fingerprints||0,"fingerprint")}</span>
+     <span className="db-pill">{Number(s.calls||0).toLocaleString()} calls</span>
      <span className="db-pill">{Math.round((s.total_ms||0)/100)/10}s total</span>
      <span className="db-pill">{s.index_suggestions||0} index drafts</span>
-     <small className="right">{(imp.created_at||"").slice(0,16).replace("T"," ")}</small></div>
+     <small className="right">{fmtDate(imp.created_at)}</small></div>
     {(h.reasons||[]).length>0&&<small>{h.reasons.join(" · ")}</small>}
     {imp.ai_summary&&<p className="card">{imp.ai_summary}
      <small> {imp.ai_model?"AI summary":"template summary"}</small></p>}
@@ -66,21 +66,21 @@ export function DbHealth({api}){
      <button disabled={busy} onClick={()=>act({action:"summarize",id:imp.id},"Summary ready")}>
       <Sparkles size={15}/> AI summary</button>
      {data.admin&&<button disabled={busy} onClick={()=>act({action:"delete",id:imp.id},"Import deleted.")}>
-      <Trash2 size={14}/> Delete (admin)</button>}
+      <Trash2 size={14}/> Delete</button>}
     </div>
-    {(imp.queries||[]).map(q=><div className="stack" key={q.id}>
+    {(imp.queries||[]).map(q=><div className="stack db-query" key={q.id}>
      <div className="row wrap"><strong>[{q.ref}]</strong>
       <span className="db-pill">{q.share_pct}% of time</span>
       <span className="db-pill">mean {q.mean_ms}ms</span>
       <span className="db-pill">max {q.max_ms}ms</span>
-      <span className="db-pill">{q.calls} calls</span>
+      <span className="db-pill">{Number(q.calls).toLocaleString()} calls</span>
       {(q.flags||[]).map(f=><span key={f.code}
         className={"db-pill db-"+(f.severity==="critical"?"critical":f.severity==="high"?"at-risk":"watch")}>
         {f.label}</span>)}
      </div>
      <div className="db-share"><i style={{width:Math.min(100,q.share_pct)+"%"}}/></div>
      <code className="db-sql">{q.fingerprint}</code>
-     {(q.suggestions||[]).map((x,i)=><small key={i}>→ {x}</small>)}
+     {(q.suggestions||[]).length>0&&<ul className="db-advice">{q.suggestions.map((x,i)=><li key={i}>{x}</li>)}</ul>}
      {q.index_suggestion&&<code className="db-sql">{q.index_suggestion}</code>}
     </div>)}
    </article>;})}

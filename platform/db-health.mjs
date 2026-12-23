@@ -187,7 +187,7 @@ export function healthScore(queries){
   const crit=queries.filter(q=>q.flags.some(f=>f.severity==="critical")).length;
   const high=queries.filter(q=>q.flags.some(f=>f.severity==="high")).length;
   if(crit){score-=Math.min(30,crit*15);reasons.push(`${crit} quer${crit>1?"ies":"y"} averaging ≥1s`);}
-  if(high){score-=Math.min(24,high*6);reasons.push(`${high} high-severity pattern(s) flagged`);}
+  if(high){score-=Math.min(24,high*6);reasons.push(`${high} high-severity pattern${high===1?"":"s"} flagged`);}
   const slowShare=queries.filter(q=>q.mean_ms>=100).reduce((a,q)=>a+q.share_pct,0);
   if(slowShare>=50){score-=15;reasons.push(`${round(slowShare,0)}% of time is in ≥100ms-mean queries`);}
   score=Math.max(0,Math.min(100,score));

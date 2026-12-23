@@ -25,7 +25,7 @@
 .doc-source {
   background: var(--soft);
   padding: 13px;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .doc-editor summary {
   cursor: pointer;
@@ -43,14 +43,14 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .doc-meta b {
   background: var(--soft);
   color: var(--accent-text);
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .doc-meta[data-expired="true"] b {
   color: #b45119;

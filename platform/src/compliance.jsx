@@ -15,20 +15,20 @@ export function Compliance({api}){
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <article className="card row wrap"><div><div className="comp-score">{s.score}</div><span className={"comp-pill comp-"+s.level}>{s.level}</span></div>
    <div className="stack"><span>{s.met||0} met · {s.partial||0} partial · {s.gap||0} gaps · {s.total||0} controls</span>
-   <span>Export the evidence pack for your auditor:</span></div>
+   <small>Export the evidence pack for your auditor.</small></div>
    <div className="right row wrap">{["json","csv","md"].map(f=><a key={f} className="button" href={`/api/operations/compliance?format=${f}`} download><Download size={15}/> {f.toUpperCase()}</a>)}</div></article>
-  {data.gaps?.length>0&&<article className="card stack"><strong>Gaps to close</strong>
-   {data.gaps.map(g=><span key={g.id}>• <b>{g.id} {g.title}</b> — {g.action}</span>)}</article>}
-  {data.controls.map(c=><article className="card stack comp-control" key={c.id}>
+  <div className="card comp-list">
+  {data.controls.map(c=><article className="stack comp-control" key={c.id}>
    <div className="row wrap"><strong>{c.id}</strong><span>{c.title}</span>
    <span className="comp-pill">{c.framework}</span><span className="comp-pill">ISO {c.iso}</span>
    <span className={"comp-pill comp-"+c.status}>{c.status}</span>
    <small className="right">{c.detail}</small></div>
    {c.attestation&&<small>Attested: {c.attestation.note}</small>}
-   {data.admin&&c.status==="gap"&&<div className="row wrap">
+   {data.admin&&c.status==="gap"&&<details><summary>Add evidence</summary><div className="row wrap">
     <input aria-label={"Evidence for "+c.id} placeholder="Evidence outside Virgo (what, where)…" value={notes[c.id]||""}
      onChange={e=>setNotes({...notes,[c.id]:e.target.value})} style={{flex:1,minWidth:220}}/>
-    <button disabled={busy} onClick={()=>attest(c.id)}>Attest</button></div>}
+    <button disabled={busy} onClick={()=>attest(c.id)}>Attest</button></div></details>}
   </article>)}
+  </div>
  </section>;
 }

@@ -13,10 +13,18 @@
   --accent: #2454b8;
   --navy: #101d36;
   --side: #101d36;
+  /* Text sizes. Every font-size in the product uses one of these. */
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.875rem;
+  --fs-lg: 1rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.5rem;
   --radius-sm: 6px;
+  --radius-md: 8px;
   --radius: 10px;
   --radius-lg: 12px;
-  --control: 38px;
+  --control: 36px;
   --header-h: 56px;
   --page-pad: 24px;
   --shadow-xs: none;
@@ -44,7 +52,7 @@
 }
 body {
   background: var(--bg);
-  font-size: 15px;
+  font-size: var(--fs-md);
   letter-spacing: 0;
 }
 
@@ -55,19 +63,19 @@ main h1,
 .build-title h1,
 .ops h1 {
   margin: 0;
-  font-size: 1.375rem;
+  font-size: var(--fs-xl);
   font-weight: 650;
   line-height: 1.3;
   letter-spacing: -0.015em;
 }
 main h2 {
-  font-size: 1.0625rem;
+  font-size: var(--fs-lg);
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 .build-title p,
 .admin-lead {
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .build-badge {
   display: none;
@@ -83,7 +91,7 @@ main > header {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 0.92rem;
+  font-size: var(--fs-md);
 }
 .crumbs > span {
   color: var(--muted);
@@ -130,7 +138,7 @@ aside :focus-visible {
 .side-label {
   padding: 0 12px 4px;
   color: #93a3bf;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 650;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -141,7 +149,7 @@ aside .side-nav button {
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   color: #c9d4e8;
-  font-size: 0.92rem;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 aside .side-nav button:hover {
@@ -192,7 +200,7 @@ aside button.account {
 }
 .kpis strong,
 .ops-metric strong {
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   letter-spacing: -0.02em;
 }
 dialog,
@@ -207,16 +215,24 @@ main .page-head {
 
 /* ---------- Controls ---------- */
 button,
+.button,
 .attach,
 label.button {
   min-height: var(--control);
-  border-radius: 8px;
+  padding-block: 6px;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.35;
 }
-input,
+.row > button {
+  white-space: nowrap;
+}
+input:not([type="checkbox"], [type="radio"], [type="range"]),
 select,
 textarea {
   min-height: var(--control);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   box-shadow: none;
 }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"]), select) {
@@ -243,14 +259,14 @@ main .ops textarea {
 input[type="file"] {
   padding: 4px;
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
 }
 input[type="file"]::file-selector-button {
   height: 100%;
   margin-right: 10px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--soft);
   color: var(--text);
   font: inherit;
@@ -349,9 +365,32 @@ main .row > button[aria-pressed="true"]:hover:not(:disabled) {
     min-height: 40px;
   }
 }
-.sc-head .pt-view-tabs {
+/* Security: title, counters, feeds and actions share one line above the tabs. */
+.security-console .sc-head {
+  display: flex;
+  gap: 8px 18px;
+}
+.security-console .sc-head .pt-view-tabs {
   order: 1;
   flex: 1 0 100%;
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.security-console.sc-chat .sc-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.security-console.sc-chat .sc-chips button {
+  flex: 0 0 auto;
+}
+/* An open incident gets the space; Ask Virgo brings the assistant back. */
+@media (min-width: 861px) and (max-width: 1500px) {
+  .security-console.sc-chat.has-detail .sc-body {
+    grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+  }
+  .security-console.sc-chat.has-detail .sc-assistant {
+    display: none;
+  }
 }
 
 /* ---------- Tables ---------- */
@@ -368,9 +407,9 @@ td {
 [class$="-badge"]:is(span):not(.build-badge) {
   padding: 2px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -460,20 +499,169 @@ section > .page-head:first-child {
   min-height: 0;
 }
 
-/* ---------- Upload labels are buttons ---------- */
-.ops label:is(.button, :has(> input[type="file"][hidden], > input[type="file"][style])) {
+/* ---------- Upload labels are buttons; the native picker stays usable ---------- */
+label.upload {
+  position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 7px;
   height: var(--control);
   padding: 0 14px;
-  border: 0;
-  border-radius: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
   background: var(--soft);
   color: var(--text);
-  font-size: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+label.upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+label.upload:focus-within {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* ---------- Checkboxes and radios: one size, beside their label ---------- */
+main input:is([type="checkbox"], [type="radio"]),
+dialog input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+main label:has(> input:is([type="checkbox"], [type="radio"])),
+dialog label:has(> input:is([type="checkbox"], [type="radio"])) {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+main label:has(> input[type="checkbox"]) {
+  font-weight: 500;
+}
+label small {
+  font-weight: 400;
+}
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* ---------- Cards: the same space on every side ---------- */
+main .card.stack,
+main .card.row {
+  padding: 18px;
+}
+.stack {
+  gap: 14px;
+}
+:is(.stack, .row, .card) > :is(h2, h3, h4, p) {
+  margin: 0;
+}
+.ops .stack > small,
+.ops .card > p {
+  max-width: 100ch;
+}
+main .stack > button {
+  align-self: flex-start;
+}
+
+/* ---------- Status pills: one shape; colour is set by the state ---------- */
+[class$="-pill"],
+[class*="-pill "],
+.iac-risk,
+.iac-gate,
+.iac-approval,
+.iac-action,
+.cost-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--muted) 13%, transparent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* ---------- Operations panels ---------- */
+.ops > .row:first-child {
+  min-height: var(--control);
+}
+/* Pickers are as wide as their content needs, not the page. */
+.ops label > select {
+  width: 100%;
+}
+.ops > label:has(> select),
+.ops .monitoring > label:has(> select),
+.ops > * > label:has(> select) {
+  max-width: 320px;
+}
+.field-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+main .ops-summary > button[aria-pressed="true"],
+main .ops-summary > button[aria-pressed="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-text) 35%, transparent);
+}
+.comp-list {
+  padding: 0 18px;
+}
+.comp-control {
+  gap: 10px;
+  padding: 12px 0;
+}
+.comp-control + .comp-control {
+  border-top: 1px solid var(--line);
+}
+.cap-chart {
+  max-width: 760px;
+}
+.ops details > summary {
+  width: fit-content;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ops pre,
+.db-sql,
+.ff-code {
+  margin: 0;
+  background: color-mix(in srgb, var(--soft) 60%, var(--surface));
+  color: var(--text);
+}
+
+/* ---------- Metric cards: the same on every page ---------- */
+.kpis .card {
+  display: block;
+}
+.kpis .card > svg {
+  display: none;
+}
+.kpis .card:hover {
+  border-color: var(--line);
+  box-shadow: var(--shadow-sm);
+  transform: none;
+}
+.gateway-guide {
+  margin-bottom: 14px;
 }
 
 /* ---------- Admin menu keeps its own scroll ---------- */
@@ -487,7 +675,7 @@ section > .page-head:first-child {
 }
 .admin-nav button {
   min-height: 34px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 /* ---------- Security queue: the title gets the full row ---------- */
@@ -546,7 +734,7 @@ section > .page-head:first-child {
   border-radius: 999px;
   background: #c0271f;
   color: #fff;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 18px;
   text-align: center;
@@ -620,13 +808,13 @@ section > .page-head:first-child {
   min-width: 0;
 }
 .notices-panel li :is(strong, small) {
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   letter-spacing: 0;
   overflow-wrap: anywhere;
 }
 .notices-panel li strong {
   color: var(--text);
-  font-size: 0.93rem;
+  font-size: var(--fs-md);
 }
 .notices-panel li small {
   color: var(--muted);
@@ -649,4 +837,273 @@ section > .page-head:first-child {
     width: auto;
     max-height: calc(100dvh - var(--header-h) - 90px);
   }
+}
+
+/* ---------- Browser defaults outside the text scale ---------- */
+:where(small) {
+  font-size: var(--fs-sm);
+}
+:where(h3, h4) {
+  font-size: var(--fs-lg);
+}
+:where(code, kbd, pre, samp) {
+  font-size: var(--fs-sm);
+}
+
+/* ---------- Rows: aligned columns, one line per action ---------- */
+.ops-build {
+  grid-template-columns: 90px 120px minmax(0, 1fr) 110px max-content;
+}
+.gl-line {
+  grid-template-columns: minmax(0, 1.4fr) 110px minmax(0, 1fr) minmax(130px, max-content);
+}
+.gl-actions {
+  justify-content: flex-end;
+}
+@media (max-width: 820px) {
+  .ops-build,
+  .gl-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.ops-good {
+  color: var(--good, #17663a);
+}
+[data-theme="dark"] .ops-good {
+  color: #7fd6a4;
+}
+.db-query {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.db-advice {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+main .card :is(h2, h3):has(> svg) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+section.security-console .sc-detail .tabs > button,
+section.security-console .sc-detail .tabs > button[aria-pressed="true"] {
+  border: 0;
+}
+section.security-console .sc-detail .tabs > button[aria-pressed="true"] {
+  color: var(--accent-text);
+  box-shadow: inset 0 -2px 0 var(--accent-text);
+}
+main .card h2 > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.monitor-webhook .row > label:has(> input[type="checkbox"]),
+.field-grid > label:has(> input[type="checkbox"]) {
+  align-self: end;
+  min-height: var(--control);
+}
+.build-card-title strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.work-templates button small {
+  font-weight: 400;
+}
+
+/* ---------- Tiles inside a card: a rule, not a second box ---------- */
+.gov-report .gov-outcome {
+  padding: 2px 0 2px 14px;
+  border: 0;
+  border-left: 2px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+.admin-status {
+  border: 0;
+  background: color-mix(in srgb, var(--muted) 13%, transparent);
+  font-size: var(--fs-xs);
+}
+.admin-status.live {
+  background: rgba(46, 160, 90, 0.15);
+  color: #17663a;
+}
+[data-theme="dark"] .admin-status.live {
+  color: #7fd6a4;
+}
+
+/* ---------- Pentest ---------- */
+.pt-warning {
+  margin: 10px 0;
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--soft) 45%, var(--surface));
+  font-size: var(--fs-sm);
+}
+main .pt-engagement,
+main .pt-engagement.selected,
+main .pt-engagement:hover:not(:disabled) {
+  height: auto;
+  box-shadow: none;
+}
+.pt-actions {
+  align-items: center;
+}
+.pt-inline-form button {
+  justify-self: start;
+}
+.pt-actions .pt-attest {
+  flex: none;
+  max-width: 100%;
+  min-height: var(--control);
+}
+.pt-inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pt-inline-form :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+/* ---------- Service Desk and Approvals sit on the page grid ---------- */
+main > .desk,
+main > .review-center,
+main > section > .review-center {
+  padding: var(--page-pad);
+}
+main > section:has(> .review-center) {
+  padding: 0;
+}
+.gov-report .row > select,
+.workforce .row > select {
+  flex: 0 1 260px;
+}
+.gov-report .row > select.right {
+  flex-basis: 180px;
+}
+/* Title rows start at the same height on every page. */
+main > :is(.desk, .review-center, .ops, .overview) > .row:first-child,
+.overview-head,
+.build-title,
+.security-console .sc-head {
+  min-height: 0;
+}
+
+/* ---------- Security details ---------- */
+.security-console .sc-stats span {
+  padding-inline: 0 8px;
+}
+@media (min-width: 861px) {
+  .sc-detail-bar {
+    position: relative;
+    z-index: 1;
+    margin-bottom: -30px;
+    pointer-events: none;
+  }
+  .sc-detail-bar button {
+    pointer-events: auto;
+  }
+  .sc-detail-head .sc-eyebrow {
+    display: block;
+    padding-right: 48px;
+    line-height: 30px;
+  }
+}
+.overview .breakdown {
+  padding: 8px 18px;
+}
+.cost-kpi {
+  align-content: start;
+}
+/* Prose uses the text font; only pasted data uses the code font. */
+main :is(.vendor, .chaos) textarea {
+  font-family: inherit;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  /* A note that wraps starts at the left like the rest. */
+  main .row.wrap > small.right {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  main .row.wrap > .right.row {
+    margin-left: 0;
+  }
+  .cap-chart text {
+    font-size: 20px;
+  }
+  .ops-controls > .row {
+    flex-wrap: wrap;
+  }
+  .ops-controls > .row > button {
+    flex: 1 0 40%;
+  }
+  [aria-label="All clusters"] .ops-summary > button {
+    width: 100%;
+    height: auto;
+    justify-content: space-between;
+    white-space: normal;
+    text-align: right;
+  }
+  [aria-label="All clusters"] .ops-summary strong {
+    flex: none;
+    white-space: nowrap;
+  }
+  .commander-action {
+    flex-wrap: wrap;
+  }
+  .commander-action > span {
+    flex: 1 0 100%;
+  }
+  .commander-head button {
+    margin-left: 0;
+  }
+  .cost-kpi strong {
+    font-size: var(--fs-lg);
+  }
+  .ff-targets > input {
+    flex: 1 1 100% !important;
+  }
+}
+.chart .row:last-child a {
+  border-top: 0;
+}
+.head-row {
+  align-items: flex-start;
+}
+
+/* ---------- Status colours on dark surfaces ---------- */
+[data-theme="dark"] :is(.chg-gate-proceed, .chg-low) {
+  background: rgba(46, 160, 90, 0.2);
+  color: #7fd6a4;
+}
+[data-theme="dark"] :is(.chg-gate-caution, .chg-medium, .tag[data-level="High"]) {
+  background: rgba(245, 176, 65, 0.18);
+  color: #f0c878;
+}
+[data-theme="dark"] :is(.chg-gate-block, .chg-high, .chg-critical, .tag[data-level="Critical"]) {
+  background: rgba(220, 60, 60, 0.22);
+  color: #ffa3a3;
+}
+[data-theme="dark"] .chg-gate-override {
+  background: rgba(140, 120, 240, 0.22);
+  color: #c5bbff;
+}
+button small {
+  font-weight: 400;
+}
+/* Fields share a baseline when one label needs two lines. */
+.admin-form {
+  align-items: end;
 }

@@ -1,3 +1,4 @@
+import { fmtDate, fmtTime } from "./format.js";
 import React, { useState, useEffect } from "react";
 import {
   RefreshCw,
@@ -84,7 +85,7 @@ export function AiOperations({ api, list, openIncident }) {
         <>
           <small>
             {data.team} · Discovery checked{" "}
-            {new Date(data.checked).toLocaleTimeString()} · Updates every minute
+            {fmtTime(data.checked)} · Updates every minute
           </small>
           <div className="ai-stats">
             {[
@@ -329,7 +330,7 @@ function ActivityPanel({ activity }) {
             <p>Check your run history before starting another run. Ask the owner to investigate other runs.</p>
             {failures.map(f => (
               <div key={f.kind + f.id} className="ai-service">
-                {f.kind} #{f.id} · {new Date(f.updated).toLocaleString()}
+                {f.kind} #{f.id} · {fmtDate(f.updated)}
                 {f.mine && <p><a href={"#" + f.kind}>Open {f.kind} →</a></p>}
               </div>
             ))}
@@ -344,7 +345,7 @@ function ActivityPanel({ activity }) {
           <div className="row wrap ai-service" key={e.module}>
             <strong>{e.module}</strong>
             <span>{count(e.events)} {e.events === 1 ? "event" : "events"}</span>
-            <time className="right">{new Date(e.created).toLocaleTimeString()}</time>
+            <time className="right">{fmtTime(e.created)}</time>
           </div>
         )) ?? <small>No events recorded.</small>}
         <a href="#Admin">Open Admin for audit logs →</a>
@@ -380,7 +381,7 @@ function GatewayStatus({ data }) {
             <div>
               <strong>{c.name} · {c.model} · {c.outcome}</strong>
               <p>{c.probing ? "Checking recovery." : c.until > Date.now()
-                ? "Paused until " + new Date(c.until).toLocaleTimeString() + "."
+                ? "Paused until " + fmtTime(c.until) + "."
                 : "Waiting for the next eligible request to check recovery."}</p>
             </div>
           </div>
@@ -396,7 +397,7 @@ function GatewayStatus({ data }) {
         {history.length ? history.map((entry,i) => (
           <div className="row wrap ai-service" key={i}>
             <span>{entry.action}</span>
-            <small className="right">{new Date(entry.created).toLocaleTimeString()} · {entry.ms} ms</small>
+            <small className="right">{fmtTime(entry.created)} · {entry.ms} ms</small>
           </div>
         )) : <p>No routed completion attempts recorded.</p>}
         <small>Up to 10 recent attempts across this workspace.</small>

@@ -52,7 +52,7 @@
 }
 .postmortem {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   padding: 14px;
   background: var(--surface);
 }
@@ -62,7 +62,7 @@
   max-height: 480px;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 12px;
   font: inherit;
 }
@@ -72,7 +72,7 @@
 
 .root-cause {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   padding: 14px;
   background: var(--surface);
 }
@@ -80,7 +80,7 @@
 
 .response-integrations {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   padding: 12px 14px;
   min-width: 0;
 }
@@ -93,7 +93,7 @@
 
 .recovery-evidence {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   padding: 14px;
 }
 .recovery-evidence h3 { margin: 0; }
@@ -107,7 +107,7 @@
   gap: 6px;
   padding: 12px;
   background: var(--soft);
-  border-radius: 10px;
+  border-radius: var(--radius);
   border-top: 3px solid var(--line);
 }
 .recovery-pair > div:last-child { border-color: var(--accent); }

@@ -1,3 +1,4 @@
+import { fmtDate, fmtDay, fmtTime } from "./format.js";
 import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -129,7 +130,7 @@ export function RunbookLibrary({ api, back, user }) {
                 <ShieldCheck size={19} />
                 <small>
                   Approved · Version {selected.version} ·{" "}
-                  {new Date(selected.decided_at).toLocaleDateString()}
+                  {fmtDay(selected.decided_at)}
                 </small>
               </div>
               <h2>{selected.title}</h2>
@@ -339,7 +340,7 @@ function RunbookPanel({ api, detail, openIncident, user, refresh }) {
             <details key={v.id}>
               <summary>
                 v{v.version} · {v.status} ·{" "}
-                {new Date(v.created_at).toLocaleDateString()}
+                {fmtDay(v.created_at)}
               </summary>
               <strong>{v.title}</strong>
               <div className="rb-copy">{v.body}</div>
@@ -669,7 +670,7 @@ function Execution({ api, user, book, back, incident }) {
                           <small>
                             {" "}
                             · Step {latest.position + 1} ·{" "}
-                            {new Date(latest.at).toLocaleTimeString()}
+                            {fmtTime(latest.at)}
                           </small>
                         </div>
                       )}
@@ -708,7 +709,7 @@ function Execution({ api, user, book, back, incident }) {
               {run && (
                 <>
                   <small>
-                    {run.email} · {new Date(run.created_at).toLocaleString()}
+                    {run.email} · {fmtDate(run.created_at)}
                   </small>
                   {run.status === "pending" && (
                     <p>
@@ -794,7 +795,7 @@ function Execution({ api, user, book, back, incident }) {
               )}
               {run?.history.map((h, i) => (
                 <small key={i}>
-                  {new Date(h.at).toLocaleString()} · User #{h.actor} ·{" "}
+                  {fmtDate(h.at)} · User #{h.actor} ·{" "}
                   {h.action}{" "}
                   {h.note && " · Step " + (h.position + 1) + " · " + h.note}
                 </small>

@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useState, useEffect } from "react";
 
 const pageSize = 25;
@@ -94,7 +95,7 @@ export function AuditHistory({ api, initialSearch = "" }) {
               <small>
                 {entry.email} · {entry.team}
               </small>
-              <small>{new Date(entry.created).toLocaleString()}</small>
+              <small>{fmtDate(entry.created)}</small>
             </div>
           ))}
         </>

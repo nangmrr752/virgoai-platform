@@ -22,7 +22,7 @@ header button {
   color: var(--muted);
 }
 header strong {
-  font-size: 17px;
+  font-size: var(--fs-lg);
 }
 aside {
   background: linear-gradient(175deg, #10264c, #0d1e3c);
@@ -51,7 +51,7 @@ button,
 .attach {
   word-break: normal;
   overflow-wrap: normal;
-  border-radius: 11px;
+  border-radius: var(--radius);
 }
 .row > button,
 .attach,
@@ -72,7 +72,7 @@ summary:focus-visible {
   outline-offset: -2px;
 }
 .card {
-  border-radius: 16px;
+  border-radius: var(--radius);
   box-shadow: 0 3px 10px #14294904;
 }
 section {
@@ -89,7 +89,7 @@ section {
 .compact {
   flex: 0 1 auto;
   width: auto;
-  font-size: 14px;
+  font-size: var(--fs-md);
   min-height: 40px;
 }
 .kpis,
@@ -111,7 +111,7 @@ section {
   width: 46px;
   height: 46px;
   padding: 12px;
-  border-radius: 13px;
+  border-radius: var(--radius);
 }
 .kpis .card:nth-child(2) svg {
   background: #dcf7ec;
@@ -123,7 +123,7 @@ section {
 }
 .kpis strong {
   display: block;
-  font-size: 26px;
+  font-size: var(--fs-2xl);
   letter-spacing: -0.035em;
 }
 .summary {
@@ -138,7 +138,7 @@ section {
   margin-top: 18px;
 }
 .chart a {
-  font-size: 14px;
+  font-size: var(--fs-md);
   text-decoration: none;
   color: var(--bar);
   min-height: 44px;
@@ -175,7 +175,7 @@ section {
   background: var(--soft);
   padding: 4px;
   align-self: start;
-  border-radius: 14px;
+  border-radius: var(--radius);
 }
 .tabs button {
   background: transparent;
@@ -207,7 +207,7 @@ section {
 .entry {
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 8px 16px;
 }
 .entry summary {
@@ -246,7 +246,7 @@ section {
   border-bottom: 1px solid var(--line);
 }
 .login h1 {
-  font-size: 25px;
+  font-size: var(--fs-2xl);
 }
 .login input,
 .people input,
@@ -261,7 +261,7 @@ section {
 }
 .login .setup-check p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   color: var(--muted);
 }
 .login .setup-check p[role="alert"] {
@@ -317,7 +317,7 @@ section {
   gap: 3px;
 }
 .markdown button {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   padding: 7px;
 }
 .markdown pre {
@@ -327,7 +327,7 @@ section {
   padding-top: clamp(20px, 12vh, 140px);
 }
 .welcome h1 {
-  font-size: clamp(21px, 2vw, 30px);
+  font-size: var(--fs-xl);
   margin: 12px auto;
   max-width: 460px;
 }
@@ -339,7 +339,7 @@ section {
 .composer {
   border: 1px solid var(--line);
   box-shadow: 0 6px 24px #1024470d;
-  border-radius: 21px;
+  border-radius: var(--radius-lg);
   flex: none;
 }
 .composer:focus-within {
@@ -358,7 +358,7 @@ section {
   min-width: 44px;
 }
 .composer .speak {
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .context {
   align-self: flex-start;
@@ -388,12 +388,12 @@ section {
   padding: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius);
 }
 .workbench .lab {
   border: 1px solid var(--line);
   margin-top: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 10px;
   background: var(--bg);
 }
@@ -499,10 +499,10 @@ section {
     gap: 2px;
   }
   .kpis strong {
-    font-size: 21px;
+    font-size: var(--fs-xl);
   }
   .kpis small {
-    font-size: 12px;
+    font-size: var(--fs-xs);
   }
   .kpis svg {
     height: 30px;
@@ -522,7 +522,7 @@ section {
   }
   .composer {
     padding: 6px 8px;
-    border-radius: 16px;
+    border-radius: var(--radius);
   }
   .composer textarea {
     height: 58px;
@@ -533,7 +533,7 @@ section {
   }
   .composer .speak {
     max-width: 50%;
-    font-size: 12px;
+    font-size: var(--fs-xs);
   }
   .tools,
   .thread > .row {
@@ -562,13 +562,13 @@ section {
     padding: 7px;
   }
   .node .grip {
-    font-size: 14px;
+    font-size: var(--fs-md);
   }
   .filter input {
-    font-size: 16px;
+    font-size: var(--fs-lg);
   }
   .compact {
-    font-size: 14px;
+    font-size: var(--fs-md);
     padding: 8px;
   }
   .people .row {
@@ -589,10 +589,10 @@ section {
     padding: 8px;
   }
   .kpis small {
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
   .overview h2 {
-    font-size: 15px;
+    font-size: var(--fs-md);
   }
   .composer .row {
     gap: 3px;
@@ -649,7 +649,7 @@ section {
   flex-wrap: wrap;
   gap: 6px 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 8px 12px;
 }
 .chat-tools label.check {

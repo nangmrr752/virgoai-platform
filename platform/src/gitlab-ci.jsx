@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useState, useEffect } from "react";
 import { RefreshCw, FileText } from "lucide-react";
 
@@ -146,18 +147,15 @@ export function GitlabCI({ api, connection, open }) {
                       {r.sha?.slice(0, 8)}
                     </small>
                   </div>
-                  <b className={r.status === "failed" ? "ops-warn" : ""}>
+                  <b className={r.status === "failed" ? "ops-warn" : r.status === "success" ? "ops-good" : ""}>
                     {r.status}
                   </b>
                   <small>
                     {r.date &&
-                      new Date(r.date).toLocaleString(undefined, {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
+                      fmtDate(r.date)}
                   </small>
                   {view === "pipelines" && r.status === "failed" && (
-                    <div className="row wrap">
+                    <div className="row wrap gl-actions">
                       <button
                         disabled={!!busy}
                         aria-expanded={expanded?.number === r.id}

@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useEffect, useState } from "react";
 import {
   SlidersHorizontal,
@@ -220,9 +221,6 @@ export function Settings({ section, api, fail, teams, focus }) {
                 cancel={() => setAdding(null)}
               />
             )}
-            {!entries.length && adding !== kind && (
-              <small>Not configured.</small>
-            )}
           </div>
         );
       })}
@@ -360,7 +358,7 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel, reserved }) {
                     " · " +
                     health.ms +
                     " ms · " +
-                    new Date(health.checked).toLocaleString()
+                    fmtDate(health.checked)
                   : "Untested"}
             </small>
           </div>
@@ -369,7 +367,7 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel, reserved }) {
           {entry.enabled ? "Enabled" : "Disabled"}
           {entry.locked && " · secrets need the original SETTINGS_KEY"}
           {entry.updated_by && " · updated by " + entry.updated_by}
-          {" · " + new Date(entry.updated).toLocaleString()}
+          {" · " + fmtDate(entry.updated)}
         </small>
         <span className="row wrap right admin-entry-actions">
           {note && <small role="status">{note}</small>}
@@ -522,15 +520,11 @@ function Deliveries({ api, fail }) {
   }, []);
   return (
     <div className="card stack">
-      <div className="row wrap">
+      <div className="row head-row">
         <div>
           <h2>Recent deliveries</h2>
           <small>
-            Sent automatically for agent approvals, new high and critical
-            incidents, AI triage awaiting approval and (by email, to the owner)
-            Studio runs awaiting approval, plus service desk tickets where
-            enabled. Checked every 15 seconds; each item
-            is sent once.
+            Checked every 15 seconds. Each item is sent once.
           </small>
         </div>
         <button className="right" onClick={load}>
@@ -562,7 +556,7 @@ function Deliveries({ api, fail }) {
                     " · " + r.name + ": " + (r.error || "HTTP " + r.status),
                 )
                 .join("")}
-              {" · " + new Date(n.created).toLocaleString()}
+              {" · " + fmtDate(n.created)}
             </small>
           </div>
         );

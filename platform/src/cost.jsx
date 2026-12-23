@@ -1,5 +1,6 @@
+import { fmtDate, fmtDay, plural } from "./format.js";
 import React, { useEffect, useState } from "react";
-import { Coins, PiggyBank, TriangleAlert, Upload, Sparkles } from "lucide-react";
+import { Coins, TriangleAlert, Upload, Sparkles } from "lucide-react";
 import "./cost.css";
 
 const SAMPLE = [
@@ -65,15 +66,15 @@ export function Cost({ api }) {
           <div className="card cost-kpi"><small>Monthly spend</small>
             <strong>{money(latest.summary.monthly_total)}</strong>
             <small>{latest.summary.resources} resources · {latest.provider.toUpperCase()}</small></div>
-          <div className="card cost-kpi cost-kpi-save"><small><PiggyBank size={14} /> Est. savings</small>
+          <div className="card cost-kpi cost-kpi-save"><small>Est. savings</small>
             <strong>{money(latest.summary.savings_monthly)}/mo</strong>
             <small>{money(latest.summary.savings_yearly)}/yr · {latest.summary.savings_pct}% of spend</small></div>
           <div className="card cost-kpi"><small>Waste findings</small>
             <strong>{latest.summary.findings}</strong>
-            <small>{latest.name} · {new Date(latest.created_at).toLocaleDateString()}</small></div>
+            <small>{latest.name} · {fmtDay(latest.created_at)}</small></div>
           <div className="card cost-kpi"><small>Budget alerts</small>
             <strong>{latest.budgets.filter((b) => b.status !== "ok").length}</strong>
-            <small>{data.budgets.length} budget(s) configured</small></div>
+            <small>{plural(data.budgets.length, "budget")} configured</small></div>
         </div>
       )}
       <form className="card stack cost-form" onSubmit={(e) => {
@@ -82,7 +83,7 @@ export function Cost({ api }) {
           "Billing import analysed — review the savings below.")
           .then(() => setForm({ ...form, content: "" }));
       }}>
-        <div className="row wrap">
+        <div className="field-grid">
           <label>Provider
             <select value={form.provider} onChange={set("provider")}>
               <option value="auto">Auto-detect</option>
@@ -94,9 +95,6 @@ export function Cost({ api }) {
           </label>
           <label>Name<input value={form.name} onChange={set("name")} placeholder="June billing" /></label>
           <label>Period (days)<input type="number" min="1" max="366" value={form.period_days} onChange={set("period_days")} /></label>
-          <label className="cost-upload"><Upload size={15} /> Upload
-            <input type="file" accept=".csv,.json,.txt" onChange={onFile} />
-          </label>
         </div>
         <label>Billing export
           <textarea required rows={6} value={form.content} onChange={set("content")}
@@ -104,6 +102,9 @@ export function Cost({ api }) {
         </label>
         <div className="row wrap">
           <button className="primary" disabled={busy}>{busy ? "Analysing…" : "Analyse waste & savings"}</button>
+          <label className="upload"><Upload size={15} /> Upload file
+            <input type="file" accept=".csv,.json,.txt" onChange={onFile} />
+          </label>
           <button type="button" onClick={() => setForm({ ...form, name: form.name || "Sample AWS billing", content: SAMPLE })}>
             Load sample billing
           </button>
@@ -115,7 +116,7 @@ export function Cost({ api }) {
           threshold_pct: Number(budget.threshold_pct) }, "Budget saved — alerts show on every import.");
       }}>
         <strong>Budgets &amp; alerts</strong>
-        <div className="row wrap">
+        <div className="field-grid">
           <label>Provider
             <select value={budget.provider} onChange={setB("provider")}>
               <option value="all">All providers</option><option value="aws">AWS</option>
@@ -125,8 +126,8 @@ export function Cost({ api }) {
           <label>Service contains<input value={budget.service} onChange={setB("service")} placeholder="optional, e.g. EC2" /></label>
           <label>Monthly limit $<input required type="number" min="1" value={budget.monthly_limit} onChange={setB("monthly_limit")} placeholder="1000" /></label>
           <label>Alert at %<input type="number" min="1" max="100" value={budget.threshold_pct} onChange={setB("threshold_pct")} /></label>
-          <button className="primary" disabled={busy}>Add budget</button>
         </div>
+        <div className="row"><button className="primary" disabled={busy}>Add budget</button></div>
         {(latest?.budgets || []).map((b) => (
           <div key={b.id} className="cost-budget">
             <span>{b.provider}{b.service ? " · " + b.service : ""}</span>
@@ -146,7 +147,7 @@ export function Cost({ api }) {
             <strong>{imp.provider.toUpperCase()} · {imp.name}</strong>
             <span className="cost-pill">{money(imp.summary.monthly_total)}/mo</span>
             <span className="cost-pill cost-save">save {money(imp.summary.savings_monthly)}/mo</span>
-            <small className="right">{imp.summary.resources} resources · {new Date(imp.created_at).toLocaleString()}</small>
+            <small className="right">{imp.summary.resources} resources · {fmtDate(imp.created_at)}</small>
           </div>
           <div className="cost-services">
             {(imp.summary.top_services || []).map((s) => (

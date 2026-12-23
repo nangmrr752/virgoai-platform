@@ -27,6 +27,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ### Changed
 - One operations theme across every page (`platform/src/theme.css`): flat surfaces, a single title size, two tab styles, compact controls and colour reserved for status and the main action. Decorative gradients, glows and unused styles are removed.
+- Every page, tab and form now uses the same text sizes, corner shapes, status pills, code blocks, checkboxes and date format. Forms have visible labels on an even grid, file uploads are one button, and long technical output opens on request.
+- Compliance lists all controls in one table-like list, with evidence added on demand. The separate list of gaps is removed because each control already shows its next step.
+- Opening a security incident gives it the full width beside the queue on screens up to 1500 px; **Ask Virgo** brings the assistant back.
 - The sidebar groups pages into Operate, Assist and Manage, with the account at the bottom, and the header shows where you are.
 - Overview leads with My work; the banner and shortcut grid are removed, and the Angkor artwork moves to the sign-in page.
 - Approval requests show a Review cue so it is clear that they open.

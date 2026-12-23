@@ -1,14 +1,8 @@
+import { fmtShort as when } from "./format.js";
 import React, { useEffect, useState } from "react";
 import { CircleCheck, ClipboardCheck, Headphones, ShieldAlert } from "lucide-react";
 import { requests } from "./approvals.jsx";
 
-const when = (value) =>
-  new Date(value).toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 const due = (x) => (x.due ? (x.overdue ? "Overdue since " : "Due ") + when(x.due) : "");
 const words = (...parts) => parts.filter(Boolean).join(" · ");
 

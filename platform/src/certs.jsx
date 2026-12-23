@@ -1,3 +1,4 @@
+import { fmtDate, fmtDay, plural } from "./format.js";
 import React,{useEffect,useState} from "react";
 import {ShieldCheck,RefreshCw,Archive,RotateCcw,ClipboardCheck} from "lucide-react";
 import "./certs.css";
@@ -26,10 +27,10 @@ export function Certs({api}){
    records; work the renewal checklist and verify from outside.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <article className="card row wrap cert-card">
-   <span className="cert-pill">{s.total||0} domains watched</span>
-   <span className="cert-pill cert-ok">{s.ok||0} healthy</span>
-   <span className="cert-pill cert-warning">{s.warning||0} warning</span>
-   <span className="cert-pill cert-critical">{s.urgent||0} urgent / expired</span>
+   <span className="cert-pill">{plural(s.total||0,"domain")} watched</span>
+   <span className={"cert-pill"+(s.ok?" cert-ok":"")}>{s.ok||0} healthy</span>
+   <span className={"cert-pill"+(s.warning?" cert-warning":"")}>{s.warning||0} warning</span>
+   <span className={"cert-pill"+(s.urgent?" cert-critical":"")}>{s.urgent||0} urgent / expired</span>
    <span className="cert-pill">{s.unknown||0} not checked</span>
    <button className="right" disabled={busy}
     onClick={()=>act({action:"check_all"},"Sweep complete.")}>
@@ -68,13 +69,13 @@ export function Certs({api}){
      <span className="cert-pill">{d.status}</span>
      <span className={"cert-pill cert-"+a.level}>{a.level}</span>
      <span className={"cert-pill cert-"+(a.cert?.level||"unknown")}>
-      cert {a.cert?.label}{c.valid_to?` · ${c.valid_to.slice(0,10)}`:""}</span>
+      cert {a.cert?.label}{c.valid_to?` · ${fmtDay(c.valid_to)}`:""}</span>
      <span className={"cert-pill cert-"+(a.domain?.level||"unknown")}>
-      domain {a.domain?.label}{det.domain_expiry?` · ${det.domain_expiry}`:""}</span>
+      domain {a.domain?.label}{det.domain_expiry?` · ${fmtDay(det.domain_expiry)}`:""}</span>
      <small className="right">{det.owner?`owner ${det.owner} · `:""}
       {det.registrar?`${det.registrar} · `:""}auto-renew {det.auto_renew?"on":"off"}
       {" · "}warn {det.warn_days}d</small></div>
-    {c.checked_at&&<small>Last check {c.checked_at.slice(0,16).replace("T"," ")}
+    {c.checked_at&&<small>Last check {fmtDate(c.checked_at)}
      {c.manual?" (manual record)":` · ${c.protocol||"TLS"} · ${c.ip||""}`}
      {c.issuer?` · issuer ${c.issuer}`:""}{c.subject?` · CN ${c.subject}`:""}
      {c.authorized===false?` · validation: ${c.auth_error||"not authorized"}`:""}
@@ -97,9 +98,9 @@ export function Certs({api}){
     <div className="row wrap">
      {d.status==="active"
       ?<button disabled={busy} onClick={()=>act({action:"archive",id:d.id},"Domain archived (admin).")}>
-        <Archive size={14}/> Archive (admin)</button>
+        <Archive size={14}/> Archive</button>
       :<button disabled={busy} onClick={()=>act({action:"restore",id:d.id},"Domain restored (admin).")}>
-        <RotateCcw size={14}/> Restore (admin)</button>}
+        <RotateCcw size={14}/> Restore</button>}
     </div>
    </article>;})}
  </section>;

@@ -51,7 +51,7 @@ main > section.security-console > .page-head {
   gap: 6px 18px;
 }
 .sc-head h1 {
-  font-size: clamp(1.3rem, 1.6vw, 1.7rem);
+  font-size: var(--fs-xl);
 }
 .sc-stats {
   display: flex;
@@ -68,7 +68,7 @@ main > section.security-console > .page-head {
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
 .sc-stats strong {
@@ -183,7 +183,7 @@ main > section.security-console > .page-head {
 .sc-search input {
   min-height: 40px;
   padding-left: 34px;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .sc-chips {
   display: flex;
@@ -197,7 +197,7 @@ main > section.security-console > .page-head {
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
 }
 .sc-chips button:hover:not(:disabled) {
   transform: none;
@@ -226,7 +226,7 @@ main > section.security-console > .page-head {
   padding: 10px 12px 10px 14px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--sev-info);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--surface);
   text-align: left;
   font-weight: 400;
@@ -252,11 +252,11 @@ main > section.security-console > .page-head {
   border-left-color: var(--sev-low);
 }
 .sc-incident strong {
-  font-size: 0.92rem;
+  font-size: var(--fs-md);
   line-height: 1.35;
 }
 .sc-incident small {
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
 }
 .sc-incident-top {
   display: flex;
@@ -266,7 +266,7 @@ main > section.security-console > .page-head {
 .sev {
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -307,7 +307,7 @@ main > section.security-console > .page-head {
 }
 .sc-detail-head h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
 }
 .sc-detail-head .tabs {
   align-self: flex-start;
@@ -330,7 +330,7 @@ main > section.security-console > .page-head {
 }
 .security-triage h4 {
   margin: 10px 0 2px;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
@@ -345,7 +345,7 @@ main > section.security-console > .page-head {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .sc-confidence meter {
@@ -395,10 +395,10 @@ main > section.security-console > .page-head {
 .sc-timeline code {
   display: block;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--soft);
   font-family: var(--mono, monospace);
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 .sc-detail > .security-safety-note {
@@ -436,7 +436,7 @@ main > section.security-console > .page-head {
   min-height: 0;
 }
 .sc-assistant .welcome h1 {
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
 }
 .sc-assistant .log {
   padding-inline: 2px;
@@ -515,7 +515,7 @@ main > section.security-console > .page-head {
   .sc-head h1 {
     grid-column: 1;
     align-self: center;
-    font-size: 1.2rem;
+    font-size: var(--fs-lg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

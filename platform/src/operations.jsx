@@ -1,3 +1,4 @@
+import { fmtDate, plural } from "./format.js";
 import { AiOperations } from "./ai-operations.jsx";
 import { LogSearch } from "./log-search.jsx";
 import { Monitoring } from "./monitoring.jsx";
@@ -99,7 +100,7 @@ function Workloads({ cluster, logs, open }) {
           {cluster.metrics ? "Metrics connected" : "CPU and memory unavailable"}
         </span>
         <span>{nodes ? nodes.filter((n) => n.ready).length + " / " + nodes.length + " nodes ready" : "Nodes unavailable"}</span>
-        <span>{(events || []).length} warning events</span>
+        <span>{plural((events || []).length, "warning event")}</span>
       </div>
       {cluster.partial && (
         <small role="status">
@@ -227,7 +228,7 @@ function ClusterOverview({ api, current, choose }) {
         {data.clusters.map((c) => (
           <button key={c.name || "default"} aria-pressed={current === c.name} onClick={() => choose(c.name)}>
             <strong>{c.name || "Server default"}</strong>{" "}
-            {c.ok ? `${c.podsReady ?? "—"}/${c.podsTotal ?? "—"} pods · ${c.nodesReady ?? "—"}/${c.nodesTotal ?? "—"} nodes · ${c.warnings} warnings` : "Unavailable"}
+            {c.ok ? `${c.podsReady ?? "—"}/${c.podsTotal ?? "—"} pods · ${c.nodesReady ?? "—"}/${c.nodesTotal ?? "—"} nodes · ${plural(c.warnings ?? 0, "warning")}` : "Unavailable"}
           </button>
         ))}
       </div>
@@ -306,14 +307,11 @@ function Pipeline({ api, open, connection }) {
           {(issues ? failures : builds).map((b) => (
             <div key={b.number} className="ops-build">
               <strong>#{b.number}</strong>
-              <b className={failures.includes(b) ? "ops-warn" : ""}>
+              <b className={failures.includes(b) ? "ops-warn" : b.status === "SUCCESS" ? "ops-good" : ""}>
                 {b.status.toLowerCase().replace("_", " ")}
               </b>
               <small>
-                {new Date(b.timestamp).toLocaleString(undefined, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
+                {fmtDate(b.timestamp)}
               </small>
               <small>
                 {b.status === "RUNNING"
@@ -634,12 +632,9 @@ function Dashboard({ api, org, list, openIncident }) {
       {error && <span role="alert">{error}</span>}
       {data && (
         <>
-          <small hidden={tab==="ai"}>
+          <small>
             {data.team} · Health updated{" "}
-            {new Date(data.updated).toLocaleString(undefined, {
-              dateStyle: "short",
-              timeStyle: "short",
-            })}
+            {fmtDate(data.updated)}
           </small>
           <SectionNav tab={tab} show={show} />
           {tab === "ai" && <AiOperations api={api} list={list} openIncident={openIncident} />}

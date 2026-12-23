@@ -1,3 +1,4 @@
+import { fmtShort as time } from "./format.js";
 import React, { useEffect, useState } from "react";
 import {
   Network,
@@ -27,13 +28,6 @@ const lanes = [
   ["Awaiting approval", ["waiting_approval"]],
   ["Finished", ["succeeded", "failed", "cancelled"]],
 ];
-const time = (value) =>
-  new Date(value).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 const state = (status) => status.replaceAll("_", " ");
 
 export function Workforce({

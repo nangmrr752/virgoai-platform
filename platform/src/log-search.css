@@ -19,7 +19,7 @@
 }
 .log-summary {
   background: var(--soft);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 14px;
 }
 .log-bars {
@@ -31,7 +31,7 @@
 }
 .log-bars span {
   background: light-dark(#b25219, #ffb779);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   flex: 1;
 }
 .log-hit {
@@ -42,7 +42,7 @@
 }
 .log-hit b {
   text-transform: uppercase;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 .log-hit pre {
   margin: 10px 0;

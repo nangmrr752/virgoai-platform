@@ -2,7 +2,7 @@
 .remediation-steps li { display: grid; gap: 2px; }
 .remediation-steps ul { margin: 2px 0 0; padding-left: 18px; }
 .remediation .risk {
-  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase;
   letter-spacing: .04em; padding: 1px 7px; border-radius: 999px;
   border: 1px solid var(--line, #d8dee9);
   justify-self: start;

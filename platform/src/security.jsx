@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import {
   Response as IncidentResponse,
   deadline,
@@ -83,7 +84,7 @@ export function SecurityDashboard({
       }),
     );
     setPane("assistant");
-    if (matchMedia("(max-width: 1280px)").matches) closeIncident();
+    if (matchMedia("(max-width: 1500px)").matches) closeIncident();
   }
   function closeIncident() {
     currentId.current = null;
@@ -299,7 +300,7 @@ export function SecurityDashboard({
               title={
                 (feed.last_success
                   ? "Last success " +
-                    new Date(feed.last_success).toLocaleString()
+                    fmtDate(feed.last_success)
                   : "No successful sync yet") +
                 (feed.new_events != null
                   ? " · " + feed.new_events + " new"
@@ -580,7 +581,7 @@ export function SecurityDashboard({
                     <dd>{detail.incident.occurrence_count}</dd>
                     <dt>Last seen</dt>
                     <dd>
-                      {new Date(detail.incident.last_seen).toLocaleString()}
+                      {fmtDate(detail.incident.last_seen)}
                     </dd>
                   </dl>
                 )}
@@ -736,7 +737,7 @@ export function SecurityDashboard({
                         </span>
                         <small className="right">
                           {item.occurred_at
-                            ? new Date(item.occurred_at).toLocaleString()
+                            ? fmtDate(item.occurred_at)
                             : "Timestamp unavailable"}
                         </small>
                       </div>

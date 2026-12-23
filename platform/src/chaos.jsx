@@ -1,3 +1,4 @@
+import { fmtDate, plural } from "./format.js";
 import React,{useEffect,useState} from "react";
 import {Flame,ShieldCheck,CalendarClock,Play,OctagonX,CheckCircle2} from "lucide-react";
 import "./chaos.css";
@@ -33,9 +34,9 @@ export function Chaos({api}){
    Paste observation evidence afterwards for a resilience score.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <article className="card row wrap chaos-card">
-   <span className="chaos-pill">{s.total||0} experiments</span>
-   <span className="chaos-pill chaos-caution">{s.scheduled||0} approved/scheduled</span>
-   <span className="chaos-pill chaos-ok">{s.completed||0} completed</span>
+   <span className="chaos-pill">{plural(s.total||0,"experiment")}</span>
+   <span className={"chaos-pill"+(s.scheduled?" chaos-caution":"")}>{s.scheduled||0} approved/scheduled</span>
+   <span className={"chaos-pill"+(s.completed?" chaos-ok":"")}>{s.completed||0} completed</span>
    <small className="right">{s.avg_score!=null?`Average resilience ${s.avg_score}/100`:"No scored game day yet"}</small>
   </article>
   <article className="card stack chaos-card">
@@ -64,7 +65,7 @@ export function Chaos({api}){
    <label>Rollback / stop step<textarea value={form.rollback}
      onChange={e=>set("rollback",e.target.value)}/></label>
    <div className="row wrap">
-    <button disabled={busy} onClick={()=>act({action:"create",plan:form},
+    <button className="primary" disabled={busy} onClick={()=>act({action:"create",plan:form},
      "Plan created — awaiting administrator approval.")}>
      <ShieldCheck size={15}/> Submit plan for approval</button>
     <button disabled={busy} onClick={()=>setForm(SAMPLE)}>Sample plan</button>
@@ -84,14 +85,14 @@ export function Chaos({api}){
       resilience {r.score}/100 · {r.verdict}</span>}
      <small className="right">{p.environment} · blast {p.blast_percent}% ·
       {p.duration_minutes}m{p.owner?` · owner ${p.owner}`:""}
-      {p.scheduled_at?` · ${new Date(p.scheduled_at).toLocaleString()}`:""}</small></div>
+      {p.scheduled_at?` · ${fmtDate(p.scheduled_at)}`:""}</small></div>
     <small><strong>Hypothesis:</strong> {p.hypothesis}</small>
     <small><strong>Fault:</strong> {p.fault} <strong>Abort:</strong> {p.abort_criteria}</small>
     <small><strong>Rollback:</strong> {p.rollback}</small>
     <small>Risk: {(p.risk?.reasons||[]).join(" · ")}</small>
     <div className="stack">
      <strong>Guardrails {done}/{(p.guardrails||[]).length}</strong>
-     {(p.guardrails||[]).map((g,i)=><label key={i} className="row">
+     {(p.guardrails||[]).map((g,i)=><label key={i} className="check">
       <input type="checkbox" checked={!!g.done}
        disabled={busy||!["pending_approval","approved","scheduled"].includes(x.status)}
        onChange={e=>act({action:"guardrail",id:x.id,index:i,done:e.target.checked},"Guardrail updated.")}/>
@@ -103,7 +104,7 @@ export function Chaos({api}){
      <input aria-label="Decision reason" placeholder="Reason (required for block gate / rejection)" value={reason[x.id]||""}
       onChange={e=>setReason({...reason,[x.id]:e.target.value})} style={{flex:1,minWidth:220}}/>
      <button disabled={busy} onClick={()=>act({action:"approve",id:x.id,reason:reason[x.id]||""},
-      "Plan approved.")}><CheckCircle2 size={15}/> Approve (admin)</button>
+      "Plan approved.")}><CheckCircle2 size={15}/> Approve</button>
      <button disabled={busy} onClick={()=>act({action:"reject",id:x.id,reason:reason[x.id]||""},
       "Plan rejected.")}>Reject</button></div>}
     {x.status==="approved"&&<div className="row wrap">

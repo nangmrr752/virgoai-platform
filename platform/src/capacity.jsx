@@ -1,3 +1,4 @@
+import { fmtDate, fmtDay, plural } from "./format.js";
 import React,{useEffect,useState} from "react";
 import {ChartLine,Siren,Upload} from "lucide-react";
 import "./capacity.css";
@@ -20,11 +21,11 @@ function Chart({s}){
   .map(p=>`${X(p.t)},${Y(p.value)}`).join(" ");
  return <svg className="cap-chart" viewBox={`0 0 ${W} ${H}`} role="img"
    aria-label={`${s.resource} ${s.metric} history and 30 day forecast`}>
-  {f.capacity&&<><line x1={P} x2={W-P} y1={Y(cap)} y2={Y(cap)} stroke="#d23" strokeDasharray="5 4"/>
-   <text x={W-P} y={Y(cap)-5} textAnchor="end" fontSize="11" fill="#d23">capacity {cap}</text></>}
-  <polyline points={line} fill="none" stroke="#b8912a" strokeWidth="2.5"/>
-  <polyline points={fc} fill="none" stroke="#2a5db8" strokeWidth="2.5" strokeDasharray="6 4"/>
-  <text x={P} y={H-6} fontSize="11" fill="currentColor">{new Date(t0).toISOString().slice(0,10)}</text>
+  {f.capacity&&<><line x1={P} x2={W-P} y1={Y(cap)} y2={Y(cap)} stroke="var(--sev-critical)" strokeDasharray="5 4"/>
+   <text x={W-P} y={Y(cap)-5} textAnchor="end" fontSize="11" fill="var(--sev-critical)">capacity {cap}</text></>}
+  <polyline points={line} fill="none" stroke="var(--accent-text)" strokeWidth="2.5"/>
+  <polyline points={fc} fill="none" stroke="var(--muted)" strokeWidth="2.5" strokeDasharray="6 4"/>
+  <text x={P} y={H-6} fontSize="11" fill="currentColor">{fmtDay(t0)}</text>
   <text x={W-P} y={H-6} textAnchor="end" fontSize="11" fill="currentColor">+30d forecast</text>
  </svg>;
 }
@@ -37,7 +38,7 @@ export function Capacity({api}){
  useEffect(()=>{load();},[]);
  async function act(body,msg){lock(true);warn("");say("");
   try{const r=await api("operations/capacity",body);setData(r);
-   say(msg+(r.created!=null?` ${r.created} incident(s) created, ${r.existing} already open.`:""));}
+   say(msg+(r.created!=null?` ${plural(r.created,"incident")} created, ${r.existing} already open.`:""));}
   catch(e){warn(e.message);}finally{lock(false);}}
  if(!data)return <p>Loading capacity forecasts…</p>;
  const latest=data.snapshots?.[0];
@@ -52,10 +53,10 @@ export function Capacity({api}){
    <div className="row wrap">
     <input aria-label="Snapshot name" placeholder="Snapshot name (e.g. prod weekly)" value={name}
      onChange={e=>setName(e.target.value)} style={{flex:1,minWidth:200}}/>
-    <label>Replicas <input type="number" min="1" max="1000" value={replicas}
+    <label className="inline-field">Replicas <input type="number" min="1" max="1000" value={replicas}
      onChange={e=>setReplicas(e.target.value)} style={{width:70}}/></label>
-    <label className="button"><Upload size={15}/> Upload
-     <input type="file" hidden accept=".csv,.json,.txt"
+    <label className="upload"><Upload size={15}/> Upload file
+     <input type="file" accept=".csv,.json,.txt"
       onChange={async e=>{const f=e.target.files[0];if(f)setInput(await f.text());}}/></label>
     <button onClick={()=>setInput(SAMPLE)}>Sample metrics</button>
    </div>
@@ -73,18 +74,18 @@ export function Capacity({api}){
   {!latest&&<article className="card"><strong>No capacity snapshots yet.</strong>
    <p>Ingest metric history above — the sample shows CPU, memory and disk trends with a forecast.</p></article>}
   {latest&&<article className="card row wrap cap-card"><strong>{latest.name}</strong>
-   <span className="cap-pill cap-critical">{latest.summary.critical} critical</span>
-   <span className="cap-pill cap-warning">{latest.summary.warning} warning</span>
-   <span className="cap-pill cap-watch">{latest.summary.watch} watch</span>
+   <span className={"cap-pill"+(latest.summary.critical?" cap-critical":"")}>{latest.summary.critical} critical</span>
+   <span className={"cap-pill"+(latest.summary.warning?" cap-warning":"")}>{latest.summary.warning} warning</span>
+   <span className={"cap-pill"+(latest.summary.watch?" cap-watch":"")}>{latest.summary.watch} watch</span>
    <small className="right">{latest.summary.soonest_days!=null?
-    `Soonest exhaustion ~${latest.summary.soonest_days} day(s)`:"No exhaustion in trend"} ·
-    {new Date(latest.created_at).toLocaleString()}</small></article>}
+    `Soonest exhaustion in about ${plural(latest.summary.soonest_days,"day")}`:"No exhaustion in trend"}{" · "}
+    {fmtDate(latest.created_at)}</small></article>}
   {(latest?.series||[]).map((s,i)=>{const f=s.forecast;return <article className="card stack cap-card" key={i}>
    <div className="row wrap"><strong>{s.resource}</strong><span>{s.metric}</span>
     <span className={"cap-pill cap-"+f.status}>{f.status}</span>
     <small className="right">{f.current}{f.capacity?` / ${f.capacity}`:""} ·
      {f.headroom_percent!=null?` ${f.headroom_percent}% headroom ·`:""} trend {f.slope_per_day}/day ·
-     {f.days_to_exhaustion!=null?` exhaustion ~${f.days_to_exhaustion}d (${String(f.exhaustion_date).slice(0,10)}) ·`:""}
+     {f.days_to_exhaustion!=null?` exhaustion ~${f.days_to_exhaustion}d (${fmtDay(f.exhaustion_date)}) ·`:""}
      {" "}{f.confidence} confidence (R² {f.r2}, {f.points} pts / {f.span_days}d)</small></div>
    <Chart s={s}/>
    {f.seasonal&&<small>Seasonality: peak day {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][f.seasonal.peak_dow]},
@@ -92,7 +93,7 @@ export function Capacity({api}){
     amplitude {f.seasonal.amplitude}. Forecast 7/30/90d: {f.horizon.map(h=>h.value).join(" / ")}.</small>}
    {(s.advice||[]).map((a,j)=><div className="stack" key={j}>
     <span><span className="cap-pill">{a.kind}</span> <strong>{a.title}</strong> — {a.detail}</span>
-    {a.yaml&&<pre className="cap-yaml">{a.yaml}</pre>}</div>)}
+    {a.yaml&&<details><summary>Show YAML</summary><pre className="cap-yaml">{a.yaml}</pre></details>}</div>)}
   </article>;})}
  </section>;
 }

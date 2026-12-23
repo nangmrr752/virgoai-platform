@@ -10,7 +10,7 @@
   background: var(--soft);
   color: var(--text);
   padding: 11px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .security-kpis {
   display: grid;
@@ -29,7 +29,7 @@
   width: 34px;
   height: 34px;
   padding: 7px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--soft);
   color: var(--bar);
 }
@@ -37,7 +37,7 @@
   color: var(--muted);
 }
 .security-kpis strong {
-  font-size: 24px;
+  font-size: var(--fs-2xl);
 }
 .security-feed-health {
   padding: 18px;
@@ -54,7 +54,7 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 3px 9px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   text-transform: capitalize;
   white-space: nowrap;
@@ -97,7 +97,7 @@
 .security-incident-row {
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: var(--radius);
   padding: 12px;
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) 16px;
@@ -121,7 +121,7 @@
 }
 .security-incident-copy small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .severity-dot {
   width: 9px;
@@ -157,7 +157,7 @@
   padding: 14px;
   border: 1px solid var(--line);
   background: var(--bg);
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .security-triage h4 {
   margin: 5px 0 0;
@@ -186,7 +186,7 @@
   flex-wrap: wrap;
   gap: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .security-meta span {
   border: 1px solid var(--line);
@@ -251,5 +251,5 @@
   padding-block: 16px;
 }
 .security-assistant .welcome h1 {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
 }

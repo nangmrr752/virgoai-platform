@@ -65,7 +65,7 @@
 /* Greeting */
 .conversation:not(.area-Coder) .welcome h1 {
   font-weight: 650;
-  font-size: clamp(1.7rem, 2.6vw, 2.15rem);
+  font-size: var(--fs-2xl);
   letter-spacing: -0.035em;
   color: var(--calm-ink);
 }
@@ -77,7 +77,7 @@
   color: #d39a2c;
 }
 .conversation:not(.area-Coder) .welcome p {
-  font-size: 1rem;
+  font-size: var(--fs-lg);
 }
 
 /* Messages */
@@ -85,9 +85,9 @@
   background: var(--calm-user);
   color: var(--calm-ink);
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   padding: 10px 16px;
-  font-size: 0.98rem;
+  font-size: var(--fs-lg);
   box-shadow: none;
 }
 .conversation:not(.area-Coder) .turn-ai .avatar {
@@ -99,7 +99,7 @@
   box-shadow: none;
 }
 .conversation:not(.area-Coder) .turn-body .markdown {
-  font-size: 1rem;
+  font-size: var(--fs-lg);
   line-height: 1.65;
   color: var(--calm-ink);
 }
@@ -113,24 +113,24 @@
   margin: 12px 0;
   padding: 14px 16px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: #1c2333;
   color: #e4e9f2;
   box-shadow: none;
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
   line-height: 1.6;
 }
 .conversation:not(.area-Coder) .markdown :not(pre) > code {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--calm-line) 70%, transparent);
-  font-size: 0.88em;
+  font-size: var(--fs-md);
 }
 .conversation .markdown table {
   border-collapse: collapse;
   margin: 12px 0;
   font-family: var(--font, system-ui, sans-serif);
-  font-size: 0.92rem;
+  font-size: var(--fs-md);
   background: transparent;
   box-shadow: none;
 }
@@ -155,7 +155,7 @@
 .conversation:not(.area-Coder) .composer {
   background: var(--surface);
   border: 1px solid var(--calm-line);
-  border-radius: 24px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 6px 24px rgb(20 30 50 / 0.06);
   padding: 12px 12px 10px 16px;
 }
@@ -164,7 +164,7 @@
   box-shadow: 0 6px 24px rgb(20 30 50 / 0.09);
 }
 .composer textarea {
-  font-size: 1rem;
+  font-size: var(--fs-lg);
 }
 .composer .row {
   align-items: center;
@@ -190,10 +190,10 @@
   min-height: 34px;
   padding: 4px 28px 4px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background-color: transparent;
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   cursor: pointer;
 }
@@ -214,7 +214,7 @@ small.composer-model {
   height: 36px;
   min-height: 36px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .composer .row > :not(.composer-model) + .send {
   margin-left: auto;
@@ -236,7 +236,7 @@ small.composer-model {
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 .thread > .suggestions button:hover:not(:disabled) {
@@ -273,7 +273,7 @@ small.composer-model {
   border-bottom: 0;
   border-left-width: 3px;
   border-left-style: solid;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: transparent;
   box-shadow: none;
   padding: 10px 12px;
@@ -377,7 +377,7 @@ section.security-console .sc-detail .tabs {
 .thread > .picker select {
   flex: 1 1 auto;
   min-height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 .thread.is-empty > .tools:has(+ .picker) {
   margin-bottom: 0;
@@ -388,7 +388,7 @@ section.security-console .sc-detail .tabs {
 .picker-label {
   flex: none;
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 .conversation:not(.area-Coder) .thread > .picker select {
@@ -447,7 +447,7 @@ section.security-console .sc-detail .tabs {
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
   box-shadow: none;
 }
@@ -496,7 +496,7 @@ section.security-console .sc-detail .tabs {
   flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--soft) 70%, transparent);
   scrollbar-width: none;
 }
@@ -505,9 +505,9 @@ section.security-console .sc-detail .tabs {
   min-height: 28px;
   padding: 3px 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--muted);
   box-shadow: none;
@@ -523,7 +523,7 @@ section.security-console .sc-detail .tabs {
   color: var(--muted);
 }
 .security-console .security-empty small {
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 .security-console .sc-pane,
 .security-console .sc-detail,
@@ -533,7 +533,7 @@ section.security-console .sc-detail .tabs {
 }
 .security-console .sc-assistant .conversation .welcome h1,
 .security-console .welcome h1 {
-  font-size: 1.35rem;
+  font-size: var(--fs-xl);
   line-height: 1.3;
 }
 .sc-assistant .welcome .module-icon,
@@ -542,7 +542,7 @@ section.security-console .sc-detail .tabs {
   height: 26px;
 }
 .sc-assistant .welcome p {
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
 }
 @media (max-width: 640px) {
   .composer-chip span {
@@ -557,7 +557,7 @@ section.security-console .sc-detail .tabs {
     max-width: 230px;
     padding-left: 4px;
     padding-right: 20px;
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     text-overflow: ellipsis;
   }
   .composer .row {
@@ -598,11 +598,11 @@ section.security-console .sc-detail .tabs {
   min-height: 32px;
   padding: 4px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--muted);
   box-shadow: none;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 .build-card-actions button.primary {
@@ -739,7 +739,7 @@ section.security-console .sc-detail .tabs {
   color: var(--muted);
 }
 .area-Coder .welcome h1 {
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--code-ink);
@@ -759,11 +759,11 @@ section.security-console .sc-detail .tabs {
   padding: 10px 14px;
   border: 1px solid var(--code-line);
   border-left: 1px solid var(--code-line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--code-ink);
   font-family: var(--mono);
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
   box-shadow: none;
 }
 .area-Coder .turn > .bubble::before {
@@ -791,7 +791,7 @@ section.security-console .sc-detail .tabs {
   background: #16a34a;
 }
 .area-Coder .turn-body .markdown {
-  font-size: 0.94rem;
+  font-size: var(--fs-md);
   line-height: 1.65;
   color: var(--code-ink);
 }
@@ -799,17 +799,17 @@ section.security-console .sc-detail .tabs {
   margin: 10px 0;
   padding: 12px 14px;
   border: 1px solid var(--code-line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: #1c1c1f;
   color: #e7e7ea;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   box-shadow: none;
 }
 .area-Coder .markdown :not(pre) > code {
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--code-line) 70%, transparent);
-  font-size: 0.86em;
+  font-size: var(--fs-md);
 }
 .area-Coder .markdown :is(th, td) {
   padding: 7px 12px;
@@ -825,12 +825,12 @@ section.security-console .sc-detail .tabs {
 }
 .area-Coder .steps {
   font-family: var(--mono);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
 }
 .area-Coder .composer {
   background: var(--surface);
   border: 1px solid var(--code-line);
-  border-radius: 24px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 6px 24px rgb(20 30 50 / 0.06);
   padding: 12px 12px 10px 16px;
 }
@@ -839,13 +839,13 @@ section.security-console .sc-detail .tabs {
   box-shadow: 0 6px 24px rgb(20 30 50 / 0.09);
 }
 .area-Coder .composer textarea {
-  font-size: 0.95rem;
+  font-size: var(--fs-md);
 }
 .area-Coder .thread > .suggestions button {
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
 }
 .area-Coder .composer-hint {
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
 }
 .area-Coder .workbench {
   background: color-mix(in srgb, var(--surface) 70%, var(--bg));
@@ -859,7 +859,7 @@ section.security-console .sc-detail .tabs {
 }
 .security-console .sc-pane {
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.11);
 }
 [data-theme="dark"] .security-console .sc-pane {
@@ -876,10 +876,10 @@ section.security-console .sc-detail .tabs {
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   list-style: none;
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text);
 }
@@ -945,7 +945,7 @@ section.security-console .sc-detail .tabs {
   margin: 0;
   padding: 6px 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   box-shadow: none;
   text-align: left;
@@ -962,7 +962,7 @@ section.security-console .sc-detail .tabs {
 }
 .sc-id {
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   background: none;
   padding: 0;
 }
@@ -970,7 +970,7 @@ section.security-console .sc-detail .tabs {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
   color: var(--text);
 }
 .sc-tag {
@@ -980,15 +980,15 @@ section.security-console .sc-detail .tabs {
   white-space: nowrap;
   padding: 1px 8px;
   border: 1px solid var(--sc-line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
 }
 .sc-time {
   min-width: 52px;
   text-align: right;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
 }
 /* Signal-bar severity: 1 to 4 bars filled */
 .sc-bars {
@@ -1034,7 +1034,7 @@ section.security-console .sc-detail .tabs {
 /* Detail: eyebrow, title, property list */
 .sc-eyebrow {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
 }
 .sc-eyebrow code {
   background: none;
@@ -1043,7 +1043,7 @@ section.security-console .sc-detail .tabs {
 }
 .security-console .sc-detail-head h2 {
   margin: 2px 0 12px;
-  font-size: 1.3rem;
+  font-size: var(--fs-xl);
   font-weight: 650;
   letter-spacing: -0.015em;
 }
@@ -1052,7 +1052,7 @@ section.security-console .sc-detail .tabs {
   grid-template-columns: 120px minmax(0, 1fr);
   gap: 7px 12px;
   margin: 0 0 14px;
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
 }
 .sc-props dt {
   color: var(--muted);
@@ -1073,12 +1073,12 @@ section.security-console .sc-detail .tabs {
 }
 .security-console .security-triage {
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, currentColor 3%, transparent);
   box-shadow: none;
 }
 .security-console .security-triage h4 {
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.06em;
   color: var(--muted);
 }
@@ -1174,7 +1174,7 @@ section.security-console .sc-detail .tabs {
   min-width: 0;
 }
 .admin-kind h2 {
-  font-size: 0.98rem;
+  font-size: var(--fs-lg);
   margin: 0 0 2px;
 }
 .admin-kind > .row > button {
@@ -1184,7 +1184,7 @@ section.security-console .sc-detail .tabs {
   background: transparent;
   border: 1px solid var(--line);
   box-shadow: none;
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
 }
 .admin-kind > .row > button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--soft) 80%, transparent);
@@ -1192,10 +1192,10 @@ section.security-console .sc-detail .tabs {
 }
 .admin-kind > small:last-child {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
 }
 .admin-status {
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   vertical-align: 2px;
 }
 
@@ -1228,7 +1228,7 @@ section.security-console .sc-detail .tabs {
   background: transparent;
   box-shadow: none;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 .ws-tabs button[aria-pressed="true"] {
@@ -1255,7 +1255,7 @@ section.security-console .sc-detail .tabs {
   flex: 1;
   min-width: 0;
   min-height: 34px;
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
 }
 .ws-icon {
   display: inline-grid;
@@ -1266,7 +1266,7 @@ section.security-console .sc-detail .tabs {
   min-height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   box-shadow: none;
   color: var(--muted);
@@ -1285,13 +1285,13 @@ section.security-console .sc-detail .tabs {
   align-items: center;
   gap: 2px;
   font-family: var(--mono, monospace);
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
 }
 .ws-crumbs button {
   min-height: 26px;
   padding: 2px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   box-shadow: none;
   color: var(--muted);
@@ -1327,11 +1327,11 @@ section.security-console .sc-detail .tabs {
   min-height: 32px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   box-shadow: none;
   text-align: left;
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
   font-weight: 450;
   color: var(--text);
 }
@@ -1355,11 +1355,11 @@ section.security-console .sc-detail .tabs {
 .ws-tree small {
   margin-left: auto;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
 }
 .ws-none {
   padding: 8px;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 .ws-file {
   display: flex;
@@ -1382,7 +1382,7 @@ section.security-console .sc-detail .tabs {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
 }
 .ws-code {
   max-height: calc(100vh - 360px);
@@ -1391,10 +1391,10 @@ section.security-console .sc-detail .tabs {
   padding: 10px 12px;
   overflow: auto;
   border: 1px solid var(--code-line, var(--line));
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: #1c1c1f;
   color: #e7e7ea;
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   line-height: 1.55;
   tab-size: 2;
 }
@@ -1408,7 +1408,7 @@ section.security-console .sc-detail .tabs {
   align-items: center;
   gap: 6px;
   min-height: 34px;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 .ws-actions button:not(.primary) {
   background: transparent;
@@ -1419,7 +1419,7 @@ section.security-console .sc-detail .tabs {
   gap: 8px;
   padding: 18px 16px;
   border: 1px dashed var(--code-line, var(--line));
-  border-radius: 14px;
+  border-radius: var(--radius);
   text-align: left;
 }
 .ws-empty > svg {
@@ -1429,7 +1429,7 @@ section.security-console .sc-detail .tabs {
 .ws-empty small,
 .ws-empty li {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 .ws-empty ul {
@@ -1439,7 +1439,7 @@ section.security-console .sc-detail .tabs {
   padding-left: 18px;
 }
 .ws-empty code {
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
 }
 .ws-empty .button {
   justify-self: start;
@@ -1450,7 +1450,7 @@ section.security-console .sc-detail .tabs {
 .ws-editor {
   min-height: 52vh;
   font-family: var(--mono, monospace);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   tab-size: 2;
   white-space: pre;
@@ -1471,7 +1471,7 @@ section.security-console .sc-detail .tabs {
 .ws-commit {
   padding: 18px 20px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--panel, #fff);
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.18);
 }
@@ -1481,11 +1481,11 @@ section.security-console .sc-detail .tabs {
 .ws-commit label {
   display: grid;
   gap: 6px;
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 .ws-commit .ws-editor {
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 .ws-filter {
@@ -1505,7 +1505,7 @@ section.security-console .sc-detail .tabs {
   width: 100%;
   min-height: 32px;
   padding-left: 30px;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 .ws-code {
   display: grid;
@@ -1562,7 +1562,7 @@ section.security-console .sc-detail .tabs {
   gap: 6px;
   padding: 7px 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--panel, transparent);
   font-weight: 600;
   cursor: pointer;
@@ -1622,7 +1622,7 @@ section.security-console .sc-detail .tabs {
   min-width: 0;
 }
 .security-console.sc-chat .sc-assistant .welcome h1 {
-  font-size: clamp(1.25rem, 1.6vw, 1.6rem);
+  font-size: var(--fs-xl);
 }
 .security-console.sc-chat .sc-assistant .welcome p {
   max-width: 46ch;
@@ -1685,7 +1685,7 @@ section.security-console .sc-detail .tabs {
     gap: 4px;
     margin: 4px 0 0;
     padding: 3px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--soft);
     align-self: flex-start;
   }
@@ -1751,7 +1751,6 @@ section.security-console .sc-detail .tabs {
   }
 }
 .security-console.sc-chat .sc-chips {
-  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
   padding-right: 24px;
 }
 /* Studio › Automations: one card, no double inset */
@@ -1769,7 +1768,7 @@ section.security-console .sc-detail .tabs {
   margin: 0;
   padding: 8px 12px;
   border-left: 3px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--soft);
   color: var(--muted);
   white-space: pre-wrap;

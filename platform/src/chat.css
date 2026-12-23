@@ -51,7 +51,7 @@
 .threads-search input {
   padding-left: 34px;
   min-height: 40px;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .threads-scroll {
   flex: 1;
@@ -68,19 +68,19 @@
 }
 .threads-group > small {
   padding: 6px 10px 4px;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .threads-empty {
   padding: 10px;
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
 }
 .thread-item {
   display: flex;
   align-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius);
   transition: background-color var(--fast, 140ms) ease;
 }
 .thread-item:hover,
@@ -100,7 +100,7 @@
   padding: 8px 10px;
   background: transparent;
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   text-align: left;
 }
 .thread-open:hover:not(:disabled) {
@@ -184,7 +184,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--muted);
 }
 .thread-move:hover {
@@ -228,7 +228,7 @@
   max-width: min(80%, 640px);
   margin: 0;
   padding: 10px 15px;
-  border-radius: 18px 18px 6px 18px;
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
   background: var(--soft);
   font: inherit;
   white-space: pre-wrap;
@@ -275,7 +275,7 @@
   padding: 4px 10px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 .turn-body .markdown > .row:last-child button:hover:not(:disabled) {
   background: var(--soft);
@@ -318,7 +318,7 @@
 }
 .typing small {
   margin-left: 8px;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 .steps {
   display: flex;
@@ -332,7 +332,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
   color: var(--muted);
 }
 .steps svg {
@@ -383,7 +383,7 @@
   min-height: 52px;
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font-weight: 500;
@@ -397,7 +397,7 @@
 
 /* Composer */
 .composer {
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   padding: 10px 12px 10px 14px;
   gap: 6px;
 }
@@ -425,7 +425,7 @@
   border-radius: 999px;
   background: transparent;
   border: 1px solid var(--line);
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
 }
 .composer-hint {
   display: block;
@@ -433,7 +433,7 @@
   max-width: var(--read, 880px);
   margin: 6px auto 0;
   text-align: center;
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
 }
 .thread.is-empty .composer-hint,
 .panel-open .composer-hint {
@@ -445,11 +445,11 @@
   align-self: stretch;
   max-width: none;
   padding: 8px 14px;
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
   border-left: 3px solid var(--accent);
   background: color-mix(in srgb, var(--soft) 70%, transparent);
   font-family: var(--mono);
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
 }
 .area-Coder .turn > .bubble::before {
   content: "› ";
@@ -457,21 +457,21 @@
   font-weight: 700;
 }
 .area-Coder .avatar {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #0f1a2e;
   color: #7ee2b8;
 }
 .area-Coder .steps li {
   font-family: var(--mono);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
 }
 .area-Coder .markdown pre,
 .area-Coder .streaming {
   font-family: var(--mono);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 .markdown pre {
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .area-Coder .markdown pre {
   background: #0f1a2e;
@@ -589,7 +589,7 @@
   border-radius: 999px;
   background: var(--surface);
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .folder-target span {
   overflow: hidden;
@@ -610,7 +610,7 @@
 .threads-deep {
   justify-content: flex-start;
   min-height: 36px;
-  font-size: 0.86rem;
+  font-size: var(--fs-md);
 }
 .threads-deep svg {
   width: 15px;

@@ -1,3 +1,4 @@
+import { fmtDay } from "./format.js";
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { ShieldCheck, Copy, Download } from "lucide-react";
@@ -210,7 +211,7 @@ export function TwoStep({ api, fail, onChange, forced }) {
   return (
     <div className="stack">
       <p className="mfa-on">
-        <ShieldCheck /> Two-step sign-in is on{info.since && " since " + new Date(info.since).toLocaleDateString()}.
+        <ShieldCheck /> Two-step sign-in is on{info.since && " since " + fmtDay(info.since)}.
         {" " + info.recoveryLeft} recovery codes left.
       </p>
       {action ? (

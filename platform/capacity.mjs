@@ -104,7 +104,7 @@ export function autoscalingAdvice(series,f,opts={}){
     const util=f.capacity?f.current/f.capacity*100:f.current;
     const rec=Math.max(1,Math.ceil(replicas*util/target));
     out.push({kind:"HPA",title:`HorizontalPodAutoscaler for ${name}`,
-      detail:`Current ${r2(util)}% of capacity at ${replicas} replica(s); target ${target}% → ${rec} replica(s) now, scale to ${Math.max(rec*2,rec+2)} max for headroom.`,
+      detail:`Current ${r2(util)}% of capacity at ${replicas} replica${replicas===1?"":"s"}; target ${target}% → ${rec} replica${rec===1?"":"s"} now, scale to ${Math.max(rec*2,rec+2)} max for headroom.`,
       yaml:["apiVersion: autoscaling/v2","kind: HorizontalPodAutoscaler","metadata:",
         `  name: ${name}`,"spec:","  scaleTargetRef:","    apiVersion: apps/v1",
         "    kind: Deployment",`    name: ${name}`,`  minReplicas: ${Math.max(1,Math.floor(rec/2))}`,
@@ -123,7 +123,7 @@ export function autoscalingAdvice(series,f,opts={}){
   }
   if(f.status==="critical"||f.status==="warning")
     out.push({kind:"headroom",title:`Headroom alert: ${series.resource} ${series.metric}`,
-      detail:`${f.headroom_percent}% headroom${f.days_to_exhaustion!=null?`, exhaustion in ~${f.days_to_exhaustion} day(s) (${String(f.exhaustion_date).slice(0,10)})`:""} at current trend ${f.slope_per_day}/day. Plan capacity before the ${f.status} window closes.`,
+      detail:`${f.headroom_percent}% headroom${f.days_to_exhaustion!=null?`, exhaustion in ~${f.days_to_exhaustion} day${f.days_to_exhaustion===1?"":"s"} (${String(f.exhaustion_date).slice(0,10)})`:""} at current trend ${f.slope_per_day}/day. Plan capacity before the ${f.status} window closes.`,
       yaml:null});
   if(!out.length)out.push({kind:"info",title:`${series.resource} ${series.metric} has healthy headroom`,
     detail:`${f.headroom_percent??"—"}% headroom, trend ${f.slope_per_day}/day (${f.confidence} confidence). Re-ingest weekly to keep the forecast honest.`,yaml:null});

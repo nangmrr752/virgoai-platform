@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useEffect, useState } from "react";
 import { Trash2, Plus } from "lucide-react";
 
@@ -333,7 +334,7 @@ export function Access({ api, teams, user, reload }) {
                     <div>
                       <small>
                         Last directory sync ·{" "}
-                        {new Date(p.directory_synced).toLocaleString()}
+                        {fmtDate(p.directory_synced)}
                       </small>
                     </div>
                   )}

@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Play,
@@ -241,7 +242,7 @@ export default function Automation({ api, items, fail }) {
           <strong>{c.title}</strong>
           <small>
             {c.enabled ? "Enabled" : "Paused"} ·{" "}
-            {c.hours ? "Next " + new Date(c.due).toLocaleString() : "Manual"}{" "}
+            {c.hours ? "Next " + fmtDate(c.due) : "Manual"}{" "}
             {c.hooked ? " · Webhook" : ""}
           </small>
           {c.followup && (
@@ -363,7 +364,7 @@ export default function Automation({ api, items, fail }) {
           </button>
           <small>
             #{r.id} · {r.trigger_type} · stage {r.stage + 1} ·{" "}
-            {new Date(r.created).toLocaleString()}
+            {fmtDate(r.created)}
           </small>
           {r.status === "running" && (
             <small>

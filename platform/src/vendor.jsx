@@ -1,3 +1,4 @@
+import { fmtDate, plural } from "./format.js";
 import React,{useEffect,useState} from "react";
 import {Building2,ReceiptText,Archive,RotateCcw,Copy} from "lucide-react";
 import "./vendor.css";
@@ -31,14 +32,14 @@ export function Vendors({api}){
    any claim — Virgo never contacts vendors itself.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <article className="card row wrap vendor-card">
-   <span className="vendor-pill">{s.total||0} active vendors</span>
+   <span className="vendor-pill">{plural(s.total||0,"active vendor")}</span>
    <span className="vendor-pill">{money("USD",s.monthly_fee)}/mo fees</span>
    <span className={"vendor-pill "+(s.breaches?"vendor-breach":"vendor-ok")}>
-    {s.breaches||0} SLA breaches in {s.period}</span>
-   <span className="vendor-pill vendor-medium">{money("USD",s.credits_due)} credits due</span>
-   <span className="vendor-pill">{s.high_risk||0} high risk</span>
-   <span className="vendor-pill">{s.renewals_90d||0} renewals ≤90d</span>
-   <label className="right">Period <input type="month" value={period}
+    {plural(s.breaches||0,"SLA breach","SLA breaches")}</span>
+   <span className={"vendor-pill"+(s.credits_due?" vendor-medium":"")}>{money("USD",s.credits_due)} credits due</span>
+   <span className={"vendor-pill"+(s.high_risk?" vendor-high":"")}>{s.high_risk||0} high risk</span>
+   <span className="vendor-pill">{plural(s.renewals_90d||0,"renewal")} in 90 days</span>
+   <label className="right inline-field">Period <input type="month" value={period}
     onChange={e=>{setPeriod(e.target.value);load(e.target.value);}}/></label>
   </article>
   <article className="card stack vendor-card">
@@ -70,7 +71,7 @@ export function Vendors({api}){
    <label>Exit plan<textarea placeholder="How would you leave this vendor? Data export, replacement, notice period…"
      value={form.exit_plan} onChange={e=>set("exit_plan",e.target.value)}/></label>
    <div className="row wrap">
-    <button disabled={busy} onClick={()=>act({action:"create",vendor:form},"Vendor registered.")}>
+    <button className="primary" disabled={busy} onClick={()=>act({action:"create",vendor:form},"Vendor registered.")}>
      <Building2 size={15}/> Register vendor</button>
     <button disabled={busy} onClick={()=>setForm(SAMPLE)}>Sample vendor</button>
    </div>
@@ -95,23 +96,24 @@ export function Vendors({api}){
     <small>Downtime {c.downtime_minutes}m of {c.allowed_minutes}m allowed in {c.period}.
      Risk: {(r.reasons||[]).join(" · ")}</small>
     {(v.outages||[]).length>0&&<small>Outages: {v.outages.slice(-5).map(x=>
-     `${x.started_at.slice(0,16).replace("T"," ")} (${x.minutes}m ${x.severity})`).join(" · ")}</small>}
-    {v.status==="active"&&<div className="row wrap">
+     `${fmtDate(x.started_at)} (${x.minutes}m ${x.severity})`).join(" · ")}</small>}
+    {v.status==="active"&&<><div className="field-grid">
      <label>Outage start <input type="datetime-local" value={o.started_at||""}
       onChange={e=>setO("started_at",e.target.value)}/></label>
      <label>End <input type="datetime-local" value={o.ended_at||""}
       onChange={e=>setO("ended_at",e.target.value)}/></label>
-     <select value={o.severity||"major"} onChange={e=>setO("severity",e.target.value)} aria-label="Severity">
+     <label>Severity<select value={o.severity||"major"} onChange={e=>setO("severity",e.target.value)}>
       <option value="minor">minor</option><option value="major">major</option>
-      <option value="critical">critical</option></select>
-     <input aria-label="Outage summary" placeholder="Summary / ticket ref" value={o.summary||""}
-      onChange={e=>setO("summary",e.target.value)} style={{flex:1,minWidth:160}}/>
+      <option value="critical">critical</option></select></label>
+     <label>Summary<input placeholder="Ticket or cause" value={o.summary||""}
+      onChange={e=>setO("summary",e.target.value)}/></label>
+    </div><div className="row">
      <button disabled={busy||!o.started_at||!o.ended_at} onClick={()=>act({action:"outage",id:v.id,
       outage:{started_at:new Date(o.started_at).toISOString(),
        ended_at:new Date(o.ended_at).toISOString(),severity:o.severity||"major",
        summary:o.summary||""}},"Outage logged — uptime and credit recalculated.")}>
       <ReceiptText size={15}/> Log outage</button>
-    </div>}
+    </div></>}
     {v.claim&&<details><summary>SLA credit claim draft (review contract terms before sending)</summary>
      <pre className="vendor-claim">{v.claim}</pre>
      <button onClick={()=>navigator.clipboard?.writeText(v.claim)}>
@@ -119,9 +121,9 @@ export function Vendors({api}){
     <div className="row wrap">
      {v.status==="active"
       ?<button disabled={busy} onClick={()=>act({action:"archive",id:v.id},"Vendor archived (admin).")}>
-        <Archive size={14}/> Archive (admin)</button>
+        <Archive size={14}/> Archive</button>
       :<button disabled={busy} onClick={()=>act({action:"restore",id:v.id},"Vendor restored (admin).")}>
-        <RotateCcw size={14}/> Restore (admin)</button>}
+        <RotateCcw size={14}/> Restore</button>}
     </div>
    </article>;})}
  </section>;

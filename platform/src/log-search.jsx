@@ -1,3 +1,4 @@
+import { fmtDate, fmtTime } from "./format.js";
 import React, { useState } from "react";
 import { Search, FileText } from "lucide-react";
 import "./log-search.css";
@@ -130,7 +131,7 @@ function Results({ data, review, api, openIncident }) {
           </strong>
           <small>
             {data.query.minutes} minutes ending{" "}
-            {new Date(data.finished).toLocaleTimeString()} · Up to 100 per
+            {fmtTime(data.finished)} · Up to 100 per
             source
           </small>
         </div>
@@ -178,7 +179,7 @@ function Results({ data, review, api, openIncident }) {
         <article className="log-hit" key={r.source + r.key + i}>
           <div>
             <b className={isError(r) ? "ops-warn" : ""}>{r.level}</b>{" "}
-            <small>{new Date(r.time).toLocaleString()}</small>
+            <small>{fmtDate(r.time)}</small>
           </div>
           <div>
             <strong>{r.service || r.source}</strong>

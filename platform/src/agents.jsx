@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   BrainCircuit as Bot,
@@ -819,7 +820,7 @@ export function AgentWorkspace({ user, org, fail, api, draft }) {
                       <small>{run.prompt.slice(0, 140)}</small>
                       <RunCost run={run} />
                     </span>
-                    <small>{new Date(run.created_at).toLocaleString()}</small>
+                    <small>{fmtDate(run.created_at)}</small>
                   </button>
                   {FINISHED.has(run.status) && (
                     <button
@@ -903,7 +904,7 @@ function ApprovalCard({ approval, decide }) {
       <pre>{JSON.stringify(approval.arguments, null, 2)}</pre>
       <div className="row wrap">
         <small className="muted">
-          Expires {new Date(approval.expires_at).toLocaleString()}
+          Expires {fmtDate(approval.expires_at)}
         </small>
         <button
           type="button"

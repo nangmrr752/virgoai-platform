@@ -1,3 +1,4 @@
+import { fmtDate, fmtDay } from "./format.js";
 import React, { useState, useEffect } from "react";
 import { AUDIENCES } from "./extras.jsx";
 import "./documents.css";
@@ -116,7 +117,7 @@ export function DocumentEditor({ doc, api, finish }) {
           <summary>
             Version {h.revision} · {h.title}{" "}
             {h.collection && " · " + h.collection} ·{" "}
-            {new Date(h.archived_at).toLocaleDateString()}
+            {fmtDay(h.archived_at)}
           </summary>
           <pre className="build-preview">{h.body}</pre>
           {!doc.sync_name && (
@@ -179,7 +180,7 @@ export function Imports({ api, reload }) {
             </small>
             <small>
               {x.synced_at
-                ? "Last import " + new Date(x.synced_at).toLocaleString()
+                ? "Last import " + fmtDate(x.synced_at)
                 : "Awaiting first import"}
             </small>
             {x.synced_at && (x.changed || x.sync_failed) && (
@@ -356,10 +357,10 @@ export function KnowledgePanel({ view, api, semantic, reload }) {
           {reviews ? (
             <small>
               {x.collection || "Uncategorized"} · Audience {x.audience} ·{" "}
-              {x.expires_on ? "Expires " + x.expires_on : "No expiry"} ·{" "}
+              {x.expires_on ? "Expires " + fmtDay(x.expires_on) : "No expiry"} ·{" "}
               {x.stale
                 ? "Outdated proposal"
-                : new Date(x.created).toLocaleString()}
+                : fmtDate(x.created)}
             </small>
           ) : (
             !answers && (

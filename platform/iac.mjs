@@ -44,6 +44,8 @@ function changedAttrs(before, after) {
     JSON.stringify((before || {})[k]) !== JSON.stringify((after || {})[k])).slice(0, 40);
 }
 
+const amount = (total, word) => `${total} ${word}${total === 1 ? "" : "s"}`;
+
 export function parseTerraformPlan(input) {
   let plan = input;
   if (typeof input === "string") {
@@ -121,17 +123,17 @@ export function scoreIac(resources = []) {
   const otherDestructive = Math.max(0, counts.destructive - counts.delete - counts.replace);
   add("destructive", "Destructive actions",
     Math.min(45, counts.delete * 18 + counts.replace * 14 + otherDestructive * 10),
-    `${counts.delete} delete(s), ${counts.replace} replacement(s)` +
-    (otherDestructive ? `, ${otherDestructive} destructive task(s)` : ""));
+    `${amount(counts.delete, "delete")}, ${amount(counts.replace, "replacement")}` +
+    (otherDestructive ? `, ${amount(otherDestructive, "destructive task")}` : ""));
   add("exposure", "Public exposure", Math.min(35, counts.public_exposure * 20),
-    `${counts.public_exposure} resource(s) open to the public / 0.0.0.0/0`);
-  add("failed", "Failed tasks", Math.min(25, counts.failed * 12), `${counts.failed} failed task(s) in check mode`);
+    `${amount(counts.public_exposure, "resource")} open to the public / 0.0.0.0/0`);
+  add("failed", "Failed tasks", Math.min(25, counts.failed * 12), `${amount(counts.failed, "failed task")} in check mode`);
   add("sensitive", "Sensitive attributes", Math.min(15, counts.sensitive * 6),
-    `${counts.sensitive} resource(s) change secret-like attributes (values never stored)`);
+    `${amount(counts.sensitive, "resource")} with changed secret-like attributes (values never stored)`);
   add("risky", "Network / IAM / data resources", Math.min(15, counts.risky_type * 4),
-    `${counts.risky_type} network, IAM, database or DNS resource(s)`);
+    `${amount(counts.risky_type, "network, IAM, database or DNS resource")}`);
   add("size", "Plan size", counts.total > 100 ? 15 : counts.total > 30 ? 10 : counts.total > 10 ? 5 : 0,
-    `${counts.total} resource change(s)`);
+    `${amount(counts.total, "resource change")}`);
   const score = Math.max(0, Math.min(100, factors.reduce((s, f) => s + f.points, 0)));
   const level = score >= 70 ? "critical" : score >= 50 ? "high" : score >= 30 ? "medium" : "low";
   const gate = score >= 70 || counts.public_exposure > 0 && counts.destructive > 0 ? "block"

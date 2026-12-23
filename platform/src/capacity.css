@@ -1,8 +1,7 @@
-.cap-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
 .cap-ok{color:#17663a;background:rgba(46,160,90,.15)}
 .cap-watch{color:#9a6206;background:rgba(245,176,65,.2)}
 .cap-warning{color:#b3540a;background:rgba(240,130,40,.18)}
 .cap-critical{color:#a11;background:rgba(220,60,60,.14)}
 .cap-chart{width:100%;height:auto;display:block}
-.cap-yaml{white-space:pre-wrap;word-break:break-word;font-size:12px;background:rgba(10,20,50,.06);border-radius:12px;padding:10px 12px;overflow-x:auto}
+.cap-yaml{white-space:pre-wrap;word-break:break-word;font-size:var(--fs-xs);background:rgba(10,20,50,.06);border-radius:var(--radius);padding:10px 12px;overflow-x:auto}
 .cap textarea{width:100%;min-height:110px}

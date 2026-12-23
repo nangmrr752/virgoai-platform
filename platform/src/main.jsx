@@ -434,6 +434,8 @@ function Admin({ user, org, reload, fail }) {
                 defaultValue={org.models.choices?.join(", ")}
               />
             </label>
+            <div className="row wrap">
+            <button className="primary">Save routes</button>
             <button
               type="button"
               onClick={(e) => {
@@ -446,7 +448,7 @@ function Admin({ user, org, reload, fail }) {
             >
               Test Chat model
             </button>
-            <button className="primary">Save routes</button>
+            </div>
           </form>
           {data && (
             <>
@@ -1001,22 +1003,6 @@ function Workspace({ page, user, org, fail, target: wanted }) {
           .catch(fail);
       }}
     >
-      {kind === "Studio" ? (
-        <input
-          required
-          name="title"
-          aria-label="Workflow title"
-          placeholder={
-            kind === "Bots"
-              ? "e.g. HR policy helper"
-              : kind === "Knowledge"
-                ? "e.g. Incident response policy"
-                : "Title"
-          }
-          maxLength={120}
-          defaultValue={create.title ? create.title + " (copy)" : ""}
-        />
-      ) : (
         <label>
           {kind === "Bots" ? "Name" : "Title"}
           <input
@@ -1027,13 +1013,12 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                 ? "e.g. HR policy helper"
                 : kind === "Knowledge"
                   ? "e.g. Incident response policy"
-                  : "Title"
+                  : "e.g. Weekly incident report"
             }
             maxLength={120}
             defaultValue={create.title ? create.title + " (copy)" : ""}
           />
         </label>
-      )}
       <LibraryEditor
         kind={kind}
         fail={fail}

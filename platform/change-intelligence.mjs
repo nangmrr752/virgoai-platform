@@ -147,7 +147,7 @@ export function scoreChange(change, context = {}, now = Date.now()) {
     change.criticality || "normal"
   ];
   add("criticality", "Service criticality", base,
-    (change.criticality || "normal") + " criticality service");
+    "Service criticality is " + (change.criticality || "normal"));
   if (change.diff_files == null && change.diff_lines == null)
     add("diff", "Diff size unknown", 5, "No diff size recorded");
   else {
@@ -173,12 +173,12 @@ export function scoreChange(change, context = {}, now = Date.now()) {
   const recent = context.recentIncidents ?? 0;
   if (recent)
     add("recent_incidents", "Recent incidents", Math.min(20, recent * 7),
-      recent + " incident(s) for this service in the last 7 days");
+      recent + " incident" + (recent === 1 ? "" : "s") + " for this service in the last 7 days");
   const open = context.openIncidents ?? 0;
   if (open)
     add("open_incidents", "Open incidents",
       Math.min(25, open * 10 + (context.openCritical ? 5 : 0)),
-      open + " open incident(s) for this service" +
+      open + " open incident" + (open === 1 ? "" : "s") + " for this service" +
         (context.openCritical ? ", including critical" : ""));
   if (context.sloBudget == null)
     add("slo", "SLO budget unknown", 3, "No SLO snapshot for this service");
@@ -202,7 +202,7 @@ export function scoreChange(change, context = {}, now = Date.now()) {
   const concurrent = context.concurrent ?? 0;
   if (concurrent)
     add("concurrent", "Concurrent changes", Math.min(20, concurrent * 10),
-      concurrent + " other change(s) for this service within 2 hours");
+      concurrent + " other change" + (concurrent === 1 ? "" : "s") + " for this service within 2 hours");
   if (context.freeze)
     add("freeze", "Freeze window", 40,
       "Inside freeze “" + context.freeze.name + "”" +

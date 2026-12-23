@@ -76,9 +76,9 @@
   padding: 14px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   box-shadow: 0 5px 15px #10234b12;
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 .vg-card strong {
   display: flex;
@@ -102,7 +102,7 @@
   text-overflow: ellipsis;
 }
 .vg-card span {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 .vg-card .react-flow__handle {
@@ -160,12 +160,12 @@
   overflow: auto;
   align-items: center;
   flex: none;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
 }
 .vg-trace span {
   background: var(--soft);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 7px;
 }
 .vg-trace span:last-of-type {
@@ -189,7 +189,7 @@
     padding-inline: 5px;
   }
   .vg-bar:has([aria-label="Version history"]) select {
-    font-size: 13px;
+    font-size: var(--fs-sm);
   }
 }
 @media (max-width: 760px) {

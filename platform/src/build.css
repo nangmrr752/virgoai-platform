@@ -26,7 +26,7 @@
   width: 48px;
   height: 48px;
   flex: none;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: linear-gradient(135deg, #16396e, #2454b8);
   color: #f1c674;
   box-shadow: var(--shadow-sm);
@@ -76,7 +76,7 @@
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 .build-chips button:hover:not(:disabled),
 .crumb:hover:not(:disabled) {
@@ -139,7 +139,7 @@
   width: 40px;
   height: 40px;
   flex: none;
-  border-radius: 11px;
+  border-radius: var(--radius);
   background: var(--soft);
   color: var(--bar, var(--accent));
 }
@@ -164,10 +164,10 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 1rem;
+  font-size: var(--fs-lg);
 }
 .build-card-title small {
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
 }
 .build-type {
   font-weight: 650;
@@ -178,7 +178,7 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
 }
 .build-note {
@@ -195,7 +195,7 @@
 .build-card-actions button {
   min-height: 36px;
   padding: 6px 12px;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 .build-card-actions button svg {
   width: 16px;
@@ -228,7 +228,7 @@
   background: color-mix(in srgb, var(--soft) 80%, var(--surface));
 }
 .build-new strong {
-  font-size: 1rem;
+  font-size: var(--fs-lg);
 }
 .build-new small {
   max-width: 230px;
@@ -253,12 +253,12 @@
   gap: 14px;
 }
 .build-templates-head h2 {
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
 }
 .build-templates-head p {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .build-template-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
@@ -281,7 +281,7 @@
   max-height: 90dvh;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-md);
@@ -373,7 +373,7 @@
     display: none;
   }
   .build-title h1 {
-    font-size: 1.3rem;
+    font-size: var(--fs-xl);
   }
   .build-actions {
     justify-content: flex-end;

@@ -11,7 +11,7 @@ aside button.account {
   width: 100%;
   margin: 0;
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   color: inherit;
 }
 aside .avatar,
@@ -25,7 +25,7 @@ aside .avatar,
   background: linear-gradient(135deg, #f1c674, #d99a2b);
   color: #10234a;
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .account-text {
   display: flex;
@@ -37,14 +37,14 @@ aside .avatar,
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 aside .account-text small {
   margin: 0;
   padding: 0;
   border: 0;
   color: rgb(255 255 255 / 0.65);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   text-transform: capitalize;
 }
 .collapsed aside .account-text {
@@ -81,7 +81,7 @@ aside .account-text small {
 /* Coder workspace: disclosure panels as tidy cards. */
 .workbench .lab {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--surface);
   overflow: hidden;
 }
@@ -154,7 +154,7 @@ aside .account-text small {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
 }
 .agent-card .build-icon {
   background: color-mix(in srgb, #2563eb 12%, var(--surface));
@@ -173,7 +173,7 @@ aside .account-text small {
 .people-head h2,
 .admin-form-card h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
 }
 .people-row {
   display: grid;
@@ -190,7 +190,7 @@ aside .account-text small {
   padding-block: 8px;
   background: color-mix(in srgb, var(--soft) 45%, var(--surface));
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -244,7 +244,7 @@ aside .account-text small {
   flex-direction: column;
   gap: 6px;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 .admin-form-grid {
   display: grid;
@@ -261,7 +261,7 @@ aside .account-text small {
   border-radius: 999px;
   background: var(--soft);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 @media (max-width: 1100px) {
   .people-forms {
@@ -288,7 +288,7 @@ aside .account-text small {
     grid-area: team;
     padding-left: 42px;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--fs-md);
   }
   .people-mfa {
     grid-area: mfa;
@@ -332,5 +332,5 @@ aside .account-text small {
   padding: 14px;
   background: var(--bg);
   color: var(--text);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
