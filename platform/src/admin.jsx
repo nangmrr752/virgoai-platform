@@ -309,7 +309,7 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel, reserved }) {
                   {entry.config.team || "No workspace"} · {entry.config.type} ·{" "}
                   {entry.config.route
                     ? entry.enabled
-                      ? "Routing enabled"
+                      ? entry.config.backup ? "Backup route" : "Primary route"
                       : "Routing paused"
                     : "Saved only"}
                 </small>

@@ -136,61 +136,327 @@ export function Repository({ info, api, fail, edit, draft }) {
     </details>
   );
 }
-export function Runtime({ api, fail }) {
-  const [data, set] = useState(null);
+const gb = (bytes) =>
+  Number.isFinite(bytes) ? (bytes / 1e9).toFixed(2) + " GB" : "Unknown size";
+
+export function Runtime({ api, providers, choose }) {
+  const [data, set] = useState(null),
+    [busy, lock] = useState(""),
+    [error, warn] = useState(""),
+    [tag, edit] = useState(""),
+    [servers, save] = useState([]),
+    [name, select] = useState(""),
+    [benchmarks, scores] = useState(new Map()),
+    [inventory, show] = useState(null),
+    [hardware, metrics] = useState(null);
+
+  async function run(label, task) {
+    lock(label);
+    warn("");
+    try {
+      await task();
+    } catch (e) {
+      warn(label + " failed. " + e.message);
+    } finally {
+      lock("");
+    }
+  }
+  const refresh = async () => set(await api("admin/runtime"));
   useEffect(() => {
-    api("admin/runtime").then(set).catch(fail);
+    run("Runtime check", refresh);
+    api("admin/settings")
+      .then((result) => {
+        const entries = result.items.filter(
+          (s) =>
+            s.kind === "provider" &&
+            s.enabled &&
+            ["ollama", "vllm", "openai", "openai-compatible"].includes(
+              s.config.type,
+            ),
+        );
+        save(entries);
+        select(entries[0]?.name || "");
+      })
+      .catch((e) => warn(e.message));
   }, []);
+  function change(action, model, digest) {
+    const message =
+      action === "delete"
+        ? "Permanently remove " + model + " from the shared Ollama server?"
+        : action === "pull"
+          ? "Download " +
+            model +
+            " to the shared server? This may use several GB of disk space."
+          : action + " " + model + " on the shared server?";
+    if (!confirm(message)) return;
+    run(action, async () => {
+      if (["delete", "pull"].includes(action))
+        await api("admin/runtime/library", { action, model, digest });
+      else await api("admin/runtime", { model, load: action === "Load" });
+      if (action === "pull") edit("");
+      await refresh();
+    });
+  }
+  const loaded = data?.models?.filter((m) => m.loaded) || [];
   return (
-    <div className="stack card">
-      <div className="row wrap">
-        <h2>Local inference</h2>
-        <button
-          className="right"
-          onClick={() => api("admin/runtime").then(set).catch(fail)}
-        >
-          Refresh runtime
-        </button>
-      </div>
-      {!data && <p>Checking the inference server…</p>}
-      {data && !data.models && !data.gpu && (
-        <p>Set OLLAMA_URL or GPU_METRICS_URL to monitor the local server.</p>
-      )}
-      {data?.models?.map((m) => (
-        <div key={m.name}>
-          <strong>{m.name}</strong> · {(m.size / 1e9).toFixed(1)} GB ·{" "}
-          {m.loaded
-            ? (m.vram / 1e9).toFixed(1) + " GB in GPU memory"
-            : "Unloaded"}
+    <div className="stack model-hub">
+      <section className="card stack">
+        <div className="row wrap">
+          <h2>Local model hub</h2>
           <button
-            onClick={() => {
-              if (
-                confirm(
-                  (m.loaded ? "Unload " : "Load ") +
-                    m.name +
-                    " on the shared model server?",
-                )
-              )
-                api("admin/runtime", { model: m.name, load: !m.loaded })
-                  .then(() => api("admin/runtime"))
-                  .then(set)
-                  .catch(fail);
-            }}
+            disabled={!!busy}
+            className="right"
+            onClick={() => run("Runtime check", refresh)}
           >
-            {m.loaded ? "Unload" : "Load for 10 minutes"}
+            Refresh runtime
           </button>
         </div>
-      ))}
-      {data?.gpu?.map((g, i) => (
-        <div key={i}>
-          GPU {g.gpu} · {g.metric} · {g.value}{" "}
-          {g.metric === "GPU_UTIL"
-            ? "%"
-            : g.metric === "GPU_TEMP"
-              ? "°C"
-              : "MiB"}
+        {busy && <small role="status">{busy} in progress…</small>}
+        {error && <p role="alert">{error}</p>}
+        {data?.models ? (
+          <>
+            <div className="hub-stats">
+              {[
+                [data.models.length, "Installed"],
+                [loaded.length, "Loaded"],
+                [gb(loaded.reduce((sum, m) => sum + m.vram, 0)), "GPU memory"],
+              ].map(([value, label]) => (
+                <div key={label}>
+                  <small>{label}</small>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+            {data.models.map((m) => (
+              <div className="hub-model" key={m.name}>
+                <div>
+                  <strong>{m.name}</strong>
+                  <small>
+                    {[
+                      gb(m.size),
+                      m.parameters,
+                      m.quantization,
+                      m.loaded ? gb(m.vram) + " VRAM" : "Unloaded",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </div>
+                {benchmarks.has(m.name) && (
+                  <small role="status">{benchmarks.get(m.name)}</small>
+                )}
+                <div className="row wrap">
+                  <button
+                    disabled={!!busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Run one fixed prompt on " +
+                            m.name +
+                            "? This may load the model and uses up to 64 output tokens.",
+                        )
+                      ) {
+                        run("Benchmark", async () => {
+                          const result = await api("admin/runtime/benchmark", {
+                            model: m.name,
+                          });
+                          const rate =
+                            result.rate == null
+                              ? "Rate unavailable"
+                              : result.rate.toFixed(1) + " tokens/s";
+                          scores((previous) =>
+                            new Map(previous).set(
+                              m.name,
+                              rate + " · " + result.ms + " ms total",
+                            ),
+                          );
+                          await refresh();
+                        });
+                      }
+                    }}
+                  >
+                    Benchmark
+                  </button>
+                  <button
+                    disabled={!!busy}
+                    onClick={() => change(m.loaded ? "Unload" : "Load", m.name)}
+                  >
+                    {m.loaded ? "Unload" : "Load for 10 min"}
+                  </button>
+                  {data.manage && !m.loaded && m.digest && (
+                    <button
+                      disabled={!!busy}
+                      onClick={() => change("delete", m.name, m.digest)}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {data.manage ? (
+              <form
+                className="row wrap"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  change("pull", tag.trim());
+                }}
+              >
+                <input
+                  aria-label="Ollama model tag"
+                  placeholder="Model tag, e.g. gemma3:4b"
+                  value={tag}
+                  maxLength={128}
+                  onChange={(e) => edit(e.target.value)}
+                />
+                <button disabled={!!busy || !tag.trim()}>Install model</button>
+              </form>
+            ) : (
+              <small>
+                Downloads and removal are off. Enable OLLAMA_MANAGE on the
+                server to manage installed models.
+              </small>
+            )}
+          </>
+        ) : data?.issue ? (
+          <p role="alert">
+            Ollama · {data.issue}. Check the server address and network access,
+            then refresh.
+          </p>
+        ) : (
+          data && (
+            <small>
+              Configure OLLAMA_URL to manage a native Ollama server.
+            </small>
+          )
+        )}
+        {data?.gpuUnavailable && <small>GPU metrics unavailable</small>}
+        {data?.gpu?.map((g) => (
+          <small key={g.gpu + g.metric}>
+            GPU {g.gpu} · {g.metric} · {g.value}
+            {g.metric === "GPU_UTIL"
+              ? "%"
+              : g.metric === "GPU_TEMP"
+                ? " °C"
+                : " MiB"}
+          </small>
+        ))}
+        <div className="row wrap">
+          <button
+            disabled={!!busy}
+            onClick={() =>
+              run("Metrics", async () =>
+                metrics((await api("operations/ai")).hardware),
+              )
+            }
+          >
+            Check workspace hardware
+          </button>
+          <small>Prometheus · CPU, memory and GPU</small>
         </div>
-      ))}
+        {hardware && (
+          <div className="hub-stats">
+            {["CPU busy", "Memory used", "GPU usage"].map((label, i) => (
+              <div key={label}>
+                <small>{label}</small>
+                <strong>
+                  {hardware[i] == null ? "N/A" : hardware[i].toFixed(1) + "%"}
+                </strong>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <section className="card stack">
+        <div className="row wrap">
+          <h2>Provider inventory</h2>
+          <button className="right" onClick={providers}>
+            Manage providers
+          </button>
+        </div>
+        {servers.length ? (
+          <div className="row wrap">
+            <select
+              aria-label="Inference provider"
+              value={name}
+              disabled={!!busy}
+              onChange={(e) => {
+                select(e.target.value);
+                show(null);
+              }}
+            >
+              {servers.map((s) => (
+                <option key={s.name} value={s.name}>
+                  {s.name} · {s.config.type} ·{" "}
+                  {!s.config.route
+                    ? "Saved only"
+                    : s.config.backup
+                      ? "Backup"
+                      : "Primary"}
+                </option>
+              ))}
+            </select>
+            <button
+              className="primary"
+              disabled={!!busy}
+              onClick={() =>
+                run("Discovery", async () => {
+                  show(null);
+                  const result = await api("admin/model-inventory", { name });
+                  show(result);
+                  choose(
+                    result.models
+                      .filter((m) => m.available && m.approved)
+                      .map((m) => m.id),
+                  );
+                })
+              }
+            >
+              Scan provider
+            </button>
+          </div>
+        ) : (
+          <small>
+            Add an enabled Ollama, vLLM or OpenAI-compatible provider to
+            discover models.
+          </small>
+        )}
+        {inventory && (
+          <>
+            <small>
+              {inventory.ms} ms discovery ·{" "}
+              {inventory.models.filter((m) => m.available).length} available.
+              Approved IDs are suggested in Model routing below.
+            </small>
+            <small>
+              Latency covers all {inventory.team || "workspace"} requests per
+              model over 24 hours.
+            </small>
+            {inventory.models.map((m) => (
+              <div key={m.id} className="hub-model">
+                <div>
+                  <strong>{m.id}</strong>
+                  <small>
+                    {m.available ? "Available" : "Missing"} ·{" "}
+                    {m.assigned ? "Assigned" : "Unassigned"}
+                    {!m.approved && " · Blocked by deployment"}
+                  </small>
+                </div>
+                <small>
+                  {m.performance
+                    ? m.performance.requests +
+                      " requests · P50 " +
+                      m.performance.median +
+                      " ms · P95 " +
+                      m.performance.p95 +
+                      " ms"
+                    : "No recent measurements"}
+                </small>
+              </div>
+            ))}
+          </>
+        )}
+      </section>
     </div>
   );
 }

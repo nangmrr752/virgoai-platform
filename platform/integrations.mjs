@@ -1,3 +1,4 @@
+import { connectionIssue } from "./gateway.mjs";
 import { randomUUID } from "node:crypto";
 const config = process.env;
 const encode = encodeURIComponent;
@@ -37,6 +38,7 @@ async function call(
     "Integration returned HTTP " + r.status,
     r.status === 409 ? 409 : 502,
   );
+  if (method === "DELETE") return;
   return r.json();
 }
 export function project(user, env = config) {
@@ -126,7 +128,20 @@ export async function repository(info, path, update, env = config) {
   );
   return { ok: true };
 }
-export function integrations(app, allow, event) {
+export function integrations(
+  app,
+  allow,
+  event,
+  {
+    requireApprovedModel,
+    one,
+    rows,
+    enforce,
+    reserveUsage,
+    releaseUsage,
+    privateEndpoint,
+  },
+) {
   app.use("/api/project", allow("Coder"));
   app.post("/api/project/:action", async (req, res) => {
     const { action } = req.params,
@@ -179,6 +194,182 @@ export function integrations(app, allow, event) {
     );
     res.json(result);
   });
+  // Only the deployment-configured Ollama root can receive native API calls.
+  function nativeEndpoint(path) {
+    const base = config.OLLAMA_URL;
+    return privateEndpoint(base)
+      ? new URL(base.replace(/\/$/, "") + path)
+      : endpoint(base, path);
+  }
+  app.post("/api/admin/runtime/benchmark", allow("Admin"), async (req, res) => {
+    const { model } = req.body;
+    const base = config.OLLAMA_URL;
+    requireValue(
+      base && privateEndpoint(base),
+      "Benchmarking requires a private Ollama server",
+    );
+    requireApprovedModel(model);
+    const payload = await enforce(
+      req.user,
+      "/chat/completions",
+      {
+        model,
+        messages: [
+          { role: "user", content: "List the numbers from 1 to 30 in order." },
+        ],
+      },
+      base,
+    );
+    const installed = await call(
+      nativeEndpoint("/api/tags"),
+      config.OLLAMA_KEY,
+    );
+    requireValue(
+      installed.models.some((m) => m.name === model),
+      "Choose an installed model",
+    );
+    const reservation = await reserveUsage(req.user, 256);
+    try {
+      const started = Date.now();
+      const result = await call(
+        nativeEndpoint("/api/generate"),
+        config.OLLAMA_KEY,
+        {
+          model,
+          prompt: payload.messages[0].content,
+          stream: false,
+          options: { num_predict: 64, temperature: 0 },
+        },
+        "POST",
+        120000,
+      );
+      const ms = Date.now() - started;
+      const valid = (n) => Number.isSafeInteger(n) && n >= 0;
+      const reported =
+        valid(result.prompt_eval_count) && valid(result.eval_count);
+      await rows(
+        `insert into model_usage(person,team,module,model,input_tokens,output_tokens,estimated,ms,endpoint_class)
+         values($1,$2,'Benchmark',$3,$4,$5,$6,$7,'private')`,
+        req.user.id,
+        req.user.team,
+        model,
+        reported ? result.prompt_eval_count : 192,
+        reported ? result.eval_count : 64,
+        !reported,
+        ms,
+      );
+      await event(req, "Admin", "Benchmarked " + model, ms);
+      res.json({
+        ms,
+        tokens: reported ? result.eval_count : null,
+        rate:
+          reported && result.eval_duration > 0
+            ? (result.eval_count * 1e9) / result.eval_duration
+            : null,
+      });
+    } finally {
+      await releaseUsage(reservation);
+    }
+  });
+  app.post("/api/admin/runtime/library", allow("Admin"), async (req, res) => {
+    const { action, model, digest } = req.body;
+    requireValue(
+      config.OLLAMA_URL && config.OLLAMA_MANAGE === "true",
+      "Enable OLLAMA_MANAGE on the server first",
+      403,
+    );
+    requireValue(
+      ["pull", "delete"].includes(action) &&
+        typeof model === "string" &&
+        model.length <= 128 &&
+        /^[a-z0-9][a-z0-9_.-]*(?:\/[a-z0-9][a-z0-9_.-]*)?(?::[a-z0-9][a-z0-9_.-]*)?$/i.test(
+          model,
+        ),
+      "Use a model name and optional tag without a registry",
+    );
+    requireValue(
+      !model.includes("..") &&
+        !model
+          .split("/")
+          .slice(0, -1)
+          .some((part) => part.includes(".")),
+      "Use a model without a registry",
+    );
+    if (action === "pull") requireApprovedModel(model);
+    const native = (path, body, method, timeout) =>
+      call(
+        nativeEndpoint("/api/" + path),
+        config.OLLAMA_KEY,
+        body,
+        method,
+        timeout,
+      );
+    const canonical = (id) =>
+      id
+        ?.toLowerCase()
+        .replace(/^library\//, "")
+        .replace(/:latest$/, "");
+    const same = (id) => canonical(id) === canonical(model);
+    const installed = (await native("tags")).models.find((m) => same(m.name));
+    if (action === "pull") {
+      requireValue(
+        !installed,
+        "Already installed. Refresh the inventory.",
+        409,
+      );
+      await event(req, "Admin", "Requested Ollama download " + model);
+      const result = await native(
+        "pull",
+        { model, stream: false },
+        "POST",
+        900000,
+      );
+      requireValue(
+        result.status === "success",
+        "Download did not complete",
+        502,
+      );
+    } else {
+      requireValue(
+        installed?.name === model && digest && installed.digest === digest,
+        "Inventory changed. Refresh before removing.",
+        409,
+      );
+      const { models } = await one("select models from org");
+      const providers = await rows(
+        "select config from settings where kind='provider' and config->'route'='true'::jsonb",
+      );
+      const agents = await rows(
+        "select distinct model from agents where active",
+      );
+      const assigned = [
+        ...Object.values(models).flat(),
+        config.EMBEDDING_MODEL,
+        ...agents.map((a) => a.model),
+        ...providers.flatMap((p) =>
+          p.config.models.split(",").map((id) => id.trim()),
+        ),
+      ];
+      requireValue(
+        !assigned.some(same),
+        "Remove model assignments before deleting",
+        409,
+      );
+      requireValue(
+        !(await native("ps")).models.some((m) => same(m.name)),
+        "Unload this model first",
+        409,
+      );
+      await event(req, "Admin", "Requested Ollama removal " + model);
+      await native("delete", { model }, "DELETE");
+    }
+    await event(
+      req,
+      "Admin",
+      (action === "pull" ? "Installed " : "Removed ") + model,
+    );
+    res.json({ ok: true });
+  });
   app.post("/api/admin/runtime", allow("Admin"), async (req, res) => {
     const { model, load } = req.body;
     requireValue(
@@ -186,7 +377,7 @@ export function integrations(app, allow, event) {
       "Invalid runtime request",
     );
     const installed = await call(
-      endpoint(config.OLLAMA_URL, "/api/tags"),
+      nativeEndpoint("/api/tags"),
       config.OLLAMA_KEY,
     );
     requireValue(
@@ -194,7 +385,7 @@ export function integrations(app, allow, event) {
       "Select an installed model",
     );
     await call(
-      endpoint(config.OLLAMA_URL, "/api/generate"),
+      nativeEndpoint("/api/generate"),
       config.OLLAMA_KEY,
       { model, stream: false, keep_alive: load ? "10m" : 0 },
       "POST",
@@ -204,47 +395,57 @@ export function integrations(app, allow, event) {
     res.json({ ok: true });
   });
   app.get("/api/admin/runtime", allow("Admin"), async (req, res) => {
-    const data = {};
+    const data = { manage: config.OLLAMA_MANAGE === "true" };
     if (config.OLLAMA_URL) {
-      const get = (path) =>
-        call(endpoint(config.OLLAMA_URL, path), config.OLLAMA_KEY);
-      const [all, active] = await Promise.all([
-        get("/api/tags"),
-        get("/api/ps"),
-      ]);
-      data.models = all.models.map((m) => {
-        const loaded = active.models.find((a) => a.name === m.name);
-        return {
-          name: m.name,
-          size: m.size,
-          loaded: !!loaded,
-          vram: loaded?.size_vram || 0,
-        };
-      });
+      try {
+        const get = (path) => call(nativeEndpoint(path), config.OLLAMA_KEY);
+        const [all, active] = await Promise.all([
+          get("/api/tags"),
+          get("/api/ps"),
+        ]);
+        data.models = all.models.map((m) => {
+          const loaded = active.models.find((a) => a.name === m.name);
+          return {
+            name: m.name,
+            size: m.size,
+            digest: m.digest,
+            parameters: m.details?.parameter_size,
+            quantization: m.details?.quantization_level,
+            loaded: !!loaded,
+            vram: loaded?.size_vram || 0,
+          };
+        });
+      } catch (error) {
+        data.issue = error.public ? error.message : connectionIssue(error);
+      }
     }
     if (config.GPU_METRICS_URL) {
-      const r = await fetch(endpoint(config.GPU_METRICS_URL, ""), {
-        redirect: "error",
-        signal: AbortSignal.timeout(5000),
-      });
-      requireValue(r.ok, "GPU metrics unavailable", 502);
-      data.gpu = (await r.text())
-        .split("\n")
-        .flatMap((line) => {
-          const m = line.match(
-            /^DCGM_FI_DEV_(GPU_UTIL|FB_USED|FB_FREE|GPU_TEMP)\{([^}]*)\}\s+([\d.]+)/,
-          );
-          return m
-            ? [
-                {
-                  gpu: m[2].match(/gpu="([^"]+)"/)?.[1] || "0",
-                  metric: m[1],
-                  value: Number(m[3]),
-                },
-              ]
-            : [];
-        })
-        .slice(0, 128);
+      try {
+        const r = await fetch(endpoint(config.GPU_METRICS_URL, ""), {
+          redirect: "error",
+          signal: AbortSignal.timeout(5000),
+        });
+        requireValue(r.ok, "GPU metrics unavailable", 502);
+        data.gpu = (await r.text())
+          .split("\n")
+          .flatMap((line) => {
+            const m = line.match(
+              /^DCGM_FI_DEV_(GPU_UTIL|FB_USED|FB_FREE|GPU_TEMP)\{([^}]*)\}\s+([\d.]+)/,
+            );
+            return m
+              ? [
+                  {
+                    gpu: m[2].match(/gpu="([^"]+)"/)?.[1] || "0",
+                    metric: m[1],
+                    value: Number(m[3]),
+                  },
+                ]
+              : [];
+          })
+          .slice(0, 128);
+      } catch {
+        data.gpuUnavailable = true;
+      }
     }
     res.json(data);
   });

@@ -32,7 +32,15 @@ function headers(s) {
 const endpoint = (s, path) => s.base_url.replace(/\/+$/, "") + path;
 
 export async function testProvider(s) {
-  if (!providerValid(s)) return "Failed";
+  const ids = await discoverProvider(s);
+  if (!ids) return "Failed";
+  return providerModels(s).every((id) => ids.includes(id))
+    ? "Connected"
+    : "Model missing";
+}
+
+export async function discoverProvider(s) {
+  if (!providerValid(s)) return null;
   const res = await fetch(endpoint(s, "/models"), {
     headers: headers(s),
     redirect: "error",
@@ -40,7 +48,7 @@ export async function testProvider(s) {
   });
   if (!res.ok) {
     await res.body?.cancel();
-    return "Failed";
+    return null;
   }
   let body = "";
   const decoder = new TextDecoder();
@@ -48,10 +56,11 @@ export async function testProvider(s) {
     body += decoder.decode(chunk, { stream: true });
     if (body.length > 1048576) throw Error("Model list too large");
   }
-  const ids = JSON.parse(body + decoder.decode()).data.map((m) => m.id);
-  return providerModels(s).every((id) => ids.includes(id))
-    ? "Connected"
-    : "Model missing";
+  return JSON.parse(body + decoder.decode())
+    .data.map((m) => m?.id)
+    .filter(
+      (id) => typeof id === "string" && id.length > 0 && id.length <= 256,
+    );
 }
 
 export async function providerPool(rows, team, model) {
@@ -71,13 +80,22 @@ export async function providerPool(rows, team, model) {
       privateEndpoint(s.config.base_url) === local &&
       providerValid(s.config),
   );
+  pool.sort((a, b) => Number(!!a.config.backup) - Number(!!b.config.backup));
   return { configured: matches.length > 0, local, pool };
 }
 
-export function gateway({ rows, settings, ai, check, event, request = fetch, now = Date.now }) {
+export function gateway({
+  rows,
+  settings,
+  ai,
+  check,
+  event,
+  request = fetch,
+  now = Date.now,
+}) {
   const cursors = new Map();
   const circuits = new Map();
-  const paused = state => state?.probing || state?.until > now();
+  const paused = (state) => state?.probing || state?.until > now();
   function update(key, previous, outcome, retryAfter) {
     // Ignore late responses from requests that started before the circuit opened.
     const current = circuits.get(key);
@@ -92,13 +110,20 @@ export function gateway({ rows, settings, ai, check, event, request = fetch, now
       circuits.delete(circuits.keys().next().value);
     circuits.set(key, { failures, outcome, until: wait ? now() + wait : 0 });
   }
-  route.health = team => {
+  route.health = (team) => {
     const result = [];
     for (const [key, state] of circuits) {
       if (!state.until) continue;
       const [workspace, model, name, revision] = JSON.parse(key);
       if (workspace === team)
-        result.push({ model, name, revision, until: state.until, outcome: state.outcome, probing: !!state.probing });
+        result.push({
+          model,
+          name,
+          revision,
+          until: state.until,
+          outcome: state.outcome,
+          probing: !!state.probing,
+        });
     }
     return result;
   };
@@ -117,14 +142,31 @@ export function gateway({ rows, settings, ai, check, event, request = fetch, now
     );
     check(pool.length, "No enabled gateway provider for this model", 503);
     const key = JSON.stringify([user.team, data.model]);
-    const start = (cursors.get(key) || 0) % pool.length;
+    const cursor = cursors.get(key) || 0;
+    function rotate(entries) {
+      if (!entries.length) return [];
+      const start = cursor % entries.length;
+      return entries.slice(start).concat(entries.slice(0, start));
+    }
+    const circuitId = (entry) =>
+      JSON.stringify([user.team, data.model, entry.name, entry.revision]);
+    const primary = rotate(pool.filter((p) => !p.config.backup)).filter(
+      (p) => !paused(circuits.get(circuitId(p))),
+    );
+    const backups = rotate(pool.filter((p) => p.config.backup)).filter(
+      (p) => !paused(circuits.get(circuitId(p))),
+    );
+    // Keep the last attempt available for standby if primaries fail.
+    const ordered = backups.length
+      ? [...primary.slice(0, 2), ...backups, ...primary.slice(2)]
+      : primary;
     if (cursors.size >= 4096) cursors.clear();
-    cursors.set(key, start + 1);
+    cursors.set(key, cursor + 1);
     let attempts = 0;
-    for (let i = 0; i < pool.length && attempts < 3; i++) {
+    for (let i = 0; i < ordered.length && attempts < 3; i++) {
       signal?.throwIfAborted();
-      const entry = pool[(start + i) % pool.length];
-      const id = JSON.stringify([user.team, data.model, entry.name, entry.revision]);
+      const entry = ordered[i];
+      const id = circuitId(entry);
       if (paused(circuits.get(id))) continue;
       const s = await settings.read("provider", entry.name);
       check(
@@ -137,7 +179,12 @@ export function gateway({ rows, settings, ai, check, event, request = fetch, now
         "Provider changed. Retry the request.",
         409,
       );
-      const payload = await ai.enforce(user, "/chat/completions", data, s.base_url);
+      const payload = await ai.enforce(
+        user,
+        "/chat/completions",
+        data,
+        s.base_url,
+      );
       // Recheck after async policy checks. Only one real request may probe recovery.
       const state = circuits.get(id);
       if (paused(state)) continue;
@@ -147,7 +194,8 @@ export function gateway({ rows, settings, ai, check, event, request = fetch, now
       const timeout = new AbortController();
       const timer = setTimeout(() => timeout.abort(), 30000);
       const started = Date.now();
-      let response, failure = "Connection failed";
+      let response,
+        failure = "Connection failed";
       try {
         response = await request(endpoint(s, "/chat/completions"), {
           method: "POST",
@@ -166,18 +214,16 @@ export function gateway({ rows, settings, ai, check, event, request = fetch, now
         clearTimeout(timer);
       }
       const outcome = response ? "HTTP " + response.status : failure;
-      const transient = !response || response.status === 429 || response.status >= 500;
+      const transient =
+        !response || response.status === 429 || response.status >= 500;
       const delay = [429, 503].includes(response?.status)
-        ? retryDelay(response.headers?.get("retry-after"), now()) : 0;
+        ? retryDelay(response.headers?.get("retry-after"), now())
+        : 0;
       update(id, state, transient ? outcome : null, delay);
       await event(
         { user },
         "Gateway",
-        entry.name +
-          " · " +
-          outcome +
-          " · attempt " +
-          attempts,
+        entry.name + " · " + outcome + " · attempt " + attempts,
         Date.now() - started,
       );
       if (response?.ok) {
@@ -190,22 +236,34 @@ export function gateway({ rows, settings, ai, check, event, request = fetch, now
     }
     check(attempts, "Gateway providers cooling down. Retry later.", 503);
     check(false, "Gateway providers unavailable. Try again later.", 503);
-  };
+  }
 }
 
 function retryDelay(value, now) {
   if (!value) return 0;
-  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+  const ms = /^\d+$/.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - now;
   return Math.min(300000, Math.max(0, ms || 0));
 }
 
 export function connectionIssue(error, timedOut = false) {
   const code = error?.cause?.code;
-  if (timedOut || error?.name === "TimeoutError" ||
-      ["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT"].includes(code)) return "Timed out";
+  if (
+    timedOut ||
+    error?.name === "TimeoutError" ||
+    ["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT"].includes(code)
+  )
+    return "Timed out";
   if (["ENOTFOUND", "EAI_AGAIN"].includes(code)) return "DNS lookup failed";
   if (code === "ECONNREFUSED") return "Connection refused";
-  if (["CERT_HAS_EXPIRED", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "DEPTH_ZERO_SELF_SIGNED_CERT"].includes(code))
+  if (
+    [
+      "CERT_HAS_EXPIRED",
+      "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+      "DEPTH_ZERO_SELF_SIGNED_CERT",
+    ].includes(code)
+  )
     return "Certificate rejected";
   return "Connection failed";
 }

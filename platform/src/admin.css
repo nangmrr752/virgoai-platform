@@ -455,3 +455,15 @@ a.button svg,
   border-left: 3px solid #159571;
 }
 .connection-info .gateway-failed { border-color: #df8819; }
+.model-hub { container-type: inline-size; overflow-wrap: anywhere; }
+.model-hub .row > :is(input,select) { flex: 1 1 215px; min-width: 0; max-width: 100%; }
+.hub-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.hub-stats > div { background: var(--soft); border-radius: 12px; padding: 12px; }
+.hub-stats strong { display: block; font-size: clamp(16px,3cqw,24px); margin-top: 6px; }
+.hub-model { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.hub-model small { display: block; margin-top: 4px; }
+@container (max-width: 480px) {
+  .model-hub .row > button { flex: 1 1 auto; min-height: 44px; }
+  .hub-stats > div { padding: 8px; }
+  .hub-stats small { font-size: 11px; }
+}

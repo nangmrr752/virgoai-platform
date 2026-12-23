@@ -142,6 +142,7 @@ export const catalog = {
       secret("api_key", "API key"),
       text("team","Workspace"),
       flag("route","Route completion requests for these models"),
+      flag("backup","Use as backup after primary providers"),
       text("models", "Models (comma separated)", {
         placeholder: "model-a, model-b",
       }),

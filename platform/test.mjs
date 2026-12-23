@@ -50,6 +50,7 @@ test(
       voices = [];
     let delegatedAgentId = null;
     let securityEventId = null;
+    let libraryReady=false;
     let lastAuthorization, discoveryDown = false;
     const model = createServer(async (req, res) => {
       lastAuthorization=req.headers.authorization;
@@ -57,9 +58,18 @@ test(
         res.writeHead(503);
         return res.end();
       }
+      if (req.url === "/api/pull" || req.url === "/api/delete") {
+        let body="";
+        for await (const chunk of req) body+=chunk;
+        assert.equal(JSON.parse(body).model,"other");
+        if(req.method==="DELETE") return res.end();
+        return res.end('{"status":"success"}');
+      }
+      if (req.url === "/api/tags" && libraryReady)
+        return res.end('{"models":[{"name":"local"},{"name":"other","digest":"fixture"}]}');
       if (req.url === "/api/tags" || req.url === "/api/ps")
         return res.end('{"models":[{"name":"local","size_vram":242}]}');
-      if (req.url === "/api/generate") return res.end("{}");
+      if (req.url === "/api/generate") return res.end('{"prompt_eval_count":15,"eval_count":20,"eval_duration":500000000,"response":"fixture"}');
       if (req.url === "/metrics")
         return res.end('DCGM_FI_DEV_GPU_UTIL{gpu="0"} 34');
       if (req.method === "GET") return res.end('{"data":[{"id":"local"},{"id":"blocked"}]}');
@@ -195,6 +205,7 @@ test(
         MODEL_KEY: "",
         MODEL_USAGE_STREAM: "true",
         TTS_VOICE_KM: "khmer",
+        OLLAMA_MANAGE: "true",
         OLLAMA_URL: "http://127.0.0.1:" + model.address().port,
         GPU_METRICS_URL:
           "http://127.0.0.1:" + model.address().port + "/metrics",
@@ -656,7 +667,21 @@ test(
     assert.equal(voices.at(-1), "khmer");
     const runtime = await (await request("admin/runtime", null, admin)).json();
     assert.equal(runtime.models[0].vram, 242);
+    const benchmark=await request("admin/runtime/benchmark",{model:"local"},admin);
+    assert.equal(benchmark.status,200);
+    assert.equal((await benchmark.json()).rate,40);
+    assert.equal((await request("admin/runtime/benchmark",{model:"blocked"},admin)).status,403);
     assert.equal(runtime.gpu[0].value, 34);
+    const manage = (action,model,digest,who=admin)=>request("admin/runtime/library",{action,model,digest},who);
+    assert.equal((await manage("pull","other",null,user)).status,403);
+    assert.equal((await manage("pull","blocked")).status,403);
+    assert.equal((await manage("pull","host.example/model")).status,400);
+    assert.equal((await manage("pull","local")).status,409);
+    assert.equal((await manage("pull","other")).status,200);
+    libraryReady=true;
+    assert.equal((await manage("delete","other","stale")).status,409);
+    assert.equal((await manage("delete","other","fixture")).status,200);
+    libraryReady=false;
     assert.equal(
       (await request("admin/runtime", { model: "local", load: true }, user))
         .status,
@@ -1311,6 +1336,10 @@ test(
     const saveProvider = (changes = {}) =>
       request("admin/settings", { ...provider, ...changes }, admin);
     assert.equal((await saveProvider()).status, 200);
+    const inventory=await (await request("admin/model-inventory",{name:"Local"},admin)).json();
+    assert.equal(inventory.models.find(m=>m.id==="blocked").approved,false);
+    assert.equal(inventory.models.find(m=>m.id==="local").assigned,true);
+    assert.equal((await request("admin/model-inventory",{name:"Local"},user)).status,403);
     assert.equal((await send("before activation")).status, 200);
     assert.equal(lastAuthorization, "Bearer example-credential");
     const health = await request(
@@ -6586,4 +6615,25 @@ test("Gateway isolates cooldowns and admits one recovery request", async () => {
   revision="2";
   respond=()=>new Response("ok");
   await send();
+});
+
+test("Gateway reserves backups for primary failures",async()=>{
+  const {gateway}=await import("./gateway.mjs");
+  const providers=["backup","primary"].map(name=>({name,enabled:true,revision:"1",
+    config:{base_url:"https://"+name+".invalid/v1",backup:name==="backup",models:"demo",type:"vllm",route:true,team:"General"}}));
+  const attempts=[];
+  let fail=false;
+  const route=gateway({
+    rows:async()=>providers,
+    settings:{read:async(_,name)=>({...providers.find(p=>p.name===name).config,enabled:true,revision:"1"})},
+    check:ok=>assert.ok(ok),ai:{enforce:async()=>({})},event:async()=>{},
+    request:async url=>{
+      const target=new URL(url).hostname.split(".")[0];
+      attempts.push(target);
+      return new Response(null,{status:fail&&target==="primary"?503:200});
+    },
+  });
+  const send=()=>route({model:"demo"},undefined,{team:"General"});
+  await send();await send();fail=true;await send();
+  assert.deepEqual(attempts,["primary","primary","primary","backup"]);
 });

@@ -1,6 +1,6 @@
 import {installKnowledge, expiry, hybrid} from "./knowledge.mjs";
 import {installRouting} from "./routing.mjs";
-import {gateway} from "./gateway.mjs";
+import {gateway, discoverProvider, connectionIssue, providerValid, providerModels} from "./gateway.mjs";
 import {installExecution} from "./execution.mjs";
 import {installRunbooks,matchingBooks} from "./runbooks.mjs";
 import { installOperations } from "./operations.mjs";
@@ -567,7 +567,10 @@ app.post("/api/admin/runtime", (req, res, next) => {
   if (req.body?.load === true) requireApprovedModel(req.body.model);
   next();
 });
-integrations(app, allow, event);
+integrations(app, allow, event, {
+  requireApprovedModel, one, rows, reserveUsage, releaseUsage, privateEndpoint,
+  enforce: (...args) => ai.enforce(...args),
+});
 const settingsStore = installSettingsRoutes(app, { rows, one, event, check });
 const ai = governance({
   app, one, rows, check, field, event, modelUrl: MODEL_URL, voiceUrl: VOICE_URL, permittedModel,
@@ -942,6 +945,32 @@ async function upstream(path, data, signal, user, privateOnly = false) {
   response.endpointClass = privateEndpoint(base) ? "private" : "external";
   return response;
 }
+app.post("/api/admin/model-inventory", async (req, res) => {
+  const name = field(req.body.name, 60);
+  const provider = await settingsStore.read("provider", name);
+  check(provider?.enabled && providerValid(provider), "Select an enabled compatible provider", 400);
+  const started = Date.now();
+  let ids;
+  try {
+    ids = await discoverProvider(provider);
+  } catch (error) {
+    check(false, connectionIssue(error), 502);
+  }
+  check(ids, "Model discovery failed. Check the base URL and API key.", 502);
+  const ms = Date.now() - started;
+  const usage = provider.team ? await rows(
+    `select model, count(*)::int requests,
+      percentile_disc(0.5) within group(order by ms) median,
+      percentile_disc(0.95) within group(order by ms) p95
+      from model_usage where team=$1 and created>=now()-interval '24 hours'
+      group by model`, provider.team) : [];
+  const assigned = providerModels(provider);
+  const available = new Set(ids);
+  res.json({ ms, team: provider.team, models: [...new Set([...assigned, ...ids])].map(id => ({
+    id, available: available.has(id), assigned: assigned.includes(id),
+    approved: permittedModel(id), performance: usage.find(u => u.model === id),
+  })) });
+});
 app.get("/api/admin/models", async (req, res) =>
   res.json(
     (

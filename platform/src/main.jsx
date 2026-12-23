@@ -346,7 +346,7 @@ function Admin({ user, org, reload, fail }) {
             <SettingsSection teams={data?.teams} key={tab} section={tab} api={api} fail={fail} />
           )}
           <div className="stack" hidden={tab !== "Models"}>
-            <Runtime api={api} fail={fail} />
+            {tab === "Models" && <Runtime api={api} providers={() => switchTab("Providers")} choose={list} />}
           </div>
           {tab === "MCP tools" && (
             <McpServers api={api} fail={fail} teams={data?.teams || []} />
