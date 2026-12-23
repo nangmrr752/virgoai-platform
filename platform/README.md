@@ -697,6 +697,12 @@ For each workspace and model, each API process rotates the starting server among
 
 Virgo tries up to three distinct servers on transport errors, 30-second header timeouts, HTTP 429 or 5xx responses, subject to the caller's deadline. It does not replay accepted responses or follow redirects. An upstream may charge for work even when its response fails. The Providers panel shows the last manual discovery result and completion attempts for the past 24 hours since the last edit. Failures and median latency refer to obtaining response headers. Gateway audit records contain provider names, attempt numbers, response status and timing. They omit credentials and prompts.
 
+#### Gateway recovery
+
+After three consecutive transport, timeout, 429 or server failures, Virgo pauses that provider for 30 seconds. A 429 or 503 with a valid Retry-After can pause routing immediately for up to five minutes. Skipped providers do not consume the three-attempt limit. After the pause, one eligible completion checks recovery. If the request is cancelled, another can check. Each API process tracks its own state per workspace, model and provider revision. Restarting the process or editing the provider resets its cooldown.
+
+**Operations → AI services** shows in-app discovery warnings, paused routes on this server and the last ten workspace gateway attempts within 24 hours. The page refreshes every minute. Model discovery uses a separate request and does not reset completion cooldowns. For a timeout, verify network access from the app container to the configured server. For private redundancy, configure two approved private providers for the same model ID. The deployment default alone has no backup and does not participate in the circuit breaker.
+
 ### Workload routing and simulation
 
 Use **Admin → Routing** to choose a workspace, select a workload, and preview the eligible provider pool before saving. The simulator evaluates the default request model, draft overrides, current allowlists and endpoint restrictions. It sends no prompt and does not advance provider rotation. Live availability, budget, credential screening and actual user model selection can affect a request. Route edits use revision checks and are audited.

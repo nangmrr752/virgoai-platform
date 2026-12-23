@@ -214,3 +214,16 @@
 @container (max-width: 355px) {
   .ai-ops .run-counts { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+.gateway-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  background: color-mix(in srgb, #e49928 10%, transparent);
+  border-inline-start: 3px solid #d97706;
+  border-radius: 8px;
+}
+.gateway-notice + .gateway-notice { margin-top: 8px; }
+.gateway-notice svg { flex: none; color: #d97706; }
+.gateway-notice p { margin: 4px 0 0; font-size: 14px; }
+.gateway-status summary { padding: 10px 0; font-weight: 600; }

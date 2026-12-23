@@ -1342,6 +1342,8 @@ test(
     assert.ok(center.departments.some(row=>row.team===center.team&&Number(row.tokens)===center.tokens));
     assert.deepEqual(center.services.map(s=>s.status),["Connected","Failed"]);
     assert.ok(center.traffic.attempts>0);
+    assert.ok(center.history.length>0);
+    assert.deepEqual(center.circuits,[]);
     assert.ok(center.tokens>0);
     assert.equal(center.projectedCost,null);
     assert.deepEqual(center.hardware,[null,null,null]);
@@ -6544,4 +6546,44 @@ test("feature flags: rollout bucketing, targeting, kill, approval gate", async (
   assert.equal(needsApproval(killed.detail, detail), true); // un-kill
   assert.match(sdkSnippet("https://v.example.com"), /\/api\/flags\/evaluate/);
   assert.throws(() => validateFlag({ key: "1bad", name: "x" }), /Flag key/);
+});
+
+test("Gateway isolates cooldowns and admits one recovery request", async () => {
+  const {gateway} = await import("./gateway.mjs");
+  let clock = 1000, calls = 0, revision = "1";
+  const config = {type:"vllm", base_url:"http://127.0.0.1:5001/v1",
+    models:"chat,other", team:"General", route:true, enabled:true};
+  let respond = () => new Response(null,{status:503});
+  const route = gateway({
+    now:()=>clock,
+    rows:async()=>[{config,enabled:true,name:"Local",revision}],
+    settings:{read:async()=>({...config,revision})},
+    check(ok,msg){if(!ok) throw Error(msg)},
+    ai:{enforce:async(_,path,data)=>data},event:async()=>{},
+    request:async(_,opts)=>{calls++;return respond(opts)},
+  });
+  const send = (model="chat",signal) => route({model},signal,{team:"General"},true);
+  for(let i=0;i<3;i++) await assert.rejects(send(),/unavailable/);
+  await assert.rejects(send(),/cooling/);
+  assert.equal(calls,3);
+  assert.equal(route.health("General")[0].until,31000);
+  assert.deepEqual(route.health("Other"),[]);
+  respond=()=>new Response("ok");
+  await send("other");
+  clock+=30000;
+  const pending=Promise.withResolvers(), entered=Promise.withResolvers();
+  respond=()=>{entered.resolve();return pending.promise};
+  const probe=send();
+  await entered.promise;
+  await assert.rejects(send(),/cooling/);
+  pending.resolve(new Response("ok"));
+  await probe;
+  assert.deepEqual(route.health("General"),[]);
+  respond=()=>new Response(null,{status:429,headers:{"retry-after":"90"}});
+  await assert.rejects(send(),/unavailable/);
+  assert.equal(route.health("General")[0].until,clock+90000);
+  await assert.rejects(send(),/cooling/);
+  revision="2";
+  respond=()=>new Response("ok");
+  await send();
 });

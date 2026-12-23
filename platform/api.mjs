@@ -640,7 +640,7 @@ const agentQueue = installAgentRoutes({
     return user;
   },
 });
-installOperations({ app, pool, confirm: (req, summary) => duo.confirm(req.user, summary), one, rows, settings: settingsStore, allow, event, check, field, upstream, reserveUsage, releaseUsage, estimateTokens, maxResponseTokens: MAX_RESPONSE_TOKENS });
+installOperations({ gatewayHealth: team => routeCompletion.health(team), app, pool, confirm: (req, summary) => duo.confirm(req.user, summary), one, rows, settings: settingsStore, allow, event, check, field, upstream, reserveUsage, releaseUsage, estimateTokens, maxResponseTokens: MAX_RESPONSE_TOKENS });
 installAlertmanagerAdmin(app,{one,check,allow,event,origin:ORIGIN});
 incidentNotifier=createIncidentNotifier({one,rows,settings:settingsStore,origin:ORIGIN});
 const sloService=installSlos(app,{pool,one,rows,settings:settingsStore,allow,check,event,notify:notifyIncident});

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { testProvider } from "./gateway.mjs";
+import { connectionIssue, testProvider } from "./gateway.mjs";
 import { recordEvidence } from "./monitoring.mjs";
 
 export function forecast(usage, prices, now) {
@@ -40,6 +40,7 @@ export function forecast(usage, prices, now) {
 }
 
 export function installAiOperations({
+  gatewayHealth,
   app,
   base,
   one,
@@ -82,8 +83,8 @@ export function installAiOperations({
           return null;
         status = await testProvider(config);
       }
-    } catch {
-      /* Do not expose endpoint details. */
+    } catch (error) {
+      return { name, status, ms: Date.now() - started, issue: connectionIssue(error) };
     }
     return { name, status, ms: Date.now() - started };
   }
@@ -121,7 +122,7 @@ export function installAiOperations({
       "100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))",
       "avg(DCGM_FI_DEV_GPU_UTIL)",
     ];
-    const [health, usage, policy, traffic, hardware, departments, activity] =
+    const [health, usage, policy, traffic, hardware, departments, activity, history, providers] =
       await Promise.all([
         snapshot(team),
         rows(
@@ -192,8 +193,16 @@ export function installAiOperations({
             ) e) audit`,
           team, req.user.id,
         ) : undefined,
+        rows(`select action,ms,created from audit_log where team=$1 and module='Gateway'
+          and created>=now()-interval '24 hours' order by id desc limit 10`, team),
+        rows(`select name,updated::text revision from settings where kind='provider'
+          and enabled and config->>'team'=$1 and config->'route'='true'::jsonb`, team),
       ]);
+    const circuits = gatewayHealth(team).filter(c =>
+      providers.some(p => p.name === c.name && p.revision === c.revision)
+    ).map(({revision, ...rest}) => rest);
     res.json({
+      circuits, history,
       team,
       departments,
       activity,

@@ -120,6 +120,7 @@ export function AiOperations({ api, list, openIncident }) {
               </div>
             ))}
           </div>
+          <GatewayStatus data={data} />
           {data.activity && <ActivityPanel activity={data.activity} />}
           <div className="ai-panes">
             <section className="card stack">
@@ -141,7 +142,7 @@ export function AiOperations({ api, list, openIncident }) {
                       <span className="right">{s.status}</span>
                     </div>
                     <small>
-                      {s.ms} ms ·{" "}
+                      {s.issue && s.issue + " · "}{s.ms} ms ·{" "}
                       {s.name === null
                         ? "Default model list"
                         : "Routed provider"}
@@ -349,5 +350,57 @@ function ActivityPanel({ activity }) {
         <a href="#Admin">Open Admin for audit logs →</a>
       </section>
     </div>
+  );
+}
+
+function GatewayStatus({ data }) {
+  const failed = data.services.filter(s => s.status !== "Connected");
+  const { circuits, history } = data;
+  return (
+    <section className="card stack gateway-status">
+      <div className="row wrap">
+        <h3>Gateway health</h3>
+        <small className="right">Routing on this server</small>
+      </div>
+      <div role="status">
+        {failed.map(s => (
+          <div className="gateway-notice" key={JSON.stringify(s.name)}>
+            <TriangleAlert size={18} />
+            <div>
+              <strong>{s.name ?? "Deployment endpoint"} · {s.issue || s.status}</strong>
+              <p>{s.status === "Model missing"
+                ? "Check the configured model IDs against the provider’s model list."
+                : "Model discovery failed. Check connectivity and credentials in Admin, then refresh."}</p>
+            </div>
+          </div>
+        ))}
+        {circuits.map(c => (
+          <div className="gateway-notice" key={JSON.stringify([c.name,c.model])}>
+            <TriangleAlert size={18} />
+            <div>
+              <strong>{c.name} · {c.model} · {c.outcome}</strong>
+              <p>{c.probing ? "Checking recovery." : c.until > Date.now()
+                ? "Paused until " + new Date(c.until).toLocaleTimeString() + "."
+                : "Waiting for the next eligible request to check recovery."}</p>
+            </div>
+          </div>
+        ))}
+        {!circuits.length && !failed.length && <span>Discovery passed. No paused routes.</span>}
+      </div>
+      <small>
+        Requests can try up to three eligible providers. Private pools stay private.
+        {data.services.length === 1 && " No routed backup detected. Configure approved providers in Admin → Providers."}
+      </small>
+      <details>
+        <summary>Recent completion attempts · 24 hours</summary>
+        {history.length ? history.map((entry,i) => (
+          <div className="row wrap ai-service" key={i}>
+            <span>{entry.action}</span>
+            <small className="right">{new Date(entry.created).toLocaleTimeString()} · {entry.ms} ms</small>
+          </div>
+        )) : <p>No routed completion attempts recorded.</p>}
+        <small>Up to 10 recent attempts across this workspace.</small>
+      </details>
+    </section>
   );
 }
