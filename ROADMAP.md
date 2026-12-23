@@ -25,7 +25,7 @@ This page lists the work that is still outstanding in each area. For what is alr
 | Incidents and alerting | Per-person paging and per-service rosters *(idea)*; SLA management; retention automation; SIEM export; approved remediation execution beyond manual checkpoints |
 | Security | Alert routing rules beyond Alertmanager; external audit forwarding |
 | Access | Multi-workspace membership, SCIM provisioning, direct LDAP |
-| Chat and models | Model comparison, conversation folders, request queue, GPU management |
+| Chat and models | Model comparison, request queue, GPU management |
 | Knowledge | OCR for scanned documents, source synchronization |
 | Coder | Multi-file transactions, pull requests and merge |
 | Studio, Bots and Agents | Parallel model branches, external channels |

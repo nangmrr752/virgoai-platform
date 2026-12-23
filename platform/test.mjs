@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -1247,6 +1247,42 @@ test(
     assert.deepEqual(await directoryAccess(),[]);
     await one("update people set role='disabled' where id=$1", provisioned.id);
     assert.ok(!(await provision(one, claims, mail, rules, true)));
+    // Conversation folders are personal and never hide or delete conversations.
+    {
+      const thread=randomUUID(),chat=(path,body,who=user)=>request("chat/Chat"+path,body,who);
+      await db.query("insert into turns(person,module,thread,prompt,answer) select id,'Chat',$1,'Folder fixture','ok' from people where email='user@example.org'",[thread]);
+      const listed=async()=>(await (await chat("")).json()).find(t=>t.thread===thread);
+      assert.equal((await listed()).folder,null);
+      const made=await chat("/folders",{name:"Projects"});
+      assert.equal(made.status,201);
+      const folder=(await made.json()).id;
+      assert.equal((await chat("/folders",{name:"projects"})).status,409);
+      for(const name of [""," ","x".repeat(61)])assert.equal((await chat("/folders",{name})).status,400);
+      assert.equal((await chat("/move",{thread,folder})).status,200);
+      assert.equal((await listed()).folder,folder);
+      // Another person cannot see, rename, delete or use the folder, or move the conversation.
+      assert.deepEqual(await (await chat("/folders",null,admin)).json(),[]);
+      for(const body of [{id:folder,name:"Taken"},{id:folder,remove:true}])assert.equal((await chat("/folders",body,admin)).status,404);
+      assert.equal((await chat("/move",{thread,folder},admin)).status,404);
+      const own=randomUUID();
+      await db.query("insert into turns(person,module,thread,prompt,answer) select id,'Chat',$1,'Admin fixture','ok' from people where email='owner@example.org'",[own]);
+      assert.equal((await chat("/move",{thread:own,folder},admin)).status,404);
+      for(const bad of ["x",0,99999999999,undefined])assert.equal((await chat("/move",{thread,folder:bad})).status,404);
+      assert.equal((await chat("/move",{thread:"nope",folder})).status,404);
+      // Filed conversations stay listed after 250 newer ones.
+      await db.query("insert into turns(person,module,thread,prompt,answer) select p.id,'Chat',gen_random_uuid(),'Filler','ok' from people p,generate_series(1,260) where p.email='user@example.org'");
+      assert.equal((await listed()).folder,folder);
+      assert.equal((await chat("/folders",{id:folder,name:"Archive"})).status,200);
+      assert.equal((await chat("/folders",{id:folder,remove:true})).status,200);
+      assert.deepEqual(await (await chat("/folders")).json(),[]);
+      assert.equal((await db.query("select 1 from turns where thread=$1",[thread])).rowCount,1);
+      const again=(await (await chat("/folders",{name:"Again"})).json()).id;
+      await chat("/move",{thread,folder:again});
+      assert.equal((await chat("/clear",{thread})).status,200);
+      assert.equal((await db.query("select 1 from chat_folder_threads where thread=$1",[thread])).rowCount,0);
+      await chat("/folders",{id:again,remove:true});
+      await db.query("delete from turns where prompt in ('Filler','Admin fixture')");
+    }
     const other = {
       ...member,
       email: "department@example.org",

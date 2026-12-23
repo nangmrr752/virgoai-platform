@@ -122,7 +122,7 @@ This alpha covers the features below. See the [roadmap](../ROADMAP.md) for outst
 
 | Area | Available in this build | Still outstanding |
 | --- | --- | --- |
-| Chat and models | Recent title search, rename, favorites, prompt reuse, Markdown, model selector, admin probe | Comparison, folders, queue, GPU management |
+| Chat and models | Recent title search, rename, favorites, folders, prompt reuse, Markdown, model selector, admin probe | Comparison, queue, GPU management |
 | Knowledge | Browser extraction for text PDFs and DOCX, lexical ranking, optional pgvector search, source section labels | OCR, synchronization |
 | Access | Role audience for documents and bots, optional OIDC group mapping and first-login provisioning | Multi-workspace membership, SCIM, direct LDAP |
 | Coder | Local JavaScript tests, scoped file edits, executor builds and static screenshots | Multi-file transactions, PRs and merge |
@@ -134,7 +134,7 @@ This alpha covers the features below. See the [roadmap](../ROADMAP.md) for outst
 
 ### Data and access
 
-- In Admin, test the default chat model and configure additional comma-separated IDs. Model selection applies to the next turn. The history panel lists the most recent 250 threads with favorites first.
+- In Admin, test the default chat model and configure additional comma-separated IDs. Model selection applies to the next turn. The history panel lists the most recent 250 threads, plus every thread filed in a personal folder, with favorites first.
 - Select **Search shared knowledge** in Chat for keyword-based retrieval from the latest 100 visible documents. A specific selection restricts retrieval to one document. Labels identify supplied excerpts, not verified model claims. Restrict access before publishing. Removing access cannot remove information already quoted in saved conversations.
 - File extraction runs in the browser. Attachments become editable text and are stored with submitted messages. Only process trusted files up to 5 MB and 100 PDF pages. Review before sending or publishing.
 - The role audience is an exact match plus the author. Administrator status does not implicitly grant access to another role's documents. Use OIDC_GROUP to require an exact value in the ID token's groups array at sign-in. OIDC_SCOPE can add a broker-specific group scope to openid email. Configure LDAP at the identity broker. The group check does not revoke already active sessions.

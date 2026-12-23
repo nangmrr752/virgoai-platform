@@ -181,6 +181,74 @@ export function features({
     check(result);
     res.json({ ok: true });
   });
+  // Personal folders: every query is limited to the signed-in person and module.
+  const folderId = (value) => {
+    check(Number.isInteger(value) && value > 0 && value <= 2147483647, "Folder unavailable", 404);
+    return value;
+  };
+  const uniqueName = (e) => {
+    if (e.code === "23505") check(false, "You already have a folder with this name", 409);
+    throw e;
+  };
+  app.get("/api/chat/:mod/folders", async (req, res) =>
+    res.json(
+      await rows(
+        "select id,name from chat_folders where person=$1 and module=$2 order by lower(name)",
+        req.user.id,
+        req.params.mod,
+      ),
+    ),
+  );
+  app.post("/api/chat/:mod/folders", async (req, res) => {
+    const { id, remove } = req.body;
+    const owner = [req.user.id, req.params.mod];
+    if (id === undefined) {
+      const created = await one(
+        `insert into chat_folders(person,module,name) select $1,$2,$3
+          where (select count(*) from chat_folders where person=$1 and module=$2)<100 returning id,name`,
+        ...owner,
+        field(req.body.name, 60),
+      ).catch(uniqueName);
+      check(created, "You can have up to 100 folders", 409);
+      return res.status(201).json(created);
+    }
+    // Deleting a folder only unfiles its conversations.
+    const changed = remove
+      ? await one("delete from chat_folders where person=$1 and module=$2 and id=$3 returning id", ...owner, folderId(id))
+      : await one(
+          "update chat_folders set name=$4 where person=$1 and module=$2 and id=$3 returning id",
+          ...owner,
+          folderId(id),
+          field(req.body.name, 60),
+        ).catch(uniqueName);
+    check(changed, "Folder unavailable", 404);
+    res.json({ ok: true });
+  });
+  app.post("/api/chat/:mod/move", async (req, res) => {
+    const { thread, folder } = req.body;
+    const owner = [req.user.id, req.params.mod, thread];
+    check(
+      /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(thread) &&
+        (await one("select 1 from turns where person=$1 and module=$2 and thread=$3 limit 1", ...owner)),
+      "Conversation unavailable",
+      404,
+    );
+    if (folder === null)
+      await rows("delete from chat_folder_threads where person=$1 and module=$2 and thread=$3", ...owner);
+    else
+      check(
+        await one(
+          `insert into chat_folder_threads(person,module,thread,folder)
+            select $1,$2,$3,id from chat_folders where person=$1 and module=$2 and id=$4
+            on conflict (person,module,thread) do update set folder=excluded.folder returning folder`,
+          ...owner,
+          folderId(folder),
+        ),
+        "Folder unavailable",
+        404,
+      );
+    res.json({ ok: true });
+  });
 }
 export function retrievalTerms(query) {
   return [

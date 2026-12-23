@@ -148,6 +148,74 @@
   display: none;
 }
 
+/* Conversation folders */
+.threads-find {
+  display: flex;
+  gap: 6px;
+}
+.threads-find .threads-search {
+  flex: 1;
+  min-width: 0;
+}
+.threads-find > button {
+  width: 40px;
+  padding: 0;
+  flex: none;
+}
+.thread-folder .thread-open {
+  font-weight: 650;
+}
+.thread-folder small {
+  margin-left: auto;
+}
+.thread-filed {
+  margin-left: 14px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+.thread-filed .threads-empty {
+  margin: 0;
+  padding: 6px 10px;
+}
+/* A native select covers the icon, so it works with touch and keyboard. */
+.thread-move {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.thread-move:hover {
+  color: var(--text);
+}
+.thread-move:focus-within {
+  outline: 2px solid var(--focus);
+}
+.thread-move select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.history-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.history-list .thread-item {
+  min-width: 0;
+}
+/* The panel is used on touch screens, where nothing can be hovered. */
+.history-list .thread-actions {
+  display: flex;
+}
+
 /* Messages */
 .log article.turn {
   display: flex;
@@ -505,4 +573,8 @@
   .area-Coder.has-threads .tools-new {
     display: flex;
   }
+}
+.history-list .threads-scroll {
+  margin-inline: 0;
+  padding-inline: 0;
 }

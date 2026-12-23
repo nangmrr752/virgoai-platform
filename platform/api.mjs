@@ -1191,14 +1191,21 @@ app.get("/api/chat/:mod", async (req, res) => {
           req.query.thread,
         )
       : await rows(
-          "select thread,coalesce(max(title),left((array_agg(prompt order by id))[1],65)) title,bool_or(favorite) favorite from turns where person=$1 and module=$2 group by thread order by bool_or(favorite) desc,max(id) desc limit 250",
+          // Filed conversations are always listed, so a folder never loses old ones to the limit.
+          `select thread,title,favorite,folder from (
+            select t.*,f.folder,row_number() over (order by t.favorite desc,t.last desc) n from (
+              select thread,coalesce(max(title),left((array_agg(prompt order by id))[1],65)) title,bool_or(favorite) favorite,max(id) last
+              from turns where person=$1 and module=$2 group by thread
+            ) t left join chat_folder_threads f on f.person=$1 and f.module=$2 and f.thread=t.thread
+          ) x where n<=250 or folder is not null order by n`,
           ...args,
         ),
   );
 });
 app.post("/api/chat/:mod/clear", async (req, res) => {
   await rows(
-    "delete from turns where person=$1 and module=$2 and thread=$3",
+    `with unfiled as (delete from chat_folder_threads where person=$1 and module=$2 and thread=$3)
+      delete from turns where person=$1 and module=$2 and thread=$3`,
     req.user.id,
     req.params.mod,
     req.body.thread,

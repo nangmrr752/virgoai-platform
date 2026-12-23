@@ -31,7 +31,7 @@ import { McpServers } from "./mcp.jsx";
 import { Playground } from "./playground.jsx";
 import { Workspace as CodeWorkspace } from "./workspace.jsx";
 import { Conversation } from "./conversation.jsx";
-import { Answer, Archive, LibraryEditor, extract } from "./extras.jsx";
+import { Answer, LibraryEditor, extract } from "./extras.jsx";
 import { Voice } from "./voice.jsx";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -60,7 +60,7 @@ import {
   History,
   Trash2,
 } from "lucide-react";
-import { ThreadList, Suggestions, Steps, Typing } from "./chatui.jsx";
+import { ThreadList, Conversations, Suggestions, Steps, Typing } from "./chatui.jsx";
 import { Library, Sheet, AUDIENCE_LABEL, describe } from "./build.jsx";
 import { CodeStep, TwoStep } from "./account.jsx";
 import {
@@ -697,6 +697,7 @@ function Workspace({ page, user, org, fail }) {
   const [items, list] = useState([]),
     [selected, choose] = useState(""),
     [threads, history] = useState([]),
+    [folders, setFolders] = useState([]),
     [thread, id] = useState(() => crypto.randomUUID()),
     [turns, show] = useState([]),
     [draft, edit] = useState(""),
@@ -766,7 +767,13 @@ function Workspace({ page, user, org, fail }) {
     api("library")
       .then((data) => list(data.filter((x) => x.kind === kind && (page==="Knowledge"||!x.expired))))
       .catch(fail);
-  const recent = () => api(path).then(history).catch(fail);
+  const recent = () =>
+    Promise.all([api(path), api(path + "/folders")])
+      .then(([list, own]) => {
+        history(list);
+        setFolders(own);
+      })
+      .catch(fail);
   useEffect(() => {
     if (library) load();
     if (page !== "Knowledge") recent();
@@ -839,6 +846,29 @@ function Workspace({ page, user, org, fail }) {
     api(path + "/organize", data)
       .then(recent)
       .catch(fail);
+  const saveFolder = (data) =>
+    api(path + "/folders", data).then(recent).catch(fail);
+  // With a name, creates that folder first and files the conversation in it.
+  const move = async (t, folder, name) => {
+    try {
+      const target = name ? (await api(path + "/folders", { name })).id : folder;
+      await api(path + "/move", { thread: t.thread, folder: target });
+    } catch (e) {
+      fail(e);
+    }
+    recent();
+  };
+  const conversations = {
+    label: page === "Coder" ? "Coder sessions" : "Conversations",
+    threads,
+    folders,
+    current: turns.length ? thread : null,
+    busy: !!active || talking,
+    select: openThread,
+    save: organize,
+    saveFolder,
+    move,
+  };
   function reset() {
     setMode("Chat");
     progress([]);
@@ -1295,16 +1325,11 @@ function Workspace({ page, user, org, fail }) {
       <div className={"desk " + (view === "Code" ? "coding-active" : "")}>
         {sidebar && (
           <ThreadList
-            label={page === "Coder" ? "Coder sessions" : "Conversations"}
-            threads={threads}
-            current={turns.length ? thread : null}
-            busy={!!active || talking}
+            {...conversations}
             create={() => {
               reset();
               focusComposer();
             }}
-            select={openThread}
-            save={organize}
           />
         )}
         <div className={"thread" + (empty ? " is-empty" : "")}>
@@ -1518,14 +1543,10 @@ function Workspace({ page, user, org, fail }) {
               </div>
               {panel === "edit" ? (
                 manager
-              ) : threads.length ? (
-                <Archive
-                  threads={threads}
-                  save={organize}
-                  select={openThread}
-                />
               ) : (
-                "No conversations yet"
+                <div className="history-list">
+                  <Conversations {...conversations} />
+                </div>
               )}
             </div>
           )}

@@ -8,90 +8,224 @@ import {
   CircleCheck,
   CircleX,
   LoaderCircle,
+  Folder,
+  FolderInput,
+  FolderOpen,
+  FolderPlus,
+  Trash2,
 } from "lucide-react";
 
-// Persistent conversation list (Chat and Coder on wide screens).
-export function ThreadList({
-  threads,
-  current,
-  select,
-  save,
-  create,
-  busy,
-  label,
-}) {
-  const [filter, set] = useState("");
-  const shown = threads.filter((t) =>
-    t.title.toLowerCase().includes(filter.trim().toLowerCase()),
-  );
-  const groups = [
-    ["Pinned", shown.filter((t) => t.favorite)],
-    ["Recent", shown.filter((t) => !t.favorite)],
-  ].filter(([, list]) => list.length);
+const NEW_FOLDER = "new";
+function askFolder(name = "") {
+  return prompt("Folder name", name)?.trim().slice(0, 60);
+}
+function Conversation({ t, folders, current, busy, select, save, move }) {
   return (
-    <nav className="threads" aria-label={label}>
-      <button className="primary threads-new" disabled={busy} onClick={create}>
-        <Plus />
-        New {label === "Coder sessions" ? "session" : "chat"}
+    <div
+      className="thread-item"
+      aria-current={t.thread === current ? "true" : undefined}
+    >
+      <button
+        className="thread-open"
+        disabled={busy}
+        title={t.title}
+        onClick={() => select(t)}
+      >
+        <MessageSquare />
+        <span>{t.title}</span>
       </button>
-      <label className="threads-search">
-        <Search />
-        <input
-          type="search"
-          placeholder="Search"
-          aria-label={"Search " + label.toLowerCase()}
-          value={filter}
-          onChange={(e) => set(e.target.value)}
-        />
-      </label>
+      <span className="thread-actions">
+        <button
+          aria-label={t.favorite ? "Unpin" : "Pin"}
+          aria-pressed={t.favorite}
+          onClick={() => save({ ...t, favorite: !t.favorite })}
+        >
+          <Star fill={t.favorite ? "currentColor" : "none"} />
+        </button>
+        <span className="thread-move" title="Move to folder">
+          <FolderInput aria-hidden="true" />
+          <select
+            aria-label={"Move " + t.title + " to folder"}
+            value={t.folder ?? ""}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v !== NEW_FOLDER) return move(t, v ? Number(v) : null);
+              const name = askFolder();
+              if (name) move(t, null, name);
+            }}
+          >
+            <option value="">No folder</option>
+            {folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+            <option value={NEW_FOLDER}>New folder…</option>
+          </select>
+        </span>
+        <button
+          aria-label="Rename"
+          onClick={() => {
+            const title = prompt("Conversation title", t.title);
+            if (title?.trim()) save({ ...t, title });
+          }}
+        >
+          <Pencil />
+        </button>
+      </span>
+    </div>
+  );
+}
+
+// Searchable conversations by folder; shared by the sidebar and history panel.
+export function Conversations({ label, threads, folders, saveFolder, ...row }) {
+  const [filter, set] = useState("");
+  const store = "closedFolders:" + label;
+  const [closed, setClosed] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage[store] || "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const query = filter.trim().toLowerCase();
+  const matches = (s) => s.toLowerCase().includes(query);
+  const known = new Map(folders.map((f) => [f.id, f.name]));
+  // A folder's name also finds everything filed in it.
+  const shown = threads.filter(
+    (t) => matches(t.title) || matches(known.get(t.folder) || ""),
+  );
+  const loose = shown.filter((t) => !known.has(t.folder));
+  const list = (items) =>
+    items.map((t) => (
+      <Conversation key={t.thread} t={t} folders={folders} {...row} />
+    ));
+  const toggle = (id) => {
+    const next = closed.includes(id)
+      ? closed.filter((x) => x !== id)
+      : [...closed, id];
+    setClosed(next);
+    localStorage[store] = JSON.stringify(next);
+  };
+  const groups = [
+    ["Pinned", loose.filter((t) => t.favorite)],
+    ["Recent", loose.filter((t) => !t.favorite)],
+  ];
+  const visible = folders.filter(
+    (f) => !query || matches(f.name) || shown.some((t) => t.folder === f.id),
+  );
+  return (
+    <>
+      <div className="threads-find">
+        <label className="threads-search">
+          <Search />
+          <input
+            type="search"
+            placeholder="Search"
+            aria-label={"Search " + label.toLowerCase()}
+            value={filter}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        <button
+          aria-label="New folder"
+          title="New folder"
+          onClick={() => {
+            const name = askFolder();
+            if (name) saveFolder({ name });
+          }}
+        >
+          <FolderPlus />
+        </button>
+      </div>
       <div className="threads-scroll">
         {!threads.length && (
           <p className="threads-empty">No conversations yet.</p>
         )}
-        {!!threads.length && !shown.length && (
+        {!!query && !shown.length && !visible.length && (
           <p className="threads-empty">No matches.</p>
         )}
-        {groups.map(([name, list]) => (
-          <div key={name} className="threads-group">
-            <small>{name}</small>
-            {list.map((t) => (
-              <div
-                className="thread-item"
-                key={t.thread}
-                aria-current={t.thread === current ? "true" : undefined}
-              >
+        {groups.slice(0, 1).map(group)}
+        {visible.map((f) => {
+          const items = shown.filter((t) => t.folder === f.id);
+          const open = !!query || !closed.includes(f.id);
+          return (
+            <div key={f.id} className="threads-group">
+              <div className="thread-item thread-folder">
                 <button
                   className="thread-open"
-                  disabled={busy}
-                  title={t.title}
-                  onClick={() => select(t)}
+                  aria-expanded={open}
+                  title={f.name}
+                  onClick={() => toggle(f.id)}
                 >
-                  <MessageSquare />
-                  <span>{t.title}</span>
+                  {open ? <FolderOpen /> : <Folder />}
+                  <span>{f.name}</span>
+                  <small>{items.length}</small>
                 </button>
                 <span className="thread-actions">
                   <button
-                    aria-label={t.favorite ? "Unpin" : "Pin"}
-                    aria-pressed={t.favorite}
-                    onClick={() => save({ ...t, favorite: !t.favorite })}
-                  >
-                    <Star fill={t.favorite ? "currentColor" : "none"} />
-                  </button>
-                  <button
-                    aria-label="Rename"
+                    aria-label={"Rename folder " + f.name}
                     onClick={() => {
-                      const title = prompt("Conversation title", t.title);
-                      if (title?.trim()) save({ ...t, title });
+                      const name = askFolder(f.name);
+                      if (name) saveFolder({ id: f.id, name });
                     }}
                   >
                     <Pencil />
                   </button>
+                  <button
+                    aria-label={"Delete folder " + f.name}
+                    onClick={() =>
+                      confirm(
+                        `Delete the folder "${f.name}"? Its conversations are kept.`,
+                      ) && saveFolder({ id: f.id, remove: true })
+                    }
+                  >
+                    <Trash2 />
+                  </button>
                 </span>
               </div>
-            ))}
-          </div>
-        ))}
+              {open && (
+                <div className="thread-filed">
+                  {items.length ? (
+                    list(items)
+                  ) : (
+                    <p className="threads-empty">Empty folder</p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {groups.slice(1).map(group)}
       </div>
+    </>
+  );
+  function group([name, items]) {
+    return (
+      !!items.length && (
+        <div key={name} className="threads-group">
+          <small>{name}</small>
+          {list(items)}
+        </div>
+      )
+    );
+  }
+}
+
+// Persistent conversation list (Chat and Coder on wide screens).
+export function ThreadList({ create, ...props }) {
+  return (
+    <nav className="threads" aria-label={props.label}>
+      <button
+        className="primary threads-new"
+        disabled={props.busy}
+        onClick={create}
+      >
+        <Plus />
+        New {props.label === "Coder sessions" ? "session" : "chat"}
+      </button>
+      <Conversations {...props} />
     </nav>
   );
 }

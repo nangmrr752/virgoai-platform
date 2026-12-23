@@ -3,7 +3,7 @@ import clean from "dompurify";
 import React, { useState } from "react";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
-import { Paperclip, Star } from "lucide-react";
+import { Paperclip } from "lucide-react";
 
 export async function extract(file, limit) {
   if (!file) return "";
@@ -233,43 +233,6 @@ export function LibraryEditor({ kind, fail, initial }) {
           }
         />
       </label>
-    </>
-  );
-}
-export function Archive({ threads, select, save }) {
-  const [filter, set] = useState("");
-  return (
-    <>
-      <input
-        type="search"
-        placeholder="Search recent titles"
-        value={filter}
-        onChange={(e) => set(e.target.value)}
-      />
-      {threads
-        .filter((t) => t.title.toLowerCase().includes(filter.toLowerCase()))
-        .map((t) => (
-          <div className="row" key={t.thread}>
-            <button
-              aria-label="Favorite"
-              aria-pressed={t.favorite}
-              onClick={() => save({ ...t, favorite: !t.favorite })}
-            >
-              <Star fill={t.favorite ? "currentColor" : "none"} />
-            </button>
-            <button className="flex" onClick={() => select(t)}>
-              <span>{t.title}</span>
-            </button>
-            <button
-              onClick={() => {
-                const title = prompt("Conversation title", t.title);
-                if (title?.trim()) save({ ...t, title });
-              }}
-            >
-              Rename
-            </button>
-          </div>
-        ))}
     </>
   );
 }
