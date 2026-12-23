@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Starters, ToolBuilder, RunCost } from "./agent-builder.jsx";
 import "./agents.css";
+import { Workforce } from "./workforce.jsx";
 
 const FINISHED = new Set(["succeeded", "failed", "cancelled"]);
 const STATUS_LABEL = {
@@ -24,6 +25,7 @@ const STATUS_LABEL = {
 };
 
 export function AgentWorkspace({ user, org, fail, api }) {
+  const [board, setBoard] = useState(false);
   const [agents, setAgents] = useState([]);
   const [skills, setSkills] = useState(null);
   const viewing = React.useRef(null);
@@ -105,7 +107,7 @@ export function AgentWorkspace({ user, org, fail, api }) {
     }
   }
 
-  function choose(agent) {
+  function choose(agent, history = false) {
     viewing.current = agent.id;
     setReplay(null);
     setRuns([]);
@@ -114,7 +116,7 @@ export function AgentWorkspace({ user, org, fail, api }) {
     setSelectedId(String(agent.id));
     setResult(null);
     setPrompt("");
-    setTab("run");
+    setTab(history ? "history" : "run");
     loadRuns(agent.id);
     loadMemories(agent.id, agent.memory_enabled);
   }
@@ -141,6 +143,8 @@ export function AgentWorkspace({ user, org, fail, api }) {
     if (!skills) return;
     const form = new FormData(event.currentTarget);
     const data = Object.fromEntries(form.entries());
+    data.output_limit = Number(data.output_limit);
+    data.cost_limit = Number(data.cost_limit);
     data.tools = form.getAll("tool");
     data.memory_enabled = form.has("memory_enabled");
     data.allow_delegation = form.has("allow_delegation");
@@ -211,7 +215,13 @@ export function AgentWorkspace({ user, org, fail, api }) {
     setAsked(prompt);
     setReplay(null);
     try {
-      const response = await api("agents/" + selected.id + "/run", { prompt });
+      const form = event.currentTarget;
+      const title = new FormData(form).get("board_title")?.trim();
+      const response = await api("agents/" + selected.id + "/run?wait=0", {
+        prompt,
+        board_title: title || null,
+      });
+      form.reset();
       if (viewing.current !== selected.id) return;
       setResult(response);
       setPrompt("");
@@ -367,6 +377,36 @@ export function AgentWorkspace({ user, org, fail, api }) {
               </select>
             </label>
           </div>
+          <fieldset className="stack">
+            <legend>Per-run budgets</legend>
+            <div className="agent-form-grid">
+              <label>
+                Output tokens
+                <input
+                  type="number"
+                  name="output_limit"
+                  min="0"
+                  max="1000000"
+                  defaultValue={current?.output_limit ?? 0}
+                />
+              </label>
+              <label>
+                Estimated cost (USD)
+                <input
+                  type="number"
+                  name="cost_limit"
+                  min="0"
+                  max="100000"
+                  step="0.000001"
+                  defaultValue={current?.cost_limit ?? 0}
+                />
+              </label>
+            </div>
+            <small>
+              Zero disables a limit. Cost checks require workspace prices and
+              estimate the next input. Each specialist has a separate budget.
+            </small>
+          </fieldset>
           {skills ? (
             <ToolBuilder current={current} skills={skills} agents={agents} />
           ) : (
@@ -409,12 +449,23 @@ export function AgentWorkspace({ user, org, fail, api }) {
         )}
       </div>
 
+      {!selected && (
+        <div className="row wrap" aria-label="Agent views">
+          <button aria-pressed={!board} onClick={() => setBoard(false)}>
+            Agent library
+          </button>
+          <button aria-pressed={board} onClick={() => setBoard(true)}>
+            Workforce
+          </button>
+        </div>
+      )}
       {!selected && !!approvals.length && (
-        <section
-          className="card stack agent-approvals"
+        <details
+          open={!board}
+          className="card agent-approvals"
           aria-label="Tool calls waiting for approval"
         >
-          <h3>Waiting for your approval ({approvals.length})</h3>
+          <summary>Waiting for your approval ({approvals.length})</summary>
           {approvals.map((approval) => (
             <ApprovalCard
               key={approval.id}
@@ -422,14 +473,26 @@ export function AgentWorkspace({ user, org, fail, api }) {
               decide={decide}
             />
           ))}
-        </section>
+        </details>
       )}
 
-      {!selected && canBuild && (
+      {!selected && board && (
+        <Workforce
+          agents={agents}
+          api={api}
+          choose={choose}
+          create={newAgent}
+          canBuild={canBuild}
+          refreshApprovals={loadApprovals}
+        />
+      )}
+      {!selected && !board && canBuild && (
         <Starters create={newAgent} hasAgents={agents.length > 0} />
       )}
-      {!selected && canBuild && agents.length > 0 && <h2>Workspace agents</h2>}
-      {!selected && (
+      {!selected && !board && canBuild && agents.length > 0 && (
+        <h2>Workspace agents</h2>
+      )}
+      {!selected && !board && (
         <div className="agent-card-grid">
           {agents.map((agent) => (
             <article className="build-card agent-card" key={agent.id}>
@@ -596,6 +659,19 @@ export function AgentWorkspace({ user, org, fail, api }) {
                     aria-label="Agent task"
                     placeholder="Describe the task for this specialist..."
                   />
+                  <label>
+                    Shared board title (optional)
+                    <input
+                      name="board_title"
+                      maxLength={100}
+                      placeholder="Leave blank for a private run"
+                    />
+                    <small>
+                      Adding a title shares it, run status and visible
+                      delegation steps with teammates who can access this agent.
+                      Keep sensitive details out.
+                    </small>
+                  </label>
                   <button
                     className="primary"
                     disabled={loading || !prompt.trim()}
@@ -610,6 +686,12 @@ export function AgentWorkspace({ user, org, fail, api }) {
                   </button>
                 </form>
                 <div className="agent-meta">
+                  {selected.output_limit > 0 && (
+                    <span>{selected.output_limit} output tokens</span>
+                  )}
+                  {selected.cost_limit > 0 && (
+                    <span>${selected.cost_limit} estimated limit</span>
+                  )}
                   <span>{selected.max_tool_rounds} tool rounds max</span>
                   <span>
                     {selected.allow_delegation

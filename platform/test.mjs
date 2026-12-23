@@ -240,7 +240,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -411,7 +411,7 @@ test(
     const parentAgent = await parentAgentResponse.json();
     const delegationResponse = await request(
       "agents/" + parentAgent.id + "/run",
-      { prompt: "delegate note" },
+      { prompt: "delegate note", board_title: "Service review" },
       user,
     );
     assert.equal(delegationResponse.status, 200);
@@ -426,6 +426,17 @@ test(
     assert.equal(delegation.cost_usd,null);
     assert.equal(delegation.children.length,1);
     const updateParent=body=>request("agents/"+parentAgent.id+"/update",{...parentAgent,...body},admin);
+    const board=async who=>(await request("agents/board",null,who)).json();
+    const shared=await board(admin);
+    assert.equal(shared.length,1);
+    assert.equal(shared[0].board_title,"Service review");
+    assert.equal(shared[0].mine,false);
+    assert.equal(shared[0].children[0].name,childAgent.name);
+    assert.doesNotMatch(JSON.stringify(shared),/delegate note|prompt|answer|tool_trace/);
+    assert.equal((await board(user)).find(r=>Number(r.id)===delegation.id).mine,true);
+    assert.equal((await request("agents/runs/"+delegation.id,null,admin)).status,404);
+    assert.equal((await updateParent({output_limit:-1})).status,400);
+    assert.equal((await updateParent({cost_limit:0.0000001})).status,400);
     assert.equal((await updateParent({delegate_ids:[parentAgent.id]})).status,400);
     assert.equal((await updateParent({delegate_ids:[]})).status,400);
     assert.equal((await updateParent({delegate_ids:[999999]})).status,400);
@@ -433,6 +444,13 @@ test(
     const refusedDelegate=await (await request("agents/"+parentAgent.id+"/run",{prompt:"delegate note"},user)).json();
     assert.match(refusedDelegate.tool_trace[0].result.error,/delegation scope/);
     assert.deepEqual(refusedDelegate.children,[]);
+    assert.equal((await board(admin)).length,1);
+    assert.equal((await updateParent({cost_limit:1})).status,200);
+    const limited=()=>request("agents/"+parentAgent.id+"/run",{prompt:"check budget"},user);
+    assert.match((await (await limited()).json()).error,/prices/);
+    assert.equal((await updateParent({output_limit:1})).status,200);
+    assert.match((await (await limited()).json()).error,/budget/);
+    assert.equal((await updateParent({})).status,200);
     delegatedAgentId=childAgent.id;
 
     // Durable queue: start without waiting, follow the run, cancel and recover.

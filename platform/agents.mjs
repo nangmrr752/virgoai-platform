@@ -113,6 +113,8 @@ function publicAgent(row) {
     allow_delegation: row.allow_delegation,
     delegate_ids: row.delegate_ids?.map(Number) ?? null,
     max_tool_rounds: row.max_tool_rounds,
+    output_limit: row.output_limit,
+    cost_limit: Number(row.cost_limit),
     require_approval: row.require_approval === true,
     active: row.active,
     created_at: row.created_at,
@@ -130,6 +132,12 @@ function validateDefinition(body, user, allowedModels, check, field, mcpNames = 
   check(["all", "member", "builder", "analyst", "developer", "admin"].includes(audience), "Invalid agent audience", 400);
   const memoryEnabled = body.memory_enabled === true;
   const allowDelegation = body.allow_delegation === true;
+  const outputLimit = body.output_limit ?? 0;
+  const costLimit = body.cost_limit ?? 0;
+  check(Number.isInteger(outputLimit) && outputLimit >= 0 && outputLimit <= 1000000,
+    "Choose an output budget from 0 to 1,000,000 tokens", 400);
+  check(Number.isFinite(costLimit) && costLimit >= 0 && costLimit <= 100000 &&
+    Number(costLimit.toFixed(6)) === costLimit, "Use a USD budget with up to six decimal places", 400);
   const maxToolRounds = Number(body.max_tool_rounds ?? 3);
   check(Number.isInteger(maxToolRounds) && maxToolRounds >= 1 && maxToolRounds <= 4, "Tool rounds must be between 1 and 4", 400);
   const requestedTools = body.tools ?? [];
@@ -154,6 +162,8 @@ function validateDefinition(body, user, allowedModels, check, field, mcpNames = 
     memory_enabled: memoryEnabled,
     allow_delegation: allowDelegation,
     max_tool_rounds: maxToolRounds,
+    output_limit: outputLimit,
+    cost_limit: costLimit,
     require_approval: body.require_approval === true,
   };
 }
@@ -366,6 +376,10 @@ export function installAgentRoutes({
     };
     try {
       check(activeBefore < RUN_TIME_LIMIT_MS, "Agent run exceeded its time limit", 504);
+      const rate = agent.cost_limit
+        ? (await one("select prices from ai_policies where team=$1", user.team))?.prices.find(p => p.model === agent.model)
+        : null;
+      check(!agent.cost_limit || rate, "Set model prices before using a cost budget", 409);
       reservationId = await reserveUsage(user, reservedTokens);
       if (!messages) messages = [
         {
@@ -403,6 +417,18 @@ export function installAgentRoutes({
               }
             : {}),
         };
+        // Counts include rounds saved before a human approval pause.
+        if (agent.output_limit)
+          request.max_tokens = Math.min(request.max_tokens, agent.output_limit - outputTokens);
+        if (rate) {
+          const nextInput = estimateTokens(JSON.stringify(request));
+          const remaining = agent.cost_limit * 1e6 -
+            (inputTokens + nextInput) * rate.input - outputTokens * rate.output;
+          check(remaining >= 0, "Estimated agent cost budget exhausted", 409);
+          if (rate.output > 0)
+            request.max_tokens = Math.min(request.max_tokens, Math.floor(remaining / rate.output));
+        }
+        check(request.max_tokens > 0, "Agent run budget exhausted", 409);
         const response = await upstream(
           "/chat/completions",
           request,
@@ -424,8 +450,11 @@ export function installAgentRoutes({
         } else {
           estimated = true;
           inputTokens += estimateTokens(JSON.stringify(messages));
-          outputTokens += estimateTokens(choice.message.content || "");
+          outputTokens += estimateTokens(JSON.stringify(choice.message));
         }
+        check(!agent.output_limit || outputTokens <= agent.output_limit, "Agent output budget exceeded", 409);
+        check(!rate || inputTokens * rate.input + outputTokens * rate.output <= agent.cost_limit * 1e6,
+          "Agent cost budget exceeded", 409);
         messages.push(choice.message);
         toolCalls = Array.isArray(choice.message.tool_calls)
           ? choice.message.tool_calls
@@ -686,8 +715,8 @@ export function installAgentRoutes({
     const mcpNames = new Set((await usableTools(rows, req.user.team)).map((tool) => tool.name));
     const definition = validateDefinition(req.body, req.user, allowedModels, check, field, mcpNames);
     const created = await one(
-      `insert into agents(team,owner,name,description,instructions,model,audience,tools,memory_enabled,allow_delegation,max_tool_rounds,require_approval,delegate_ids)
-       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *`,
+      `insert into agents(team,owner,name,description,instructions,model,audience,tools,memory_enabled,allow_delegation,max_tool_rounds,require_approval,delegate_ids,output_limit,cost_limit)
+       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *`,
       req.user.team,
       req.user.id,
       definition.name,
@@ -701,6 +730,7 @@ export function installAgentRoutes({
       definition.max_tool_rounds,
       definition.require_approval,
       await delegateScope(req.body, definition, req.user),
+      definition.output_limit, definition.cost_limit,
     );
     await event(req, "Agents", "Created agent: " + definition.name);
     res.status(201).json(publicAgent(created));
@@ -712,9 +742,11 @@ export function installAgentRoutes({
     const org = await one("select models from org");
     const allowedModels = [org.models.Chat, ...(org.models.choices || [])];
     const mcpNames = new Set((await usableTools(rows, req.user.team)).map((tool) => tool.name));
-    const definition = validateDefinition(req.body, req.user, allowedModels, check, field, mcpNames);
+    const definition = validateDefinition({
+      output_limit: agent.output_limit, cost_limit: Number(agent.cost_limit), ...req.body,
+    }, req.user, allowedModels, check, field, mcpNames);
     const updated = await one(
-      `update agents set name=$1,description=$2,instructions=$3,model=$4,audience=$5,tools=$6,memory_enabled=$7,allow_delegation=$8,max_tool_rounds=$9,require_approval=$12,delegate_ids=$13,updated_at=now()
+      `update agents set name=$1,description=$2,instructions=$3,model=$4,audience=$5,tools=$6,memory_enabled=$7,allow_delegation=$8,max_tool_rounds=$9,require_approval=$12,delegate_ids=$13,output_limit=$14,cost_limit=$15,updated_at=now()
        where id=$10 and team=$11 returning *`,
       definition.name,
       definition.description,
@@ -729,6 +761,7 @@ export function installAgentRoutes({
       req.user.team,
       definition.require_approval,
       await delegateScope(req.body, definition, req.user, agent),
+      definition.output_limit, definition.cost_limit,
     );
     await event(req, "Agents", "Updated agent: " + definition.name);
     res.json(publicAgent(updated));
@@ -763,6 +796,31 @@ export function installAgentRoutes({
       run.cost_usd = total;
     }
   }
+
+  app.get("/api/agents/board", async (req, res) => {
+    const {team, id, role} = req.user;
+    // Explicit projection for shared cards. No run content, identity or tool data.
+    const board = await rows(
+      `with visible as (
+         select id,name from agents where team=$1 and active
+           and (owner=$2 or audience='all' or audience=$3 or $3='admin')
+       ), tasks as (
+         select r.id,r.agent_id,a.name,r.person=$2 mine,r.board_title,r.status,r.created_at,r.completed_at
+         from agent_runs r join visible a on a.id=r.agent_id
+         where r.team=$1 and r.parent_run is null and (r.person=$2 or r.board_title is not null)
+         order by (r.status in ('queued','running','waiting_approval')) desc,r.id desc limit 60
+       )
+       select t.*,coalesce((
+         select json_agg(json_build_object('id',c.id,'name',v.name,'status',c.status,
+           'created_at',c.created_at,'completed_at',c.completed_at) order by c.id)
+         from agent_runs c join visible v on v.id=c.agent_id
+         where c.parent_run=t.id and c.team=$1
+       ),'[]') children from tasks t
+       order by (t.status in ('queued','running','waiting_approval')) desc,t.id desc`,
+      team, id, role,
+    );
+    res.json(board);
+  });
 
   app.get("/api/agents/:id/runs", async (req, res) => {
     const agent = await readVisibleAgent(req.params.id, req.user);
@@ -902,6 +960,7 @@ export function installAgentRoutes({
   app.post("/api/agents/:id/run", async (req, res) => {
     const agent = await readVisibleAgent(req.params.id, req.user);
     const prompt = field(req.body.prompt, 32000);
+    const title = req.body.board_title == null ? null : field(req.body.board_title, 100);
     const wait = req.query.wait === undefined ? 30 : Math.min(30, Math.max(0, Number(req.query.wait) || 0));
     const client = await pool.connect();
     let runId;
@@ -918,8 +977,8 @@ export function installAgentRoutes({
       runId = Number(
         (
           await client.query(
-            "insert into agent_runs(agent_id,person,team,status,prompt,model) values($1,$2,$3,'queued',$4,$5) returning id",
-            [agent.id, req.user.id, req.user.team, prompt, agent.model],
+            "insert into agent_runs(agent_id,person,team,status,prompt,model,board_title) values($1,$2,$3,'queued',$4,$5,$6) returning id",
+            [agent.id, req.user.id, req.user.team, prompt, agent.model, title],
           )
         ).rows[0].id,
       );

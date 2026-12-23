@@ -55,6 +55,12 @@ For Kubernetes, add the same variables to the `virgo-config` Secret when needed.
 
 Open **Agents** to run published workspace specialists. Members can run agents visible to their workspace and audience. Users with Studio access can create and manage agents. Agent definitions select an administrator-configured chat model, instructions, audience, a maximum of four tool rounds, and a bounded list of tools.
 
+**Agents → Workforce** shows up to 60 active and recent tasks, with active runs first. Expand a task to see its delegation timeline. Leave the shared title blank for a private run. Adding a title makes it visible to workspace members who can access that agent, along with run identifiers, status, dates and the delegation steps they can access. Keep sensitive details out of titles. The board excludes prompts, answers and tool arguments. Authorized approvers can separately review tool arguments.
+
+To create a team, first publish specialists in the agent library. Choose a Workforce template, select named specialists and save the supervisor. Templates request approval for each tool call by default. Delegation is one level deep and depends on model tool calling.
+
+Agent budgets apply separately to each run, including each specialist. Zero disables a limit. The output limit reduces the remaining generation allowance across tool rounds and approval pauses. USD budgets require configured workspace rates. Virgo estimates the next input before calling the model and checks actual or estimated usage afterward. This is a spending guardrail, not a billing guarantee. Tool fees and delegate costs are outside the supervisor's own limit.
+
 The first tool set is read-only except for personal agent memory:
 - `knowledge.search` retrieves only documents visible to the requesting user in the same workspace.
 - `security.kubernetes_events` and `security.elasticsearch_logs` read the configured General-workspace feeds and require Security access.
