@@ -14,6 +14,7 @@ import { Vendors } from "./vendor.jsx";
 import { Certs } from "./certs.jsx";
 import { DbHealth } from "./database.jsx";
 import { Flags } from "./flags.jsx";
+import { Secrets } from "./secrets.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -536,7 +537,7 @@ const SECTIONS = {
     dr: "DR",
     chaos: "Chaos",
   },
-  Governance: { cost: "Cost", vendors: "Vendors", compliance: "Compliance" },
+  Governance: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets" },
 };
 function SectionNav({ tab, show }) {
   const group = Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
@@ -660,6 +661,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "certs" && <Certs api={api} />}
           {tab === "database" && <DbHealth api={api} />}
           {tab === "flags" && <Flags api={api} />}
+          {tab === "secrets" && <Secrets api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
