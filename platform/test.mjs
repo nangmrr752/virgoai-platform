@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6944,6 +6944,57 @@ test("feature flags: rollout bucketing, targeting, kill, approval gate", async (
   assert.equal(needsApproval(killed.detail, detail), true); // un-kill
   assert.match(sdkSnippet("https://v.example.com"), /\/api\/flags\/evaluate/);
   assert.throws(() => validateFlag({ key: "1bad", name: "x" }), /Flag key/);
+});
+
+test("api shield: token bucket, route match, abuse signals, block validation", async () => {
+  const { validatePolicy, routeMatches, matchPolicy, takeToken, abuseSignals,
+    validateBlock, sdkSnippet } = await import("./api-shield.mjs");
+  const detail = validatePolicy({ name: "Login", route: "/api/auth/*", method: "POST",
+    dimension: "ip", capacity: 10, refill_per_minute: 10 });
+  assert.equal(detail.mode, "enforce");
+  assert.throws(() => validatePolicy({ name: "x", route: "api" }), /Route pattern/);
+  assert.equal(routeMatches("/api/auth/*", "/api/auth/login"), true);
+  assert.equal(routeMatches("/api/auth/*", "/api/users"), false);
+  assert.equal(routeMatches("/api/*/items", "/api/42/items"), true);
+  assert.equal(routeMatches("/*", "/anything"), true);
+  const broad = { id: 1, status: "active", detail: validatePolicy(
+    { name: "All", route: "/*", capacity: 1000, refill_per_minute: 1000 }) };
+  const login = { id: 2, status: "active", detail };
+  assert.equal(matchPolicy([broad, login],
+    { route: "/api/auth/login", method: "POST" }).id, 2);
+  assert.equal(matchPolicy([broad, login],
+    { route: "/api/auth/login", method: "GET" }).id, 1);
+  // Bucket: burst drains, denial carries Retry-After, refill restores.
+  let bucket = null; const t0 = 1000000;
+  for (let i = 0; i < 10; i++) {
+    const r = takeToken(bucket, login, t0);
+    assert.equal(r.allowed, true);
+    bucket = { tokens: r.tokens, updated_at_ms: t0 };
+  }
+  const denied = takeToken(bucket, login, t0);
+  assert.equal(denied.allowed, false);
+  assert.ok(denied.retry_after_seconds >= 6);
+  const later = takeToken(bucket, login, t0 + 60000);
+  assert.equal(later.allowed, true);
+  assert.equal(later.remaining, 9);
+  // Cost > 1 for expensive endpoints.
+  assert.equal(takeToken(null, login, t0, 11).allowed, false);
+  // Abuse signals scale with recent denials.
+  const now = Date.now();
+  assert.equal(abuseSignals({ denied_count: 3,
+    last_denied_at: new Date(now).toISOString() }, now).length, 0);
+  assert.equal(abuseSignals({ denied_count: 25,
+    last_denied_at: new Date(now).toISOString() }, now)[0].level, "high");
+  assert.equal(abuseSignals({ denied_count: 150,
+    last_denied_at: new Date(now).toISOString() }, now)[0].level, "critical");
+  assert.equal(abuseSignals({ denied_count: 150,
+    last_denied_at: new Date(now - 7200000).toISOString() }, now).length, 0);
+  // Blocklist needs subject + written reason; expiry from hours.
+  assert.throws(() => validateBlock({ subject: "1.2.3.4", reason: "bad" }), /reason/);
+  const blk = validateBlock({ subject_type: "ip", subject: "203.0.113.9",
+    reason: "Credential stuffing from this address", hours: 24 });
+  assert.ok(Date.parse(blk.expires_at) > Date.now());
+  assert.match(sdkSnippet("https://v.example.com"), /\/api\/shield\/evaluate/);
 });
 
 test("Gateway isolates cooldowns and admits one recovery request", async () => {

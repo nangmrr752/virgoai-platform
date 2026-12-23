@@ -68,6 +68,7 @@
 !db-health.mjs
 !feature-flags.mjs
 !secrets-rotation.mjs
+!api-shield.mjs
 !dlp.mjs
 !ai-operations.mjs
 !service-desk.mjs
