@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -6995,6 +6995,72 @@ test("api shield: token bucket, route match, abuse signals, block validation", a
     reason: "Credential stuffing from this address", hours: 24 });
   assert.ok(Date.parse(blk.expires_at) > Date.now());
   assert.match(sdkSnippet("https://v.example.com"), /\/api\/shield\/evaluate/);
+});
+
+test("uptime: monitor validation, stats, SSRF guard, probes", async () => {
+  const { validateMonitor, uptimeStats, probeMonitor, REGIONS } =
+    await import("./uptime.mjs");
+  const http = validateMonitor({ name: "Store", kind: "http",
+    target: "app.example.com/health", region: "ap-southeast" });
+  assert.equal(http.url, "https://app.example.com/health");
+  assert.equal(http.port, 443); assert.equal(http.failure_threshold, 2);
+  const tcp = validateMonitor({ name: "DB", kind: "tcp",
+    target: "db.example.com:5432" });
+  assert.equal(tcp.host, "db.example.com"); assert.equal(tcp.port, 5432);
+  assert.equal(validateMonitor({ name: "DNS", kind: "dns",
+    target: "example.com" }).target, "example.com");
+  assert.ok(REGIONS.includes("ap-southeast"));
+  assert.throws(() => validateMonitor({ name: "x", kind: "http",
+    target: "https://127.0.0.1/admin" }), /SSRF guard/);
+  assert.throws(() => validateMonitor({ name: "x", kind: "http",
+    target: "https://user:pass@app.example.com/" }), /credentials/);
+  assert.throws(() => validateMonitor({ name: "x", kind: "tcp",
+    target: "db.example.com" }), /host:port/);
+  assert.throws(() => validateMonitor({ name: "x", kind: "dns",
+    target: "host.internal" }), /public hostname/);
+  assert.throws(() => validateMonitor({ name: "x", kind: "dns", target: "example.com", region: "Bad Region!" }),
+    /Region label/);
+  // Stats: windows, latency, consecutive failures from the newest end.
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const mk = (h, status, ms) => ({ status, latency_ms: ms,
+    checked_at: new Date(now - h * 3600000).toISOString() });
+  const stats = uptimeStats([mk(1, "down", 9000), mk(2, "down", 9000),
+    mk(3, "up", 100), mk(4, "up", 300), mk(100, "up", 200)], now);
+  assert.equal(stats.h24.uptime_pct, 50);
+  assert.equal(stats.d7.checks, 5); assert.equal(stats.d7.uptime_pct, 60);
+  assert.equal(stats.avg_latency_ms, 200);
+  assert.equal(stats.consecutive_failures, 2);
+  // SSRF: private resolution is a down result, never a connection.
+  const blocked = await probeMonitor(http,
+    { resolve: async () => [{ address: "169.254.169.254" }] });
+  assert.equal(blocked.status, "down"); assert.match(blocked.error, /SSRF guard/);
+  // DNS probe against a stub resolver, incl. expected-value mismatch.
+  const dns = validateMonitor({ name: "DNS", kind: "dns",
+    target: "example.com", expected_value: "93.184.216.34" });
+  const okDns = await probeMonitor(dns,
+    { resolve: async () => [{ address: "93.184.216.34" }] });
+  assert.equal(okDns.status, "up"); assert.equal(okDns.ip, "93.184.216.34");
+  const badDns = await probeMonitor(dns,
+    { resolve: async () => [{ address: "93.184.216.35" }] });
+  assert.equal(badDns.status, "down"); assert.match(badDns.error, /expected/);
+  // TCP probe: pinned to the validated IP; connect/error map to up/down.
+  const { EventEmitter } = await import("node:events");
+  let seen = null;
+  const tcpOk = await probeMonitor(tcp, {
+    resolve: async () => [{ address: "93.184.216.34" }],
+    tcpConnect: opts => { seen = opts; const s = new EventEmitter();
+      s.setTimeout = () => {}; s.end = () => {}; s.destroy = () => {};
+      queueMicrotask(() => s.emit("connect")); return s; } });
+  assert.equal(tcpOk.status, "up");
+  assert.equal(seen.host, "93.184.216.34"); assert.equal(seen.port, 5432);
+  const closed = await probeMonitor(tcp, {
+    resolve: async () => [{ address: "93.184.216.34" }],
+    tcpConnect: () => { const s = new EventEmitter();
+      s.setTimeout = () => {}; s.end = () => {}; s.destroy = () => {};
+      queueMicrotask(() => s.emit("error",
+        Object.assign(Error("refused"), { code: "ECONNREFUSED" })));
+      return s; } });
+  assert.equal(closed.status, "down"); assert.match(closed.error, /ECONNREFUSED/);
 });
 
 test("Gateway isolates cooldowns and admits one recovery request", async () => {
