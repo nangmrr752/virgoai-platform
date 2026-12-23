@@ -73,6 +73,10 @@ export const settingsSections = [
 
 export function AdminNav({ tab, go }) {
   const navigation = React.useRef(null);
+  // Start each section at its title, however far the menu was scrolled.
+  useEffect(() => {
+    document.querySelector("main")?.scrollTo(0, 0);
+  }, [tab]);
   useEffect(() => {
     const nav = navigation.current;
     function reveal() {

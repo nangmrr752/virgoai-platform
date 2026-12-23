@@ -173,15 +173,10 @@ textarea:focus-visible {
     transform var(--base) var(--ease-out);
 }
 .kpis .card:hover,
-.tile:hover,
-.launches > div:hover {
+.tile:hover {
   box-shadow: var(--shadow-md);
   border-color: color-mix(in srgb, var(--accent) 25%, var(--line));
   transform: translateY(-2px);
-}
-.banner {
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
 }
 .composer {
   transition:
@@ -269,22 +264,18 @@ section > :nth-child(n + 5) {
   animation-delay: 160ms;
 }
 .kpis > *,
-.grid > *,
-.launches > * {
+.grid > * {
   animation: rise var(--slow) var(--ease-out) backwards;
 }
 .kpis > :nth-child(2),
-.grid > :nth-child(2),
-.launches > :nth-child(2) {
+.grid > :nth-child(2) {
   animation-delay: 50ms;
 }
 .kpis > :nth-child(3),
-.grid > :nth-child(3),
-.launches > :nth-child(3) {
+.grid > :nth-child(3) {
   animation-delay: 100ms;
 }
-.grid > :nth-child(n + 4),
-.launches > :nth-child(n + 4) {
+.grid > :nth-child(n + 4) {
   animation-delay: 150ms;
 }
 .log article {
@@ -370,8 +361,7 @@ progress {
     background: var(--surface);
   }
   .kpis .card:hover,
-  .tile:hover,
-  .launches > div:hover {
+  .tile:hover {
     transform: none;
   }
 }
@@ -407,15 +397,13 @@ h2{font-size:1.08rem;font-weight:680;letter-spacing:-.02em}
 h3{font-weight:650;letter-spacing:-.015em}
 header{min-height:58px;border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
 header strong{font-size:.98rem;letter-spacing:-.01em}
-aside{background:linear-gradient(180deg,#0d2147,#081733)}
 aside button{min-height:42px;border-radius:11px;color:#c4d2e8;font-weight:540}
 aside button:hover{color:#fff;background:rgb(255 255 255/.07)}
 aside button[aria-current]{color:#fff;box-shadow:inset 3px 0 0 var(--gold),0 6px 18px rgb(0 0 0/.22)}
 .card,.build-card,.pt-card,.rb-panel{border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm);background:var(--surface)}
 button,.attach{min-height:40px;border-radius:11px;font-weight:580}
 button:active{transform:translateY(0) scale(.985)}
-.primary{box-shadow:0 6px 16px rgb(36 84 184/.26)}
-input,select,textarea{min-height:42px;border-radius:11px;padding:10px 12px;background:var(--surface)}
+input,select,textarea{padding:7px 12px;background:var(--surface)}
 label{font-weight:560;color:var(--text)}
 .tabs{box-sizing:border-box;gap:6px;padding:5px;background:color-mix(in srgb,var(--soft) 65%,var(--surface));border:1px solid var(--line);border-radius:14px;width:fit-content;max-width:calc(100vw - 32px);overflow-x:auto}
 .tabs button{min-height:36px;border-radius:10px;background:transparent;color:var(--muted);white-space:nowrap}
@@ -429,7 +417,6 @@ tr:last-child td{border-bottom:0}
 pre,code{border-radius:10px}
 pre{background:color-mix(in srgb,var(--navy) 94%,black);color:#dbe7ff;padding:14px;overflow:auto}
 .empty,.threads-empty{color:var(--muted)}
-.banner{border-radius:var(--radius-lg)}
 .kpis .card{padding:20px}
 .composer{border-radius:20px;border:1px solid var(--line);box-shadow:var(--shadow-md)}
 /* Login: solid readable card (was washed-out during entry animation) */
@@ -451,7 +438,6 @@ main.login{scrollbar-gutter:auto}
   .kpis strong{font-size:clamp(15px, 4.8vw, 21px)}
   button,.attach{min-height:42px}
 }
-aside button[aria-current]{background:linear-gradient(90deg,rgb(241 198 116/.18),#27477c 48%);color:#fff}
 button[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:var(--shadow-sm)}
 [data-theme="dark"] button[aria-pressed="true"]{background:var(--soft);color:var(--text)}
 
@@ -499,34 +485,18 @@ td,th{overflow-wrap:anywhere}
   --shadow-sm:0 1px 2px rgb(11 30 63/.05),0 6px 20px rgb(11 30 63/.06);
   --shadow-md:0 4px 10px rgb(11 30 63/.06),0 24px 56px rgb(11 30 63/.13);
   --shadow-lg:0 32px 90px rgb(8 23 51/.28);
-  --gold-grad:linear-gradient(90deg,#e8c987,#c6a15b 55%,#a87f3d);
-  --accent-grad:linear-gradient(135deg,#2f63c8,#1c4396);
 }
 [data-theme="dark"]{--bg:#070e1c;--surface:#101b30;--line:#24365a;--soft:#1a2c4e;
   --shadow-sm:0 1px 2px rgb(0 0 0/.35),0 8px 24px rgb(0 0 0/.28);
   --shadow-md:0 6px 14px rgb(0 0 0/.35),0 28px 64px rgb(0 0 0/.45)}
-body{background:
-  radial-gradient(1100px 520px at 85% -10%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 60%),
-  radial-gradient(800px 420px at -10% 0%,color-mix(in srgb,var(--gold) 10%,transparent),transparent 55%),
-  var(--bg)}
 main{scrollbar-gutter:stable}
-header{background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:saturate(1.7) blur(16px);-webkit-backdrop-filter:saturate(1.7) blur(16px)}
-aside{background:linear-gradient(195deg,#10295a 0%,#0a1c40 52%,#06122c 100%);box-shadow:inset -1px 0 0 rgb(255 255 255/.06)}
 aside .brand{letter-spacing:-.02em}
-aside button[aria-current]{background:linear-gradient(90deg,rgb(232 201 135/.22),rgb(47 99 200/.55) 55%,rgb(47 99 200/.25));box-shadow:inset 3px 0 0 var(--gold),0 10px 24px rgb(0 0 0/.28)}
-.card,.build-card,.pt-card,.rb-panel{background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 97%,white),var(--surface));border-color:color-mix(in srgb,var(--line) 88%,transparent)}
-[data-theme="dark"] .card,[data-theme="dark"] .build-card,[data-theme="dark"] .pt-card,[data-theme="dark"] .rb-panel{background:linear-gradient(180deg,#14233f,#0f1a30)}
-.kpis .card{position:relative;overflow:hidden}
-.kpis .card::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--gold-grad);opacity:.85}
 .kpis strong{font-size:1.65rem;letter-spacing:-.03em}
-.primary{background:var(--accent-grad);border:0;color:#fff;box-shadow:0 8px 22px rgb(36 84 184/.32),inset 0 1px 0 rgb(255 255 255/.25)}
-.primary:hover:not(:disabled){background:var(--accent-grad);filter:brightness(1.08);box-shadow:0 12px 28px rgb(36 84 184/.4),inset 0 1px 0 rgb(255 255 255/.25)}
 button{letter-spacing:-.005em}
 input,select,textarea{box-shadow:inset 0 1px 2px rgb(11 30 63/.04)}
 table tbody tr{transition:background-color var(--fast) ease}
 table tbody tr:hover{background:color-mix(in srgb,var(--soft) 55%,transparent)}
 .tag,.chip,.pt-chip{border:1px solid color-mix(in srgb,currentColor 18%,transparent);padding:2px 10px}
-.banner{border:1px solid rgb(255 255 255/.14)}
 dialog,.sheet{border-radius:22px;box-shadow:var(--shadow-lg)}
 /* Toast-style error banner */
 main>[role="alert"]{position:sticky;top:70px;z-index:6;border-radius:14px;box-shadow:var(--shadow-md);backdrop-filter:blur(10px)}
@@ -576,27 +546,8 @@ kbd{font:600 .72rem/1 ui-sans-serif,system-ui;padding:4px 7px;border-radius:6px;
 }
 
 /* ===== UI review (2026-12-23) ===== */
-/* Selected state: same solid treatment at rest and on hover, in both themes.
-   The generic hover rule used to leave white text on a pale background. */
-:is(.knowledge-tabs, .ops, main .row) > button[aria-pressed="true"],
-:is(.knowledge-tabs, .ops, main .row) > button[aria-pressed="true"]:hover:not(:disabled),
-.ops-sections > button[aria-pressed="true"],
-.ops-sections > button[aria-pressed="true"]:hover:not(:disabled) {
-  background: var(--navy);
-  color: #fff;
-}
-[data-theme="dark"] :is(.knowledge-tabs, .ops, main .row) > button[aria-pressed="true"],
-[data-theme="dark"] :is(.knowledge-tabs, .ops, main .row) > button[aria-pressed="true"]:hover:not(:disabled),
-[data-theme="dark"] .ops-sections > button[aria-pressed="true"],
-[data-theme="dark"] .ops-sections > button[aria-pressed="true"]:hover:not(:disabled) {
-  background: #2f63c8;
-  color: #fff;
-}
-.tabs button { flex: 1 1 auto; padding-inline: 14px; }
 /* Fields inside a label keep normal weight; only the label text is emphasised */
 label :is(input, select, textarea) { font-weight: 400; }
-/* The banner button is white in both themes, so its hover must stay light */
-.banner button:hover:not(:disabled) { background: #e8efff; color: #102447; }
 /* The icon colour of an empty state must not reach its primary button */
 .agent-empty .primary svg { width: 18px; height: 18px; color: inherit; }
 /* Coder's "New session" stays a quiet outline button, as in Chat */
@@ -622,29 +573,9 @@ label :is(input, select, textarea) { font-weight: 400; }
 .field-grid .field-check { display: flex; align-items: center; min-height: 42px; }
 
 /* Status chips: readable on light and dark surfaces */
-.cert-badge,
-.ff-badge,
-.chaos-badge,
-.vendor-badge,
-.dr-badge,
-.comp-badge,
-.cap-badge,
-.cost-badge,
-.iac-badge,
-.db-badge { color: #6f5510; }
 .ff-pending { color: #7d4e00; }
 .ff-stale, .cert-high, .db-at-risk, .cap-warning { color: #8f4005; }
 .cert-warning, .chaos-caution, .vendor-medium, .cap-watch, .cost-warning, .iac-high, .iac-gate-caution, .db-watch, .dr-at-risk, .dr-weak, .dr-inconclusive, .comp-partial, .comp-progressing, .comp-early { color: #7d4e00; }
-[data-theme="dark"] .cert-badge,
-[data-theme="dark"] .ff-badge,
-[data-theme="dark"] .chaos-badge,
-[data-theme="dark"] .vendor-badge,
-[data-theme="dark"] .dr-badge,
-[data-theme="dark"] .comp-badge,
-[data-theme="dark"] .cap-badge,
-[data-theme="dark"] .cost-badge,
-[data-theme="dark"] .iac-badge,
-[data-theme="dark"] .db-badge,
 [data-theme="dark"] .cost-ref { color: #ecca74; }
 [data-theme="dark"] .cert-pill,
 [data-theme="dark"] .ff-pill,

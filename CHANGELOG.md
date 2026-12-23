@@ -25,6 +25,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Command palette (**Ctrl/⌘ K** or **?**, also the header search button): fuzzy-jump to any module you can access, switch theme, or open account settings, with arrow-key/Enter navigation and Escape to close.
 
 ### Changed
+- One operations theme across every page (`platform/src/theme.css`): flat surfaces, a single title size, two tab styles, compact controls and colour reserved for status and the main action. Decorative gradients, glows and unused styles are removed.
+- The sidebar groups pages into Operate, Assist and Manage, with the account at the bottom, and the header shows where you are.
+- Overview leads with My work; the banner and shortcut grid are removed, and the Angkor artwork moves to the sign-in page.
 - Approval requests show a Review cue so it is clear that they open.
 - The search window groups results, highlights matches, returns focus when closed and works with screen readers. The Studio canvas background follows the dark theme.
 - Operations sections are grouped into Observe, Deliver, Resilience and Governance instead of one row of 18 tabs.
@@ -33,6 +36,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Premium UI pass across every page: refined navy/gold gradient accents, glass header, deeper soft shadows, gold KPI accents, gradient primary buttons, table row hover, toast-style error banner, skeleton shimmer on the boot screen, and a richer dark theme. CSS and palette only; no feature behavior changes.
 
 ### Fixed
+- Admin sections open at their title instead of keeping the previous scroll position, incident titles are no longer cut to one or two words, and form fields line up in Operations.
 - Studio canvas steps were stacked in one corner for people whose system has reduced motion turned on.
 - Sign-in heading and hints were unreadable in dark mode; canvas zoom icons were invisible in dark mode.
 - The phone menu now shows the account name, long notification options keep a full-size checkbox, and the workflow title and command palette have accessible names.

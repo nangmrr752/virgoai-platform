@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import {
-  ArrowUpRight,
   Plus,
   ChartNoAxesCombined,
   CheckCircle2,
@@ -49,13 +48,15 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
   ].join("\n");
   return (
     <section className="overview stack">
-      <div className="banner">
-        <small>
-          {org.name}　 /　 {user.team}
-        </small>
-        <h1>What would you like to do?</h1>
-        <button onClick={() => go("Chat")}>
-          <Plus /> Start a conversation
+      <div className="overview-head">
+        <div>
+          <h1>Overview</h1>
+          <small>
+            {org.name} · {user.team}
+          </small>
+        </div>
+        <button className="primary" onClick={() => go("Chat")}>
+          <Plus /> New chat
         </button>
       </div>
       <MyWork user={user} api={api} go={go} openResult={openResult} />
@@ -164,21 +165,6 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
               <Download />
               CSV
             </a>
-          </div>
-        </div>
-        <div className="card launches">
-          <h2>Open a workspace</h2>
-          <div>
-            {modules.map((k) => {
-              const Icon = icons[k];
-              return (
-                <button key={k} onClick={() => go(k)}>
-                  <Icon />
-                  {k}
-                  <ArrowUpRight className="right" />
-                </button>
-              );
-            })}
           </div>
         </div>
       </div>

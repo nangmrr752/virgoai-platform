@@ -61,7 +61,7 @@ export function Flags({api}){
    <input value={form.description} placeholder="What does this flag control?"
     aria-label="Description" onChange={e=>setForm({...form,description:e.target.value})}/>
    <div className="row wrap">
-    <button disabled={busy||!form.key||!form.name}
+    <button className="primary" disabled={busy||!form.key||!form.name}
      onClick={async()=>{await act({action:"create",flag:{...form,environments:{
        production:{enabled:true,rollout_percent:10},
        staging:{enabled:true,rollout_percent:100},

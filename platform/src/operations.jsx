@@ -623,7 +623,7 @@ function Dashboard({ api, org, list, openIncident }) {
   return (
     <section className="ops stack">
       <div className="row wrap">
-        <h1>IT operations</h1>
+        <h1>Operations</h1>
         {tab === "health" && (
           <button className="right" disabled={busy} onClick={() => refresh()}>
             <RefreshCw />

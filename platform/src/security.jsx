@@ -272,7 +272,7 @@ export function SecurityDashboard({
     >
       <div className="page-head sc-head">
         <div className="sc-title">
-          <h1>Security Operations</h1>
+          <h1>Security</h1>
           <div className="sc-stats" aria-label="Summary">
             <span>
               <Activity /> <strong>{dashboard ? openCount : "…"}</strong> active

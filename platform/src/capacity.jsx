@@ -62,7 +62,7 @@ export function Capacity({api}){
    <textarea aria-label="Metric history" placeholder="timestamp,resource,metric,value,capacity&#10;2026-12-01T00:00:00Z,api,cpu_percent,42,100"
     value={input} onChange={e=>setInput(e.target.value)}/>
    <div className="row wrap">
-    <button disabled={busy||!input.trim()}
+    <button className="primary" disabled={busy||!input.trim()}
      onClick={()=>act({action:"ingest",name,input,replicas:Number(replicas)},"Forecast updated.")}>
      Ingest &amp; forecast</button>
     {latest&&<button disabled={busy}

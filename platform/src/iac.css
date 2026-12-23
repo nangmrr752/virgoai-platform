@@ -1,7 +1,5 @@
-.iac-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
 .iac-form textarea{font-family:ui-monospace,monospace;font-size:12.5px;width:100%}
 .iac-upload{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
-.iac-plan{border-radius:18px;background:linear-gradient(160deg,rgba(201,162,39,.07),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
 .iac-risk,.iac-gate,.iac-approval,.iac-action{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
 .iac-high,.iac-gate-caution{color:#9a6206;background:rgba(245,176,65,.2)}
 .iac-critical,.iac-gate-block,.iac-rejected{color:#a11;background:rgba(220,60,60,.14)}

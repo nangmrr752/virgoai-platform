@@ -61,8 +61,6 @@
 .knowledge-tabs {
   grid-column: 1 / -1;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .knowledge-panel {
   min-width: 0;
@@ -87,10 +85,6 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 600px) {
-  .knowledge-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .knowledge-tabs button,
   .knowledge-panel button {
     min-height: 44px;

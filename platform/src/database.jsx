@@ -42,7 +42,7 @@ export function DbHealth({api}){
     placeholder={"query,calls,total_exec_time,mean_exec_time,max_exec_time,rows\n\"SELECT …\",…"}
     aria-label="pg_stat_statements or slow log paste"/>
    <div className="row wrap">
-    <button disabled={busy||!content.trim()}
+    <button className="primary" disabled={busy||!content.trim()}
      onClick={()=>act({action:"ingest",name,content},"Snapshot analysed — literals redacted.")}>
      <Database size={15}/> Analyse snapshot</button>
    </div>

@@ -79,36 +79,6 @@ section {
   width: min(1180px, 100%);
   padding: clamp(18px, 2.3vw, 34px);
 }
-.banner {
-  background: #16396e url(/angkor.svg) right center / auto 100% no-repeat;
-  color: white;
-  border-radius: 19px;
-  overflow: hidden;
-  padding: 32px;
-  position: relative;
-  isolation: isolate;
-}
-.banner:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(100deg, #112849 0%, #16396e 38%, transparent 75%);
-}
-.banner small {
-  color: #ffe0a0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.banner h1 {
-  margin: 8px 0 22px;
-  font-size: clamp(25px, 2.4vw, 36px);
-}
-.banner button {
-  color: #102447;
-  background: #fff;
-  padding: 10px 17px;
-}
 .overview h2 {
   margin: 0;
   letter-spacing: -0.025em;
@@ -159,8 +129,7 @@ section {
 .summary {
   grid-template-columns: 1.45fr 1fr;
 }
-.chart,
-.launches {
+.chart {
   padding: 21px;
 }
 .plot {
@@ -179,27 +148,6 @@ section {
   border-top: 1px solid var(--line);
 }
 .chart span {
-  color: var(--muted);
-}
-.launches > div {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 15px;
-}
-.launches button {
-  background: var(--bg);
-  justify-content: start;
-  min-height: 57px;
-  padding: 11px;
-  font-weight: 500;
-  font-size: 14px;
-}
-.launches svg:first-child {
-  color: var(--bar);
-}
-.launches .right {
-  width: 15px;
   color: var(--muted);
 }
 .breakdown summary,
@@ -510,15 +458,6 @@ section {
   .summary {
     grid-template-columns: 1fr;
   }
-  .launches > div {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .launches .right {
-    display: none;
-  }
-  .banner:before {
-    background: linear-gradient(95deg, #112849, #16396ee0 45%, transparent 95%);
-  }
 }
 @media (max-width: 1040px) {
   .coding {
@@ -528,16 +467,10 @@ section {
   .coding-active .thread {
     display: none;
   }
-  .launches > div {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .kpis .card {
     gap: 6px;
     align-items: start;
     flex-direction: column;
-  }
-  .banner h1 {
-    max-width: 55%;
   }
 }
 @media (max-width: 760px) {
@@ -556,27 +489,6 @@ section {
   }
   .overview {
     gap: 12px;
-  }
-  .banner {
-    padding: 20px;
-    background-size: auto 84%;
-    background-position: 57% bottom;
-  }
-  .banner h1 {
-    max-width: 67%;
-    margin: 6px 0 15px;
-  }
-  .banner small {
-    font-size: 12px;
-  }
-  .banner:before {
-    background:
-      linear-gradient(100deg, #112849 0%, #16396ecc 48%, transparent 100%),
-      linear-gradient(#16396e 16%, transparent 44%);
-  }
-  .banner button {
-    font-size: 13px;
-    padding: 9px 12px;
   }
   .kpis,
   .summary {
@@ -597,22 +509,10 @@ section {
     width: 30px;
     padding: 6px;
   }
-  .launches {
-    grid-row: 1;
-  }
   .chart,
-  .launches,
   .panel,
   .workbench {
     padding: 14px;
-  }
-  .launches > div {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 8px;
-    gap: 6px;
-  }
-  .launches button {
-    min-height: 44px;
   }
   .conversation {
     padding: 4px 12px 8px;
@@ -693,9 +593,6 @@ section {
   }
   .overview h2 {
     font-size: 15px;
-  }
-  .banner {
-    background-position: 60% bottom;
   }
   .composer .row {
     gap: 3px;

@@ -457,7 +457,7 @@ export function AgentWorkspace({ user, org, fail, api, draft }) {
       </div>
 
       {!selected && (
-        <div className="row wrap" aria-label="Agent views">
+        <div className="view-tabs" role="group" aria-label="Agent views">
           <button aria-pressed={!board} onClick={() => setBoard(false)}>
             Agent library
           </button>

@@ -53,7 +53,7 @@ export function Certs({api}){
      onChange={e=>set("auto_renew",e.target.checked)}/> Auto-renew on</label>
    </div>
    <div className="row wrap">
-    <button disabled={busy} onClick={()=>act({action:"create",domain_record:form},"Domain registered — run Check TLS.")}>
+    <button className="primary" disabled={busy} onClick={()=>act({action:"create",domain_record:form},"Domain registered — run Check TLS.")}>
      <ShieldCheck size={15}/> Register domain</button>
     <button disabled={busy} onClick={()=>setForm(SAMPLE)}>Sample domain</button>
    </div>

@@ -685,27 +685,6 @@ section.security-console .sc-detail .tabs {
 }
 
 /* Empty library: one centred invitation instead of a tile plus a note */
-.build-grid:not(:has(> .build-card:not(.build-new))),
-.agent-card-grid:has(> .agent-empty) {
-  display: flex;
-  justify-content: center;
-  padding: clamp(24px, 8vh, 80px) 0 0;
-}
-.build-grid:not(:has(> .build-card:not(.build-new))) > .build-new,
-.agent-card-grid > .agent-empty {
-  width: min(100%, 440px);
-  min-height: 220px;
-  border: 1px dashed color-mix(in srgb, var(--line) 90%, transparent);
-  border-radius: 18px;
-  background: transparent;
-  box-shadow: none;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  text-align: center;
-  gap: 8px;
-  padding: 32px;
-}
 .agent-card-grid > .agent-empty > * {
   margin-inline: auto;
 }
@@ -1221,38 +1200,6 @@ section.security-console .sc-detail .tabs {
 }
 
 /* ---------- Overview: calmer banner, chart and shortcuts ---------- */
-.overview .hero,
-.overview > .hero,
-section:has(> .launches) .hero {
-  min-height: 0;
-}
-.launches a,
-.launches button {
-  background: transparent;
-  border: 1px solid transparent;
-  box-shadow: none;
-}
-.launches a:hover,
-.launches button:hover {
-  background: color-mix(in srgb, var(--soft) 80%, transparent);
-  border-color: var(--line);
-  transform: none;
-}
-.launches :is(a, button) .right {
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.launches :is(a, button):hover .right {
-  opacity: 1;
-}
-.overview .banner {
-  min-height: 0;
-  padding-top: 26px;
-  padding-bottom: 26px;
-}
-.overview .banner h1 {
-  font-size: clamp(1.5rem, 2.2vw, 2rem);
-}
 .admin-console .admin-body {
   margin-top: 0;
   padding-top: 0;
@@ -1641,23 +1588,6 @@ section:has(> .launches) .hero {
   margin: 0;
 }
 /* Phone: keep the Overview headline readable over the illustration */
-@media (max-width: 600px) {
-  .overview .banner {
-    background-position: 140% bottom;
-    background-size: auto 70%;
-  }
-  .overview .banner:before {
-    background: linear-gradient(
-      180deg,
-      #112849 0%,
-      #16396ee6 55%,
-      #16396e66 100%
-    );
-  }
-  .overview .banner h1 {
-    max-width: none;
-  }
-}
 /* Coder Chat/Code switch: align with the page content, not the edge */
 @media (max-width: 1100px) {
   .coding {

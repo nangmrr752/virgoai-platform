@@ -1,5 +1,3 @@
-.db-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
-.db-card{border-radius:18px;background:linear-gradient(160deg,rgba(201,162,39,.07),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
 .db-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
 .db-healthy{color:#17663a;background:rgba(46,160,90,.15)}
 .db-watch{color:#9a6206;background:rgba(245,176,65,.2)}
@@ -7,5 +5,5 @@
 .db-critical{color:#a11;background:rgba(220,60,60,.14)}
 .db-sql{display:block;overflow-x:auto;white-space:pre-wrap;word-break:break-word;font-size:12.5px;background:rgba(10,20,50,.05);border-radius:12px;padding:10px 12px}
 .db-share{height:8px;border-radius:999px;background:rgba(20,40,90,.1);overflow:hidden}
-.db-share i{display:block;height:100%;background:linear-gradient(90deg,#b8912a,#e3c565)}
+.db-share i{display:block;height:100%;background:var(--accent)}
 .database textarea{width:100%;min-height:130px;font-family:ui-monospace,monospace;font-size:12.5px}

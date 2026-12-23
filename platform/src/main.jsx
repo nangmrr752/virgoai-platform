@@ -80,6 +80,7 @@ import "./admin.css";
 import "./review.css";
 import "./calm.css";
 import "./polish.css";
+import "./theme.css";
 const icons = {
   Overview: LayoutDashboard,
   Operations: Server,
@@ -94,6 +95,14 @@ const icons = {
   Knowledge: BookOpen,
   Admin: Settings,
 };
+// Sidebar order: daily operations first, then the AI tools.
+const sections = {
+  Operate: ["Overview", "Operations", "Service Desk", "Security", "Approvals"],
+  Assist: ["Chat", "Coder", "Agents", "Bots", "Studio", "Knowledge"],
+  Manage: ["Admin"],
+};
+const sectionOf = (page) =>
+  Object.keys(sections).find((name) => sections[name].includes(page));
 const tips = {
   Chat: "Ask a question or bring a document",
   Coder: "Review code and plan tests",
@@ -2112,20 +2121,35 @@ function App() {
         <small>
           {state.org.name} · {state.user.team}
         </small>
-        {Object.entries(icons).map(
-          ([k, Icon]) =>
-            (k === "Overview" || state.user.modules.includes(k)) && (
-              <button
-                key={k}
-                title={k}
-                aria-current={page === k ? "page" : undefined}
-                onClick={() => go(k)}
-              >
-                <Icon />
-                <span>{k}</span>
-              </button>
-            ),
-        )}
+        <nav className="side-nav" aria-label="Pages">
+          {Object.entries(sections).map(([name, pages]) => {
+            const visible = pages.filter(
+              (k) => k === "Overview" || state.user.modules.includes(k),
+            );
+            if (!visible.length) return null;
+            return (
+              <div key={name} role="group" aria-label={name}>
+                <span className="side-label" aria-hidden="true">
+                  {name}
+                </span>
+                {visible.map((k) => {
+                  const Icon = icons[k];
+                  return (
+                    <button
+                      key={k}
+                      title={k}
+                      aria-current={page === k ? "page" : undefined}
+                      onClick={() => go(k)}
+                    >
+                      <Icon />
+                      <span>{k}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </nav>
         <button
           className="account"
           title="Account and two-step sign-in"
@@ -2178,7 +2202,10 @@ function App() {
           >
             <PanelLeft />
           </button>
-          <strong>{page}</strong>
+          <span className="crumbs">
+            <span>{sectionOf(page)}</span>
+            <strong>{page}</strong>
+          </span>
           <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label="Search or jump to">
             <Search /> <span>Search or jump to…</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
           </button>

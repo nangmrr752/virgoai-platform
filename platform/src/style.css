@@ -205,36 +205,6 @@ section {
     transform: translateY(5px);
   }
 }
-.hero {
-  background: linear-gradient(110deg, #102447, #20488a);
-  border-radius: 22px;
-  padding: clamp(22px, 4vw, 52px);
-  color: white;
-  margin-bottom: 30px;
-  position: relative;
-  overflow: hidden;
-}
-.hero img {
-  width: 230px;
-  position: absolute;
-  right: 3%;
-  top: 4%;
-  opacity: 0.3;
-  pointer-events: none;
-}
-.hero small {
-  color: #eed193;
-  letter-spacing: 0.06em;
-}
-.hero h1 {
-  margin: 8px 0 24px;
-  position: relative;
-}
-.hero button {
-  position: relative;
-  background: #fff;
-  color: #102447;
-}
 .grid {
   display: grid;
   gap: 16px;
@@ -372,10 +342,6 @@ label.row select {
   }
   header {
     padding: 5px 10px;
-  }
-  .hero img {
-    width: 140px;
-    opacity: 0.15;
   }
   .tools {
     gap: 2px;

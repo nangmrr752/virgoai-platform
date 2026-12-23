@@ -178,7 +178,7 @@ export function Approvals({ api, user }) {
   return (
     <section className="review-center stack">
       <div className="row wrap">
-        <h1>Approval center</h1>
+        <h1>Approvals</h1>
         <button
           className="right"
           disabled={busy}
@@ -197,7 +197,7 @@ export function Approvals({ api, user }) {
             ? "Review your requests and non-admin MCP calls in your workspace."
             : "Review requests you are authorized to decide."}
       </p>
-      <div className="row wrap">
+      <div className="view-tabs">
         <button aria-pressed={!past} onClick={() => showPast(false)}>
           Pending ({items.length})
         </button>

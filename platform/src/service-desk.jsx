@@ -462,7 +462,7 @@ export function ServiceDesk({ api, user, handoff }) {
             Queue
           </button>
         ) : (
-          <h2>{data?.manage ? "Workspace queue" : "My tickets"}</h2>
+          <h1>{data?.manage ? "Service Desk" : "My tickets"}</h1>
         )}
         <div className="right row wrap">
           {ticket !== "new" && (
