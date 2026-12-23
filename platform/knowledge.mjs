@@ -109,7 +109,7 @@ export function installKnowledge({
     check(doc, "Document unavailable", 404);
     res.json(
       await rows(
-        "select revision,title,body,audience,expires_on::text,archived_at from knowledge_versions where resource=$1 order by revision desc limit 20",
+        "select revision,title,body,audience,collection,expires_on::text,archived_at from knowledge_versions where resource=$1 order by revision desc limit 20",
         doc.id,
       ),
     );
@@ -135,9 +135,20 @@ export function installKnowledge({
       "Invalid revision",
       400,
     );
+    const review = req.body.review === true;
+    if (review)
+      check(audience !== "private", "Choose a shared audience for review", 400);
     const saved = await one(
-      `update resources set title=$4,body=case when sync_name is null then $5 else body end,audience=$6,expires_on=$7
- where id=$1 and kind='Knowledge' and author=$2 and knowledge_team=$3 and revision=$8 returning revision`,
+      review
+        ? `insert into knowledge_reviews(resource,revision,title,body,audience,expires_on,collection)
+        select id,revision,$4,$5,$6,$7,coalesce($9,collection) from resources
+        where id=$1 and kind='Knowledge' and author=$2 and knowledge_team=$3
+          and revision=$8 and sync_name is null
+        on conflict(resource) do nothing returning revision`
+        : `update resources set title=$4,body=case when sync_name is null then $5 else body end,
+        audience=$6,expires_on=$7,collection=coalesce($9,collection)
+        where id=$1 and kind='Knowledge' and author=$2 and knowledge_team=$3 and revision=$8
+        and not exists(select 1 from knowledge_reviews where resource=resources.id) returning revision`,
       req.params.id,
       id,
       team,
@@ -146,15 +157,103 @@ export function installKnowledge({
       audience,
       expiry(req.body.expires_on, check),
       revision,
+      req.body.collection == null ? null : field(req.body.collection, 60, 0),
     );
-    check(saved, "Document changed or unavailable. Reload and try again.", 409);
+    check(
+      saved,
+      "Document changed, unavailable or pending review. Check Reviews and reload.",
+      409,
+    );
     await event(
       req,
       "Knowledge",
-      "Revised document #" + req.params.id + " v" + saved.revision,
+      (review ? "Submitted for review #" : "Revised document #") +
+        req.params.id +
+        " v" +
+        saved.revision,
     );
     res.json(saved);
   });
+
+  app.get("/api/knowledge/reviews", editor, async (req, res) => {
+    const { id, team, role } = req.user;
+    res.json(
+      await rows(
+        `select q.id,q.resource,q.revision,q.title,q.body,q.audience,q.collection,q.expires_on::text,
+        q.created,r.author=$1 mine,r.revision<>q.revision stale
+       from knowledge_reviews q join resources r on r.id=q.resource
+       where r.knowledge_team=$2 and (r.author=$1 or $3) order by q.created`,
+        id,
+        team,
+        role === "admin",
+      ),
+    );
+  });
+  app.post("/api/knowledge/reviews/:id", editor, async (req, res) => {
+    const { id, team, role } = req.user;
+    const { decision } = req.body;
+    check(
+      ["approve", "reject", "withdraw"].includes(decision),
+      "Invalid decision",
+      400,
+    );
+    const withdraw = decision === "withdraw";
+    check(withdraw || role === "admin");
+    const result = await one(
+      `with target as (
+        select q.* from knowledge_reviews q join resources r on r.id=q.resource
+        where q.id=$1 and r.knowledge_team=$2 and (r.author=$3)=$4
+          and ($5=false or (r.revision=q.revision and r.sync_name is null
+            and (q.expires_on is null or q.expires_on>(now() at time zone 'UTC')::date)))
+        for update of q,r
+      ), published as (
+        update resources r set title=t.title, body=t.body, audience=t.audience,
+          expires_on=t.expires_on,collection=t.collection
+        from target t where r.id=t.resource and $5 returning r.id
+      )
+      delete from knowledge_reviews q using target t where q.id=t.id
+        and (not $5 or exists(select 1 from published)) returning q.resource`,
+      req.params.id,
+      team,
+      id,
+      withdraw,
+      decision === "approve",
+    );
+    check(result, "Review unavailable, expired or already decided", 409);
+    await event(
+      req,
+      "Knowledge",
+      decision + " review #" + req.params.id + " document #" + result.resource,
+    );
+    res.json(result);
+  });
+
+  app.get("/api/knowledge/answers", allow("Knowledge"), async (req, res) => {
+    res.json(
+      await rows(
+        `select id,prompt,answer,model,sources,created,useful from turns
+       where person=$1 and module='Chat' and jsonb_array_length(sources)>0
+       order by id desc limit 20`,
+        req.user.id,
+      ),
+    );
+  });
+  app.post(
+    "/api/knowledge/answers/:id",
+    allow("Knowledge"),
+    async (req, res) => {
+      check(typeof req.body.useful === "boolean", "Choose a rating", 400);
+      const rated = await one(
+        `update turns set useful=$3 where id=$1 and person=$2 and module='Chat'
+       and jsonb_array_length(sources)>0 returning id,useful`,
+        req.params.id,
+        req.user.id,
+        req.body.useful,
+      );
+      check(rated, "Answer unavailable", 404);
+      res.json(rated);
+    },
+  );
 
   const syncPath = "/api/admin/knowledge-sources";
   app.get(syncPath, async (req, res) => {

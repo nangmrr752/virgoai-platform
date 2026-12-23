@@ -42,7 +42,7 @@ import {
   provision,
   groupRules,
 } from "./capabilities.mjs";
-import { features, available, retrieve, readFeed, readFeedRecords } from "./features.mjs";
+import { features, available, retrieve, retrievalTerms, readFeed, readFeedRecords } from "./features.mjs";
 import { parseCommand, handleCommand } from "./commands.mjs";
 import express from "express";
 import pg from "pg";
@@ -1009,6 +1009,38 @@ app.get("/api/metrics", async (req, res) => {
     ),
   );
 });
+async function knowledgeMatches(user, query, resource, semantic) {
+  const docs = await rows(
+    `select id,title,body,revision from active_knowledge
+     where ($1::int is null or id=$1) and knowledge_team=$4
+       and (author=$2 or audience in ('all',$3)) order by id desc limit 100`,
+    resource,user.id,user.role,user.team,
+  );
+  if (resource===null) docs.unshift(...await matchingBooks(rows,user.team,query));
+  check(resource===null || docs.length);
+  const keyword=retrieve(docs,query,resource!==null);
+  if (!semantic) return keyword;
+  const matches = await vectors.search(query,user);
+  return hybrid(keyword,matches).map(p => ({
+    ...p, semantic: matches.some(m=>m.id===p.id && m.revision===p.revision && m.part===p.part),
+  }));
+}
+app.post("/api/knowledge/search",allow("Knowledge"),async(req,res)=>{
+  const query=field(req.body.query,500,2);
+  const semantic=req.body.semantic===true;
+  if (semantic) {
+    check(vectors,"Embeddings disabled",400);
+    const {models}=await one("select models from org");
+    const {privateOnly}=await routing.select(req.user,"Knowledge",undefined,models);
+    check(!privateOnly||privateEndpoint(MODEL_URL),"Private embedding endpoint required",403);
+  }
+  const results=await knowledgeMatches(req.user,query,null,semantic);
+  const terms = retrievalTerms(query).length;
+  res.json(results.map(({title,revision,location,part,text,score,semantic})=>({
+    title,revision,location,part,text,matched:score,terms,semantic,
+  })));
+});
+
 const stopKnowledge=installKnowledge({app,one,rows,check,field,event,allow,settings:settingsStore});
 app.post("/api/library/index", allow("Studio"), async (req, res) => {
   check(
@@ -1028,7 +1060,7 @@ app.post("/api/library/index", allow("Studio"), async (req, res) => {
 app.get("/api/library", async (req, res) =>
   res.json(
     await rows(
-      `select id,kind,title,body,author,audience,revision,expires_on::text,
+      `select id,kind,title,body,author,audience,revision,collection,expires_on::text,
         coalesce(expires_on<=(now() at time zone 'UTC')::date,false) expired,
         case when author=$1 then sync_name end sync_name,synced_at,sync_failed
        from resources where
@@ -1116,13 +1148,14 @@ app.post("/api/library", async (req, res) => {
     );
   else
     await rows(
-      "insert into resources(kind,title,body,author,audience,expires_on) values($1,$2,$3,$4,$5,$6)",
+      "insert into resources(kind,title,body,author,audience,expires_on,collection) values($1,$2,$3,$4,$5,$6,$7)",
       kind,
       field(title),
       field(body, 50000),
       req.user.id,
       audience,
       kind==="Knowledge"?expiry(req.body.expires_on,check):null,
+      kind==="Knowledge"?field(req.body.collection??"",60,0):"",
     );
   await event(req, kind, id ? "removed" : "created");
   res.json({ ok: true });
@@ -1326,17 +1359,7 @@ async function runChat(req, res) {
     const semantic = resource === "semantic";
     check(!semantic || vectors, "Embeddings disabled", 400);
     const auto = resource === "auto" || semantic;
-    const docs = await rows(
-          "select id,title,body,revision from active_knowledge where ($1::int is null or id=$1) and knowledge_team=$4 and (author=$2 or audience in ('all',$3)) order by id desc limit 100",
-          auto ? null : resource,
-          person,
-          req.user.role,
-          req.user.team,
-        );
-    if(auto)docs.unshift(...await matchingBooks(rows,req.user.team,prompt));
-    check(auto || docs.length);
-    const keyword=retrieve(docs,prompt,!auto);
-    const passages=semantic?hybrid(keyword,await vectors.search(prompt,req.user)):keyword;
+    const passages=await knowledgeMatches(req.user,prompt,auto ? null : resource,semantic);
     sources = passages.map(({ title, part, location,revision }) => ({ title, part,location,revision }));
     context = passages
       .map(

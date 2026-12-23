@@ -181,6 +181,7 @@ export function LibraryEditor({ kind, fail, initial }) {
           You can always see what you publish.
         </small>
       </label>
+      {doc && <label>Collection (optional)<input name="collection" maxLength={60} placeholder="e.g. IT support"/></label>}
       {doc && <label>Expires at midnight UTC (optional)<input type="date" name="expires_on"/></label>}
       {doc && (
         <div className="lib-file">

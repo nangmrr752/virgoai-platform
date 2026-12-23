@@ -1,4 +1,4 @@
-import {DocumentEditor,Imports} from "./documents.jsx";
+import {DocumentEditor,Imports,KnowledgePanel} from "./documents.jsx";
 import {RunbookLibrary} from "./runbooks.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -113,6 +113,9 @@ export function Library({
 }) {
   const [manage,openDoc]=useState(null),[imports,openSources]=useState(false);
   const [books,showBooks]=useState(false);
+  const [view,changeView]=useState("Library");
+  const [collection,group]=useState("");
+  const collections=[...new Set(items.map(x=>x.collection).filter(Boolean))].sort();
   const text = copy[kind];
   const [query, setQuery] = useState("");
   const [type, setType] = useState("All");
@@ -143,7 +146,7 @@ export function Library({
       (type === "Mine" && owns(x)) ||
       (type === "Shared" && !owns(x)) ||
       d.type === type;
-    return matches && typed;
+    return matches && typed && (!collection || x.collection===collection);
   });
   if (kind === "Knowledge" && books)
     return <RunbookLibrary api={api} user={user} back={() => showBooks(false)} />;
@@ -178,7 +181,11 @@ export function Library({
             </button>
           )}
         </div>
-        {items.length > 0 && (
+        {kind==="Knowledge" && <nav className="knowledge-tabs" aria-label="Knowledge views">
+          {["Library",...(canWrite?["Reviews"]:[]),"Test retrieval","My answers"].map(v=>
+            <button key={v} aria-pressed={view===v} onClick={()=>changeView(v)}>{v}</button>)}
+        </nav>}
+        {view==="Library" && items.length > 0 && (
           <div className="row build-tools">
             <label className="build-search">
               <Search />
@@ -190,6 +197,11 @@ export function Library({
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
+            {kind==="Knowledge" && (!!collections.length || collection) &&
+              <select className="doc-collection" value={collection} aria-label="Collection" onChange={e=>group(e.target.value)}>
+                <option value="">All collections</option>
+                {collections.map(c=><option key={c}>{c}</option>)}
+              </select>}
             <div
               className="build-chips"
               role="group"
@@ -212,6 +224,7 @@ export function Library({
         )}
       </div>
 
+      {view!=="Library" ? <KnowledgePanel key={view} view={view} api={api} semantic={semantic} reload={reload}/> : <>
       <div className="build-grid">
         {canWrite && !items.length && (
           <button className="build-card build-new" onClick={onCreate}>
@@ -251,6 +264,7 @@ export function Library({
               </div>
               {kind==="Knowledge"&&<div className="doc-meta" data-expired={x.expired}>
                 <b>v{x.revision}</b>
+                {x.collection && <span>{x.collection} · </span>}
                 {x.expired?"Expired":x.expires_on?"Expires "+x.expires_on:"No expiry"}
                 {x.synced_at&&<span>· Synced</span>}
               </div>}
@@ -367,6 +381,7 @@ export function Library({
                 onClick={() => {
                   setQuery("");
                   setType("All");
+                  group("");
                 }}
               >
                 Clear filters
@@ -375,8 +390,9 @@ export function Library({
           </div>
         )
       )}
+      </>}
       {manage&&<Sheet title="Manage document" close={()=>openDoc(null)}>
-        <DocumentEditor doc={manage} api={api} finish={async()=>{await reload();openDoc(null)}}/>
+        <DocumentEditor doc={manage} api={api} finish={async(review)=>{await reload();openDoc(null);group("");if(review)changeView("Reviews")}}/>
       </Sheet>}
       {imports&&<Sheet title="Sync sources" close={()=>openSources(false)}><Imports api={api} reload={reload}/></Sheet>}
       {preview && (

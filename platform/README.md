@@ -51,6 +51,14 @@ MODEL_USAGE_STREAM=false
 
 For Kubernetes, add the same variables to the `virgo-config` Secret when needed. If usage streaming is enabled, validate that your chosen model server actually returns a usage frame before relying on provider-reported totals.
 
+## Knowledge review and evaluation
+
+Use **Knowledge → Library** to organize documents by collection, such as IT support or DevOps. Collections are filters. Workspace membership, audience and expiry determine access.
+
+For optional independent publication review, start with a private document or edit a published one. Under **Manage**, choose a shared audience and select **Submit for review**. Workspace administrators can read the proposal. A different administrator approves or rejects it under **Reviews**. The author can withdraw it. The current version remains in use while review is pending. Re-index approved changes for semantic search. Direct publishing remains available outside this flow. Connected documents are managed through their sync source.
+
+**Test retrieval** runs Chat’s search without generating an answer. It ranks up to five passages from accessible sources, with optional embedding search. The term count measures keyword overlap, not factual confidence. **My answers** lets each user rate their last 20 cited Chat answers. Ratings stay with the original turns and are deleted with the conversation.
+
 ## AI agents
 
 Open **Agents** to run published workspace specialists. Members can run agents visible to their workspace and audience. Users with Studio access can create and manage agents. Agent definitions select an administrator-configured chat model, instructions, audience, a maximum of four tool rounds, and a bounded list of tools.

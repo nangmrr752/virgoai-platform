@@ -240,7 +240,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -1047,6 +1047,37 @@ test(
       const after=await request("chat/Chat",{thread:randomUUID(),resource:"semantic",prompt:"volumemarker"},user);
       assert.doesNotMatch(await after.text(),/Capacity handbook/);
     }
+    const answers=await (await request("knowledge/answers",null,user)).json();
+    const rated=answers.find(x=>x.prompt==="volumemarker");
+    assert.ok(rated);
+    const ratePath="knowledge/answers/"+rated.id;
+    assert.equal((await request(ratePath,{useful:true},admin)).status,404);
+    assert.equal((await request(ratePath,{useful:true},user)).status,200);
+    const docProposal={revision:3,review:true,collection:"IT support",audience:"all",body:"[Page 2]\nquorumhandbook steps"};
+    assert.equal((await changeDoc(docProposal)).status,200);
+    assert.equal((await changeDoc(docProposal)).status,409);
+    assert.equal((await changeDoc({...docProposal,review:false})).status,409);
+    const lookup=async(semantic=false)=>await (await request("knowledge/search",{query:"quorumhandbook",semantic},user)).json();
+    assert.deepEqual(await lookup(),[]);
+    assert.equal((await request("knowledge/reviews",null,user)).status,403);
+    const reviews=async()=>await (await request("knowledge/reviews",null,secondAdmin)).json();
+    const decideReview=async(decision,who=secondAdmin)=>request("knowledge/reviews/"+(await reviews())[0].id,{decision},who);
+    assert.equal((await decideReview("approve",admin)).status,409);
+    assert.equal((await decideReview("withdraw",admin)).status,200);
+    assert.equal((await changeDoc(docProposal)).status,200);
+    assert.equal((await decideReview("reject")).status,200);
+    assert.deepEqual(await lookup(),[]);
+    assert.equal((await changeDoc(docProposal)).status,200);
+    const pathReview="knowledge/reviews/"+(await reviews())[0].id;
+    assert.equal((await decideReview("approve")).status,200);
+    assert.equal((await request(pathReview,{decision:"approve"},secondAdmin)).status,409);
+    const hits=await lookup();
+    assert.equal(hits[0].revision,4);
+    assert.equal(hits[0].location,"Page 2");
+    assert.equal(hits[0].matched,1);
+    assert.equal(hits[0].terms,1);
+    if(process.env.TEST_VECTOR)assert.ok((await lookup(true)).some(h=>h.revision===4));
+    assert.equal((await (await request("library",null,user)).json()).find(d=>d.id===document.id).collection,"IT support");
     const body =
       "virgo-flow:1\n" +
       JSON.stringify([

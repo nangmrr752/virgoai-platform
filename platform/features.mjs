@@ -182,10 +182,14 @@ export function features({
     res.json({ ok: true });
   });
 }
-export function retrieve(docs, query, manual) {
-  const terms = [
+export function retrievalTerms(query) {
+  return [
     ...new Set(query.toLowerCase().match(/[\p{L}\p{M}\p{N}]{2,}/gu) || []),
   ].slice(0, 24);
+}
+
+export function retrieve(docs, query, manual) {
+  const terms = retrievalTerms(query);
   const ranked = [];
   for (const doc of docs) {
     for (const passage of splitPassages(doc.body)) {

@@ -518,7 +518,7 @@ export function installAgentRoutes({
                   user.team,
                 );
                 docs.unshift(...await matchingBooks(rows,user.team,query));
-                result = retrieve(docs, query, false).map(({ title, part, text }) => ({ title, part, text }));
+                result = retrieve(docs, query, false).map(({ title, revision, location, part, text }) => ({ title, revision, location, part, text }));
                 break;
               }
               case "security.kubernetes_events":
