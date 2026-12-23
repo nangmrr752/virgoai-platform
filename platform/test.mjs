@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7188,6 +7188,64 @@ test("secrets rotation: metadata only, age policy, approval gate", async () => {
   assert.equal(needsApproval({ criticality: "critical", environment: "staging" }), false);
   assert.equal(needsApproval({ criticality: "high", environment: "production" }), false);
   assert.equal(ROTATION_STEPS.length, 7);
+});
+
+test("Pentest phase 4 evidence helpers: HAR, discovery, role compare, report", async () => {
+  const { parseHar, redactUrl, fingerprintTech, extractEndpoints, parseSitemap,
+    parseCtNames, classifyFinding, roleCompareVerdict, buildReportMarkdown } =
+    await import("./pentest.mjs");
+  const har = JSON.stringify({ log: { entries: [
+    { request: { method: "GET", url: "https://example.com/api/me?token=abc123&page=1",
+        headers: [{ name: "Authorization", value: "Bearer secrettoken" },
+          { name: "Cookie", value: "sid=abc" }] },
+      response: { status: 200, headers: [{ name: "Set-Cookie", value: "sid=abc; HttpOnly" }] } },
+    { request: { method: "POST", url: "https://example.com/login", headers: [] },
+      response: { status: 302, headers: [] } },
+  ] } });
+  const entries = parseHar(har);
+  assert.equal(entries.length, 2);
+  assert.ok(!JSON.stringify(entries).includes("secrettoken"));
+  assert.ok(!JSON.stringify(entries).includes("sid=abc"));
+  assert.ok(entries[0].url.includes("token=%3Credacted%3E") || entries[0].url.includes("token=<redacted>"));
+  assert.equal(entries[0].quote, "GET /api/me -> 200");
+  assert.throws(() => parseHar("{}"), /log.entries/);
+  assert.ok(!redactUrl("https://u:p@example.com/x?api_key=zzz").includes("zzz"));
+  assert.ok(!redactUrl("https://u:p@example.com/x").includes("u:p"));
+  assert.ok(fingerprintTech({ server: "nginx/1.25", "x-powered-by": "PHP/8" },
+    "<div id=__NEXT_DATA__></div>").map((t) => t.name).join(" ").match(/nginx|PHP|Next/));
+  const eps = extractEndpoints(
+    `<a href="/admin/users">a</a><script>fetch("/api/orders")</script><a href="https://other.example/x">o</a>`,
+    "https://example.com/");
+  assert.ok(eps.some((u) => u.includes("/admin/users")));
+  assert.ok(eps.some((u) => u.includes("/api/orders")));
+  assert.ok(!eps.some((u) => u.includes("other.example")));
+  assert.deepEqual(parseSitemap(
+    "<urlset><url><loc>https://example.com/a</loc></url><url><loc>https://evil.example/b</loc></url></urlset>",
+    "https://example.com/"), ["https://example.com/a"]);
+  assert.deepEqual(parseCtNames(
+    [{ name_value: "www.example.com\n*.api.example.com\nother.org" }], "example.com").sort(),
+    ["api.example.com", "www.example.com"]);
+  assert.equal(classifyFinding("cors_check CORS reflection").cwe, "CWE-942");
+  assert.equal(classifyFinding("idor role authorization").cwe, "CWE-862");
+  const bad = roleCompareVerdict([
+    { role: "unauth", status: 200, body_bytes: 1000, body_sample: "admin data" },
+    { role: "admin", status: 200, body_bytes: 1100, body_sample: "admin data" }]);
+  assert.equal(bad.enforced, false); assert.equal(bad.issues[0].severity, "high");
+  const good = roleCompareVerdict([
+    { role: "unauth", status: 401, body_bytes: 20, body_sample: "unauthorized" },
+    { role: "admin", status: 200, body_bytes: 1100, body_sample: "admin data" }]);
+  assert.equal(good.enforced, true);
+  const md = buildReportMarkdown({
+    engagement: { name: "Q1", goal: "g", status: "active", goal_status: "inconclusive",
+      scope: { allow: ["example.com"], deny: [] } },
+    assets: [{ kind: "domain", value: "example.com", source: "manual", coverage: "partial" }],
+    findings: [{ title: "CORS reflection", severity: "high", status: "open",
+      asset_value: "example.com", evidence_quote: "GET / -> 200" }],
+    traffic: [{ method: "GET", url: "https://example.com/?token=zzz", status: 200,
+      source: "har", verification: "verified" }],
+    coverage: { percent: 46 } });
+  assert.ok(md.includes("CWE-942") && md.includes("Coverage: 46%"));
+  assert.ok(!md.includes("token=zzz"));
 });
 
 test("Pentest phase 3 loop helpers: approval, frontier, noise, coverage, judgement", async () => {
