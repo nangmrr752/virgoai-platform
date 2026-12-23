@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- Pentest phase 3 closed loop: background frontier runner (20s ticks) with deterministic replan on new facts/findings/assets, approval modes (manual / auto-approve passive / auto-approve within pre-approved scope+risk), per-host noise governor, engagement AI token budget, lineage edges (goal→intent→finding), coverage ledger + graph UI, and goal judgement/wrap-up. No new check kinds or attack power; kill switch stops the loop and revokes active approvals. Migration `0064_pentest_loop`. See `docs/pentest.md`.
+
 ## [0.6.0-alpha] - 2026-12-23
 
 ### Added
