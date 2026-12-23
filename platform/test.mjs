@@ -1247,6 +1247,43 @@ test(
     assert.deepEqual(await directoryAccess(),[]);
     await one("update people set role='disabled' where id=$1", provisioned.id);
     assert.ok(!(await provision(one, claims, mail, rules, true)));
+    // My work lists open items that involve this person, and nothing else.
+    {
+      const work=async who=>(await (await request("my-work",null,who)).json());
+      const [me,owner]=(await db.query("select id,team from people where email in ('user@example.org','owner@example.org') order by email desc")).rows;
+      assert.equal(me.team,owner.team);
+      const before=await work(admin),mineBefore=await work(user);
+      const ticket=async(title,values)=>(await db.query(`insert into desk_tickets(team,requester,assignee,title,description,category,priority,status,proposed_by,due,resolved)
+        values($1,$2,$3,$4,'x','Other','Low',$5,$6,now()+$7::interval,$8) returning id`,[me.team,values.by,values.to,"Work "+title,values.status||"Open",values.proposed,values.due||"1 day",values.resolved])).rows[0].id;
+      await ticket("late",{by:me.id,to:owner.id,due:"-1 day"});
+      await ticket("review",{by:me.id,to:me.id,status:"Review",proposed:me.id});
+      await ticket("own plan",{by:me.id,to:owner.id,status:"Review",proposed:owner.id});
+      await ticket("done",{by:owner.id,to:owner.id,status:"Resolved",resolved:new Date()});
+      await ticket("unrelated",{by:me.id});
+      await db.query("insert into teams(name) values('Work other') on conflict do nothing");
+      await db.query("insert into security_incidents(team,group_key,source,title,severity,assigned_to,status,due_at) values($1,'w1','test','Work mine','high',$2,'open',now()-interval '1 hour'),($1,'w2','test','Work closed','high',$2,'closed',null),($1,'w3','test','Work unassigned','high',null,'open',null),('Work other','w4','test','Work foreign','high',$2,'open',null)",[owner.team,owner.id]);
+      const now=await work(admin);
+      assert.equal(now.tickets.total-before.tickets.total,3);
+      assert.equal(now.tickets.overdue-before.tickets.overdue,1);
+      const reason=title=>now.tickets.items.find(x=>x.title==="Work "+title)?.reason;
+      assert.equal(reason("late"),"Assigned to you");
+      assert.equal(reason("review"),"Plan to review");
+      assert.equal(reason("own plan"),"Assigned to you");
+      assert.equal(now.incidents.total-before.incidents.total,1);
+      assert.equal(now.incidents.overdue-before.incidents.overdue,1);
+      assert.ok(now.incidents.items.some(x=>x.title==="Work mine"&&x.overdue));
+      // A requester without Operations sees only what they asked for.
+      const {modules}=(await (await request("state",null,user)).json()).user,mine=await work(user);
+      if(!modules.includes("Operations")&&modules.includes("Service Desk")){
+        assert.equal(mine.tickets.total-mineBefore.tickets.total,4);
+        assert.ok(mine.tickets.items.every(x=>x.reason==="Requested by you"));
+      }
+      assert.equal(mine.incidents===null,!modules.includes("Security"));
+      assert.equal(mine.tickets===null,!modules.includes("Service Desk"));
+      assert.equal((await fetch(origin+"/api/my-work")).status,401);
+      for(const table of ["desk_tickets","security_incidents"])await db.query(`delete from ${table} where title like 'Work %'`);
+      await db.query("delete from teams where name='Work other'");
+    }
     // Search returns only what the person can already open.
     {
       const search=async(q,who=user)=>{const r=await request("search",{q},who);return [r.status,(await r.json()).results]};

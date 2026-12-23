@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ClipboardCheck, RefreshCw } from "lucide-react";
 
-function requests(
+export function requests(
   agents,
   { studio, security, remediation, runbooks, executions, remediationRuns = [] },
 ) {

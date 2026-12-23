@@ -5,6 +5,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 ## [Unreleased]
 
 ### Added
+- My work on Overview: open tickets you requested, are assigned or can review, approvals waiting for your decision, and incidents assigned to you, with overdue items marked and each item one click away.
 - Workspace search: the header search (**Ctrl/⌘ K** or **?**) finds words inside your own Chat, Coder and Security conversations and the tickets, incidents, documents and bots you can open, and jumps to the exact item. Results follow each page's access rules (`docs/search.md`).
 - Conversation folders: start new conversations in, file, rename and search conversations in personal folders in the sidebar and the phone history panel. Deleting a folder keeps its conversations, and filed conversations stay listed beyond the 250 most recent. Migration `0059_chat_folders`.
 - Service desk (`docs/service-desk.md`): workspace tickets with priority deadlines, assignment, escalation, second-operator plan review, history and audit log; AI triage suggestions, agent task drafts, related knowledge, and read-only Jira/ServiceNow import. Operators need Operations access; other people see only their own tickets. Migration `0057_service_desk`.
@@ -24,6 +25,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Command palette (**Ctrl/⌘ K** or **?**, also the header search button): fuzzy-jump to any module you can access, switch theme, or open account settings, with arrow-key/Enter navigation and Escape to close.
 
 ### Changed
+- Approval requests show a Review cue so it is clear that they open.
 - The search window groups results, highlights matches, returns focus when closed and works with screen readers. The Studio canvas background follows the dark theme.
 - Operations sections are grouped into Observe, Deliver, Resilience and Governance instead of one row of 18 tabs.
 - Each page has its own URL and title, so refresh, Back and bookmarks keep your place.

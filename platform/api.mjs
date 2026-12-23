@@ -14,6 +14,7 @@ import { installDrDrills } from "./dr-drills.mjs";
 import { installCompliance } from "./compliance.mjs";
 import { installCapacity } from "./capacity.mjs";
 import { installSearch } from "./search.mjs";
+import { installMyWork } from "./my-work.mjs";
 import { installChaos } from "./chaos.mjs";
 import { installVendors } from "./vendor-risk.mjs";
 import { installCerts } from "./cert-watch.mjs";
@@ -1182,6 +1183,7 @@ app.use("/api/chat/:mod", (req, res, next) => {
   allow(req.params.mod)(req, res, next);
 });
 installSearch({ app, rows, check });
+installMyWork({ app, rows });
 features({ app, one, rows, event, check, field, allow, upstream });
 app.get("/api/chat/:mod", async (req, res) => {
   const args = [req.user.id, req.params.mod];

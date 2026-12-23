@@ -735,3 +735,26 @@ label :is(input, select, textarea) { font-weight: 400; }
 [data-theme="dark"] { --accent-text: #9dbbff; }
 [data-theme="dark"] main a:not([class]) { color: var(--accent-text); }
 [data-theme="dark"] .admin-status.live { color: #86e0ac; }
+
+/* Overview: My work */
+.my-work{padding:0;display:grid;gap:12px;min-width:0}
+.work-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px}
+.work-group{display:flex;flex-direction:column;gap:10px;padding:18px;min-width:0}
+.work-head{display:flex;align-items:center;gap:10px}
+.work-head svg{width:19px;height:19px;color:var(--accent-text);flex:none}
+.work-head h3{margin:0;font-size:1rem}
+.work-count{min-width:26px;padding:2px 8px;border-radius:999px;background:var(--soft);font-size:.82rem;font-weight:650;text-align:center}
+.work-late{margin-left:auto;padding:2px 9px;border-radius:999px;background:#fde2e1;color:#97201b;font-size:.78rem;font-weight:650}
+[data-theme="dark"] .work-late{background:#4a1d22;color:#ffc0bb}
+.work-group ul{list-style:none;margin:0 -8px;padding:0;display:grid;gap:2px}
+.work-group li button{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;justify-items:start;justify-content:start;width:100%;padding:8px;background:transparent;text-align:left;font-weight:400}
+.work-group li button:hover{background:var(--soft);transform:none}
+.work-group li strong,.work-group li small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.work-group small[data-late]{color:#a3261f;font-weight:650}
+[data-theme="dark"] .work-group small[data-late]{color:#ffaaa3}
+.work-note{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:.9rem}
+.work-note svg{width:17px;height:17px;flex:none}
+.work-all{margin-top:auto;align-self:start;min-height:32px;padding-inline:0}
+/* Approvals: show that a request opens */
+.review-center details>summary::after{content:"Review ▾" / "Review";display:inline-block;margin-top:8px;color:var(--accent-text);font-size:.88rem;font-weight:650}
+.review-center details[open]>summary::after{content:"Close ▴" / "Close"}

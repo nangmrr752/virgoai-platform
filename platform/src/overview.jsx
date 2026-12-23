@@ -7,7 +7,8 @@ import {
   TriangleAlert,
   Download,
 } from "lucide-react";
-export function Overview({ user, org, go, fail, icons, api }) {
+import { MyWork } from "./my-work.jsx";
+export function Overview({ user, org, go, fail, icons, api, openResult }) {
   const [days, period] = useState(7),
     [data, set] = useState(null),
     [filter, select] = useState("");
@@ -57,6 +58,7 @@ export function Overview({ user, org, go, fail, icons, api }) {
           <Plus /> Start a conversation
         </button>
       </div>
+      <MyWork user={user} api={api} go={go} openResult={openResult} />
       <div className="row wrap page-head">
         <h2>{user.role === "admin" ? "Workspace activity" : "My activity"}</h2>
         <select

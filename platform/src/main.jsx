@@ -2199,7 +2199,7 @@ function App() {
           </div>
         )}
         {page === "Overview" ? (
-          <Overview {...props} api={api} icons={icons} />
+          <Overview {...props} api={api} icons={icons} openResult={openResult} />
         ) : page === "Admin" ? (
           <Admin {...props} />
         ) : page === "Operations" ? (
