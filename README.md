@@ -105,6 +105,11 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 - [Run on Cloudflare (Workers + Containers)](docs/cloudflare-containers.md)
 - [Optional isolated Coder executor](coder-executor/README.md)
 - [Kubernetes Helm chart](platform/helm)
+- [Synthetic uptime checks](docs/uptime.md), [API rate-limit & abuse shield](docs/api-shield.md) and [secrets rotation tracker](docs/secrets-rotation.md)
+- [Feature flags & kill switches](docs/feature-flags.md), [database health](docs/db-health.md) and [certificate watchdog](docs/cert-watch.md)
+- [Vendor risk & SLA credits](docs/vendor-risk.md), [chaos game days](docs/chaos.md), [capacity forecasting](docs/capacity.md)
+- [Compliance evidence](docs/compliance.md), [backup & DR drills](docs/dr-drills.md), [cloud cost](docs/cloud-cost.md) and [IaC drift](docs/iac-drift.md)
+- [AI incident commander](docs/incident-commander.md) and [live-validation harness](docs/live-validation.md)
 - [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [security reporting](SECURITY.md)
 

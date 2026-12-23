@@ -28,3 +28,7 @@ editing or refreshing; older vectors are ignored. Citation page/sheet labels
 come from markers in extracted text. Virgo does not crawl directories, renew
 tokens, or copy upstream access permissions — review the Virgo audience
 separately.
+
+## Revision review (v0.6.0-alpha)
+
+Knowledge revisions go through review before they replace the published version, collections can be filtered, retrieval diagnostics show which passages an answer used, and answer ratings are private to the rater. Migration `0055_knowledge_review`.
