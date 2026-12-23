@@ -46,3 +46,7 @@ choice can still change a real request. Plain pasted text has no automatic
 sensitivity label; document indexing, agent models and non-Chat file handling
 keep their existing configuration. Reload open Chat sessions after admin
 changes (the server checks live rules per request).
+
+## Gateway recovery and local Ollama (v0.6.0-alpha)
+
+Failing model routes pause automatically and recover with visible attempt history. Local Ollama models can be managed and benchmarked from Virgo, provider model inventories can be discovered, and backup routes can be reserved for failover. Failover is proven against local stubs; live provider tenants remain operator-validated (see `docs/live-validation.md`).

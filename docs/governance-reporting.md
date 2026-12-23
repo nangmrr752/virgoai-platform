@@ -21,3 +21,7 @@ detailed JSON includes emails and configured agent permissions — restrict its
 distribution. Neither export includes prompts, model responses, approval
 arguments or operator notes. Costs are estimates at today's prices, not
 invoices.
+
+## Governance controls (v0.6.0-alpha)
+
+Role-based model approvals decide which roles may use which models, agent permission reviews surface the tools each agent may call for periodic re-approval, and governance spending alerts warn when AI spend approaches its budget. Migration `0056_governance_controls`.

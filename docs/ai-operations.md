@@ -23,3 +23,7 @@ probes run when the page is closed.
   month-to-date usage by UTC calendar days (today counts as a full day) at
   current prices. A missing price suppresses the cost estimate. Only
   administrators see the cross-workspace comparison.
+
+## Supervisor teams and Operations monitoring (v0.6.0-alpha)
+
+Supervisor teams coordinate agents on a private-by-default task board with per-run agent budgets (migration `0054_agent_workforce`). Operations also monitors workspace runs, incident queues, audit activity and AI costs in one place.
