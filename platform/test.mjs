@@ -192,13 +192,13 @@ test(
     });
     await new Promise((r) => model.listen(0, "127.0.0.1", r));
     t.after(() => model.close());
-    const origin = "http://127.0.0.1:32859",
+    const origin = "http://127.0.0.1:18859",
       key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
-        PORT: "32859",
+        PORT: "18859",
         OPS_KUBE_URL: "",
         SETTINGS_KEY: "ef".repeat(32),
         ORIGIN: origin,
@@ -1778,14 +1778,14 @@ test(
     });
     await new Promise((resolve) => model.listen(0, "127.0.0.1", resolve));
     t.after(() => model.close());
-    const origin = "http://127.0.0.1:32862";
+    const origin = "http://127.0.0.1:18862";
     const key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
-        PORT: "32862",
-        METRICS_PORT: "32962",
+        PORT: "18862",
+        METRICS_PORT: "18962",
         ORIGIN: origin,
         MODEL_URL: "http://127.0.0.1:" + model.address().port + "/v1",
         MODEL_KEY: "",
@@ -1894,14 +1894,14 @@ test(
     t.after(() => model.close());
     await new Promise((resolve) => mcp.listen(0, "127.0.0.1", resolve));
     t.after(() => mcp.close());
-    const origin = "http://127.0.0.1:32861";
+    const origin = "http://127.0.0.1:18861";
     const key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
-        PORT: "32861",
-        METRICS_PORT: "32961",
+        PORT: "18861",
+        METRICS_PORT: "18961",
         ORIGIN: origin,
         MODEL_URL: "http://127.0.0.1:" + model.address().port + "/v1",
         MODEL_KEY: "",
@@ -2204,8 +2204,8 @@ test("shared admission and shutdown across replicas", { skip: !process.env.TEST_
     await waitReady(origin, child);
     return request;
   }
-  const a = await start(32871, 2);
-  const b = await start(32872, 1);
+  const a = await start(18871, 2);
+  const b = await start(18872, 1);
   const bad = { email: "invalid@example.org", password: randomUUID() };
   for (let i = 0; i < 12; i++)
     assert.equal((await (i % 2 ? a : b)("/api/signin", bad)).status, i < 10 ? 401 : 429);
@@ -2228,7 +2228,7 @@ test("shared admission and shutdown across replicas", { skip: !process.env.TEST_
   assert.match(await held.text(), /"done":true/);
   const first = await chat(a, admin);
   assert.equal(first.status, 200);
-  const metrics = await (await fetch("http://127.0.0.1:32972/metrics")).text();
+  const metrics = await (await fetch("http://127.0.0.1:18972/metrics")).text();
   assert.match(metrics, /virgo_inference_active 1/);
   assert.match(metrics, /virgo_login_throttled_total 1/);
   assert.doesNotMatch(metrics, /example.org/);
@@ -2364,8 +2364,8 @@ test("Studio run cancellation, races and paginated history across replicas", { s
     await waitReady(origin, child);
     return request;
   }
-  const a = await start(32881);
-  const b = await start(32882);
+  const a = await start(18881);
+  const b = await start(18882);
   const session = async (body) => {
     const response = await a("signin", body);
     assert.equal(response.status, 200);
@@ -2591,7 +2591,7 @@ test("Admin settings encrypt secrets, never return them and send signed tests", 
     await waitReady(origin, child);
     return request;
   }
-  const a = await start(32891, "ab".repeat(32));
+  const a = await start(18891, "ab".repeat(32));
   const signin = await a("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" });
   assert.equal(signin.status, 200);
   const owner = signin.headers.get("set-cookie").split(";")[0];
@@ -2717,7 +2717,7 @@ test("Admin settings encrypt secrets, never return them and send signed tests", 
   assert.equal((await a("admin/settings", { kind: "mfa", config: { enforce: "off" } }, member)).status, 403);
 
   // Without SETTINGS_KEY, secrets cannot be saved but plain settings can.
-  const b = await start(32892, "");
+  const b = await start(18892, "");
   const owner2 = (await b("signin", { email: "owner@example.org", password: "owner-password-1" })).headers.get("set-cookie").split(";")[0];
   assert.equal((await b("admin/settings", { kind: "telegram", name: "x", config: { chat_id: "1" }, secrets: { bot_token: "t" } }, owner2)).status, 409);
   assert.equal((await b("admin/settings", { kind: "mfa", config: { enforce: "admins" } }, owner2)).status, 409, "MFA needs a key for enrollment");
@@ -2769,8 +2769,8 @@ test("Notifications announce approvals, incidents and triage once across replica
     await waitReady(origin, child);
     return request;
   }
-  const a = await start(32895);
-  await start(32896); // a second replica competes for the same items
+  const a = await start(18895);
+  await start(18896); // a second replica competes for the same items
   const signin = await a("signin", { setup: true, key, name: "Test", model: "local", email: "owner@example.org", password: "owner-password-1" });
   const owner = signin.headers.get("set-cookie").split(";")[0];
   const base = "http://127.0.0.1:" + hook.address().port;
@@ -2818,7 +2818,7 @@ test("Two-step sign-in with authenticator codes, recovery codes and policy", { s
     await db.end();
   });
   const key = randomUUID();
-  const port = 32897, origin = "http://127.0.0.1:" + port;
+  const port = 18897, origin = "http://127.0.0.1:" + port;
   const child = spawn(process.execPath, ["api.mjs"], {
     stdio: "inherit",
     env: {
@@ -2964,7 +2964,7 @@ test("Duo Universal Prompt sign-in and Duo Push approvals fail closed", { skip: 
     await db.query("drop schema " + schema + " cascade");
     await db.end();
   });
-  const key = randomUUID(), port = 32899, origin = "http://127.0.0.1:" + port;
+  const key = randomUUID(), port = 18899, origin = "http://127.0.0.1:" + port;
   const child = spawn(process.execPath, ["api.mjs"], {
     stdio: "inherit",
     env: { ...process.env, METRICS_PORT: String(port + 100), PORT: String(port), ORIGIN: origin, SETUP_KEY: key,
@@ -3096,7 +3096,7 @@ test("Email: SMTP test, notification recipients and Studio owner approvals", { s
     await db.query("drop schema " + schema + " cascade");
     await db.end();
   });
-  const key = randomUUID(), port = 32901, origin = "http://127.0.0.1:" + port;
+  const key = randomUUID(), port = 18901, origin = "http://127.0.0.1:" + port;
   const child = spawn(process.execPath, ["api.mjs"], {
     stdio: "inherit",
     env: { ...process.env, METRICS_PORT: String(port + 100), PORT: String(port), ORIGIN: origin, SETUP_KEY: key,
@@ -3630,14 +3630,14 @@ test(
       await db.query("drop schema " + schema + " cascade");
       await db.end();
     });
-    const origin = "http://127.0.0.1:32863";
+    const origin = "http://127.0.0.1:18863";
     const key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
-        PORT: "32863",
-        METRICS_PORT: "32963",
+        PORT: "18863",
+        METRICS_PORT: "18963",
         ORIGIN: origin,
         MODEL_URL: "http://127.0.0.1:9/v1",
         MODEL_KEY: "",
@@ -4519,14 +4519,14 @@ test(
       await db.query("drop schema " + schema + " cascade");
       await db.end();
     });
-    const origin = "http://127.0.0.1:32864";
+    const origin = "http://127.0.0.1:18864";
     const key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
-        PORT: "32864",
-        METRICS_PORT: "32964",
+        PORT: "18864",
+        METRICS_PORT: "18964",
         ORIGIN: origin,
         MODEL_URL: "http://127.0.0.1:9/v1",
         MODEL_KEY: "",
@@ -4733,12 +4733,12 @@ test(
       await db.query("drop schema " + schema + " cascade");
       await db.end();
     });
-    const origin = "http://127.0.0.1:32865";
+    const origin = "http://127.0.0.1:18865";
     const key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
-        ...process.env, PORT: "32865", METRICS_PORT: "32965", ORIGIN: origin,
+        ...process.env, PORT: "18865", METRICS_PORT: "18965", ORIGIN: origin,
         MODEL_URL: "http://127.0.0.1:9/v1", MODEL_KEY: "", SETUP_KEY: key,
         SETTINGS_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         PGOPTIONS: "-c search_path=" + schema,
@@ -5044,14 +5044,14 @@ test(
       await db.query("drop schema " + schema + " cascade");
       await db.end();
     });
-    const origin = "http://127.0.0.1:32866";
+    const origin = "http://127.0.0.1:18866";
     const key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
-        PORT: "32866",
-        METRICS_PORT: "32966",
+        PORT: "18866",
+        METRICS_PORT: "18966",
         ORIGIN: origin,
         MODEL_URL: "http://127.0.0.1:" + model.address().port + "/v1",
         MODEL_KEY: "",
@@ -5483,14 +5483,14 @@ test(
     t.after(() => stub.close());
     const stubBase = "http://127.0.0.1:" + stub.address().port;
 
-    const origin = "http://127.0.0.1:32871";
+    const origin = "http://127.0.0.1:18871";
     const key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
-        PORT: "32871",
-        METRICS_PORT: "32971",
+        PORT: "18871",
+        METRICS_PORT: "18971",
         ORIGIN: origin,
         MODEL_URL: "http://127.0.0.1:9/v1",
         MODEL_KEY: "",
@@ -5907,13 +5907,13 @@ test(
     t.after(() => stub.close());
     const stubBase = "http://127.0.0.1:" + stub.address().port;
 
-    const origin = "http://127.0.0.1:32873";
+    const origin = "http://127.0.0.1:18873";
     const key = randomUUID();
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
-        PORT: "32873", METRICS_PORT: "32973", ORIGIN: origin,
+        PORT: "18873", METRICS_PORT: "18973", ORIGIN: origin,
         MODEL_URL: "http://127.0.0.1:9/v1", MODEL_KEY: "", SETUP_KEY: key,
         SETTINGS_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         PGOPTIONS: "-c search_path=" + schema,
