@@ -1,0 +1,13 @@
+.up-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
+.up-card{border-radius:18px;background:linear-gradient(160deg,rgba(201,162,39,.07),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
+.up-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
+.up-ok{color:#17663a;background:rgba(46,160,90,.15)}
+.up-warn{color:#9a6206;background:rgba(245,176,65,.22)}
+.up-bad{color:#fff;background:#b3261e}
+.up-off{color:#666;background:rgba(120,120,120,.16)}
+.up-spark{display:flex;gap:2px;align-items:flex-end;height:22px}
+.up-spark i{width:5px;border-radius:2px;background:#2ea05a;height:18px;display:block}
+.up-spark i.down{background:#b3261e;height:8px}
+.up-bar{height:8px;border-radius:999px;background:rgba(120,120,120,.18);overflow:hidden;min-width:120px;flex:1}
+.up-bar i{display:block;height:100%;background:linear-gradient(90deg,#2ea05a,#7bc47f)}
+@media(max-width:640px){.up-card input,.up-card select{min-width:0}}
