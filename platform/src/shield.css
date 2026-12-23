@@ -1,0 +1,8 @@
+.sh-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
+.sh-card{border-radius:18px;background:linear-gradient(160deg,rgba(201,162,39,.07),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
+.sh-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
+.sh-ok{color:#17663a;background:rgba(46,160,90,.15)}
+.sh-warn{color:#9a6206;background:rgba(245,176,65,.22)}
+.sh-bad{color:#fff;background:#b3261e}
+.sh-off{color:#666;background:rgba(120,120,120,.16)}
+@media(max-width:640px){.sh-card input,.sh-card select{min-width:0}}
