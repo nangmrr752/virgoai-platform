@@ -59,6 +59,7 @@
 !dr-drills.mjs
 !compliance.mjs
 !capacity.mjs
+!search.mjs
 !chaos.mjs
 !vendor-risk.mjs
 !cert-watch.mjs

@@ -5,6 +5,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 ## [Unreleased]
 
 ### Added
+- Workspace search: the header search (**Ctrl/⌘ K** or **?**) finds words inside your own Chat, Coder and Security conversations and the tickets, incidents, documents and bots you can open, and jumps to the exact item. Results follow each page's access rules (`docs/search.md`).
 - Conversation folders: start new conversations in, file, rename and search conversations in personal folders in the sidebar and the phone history panel. Deleting a folder keeps its conversations, and filed conversations stay listed beyond the 250 most recent. Migration `0059_chat_folders`.
 - Service desk (`docs/service-desk.md`): workspace tickets with priority deadlines, assignment, escalation, second-operator plan review, history and audit log; AI triage suggestions, agent task drafts, related knowledge, and read-only Jira/ServiceNow import. Operators need Operations access; other people see only their own tickets. Migration `0057_service_desk`.
 - Service desk notifications: opt-in email to the people on a ticket, and webhook, Teams or Telegram messages for new, escalated and overdue tickets without their title or text. Links open the ticket. Migration `0058_desk_notifications`.
@@ -23,6 +24,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Command palette (**Ctrl/⌘ K** or **?**, also the header search button): fuzzy-jump to any module you can access, switch theme, or open account settings, with arrow-key/Enter navigation and Escape to close.
 
 ### Changed
+- The search window groups results, highlights matches, returns focus when closed and works with screen readers. The Studio canvas background follows the dark theme.
 - Operations sections are grouped into Observe, Deliver, Resilience and Governance instead of one row of 18 tabs.
 - Each page has its own URL and title, so refresh, Back and bookmarks keep your place.
 - Vendor, certificate and chaos forms show a visible label on every field.

@@ -1247,6 +1247,44 @@ test(
     assert.deepEqual(await directoryAccess(),[]);
     await one("update people set role='disabled' where id=$1", provisioned.id);
     assert.ok(!(await provision(one, claims, mail, rules, true)));
+    // Search returns only what the person can already open.
+    {
+      const search=async(q,who=user)=>{const r=await request("search",{q},who);return [r.status,(await r.json()).results]};
+      const thread=randomUUID(),id=async email=>(await db.query("select id,team from people where email=$1",[email])).rows[0];
+      const me=await id("user@example.org"),owner=await id("owner@example.org");
+      const word="zephyrine";
+      await db.query("insert into turns(person,module,thread,prompt,answer) values($1,'Chat',$2,'First question','ok'),($1,'Chat',$2,'Later','The 100% Zephyrine relay_code is here'),($3,'Chat',$4,'Zephyrine secret','ok')",[me.id,thread,owner.id,randomUUID()]);
+      await db.query("insert into desk_tickets(team,requester,title,description,category,priority,due) values($1,$2,'Mine zephyrine','x','Other','Low',now()),($1,$3,'Owner zephyrine','x','Other','Low',now())",[me.team,me.id,owner.id]);
+      await db.query("insert into teams(name) values('Zeph other') on conflict do nothing");
+      await db.query("insert into security_incidents(team,group_key,source,title,severity) values($1,'zeph1','test','Incident zephyrine','low'),('Zeph other','zeph2','test','Foreign zephyrine','low')",[owner.team]);
+      await db.query("insert into resources(kind,title,body,author,audience,knowledge_team,expires_on) values('Knowledge','Shared zephyrine','b',$1,'all',$2,null),('Knowledge','Private zephyrine','b',$1,'private',$2,null),('Knowledge','Expired zephyrine','b',$1,'all',$2,'2020-01-01'),('Knowledge','Foreign document zephyrine','b',$1,'all','Zeph other',null),('Bots','Hidden bot zephyrine','b',$1,'admin',$2,null)",[owner.id,me.team]);
+      // A trigger files new documents under their author's workspace, so move this one afterwards.
+      await db.query("update resources set knowledge_team='Zeph other' where title='Foreign document zephyrine'");
+      const [status,mine]=await search(word),titles=mine.map(x=>x.title);
+      assert.equal(status,200);
+      const chat=mine.filter(x=>x.type==="Conversations");
+      assert.deepEqual(chat.map(x=>[x.thread,x.title]),[[thread,"First question"]]);
+      assert.match(chat[0].text,/Zephyrine relay/);
+      const modules=(await (await request("state",null,user)).json()).user.modules;
+      assert.equal(titles.includes("Mine zephyrine"),modules.includes("Service Desk"));
+      assert.equal(titles.includes("Incident zephyrine"),modules.includes("Security"));
+      assert.equal(titles.includes("Shared zephyrine"),modules.includes("Knowledge"));
+      for(const hidden of ["Owner zephyrine","Foreign zephyrine","Private zephyrine","Expired zephyrine","Foreign document zephyrine","Hidden bot zephyrine"])assert.ok(!titles.includes(hidden),hidden);
+      const all=(await search(word,admin))[1];
+      for(const seen of ["Owner zephyrine","Mine zephyrine","Incident zephyrine","Private zephyrine"])assert.ok(all.some(x=>x.title===seen),seen);
+      assert.ok(!all.some(x=>x.thread===thread||x.title.startsWith("Foreign")));
+      // Words may appear in any order; % and _ are ordinary characters.
+      assert.equal((await search("relay_code ZEPHYRINE"))[1].length,1);
+      assert.equal((await search("zephyrine%relay"))[1].length,0);
+      const ticket=all.find(x=>x.title==="Owner zephyrine").id;
+      assert.equal((await search("#"+ticket,admin))[1].find(x=>x.type==="Tickets").id,ticket);
+      assert.ok(!(await search("#"+ticket))[1].some(x=>x.type==="Tickets"&&x.id===ticket));
+      for(const bad of ["","a","  a ","x".repeat(101),5,null,["ab"]])assert.equal((await search(bad))[0],400);
+      assert.equal((await fetch(origin+"/api/search",{method:"POST",headers:{origin,"content-type":"application/json"},body:'{"q":"zephyrine"}'})).status,401);
+      await db.query("delete from turns where thread=$1 or prompt='Zephyrine secret'",[thread]);
+      for(const table of ["desk_tickets","security_incidents","resources"])await db.query(`delete from ${table} where title like '%zephyrine%'`);
+      await db.query("delete from teams where name='Zeph other'");
+    }
     // Conversation folders are personal and never hide or delete conversations.
     {
       const thread=randomUUID(),chat=(path,body,who=user)=>request("chat/Chat"+path,body,who);

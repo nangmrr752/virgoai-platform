@@ -220,3 +220,7 @@
 .vg .react-flow__controls button svg {
   fill: var(--text);
 }
+.vg .react-flow {
+  --xy-background-color: var(--bg);
+  background: var(--bg);
+}

@@ -146,6 +146,16 @@ export function Conversations({
           <FolderPlus />
         </button>
       </div>
+      {!!query && (
+        <button
+          className="threads-deep"
+          onClick={() =>
+            dispatchEvent(new CustomEvent("virgo:search", { detail: filter.trim() }))
+          }
+        >
+          <Search /> Search inside messages
+        </button>
+      )}
       <div className="threads-scroll">
         {!threads.length && (
           <p className="threads-empty">No conversations yet.</p>

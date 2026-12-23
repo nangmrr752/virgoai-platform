@@ -27,6 +27,7 @@
 ### Runbooks and approvals
 - Reviewed incident runbooks publish to workspace knowledge, agents and Studio workflows.
 - Approved runbook execution is guided by scoped checkpoints with recorded verification — Virgo never runs raw commands.
+- **Workspace search:** one search box for your conversations and the tickets, incidents, documents and bots you can open. Details: [docs/search.md](docs/search.md)
 - **Service desk:** workspace tickets with priority deadlines, assignment, escalation and second-operator plan review, plus AI triage suggestions and read-only Jira/ServiceNow import. Setup: [docs/service-desk.md](docs/service-desk.md).
 - **Change intelligence:** Operations → Changes scores every planned or synced (GitLab/Jenkins) change 0–100 from diff size, criticality, incidents, SLO budget, on-call, time window, rollback plan and tests, with a proceed/caution/block gate, freeze windows, audited admin overrides and change-before-incident correlation. Setup: [docs/change-intelligence.md](docs/change-intelligence.md).
 - **AI remediation runbooks:** from root-cause leads, Virgo proposes a plan of safe catalog actions only (deployment restart, bounded scale, pipeline retry, signed cache-clear webhook, checklist, notify, verify) citing evidence; a human approves (approval expires), dry-run previews first, execution stops at the first failure with a per-step audit trail. Kubernetes writes use a separate optional write token, never the read-only one. Setup: [docs/remediation.md](docs/remediation.md).

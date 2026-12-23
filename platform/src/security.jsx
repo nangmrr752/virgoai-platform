@@ -49,6 +49,7 @@ export function SecurityDashboard({
   api,
   assistant,
   initialIncident,
+  target,
 }) {
   const [mine, showMine] = useState(false);
   const [query, setQuery] = useState("");
@@ -144,11 +145,17 @@ export function SecurityDashboard({
 
   useEffect(() => {
     if (initialIncident) {
+      setView("incidents");
       setPane("queue");
       setTab("evidence");
-      openIncident({ id: initialIncident });
+      openIncident({ id: initialIncident.id });
     }
   }, [initialIncident]);
+  useEffect(() => {
+    if (!target?.thread) return;
+    setView("incidents");
+    setPane("assistant");
+  }, [target]);
 
   async function syncFeeds() {
     setBusy(true);

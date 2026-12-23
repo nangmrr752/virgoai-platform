@@ -13,6 +13,7 @@ import { installCloudCost } from "./cloud-cost.mjs";
 import { installDrDrills } from "./dr-drills.mjs";
 import { installCompliance } from "./compliance.mjs";
 import { installCapacity } from "./capacity.mjs";
+import { installSearch } from "./search.mjs";
 import { installChaos } from "./chaos.mjs";
 import { installVendors } from "./vendor-risk.mjs";
 import { installCerts } from "./cert-watch.mjs";
@@ -1180,6 +1181,7 @@ app.use("/api/chat/:mod", (req, res, next) => {
   check(Object.hasOwn(instructions, req.params.mod));
   allow(req.params.mod)(req, res, next);
 });
+installSearch({ app, rows, check });
 features({ app, one, rows, event, check, field, allow, upstream });
 app.get("/api/chat/:mod", async (req, res) => {
   const args = [req.user.id, req.params.mod];

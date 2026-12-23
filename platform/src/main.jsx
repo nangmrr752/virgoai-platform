@@ -61,6 +61,7 @@ import {
   History,
   Trash2,
 } from "lucide-react";
+import { Palette } from "./palette.jsx";
 import { ThreadList, Conversations, Suggestions, Steps, Typing } from "./chatui.jsx";
 import { Library, Sheet, AUDIENCE_LABEL, describe } from "./build.jsx";
 import { CodeStep, TwoStep } from "./account.jsx";
@@ -693,7 +694,7 @@ function Admin({ user, org, reload, fail }) {
     </section>
   );
 }
-function Workspace({ page, user, org, fail }) {
+function Workspace({ page, user, org, fail, target: wanted }) {
   const [wsTab, setWsTab] = useState("files");
   const [items, list] = useState([]),
     [selected, choose] = useState(""),
@@ -844,6 +845,15 @@ function Workspace({ page, user, org, fail }) {
       })
       .catch(fail);
   }
+  // Opened from search: a conversation here, or a bot in the library.
+  useEffect(() => {
+    if (wanted?.item) goHome(true);
+    if (!wanted?.thread) return;
+    if (active || talking)
+      return fail(Error("Stop or finish the current answer, then open the conversation."));
+    changeView("Chat");
+    openThread(wanted);
+  }, [wanted]);
   const organize = (data) =>
     api(path + "/organize", data)
       .then(recent)
@@ -1222,6 +1232,7 @@ function Workspace({ page, user, org, fail }) {
     return (
       <>
         <Library
+          wanted={wanted}
           reload={load}
           api={api}
           kind={kind}
@@ -1947,7 +1958,8 @@ function App() {
     [account, setAccount] = useState(false),
     [palette, setPalette] = useState(false),
     [query, setQuery] = useState(""),
-    [cursor, setCursor] = useState(0);
+    // The conversation, document or bot to show, chosen in search.
+    [target, setTarget] = useState(null);
   const drawerRef = useRef(null);
   useEffect(() => {
     const narrow = matchMedia("(max-width: 1100px)");
@@ -1983,12 +1995,17 @@ function App() {
   useEffect(() => {
     const onKey = (e) => {
       const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setQuery(""); setCursor(0); setPalette((v) => !v); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setQuery(""); setPalette((v) => !v); }
       else if (e.key === "Escape") setPalette(false);
       else if (!typing && e.key === "?") { e.preventDefault(); setQuery(""); setPalette(true); }
     };
+    const onSearch = (e) => { setQuery(e.detail || ""); setPalette(true); };
     addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
+    addEventListener("virgo:search", onSearch);
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("virgo:search", onSearch);
+    };
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -2031,6 +2048,7 @@ function App() {
   function go(k, draft = null) {
     setDeskDraft(k === "Agents" ? draft : null);
     selectIncident(null);
+    setTarget(null);
     document.querySelector("main")?.scrollTo(0, 0);
     route(k);
     // Give each page a URL so refresh and the Back button keep the user's place.
@@ -2038,6 +2056,16 @@ function App() {
       history.pushState(null, "", "#" + encodeURIComponent(k));
     open(false);
     warn("");
+  }
+  function openResult(r) {
+    if (r.page === "Service Desk") {
+      // The page follows its own ticket links.
+      location.hash = "#Service%20Desk/" + r.id;
+      return;
+    }
+    go(r.page);
+    if (r.type === "Incidents") selectIncident({ id: r.id });
+    else setTarget(r.thread ? { thread: r.thread } : { item: r.id });
   }
   if (!state)
     return (
@@ -2069,7 +2097,7 @@ function App() {
         </div>
       </main>
     );
-  const props = { ...state, page, go, reload, fail };
+  const props = { ...state, page, go, reload, fail, target };
   return (
     <div className={collapsed ? "shell collapsed" : "shell"}>
       {drawer && (
@@ -2151,7 +2179,7 @@ function App() {
             <PanelLeft />
           </button>
           <strong>{page}</strong>
-          <button className="palette-trigger right" onClick={() => { setQuery(""); setCursor(0); setPalette(true); }} aria-label="Open command palette">
+          <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label="Search or jump to">
             <Search /> <span>Search or jump to…</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
           </button>
           <button
@@ -2178,7 +2206,7 @@ function App() {
           <Operations api={api} org={state.org}
             openIncident={state.user.modules.includes("Security") ? (id) => {
               go("Security");
-              selectIncident(id);
+              selectIncident({ id });
             } : null}
           />
         ) : page === "Service Desk" ? (
@@ -2197,35 +2225,21 @@ function App() {
         ) : (
           <Workspace key={page} {...props} />
         )}
-        {palette && (() => {
-          const items = [
-            ...Object.keys(icons).filter((k) => k === "Overview" || state.user.modules.includes(k)).map((k) => ({ label: k, hint: tips[k] || "Open " + k, run: () => go(k) })),
-            { label: dark ? "Switch to light theme" : "Switch to dark theme", hint: "Appearance", run: () => theme(!dark) },
-            { label: "Account and two-step sign-in", hint: "Settings", run: () => setAccount(true) },
-          ].filter((i) => (i.label + " " + i.hint).toLowerCase().includes(query.toLowerCase()));
-          const pick = (i) => { setPalette(false); i?.run(); };
-          return (
-            <div className="palette-veil" onClick={() => setPalette(false)}>
-              <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onClick={(e) => e.stopPropagation()}>
-                <div className="palette-input"><Search /><input autoFocus value={query} placeholder="Search pages and actions…" aria-label="Search pages and actions"
-                  onChange={(e) => { setQuery(e.target.value); setCursor(0); }}
-                  onKeyDown={(e) => {
-                    if (e.key === "ArrowDown") { e.preventDefault(); setCursor((c) => Math.min(c + 1, items.length - 1)); }
-                    else if (e.key === "ArrowUp") { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
-                    else if (e.key === "Enter") pick(items[cursor]);
-                  }} /><kbd>esc</kbd></div>
-                <div className="palette-list" role="listbox" aria-label="Pages and actions">
-                  {items.length ? items.map((i, n) => (
-                    <button key={i.label} role="option" aria-selected={n === cursor} className={n === cursor ? "active" : ""} onMouseEnter={() => setCursor(n)} onClick={() => pick(i)}>
-                      <strong>{i.label}</strong><small>{i.hint}</small>
-                    </button>
-                  )) : <p className="palette-empty">No matches for “{query}”</p>}
-                </div>
-                <footer><span><kbd>↑↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>?</kbd> shortcuts</span><span><kbd>⌘K</kbd> palette</span></footer>
-              </div>
-            </div>
-          );
-        })()}
+        {palette && (
+          <Palette
+            api={api}
+            initial={query}
+            close={() => setPalette(false)}
+            openResult={openResult}
+            actions={[
+              ...Object.keys(icons)
+                .filter((k) => k === "Overview" || state.user.modules.includes(k))
+                .map((k) => ({ label: k, hint: tips[k] || "Open " + k, run: () => go(k) })),
+              { label: dark ? "Switch to light theme" : "Switch to dark theme", hint: "Appearance", run: () => theme(!dark) },
+              { label: "Account and two-step sign-in", hint: "Settings", run: () => setAccount(true) },
+            ]}
+          />
+        )}
         <nav className="dock">
           {["Overview", "Chat", "Coder", "Bots", "Agents"]
             .filter((k) => k === "Overview" || state.user.modules.includes(k))

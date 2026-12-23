@@ -91,6 +91,7 @@ export function describe(kind, item, graphPrefix) {
 }
 
 export function Library({
+  wanted,
   reload,
   api,
   kind,
@@ -122,6 +123,15 @@ export function Library({
   const [preview, setPreview] = useState(null);
   const [creatingTemplate, setCreatingTemplate] = useState("");
   const templates = libraryTemplates[kind] || [];
+  // Search opens one item, once its list has loaded.
+  const shownFor = useRef(null);
+  useEffect(() => {
+    const item = wanted?.item && items.find((x) => x.id === wanted.item);
+    if (!item || shownFor.current === wanted) return;
+    shownFor.current = wanted;
+    showBooks(false);
+    setPreview(item);
+  }, [wanted, items]);
   async function useTemplate(template) {
     if (!onTemplate || creatingTemplate) return;
     setCreatingTemplate(template.title);

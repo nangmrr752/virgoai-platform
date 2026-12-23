@@ -10,7 +10,7 @@ const categories = [
   "Other",
 ];
 const TICKET_LIMIT = 500;
-const canManage = (user) => user.modules.includes("Operations");
+export const canManage = (user) => user.modules.includes("Operations");
 const operatorSQL = `select id,email from people where team=$1 and role<>'disabled'
   and (role='admin' or access_grants(team,id) ? 'Operations')`;
 

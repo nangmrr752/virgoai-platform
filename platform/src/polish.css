@@ -545,7 +545,18 @@ kbd{font:600 .72rem/1 ui-sans-serif,system-ui;padding:4px 7px;border-radius:6px;
 .palette-list button{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;background:transparent}
 .palette-list button small{color:var(--muted)}
 .palette-list button.active{background:linear-gradient(90deg,color-mix(in srgb,var(--soft) 85%,transparent),transparent);box-shadow:inset 3px 0 0 var(--gold)}
-.palette-empty{text-align:center;color:var(--muted);padding:28px}
+.palette-group{display:block;padding:10px 14px 4px;font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.palette-list button.palette-result{justify-content:flex-start;align-items:flex-start;gap:12px;flex-direction:row}
+.palette-result>svg{width:18px;height:18px;margin-top:2px;flex:none;color:var(--accent-text)}
+.palette-result>span{flex:1;min-width:0;display:grid;gap:3px}
+.palette-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.palette-title strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.palette-title small{flex:none}
+.palette-text{font-weight:400;overflow-wrap:anywhere}
+.palette mark{background:color-mix(in srgb,var(--gold) 32%,transparent);color:inherit;border-radius:3px}
+.palette-status{margin:0;padding:0 22px;color:var(--muted);font-size:.88rem}
+.palette-status:not(:empty){padding-block:12px}
+.palette-close{min-height:32px;padding:0;background:transparent}
 .palette footer{display:flex;gap:18px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem;background:color-mix(in srgb,var(--soft) 45%,transparent)}
 @keyframes palette-in{from{opacity:0;transform:translateY(-10px) scale(.98)}}
 /* Skeleton shimmer for loading text states */
@@ -559,6 +570,8 @@ kbd{font:600 .72rem/1 ui-sans-serif,system-ui;padding:4px 7px;border-radius:6px;
   .palette-trigger span,.palette-trigger kbd{display:none}
   .palette-veil{padding-top:8vh}
   .palette-list button{flex-direction:column;align-items:flex-start;gap:2px}
+  .palette-title{flex-direction:column;gap:1px}
+  .palette-title strong{max-width:100%}
   header{gap:8px}
 }
 

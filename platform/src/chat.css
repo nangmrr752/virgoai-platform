@@ -607,3 +607,12 @@
   padding: 0;
   background: transparent;
 }
+.threads-deep {
+  justify-content: flex-start;
+  min-height: 36px;
+  font-size: 0.86rem;
+}
+.threads-deep svg {
+  width: 15px;
+  height: 15px;
+}
