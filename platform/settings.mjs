@@ -58,6 +58,8 @@ const subscriptions = [
   flag("incidents", "Send new high and critical incidents", { default: true }),
   flag("triage", "Send AI triage awaiting approval", { default: true }),
 ];
+// Off by default: enabling it is a decision to share ticket activity.
+const deskChannel = flag("desk", "Send new, escalated and overdue service desk tickets (number, category and priority only)");
 
 // status "live": used by the platform now. "stored": saved and validated for
 // the runtime work that follows; the UI says so.
@@ -234,6 +236,7 @@ export const catalog = {
       url("url", "URL", { required: true }),
       secret("signing_secret", "Signing secret"),
       ...subscriptions,
+      deskChannel,
     ],
   },
   teams: {
@@ -246,6 +249,7 @@ export const catalog = {
     fields: [
       secret("webhook_url", "Webhook URL", { required: true, https: true }),
       ...subscriptions,
+      deskChannel,
     ],
   },
   telegram: {
@@ -259,6 +263,7 @@ export const catalog = {
       secret("bot_token", "Bot token", { required: true }),
       text("chat_id", "Chat ID", { required: true }),
       ...subscriptions,
+      deskChannel,
     ],
   },
   smtp: {
@@ -281,6 +286,7 @@ export const catalog = {
         placeholder: "secops@example.org, oncall@example.org",
       }),
       ...subscriptions,
+      flag("desk", "Email service desk requesters, assignees and operators about their tickets"),
       flag("studio", "Email Studio owners when a run awaits their approval", { default: true }),
     ],
   },

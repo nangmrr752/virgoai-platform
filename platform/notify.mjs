@@ -7,7 +7,77 @@ import { deliver } from "./settings.mjs";
 
 const WINDOW = "1 hour"; // older items are never announced, e.g. on first start
 
+// Service desk tickets are private to the requester and workspace operators.
+// Email reaches only those people. Shared channels span workspaces, so their
+// messages never carry a ticket's title or text. Both are opt-in ("desk").
+const deskOperator = "(p.role='admin' or access_grants(t.team,p.id) ? 'Operations')";
+const deskPeople = (who) => `(select coalesce(array_agg(p.email order by p.id),'{}') from people p
+  where p.team=t.team and p.role<>'disabled' and (${who})) people`;
+const unassignedOperators = `t.assignee is null and ${deskOperator}`;
+const deskLink = (x, origin) => origin + "/#Service%20Desk/" + x.ticket;
+const deskData = (x) => ({ ticket_id: x.ticket, team: x.team, category: x.category, priority: x.priority });
+const deskFacts = (x) => `${x.priority} · ${x.category} · workspace ${x.team}.`;
+const desk = (event, summary, shared = () => true) => ({
+  flag: "desk",
+  optIn: true,
+  event,
+  message: (x, origin) => ({
+    title: `Ticket #${x.ticket} ${summary(x)}`,
+    text: deskFacts(x),
+    url: deskLink(x, origin),
+    data: deskData(x),
+  }),
+  mail: (x, origin) => ({
+    to: x.people,
+    title: `Ticket #${x.ticket} ${summary(x)}: ${x.title}`,
+    text: (x.actor ? `By ${x.actor}. ` : "") + deskFacts(x),
+    url: deskLink(x, origin),
+  }),
+  shared,
+});
+const deskActions = {
+  Assign: "was assigned",
+  Propose: "has a plan to review",
+  Approve: "plan was approved",
+  Return: "plan was returned",
+  Resolve: "was resolved",
+  Escalate: "was escalated",
+  Comment: "has a new note",
+};
+
 const sources = {
+  desk_created: {
+    ...desk("ticket.created", () => "was created"),
+    sql: `select t.id, t.id ticket, t.team, t.title, t.category, t.priority, r.email actor,
+      ${deskPeople(`p.id<>t.requester and ${deskOperator}`)}
+      from desk_tickets t join people r on r.id=t.requester
+      where t.created>now()-interval '${WINDOW}'
+      and not exists (select 1 from notification_log n where n.source='desk_created' and n.ref_id=t.id)
+      order by t.id limit 20`,
+  },
+  desk_update: {
+    ...desk("ticket.updated", (x) => deskActions[x.action], (x) => x.action === "Escalate"),
+    sql: `select h.id, h.action, h.ticket, t.team, t.title, t.category, t.priority, a.email actor,
+      ${deskPeople(`p.id<>h.actor and case h.action
+        when 'Resolve' then p.id=t.requester
+        when 'Comment' then p.id=t.requester or p.id=t.assignee
+        when 'Propose' then ${deskOperator}
+        when 'Escalate' then p.id=t.assignee or (${unassignedOperators})
+        else p.id=t.assignee end`)}
+      from desk_history h join desk_tickets t on t.id=h.ticket join people a on a.id=h.actor
+      where h.created>now()-interval '${WINDOW}'
+      and not exists (select 1 from notification_log n where n.source='desk_update' and n.ref_id=h.id)
+      order by h.id limit 20`,
+  },
+  desk_overdue: {
+    ...desk("ticket.overdue", () => "is overdue"),
+    sql: `select t.id, t.id ticket, t.team, t.title, t.category, t.priority,
+      ${deskPeople(`p.id=t.assignee or (${unassignedOperators})`)}
+      from desk_tickets t
+      where t.resolved is null and t.due<=now() and t.due>now()-interval '${WINDOW}'
+      and not exists (select 1 from notification_log n where n.source='desk_overdue' and n.ref_id=t.id)
+      order by t.id limit 20`,
+  },
   // Personal: only emailed to the automation's owner, never to shared channels.
   studio: {
     flag: "studio",
@@ -84,9 +154,10 @@ export function installNotifications({ rows, readAll, origin = process.env.ORIGI
       for (const [source, spec] of Object.entries(sources)) {
         const subscribed = destinations.filter(
           (d) =>
-            d[spec.flag] !== false &&
-            (spec.personal ? d.kind === "smtp" : d.kind !== "smtp" || String(d.to || "").trim()),
+            (spec.optIn ? d[spec.flag] === true : d[spec.flag] !== false) &&
+            (spec.mail || (spec.personal ? d.kind === "smtp" : d.kind !== "smtp" || String(d.to || "").trim())),
         );
+        if (spec.optIn && !subscribed.length) continue;
         for (const item of await rows(spec.sql)) {
           const msg = { event: spec.event, ...spec.message(item, origin.replace(/\/$/, "")) };
           // Claim first: a replica that loses the race skips the item.
@@ -96,9 +167,10 @@ export function installNotifications({ rows, readAll, origin = process.env.ORIGI
           );
           if (!claimed.length) continue;
           const results = await Promise.all(
-            subscribed.map(async (d) => {
+            subscribed.filter((d) => !spec.mail || (d.kind === "smtp" ? item.people.length : spec.shared(item))).map(async (d) => {
+              const personal = spec.mail && d.kind === "smtp" ? { event: spec.event, ...spec.mail(item, origin.replace(/\/$/, "")) } : msg;
               try {
-                return { kind: d.kind, name: d.name, status: await deliver(d.kind, d, msg) };
+                return { kind: d.kind, name: d.name, status: await deliver(d.kind, d, personal) };
               } catch (e) {
                 return { kind: d.kind, name: d.name, error: e.cause?.code || e.name };
               }

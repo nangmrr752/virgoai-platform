@@ -39,12 +39,34 @@ Add **Admin → Connectors → Service desk import** with an HTTPS tenant origin
 then import one record at a time into an empty draft, by Jira issue key or
 ServiceNow incident `sys_id`.
 
+## Notifications
+
+Off by default. In **Admin → Notifications**, tick the service desk option on
+each destination that should receive ticket activity.
+
+| Event | Email goes to | Shared channels |
+| --- | --- | --- |
+| Created | Workspace operators | Yes |
+| Assigned, plan approved or returned | Assignee | No |
+| Plan proposed | Other operators | No |
+| Note added | Requester and assignee | No |
+| Escalated, overdue | Assignee, or all operators if unassigned | Yes |
+| Resolved | Requester | No |
+
+Nobody is emailed about their own action. Emails include the ticket title and a
+link, never the description or notes. Webhook, Teams and Telegram channels can
+span workspaces, so they receive only the ticket number, category, priority and
+workspace. The email recipient list in Admin is not used for tickets.
+
+Events are checked every 15 seconds and sent once. Anything older than an hour
+is skipped, for example after downtime. A ticket is announced as overdue once.
+Failed deliveries are shown under Recent deliveries and are not retried.
+
 ## Limits
 
 - Import is read-only and one-way; Virgo never updates the source ticket.
 - Approval records a decision and runs no commands.
 - The queue lists up to 500 tickets, active first.
-- Ticket events do not send notifications.
 - Imports have been tested against recorded response shapes, not live tenants.
 
-Migration `0057_service_desk`.
+Migrations `0057_service_desk` and `0058_desk_notifications`.

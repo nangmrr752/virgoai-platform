@@ -389,10 +389,27 @@ export function ServiceDesk({ api, user, handoff }) {
     ]);
     load(queue);
     open(detail);
+    // Skip this if the user moved to another page while the ticket was loading.
+    if (location.hash.startsWith("#Service%20Desk"))
+      history.replaceState(null, "", "#Service%20Desk" + (id ? "/" + id : ""));
     document.querySelector("main")?.scrollTo(0, 0);
   }
   useEffect(() => {
-    run(() => view());
+    // Links in notifications (#Service Desk/12) open that ticket.
+    const follow = () => {
+      const [page, id] = location.hash.slice(1).split("/");
+      if (page && decodeURIComponent(page) !== "Service Desk") return;
+      run(async () => {
+        try {
+          await view(/^\d+$/.test(id) ? id : undefined);
+        } catch (e) {
+          if (id) await view();
+          throw e;
+        }
+      });
+    };
+    follow();
+    addEventListener("hashchange", follow);
     const timer = setInterval(
       () =>
         load(
@@ -407,7 +424,10 @@ export function ServiceDesk({ api, user, handoff }) {
         ),
       60000,
     );
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      removeEventListener("hashchange", follow);
+    };
   }, []);
   function save(path, body) {
     run(async () => {

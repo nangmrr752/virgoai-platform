@@ -600,7 +600,7 @@ const notifier = installNotifications({
   interval: Math.max(1000, Number(process.env.NOTIFY_INTERVAL_MS) || 15000),
 });
 app.get("/api/admin/notifications", async (req, res) =>
-  res.json(await rows("select source,ref_id,title,results,created from notification_log order by created desc limit 30")),
+  res.json(await rows("select source,ref_id,title,results,created from notification_log where source not like 'desk%' or results<>'[]' order by created desc limit 30")),
 );
 installMcpRoutes({ app, rows, one, check, event });
 const agentQueue = installAgentRoutes({

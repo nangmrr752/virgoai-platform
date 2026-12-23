@@ -118,7 +118,7 @@ const intro = {
   "Two-step":
     "Choose selected roles to require MFA for specific password accounts. Custom roles can also require MFA. Configure SSO account MFA at your identity provider.",
   Notifications:
-    "Webhook, Teams, Telegram and email receive agent approval requests, new high and critical incidents and AI triage awaiting approval; choose per destination. Email also tells Studio owners when a run awaits their approval.",
+    "Webhook, Teams, Telegram and email receive agent approval requests, new high and critical incidents and AI triage awaiting approval; choose per destination. Email also tells Studio owners when a run awaits their approval. Service desk notifications are off until you enable them per destination.",
   "Source control":
     "Repositories for Coder and agents. Stored now; PROJECT_* environment settings still apply.",
   Connectors:
@@ -524,7 +524,8 @@ function Deliveries({ api, fail }) {
           <small>
             Sent automatically for agent approvals, new high and critical
             incidents, AI triage awaiting approval and (by email, to the owner)
-            Studio runs awaiting approval. Checked every 15 seconds; each item
+            Studio runs awaiting approval, plus service desk tickets where
+            enabled. Checked every 15 seconds; each item
             is sent once.
           </small>
         </div>

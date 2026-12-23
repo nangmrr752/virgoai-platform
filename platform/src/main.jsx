@@ -1877,7 +1877,8 @@ function Workspace({ page, user, org, fail }) {
 }
 function hashPage() {
   try {
-    return decodeURIComponent(location.hash.slice(1)) || "Overview";
+    // "#Service Desk/12" opens a ticket; only the first part names the page.
+    return decodeURIComponent(location.hash.slice(1)).split("/")[0] || "Overview";
   } catch {
     return "Overview";
   }

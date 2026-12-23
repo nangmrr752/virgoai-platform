@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -3142,6 +3142,72 @@ test("Email: SMTP test, notification recipients and Studio owner approvals", { s
   assert.match(studioMail.body, /#Studio/);
   const log = await (await call("admin/notifications", undefined, owner)).json();
   assert.ok(log.some((n) => n.source === "studio" && n.results[0]?.status === 250));
+
+  // Service desk: opt-in. Email goes to the people on the ticket; shared channels never see its title.
+  const posts = [];
+  const hook = createServer(async (req, res) => {
+    let body = "";
+    for await (const c of req) body += c;
+    posts.push(JSON.parse(body));
+    res.end("ok");
+  });
+  await new Promise((resolve) => hook.listen(0, "127.0.0.1", resolve));
+  t.after(() => hook.close());
+  const hookUrl = "http://127.0.0.1:" + hook.address().port;
+  const signIn = async (email, role) => {
+    assert.equal((await call("admin/user", { email, password: "desk-password-1", role }, owner)).status, 200);
+    return (await call("signin", { email, password: "desk-password-1" })).headers.get("set-cookie").split(";")[0];
+  };
+  const member = await signIn("member@example.org", "member");
+  await signIn("bystander@example.org", "member");
+  const second = await signIn("second@example.org", "admin");
+  const outsider = await signIn("outsider@example.org", "admin");
+  await db.query("insert into teams(name) values('Finance')");
+  await db.query("update people set team='Finance' where email='outsider@example.org'");
+  const ticket = { title: "Payroll laptop stolen", description: "Private details", category: "Security", priority: "High" };
+  mails.length = 0;
+  // Existing destinations stay silent until someone enables the option.
+  assert.equal((await call("admin/settings", { kind: "webhook", name: "desk", config: { url: hookUrl } }, owner)).status, 200);
+  const quiet = (await (await call("desk", ticket, member)).json()).id;
+  await wait(2500);
+  assert.equal(mails.length + posts.length, 0);
+  await db.query("delete from desk_tickets where id=$1", [quiet]);
+  assert.equal((await call("admin/settings", { kind: "smtp", config: { ...config, desk: true }, secrets: {} }, owner)).status, 200);
+  assert.equal((await call("admin/settings", { kind: "webhook", name: "desk", config: { url: hookUrl, desk: true } }, owner)).status, 200);
+  const next = async (count, expected, subject) => {
+    for (let i = 0; i < 80 && mails.length < count; i++) await wait(100);
+    const mail = mails[count - 1];
+    assert.ok(mail, "no mail: " + subject);
+    assert.match(mail.body.replace(/=\n/g, ""), new RegExp("Subject: .*" + subject));
+    assert.deepEqual([...mail.rcpt].sort(), expected);
+    return mail;
+  };
+  const id = (await (await call("desk", ticket, member)).json()).id;
+  const act = async (who, body) => assert.equal((await call("desk/" + id, { note: "secret note", ...body }, who)).status, 200);
+  const created = await next(1, ["owner@example.org", "second@example.org"], "was created: Payroll");
+  assert.ok(created.body.replace(/=\n/g, "").includes("/#Service%20Desk/" + id) || created.body.includes("Service%20Desk/" + id));
+  await act(owner, { action: "Assign", revision: 1, assignee: person, category: "Security", priority: "High" }); // self-assigned: silent
+  await act(member, { action: "Comment", revision: 2 });
+  await next(2, ["owner@example.org"], "has a new note");
+  await act(member, { action: "Escalate", revision: 3 });
+  await next(3, ["owner@example.org"], "was escalated");
+  await act(owner, { action: "Propose", revision: 4 });
+  await next(4, ["second@example.org"], "has a plan to review");
+  await db.query("update desk_tickets set due=now()-interval '1 minute' where id=$1", [id]);
+  await next(5, ["owner@example.org"], "is overdue");
+  await act(second, { action: "Approve", revision: 5 });
+  await next(6, ["owner@example.org"], "plan was approved");
+  await act(owner, { action: "Resolve", revision: 6 });
+  await next(7, ["member@example.org"], "was resolved");
+  await wait(2500);
+  assert.equal(mails.length, 7, "each event is sent once");
+  assert.deepEqual(posts.map((p) => p.title), ["was created", "was escalated", "is overdue"].map((s) => `Ticket #${id} ${s}`));
+  assert.deepEqual(posts[0].data, { ticket_id: id, team: "General", category: "Security", priority: "High" });
+  assert.ok(!/Payroll|Private|secret note|example\.org/.test(JSON.stringify(posts)), "shared channels get no ticket content");
+  assert.ok(!JSON.stringify(mails).includes("secret note") && !JSON.stringify(mails).includes("Private details"));
+  assert.ok(outsider);
+  const deskLog = (await (await call("admin/notifications", undefined, owner)).json()).filter((n) => n.source.startsWith("desk"));
+  assert.ok(deskLog.length && deskLog.every((n) => n.results.length && !n.title.includes("Payroll")));
 });
 
 test("Coder workspace: server folder stays read-only, inside the root and free of secrets", async () => {
