@@ -31,7 +31,7 @@ export function DbHealth({api}){
   <article className="card stack db-card">
    <strong>Ingest snapshot</strong>
    <div className="row wrap">
-    <input value={name} onChange={e=>setName(e.target.value)} placeholder="Import name"
+    <input value={name} onChange={e=>setName(e.target.value)} placeholder="Import name" aria-label="Import name"
      style={{flex:1,minWidth:180}}/>
     <label className="db-pill"><Upload size={14}/> Upload
      <input type="file" accept=".csv,.json,.log,.txt" style={{display:"none"}}

@@ -43,35 +43,29 @@ export function Vendors({api}){
   </article>
   <article className="card stack vendor-card">
    <strong>Register vendor contract</strong>
-   <div className="row wrap">
-    <input placeholder="Vendor name" value={form.name} onChange={e=>set("name",e.target.value)}
-     style={{flex:1,minWidth:140}}/>
-    <input placeholder="Service bought" value={form.service}
-     onChange={e=>set("service",e.target.value)} style={{flex:1,minWidth:160}}/>
-    <select value={form.criticality} onChange={e=>set("criticality",e.target.value)} aria-label="Criticality">
+   <div className="field-grid">
+    <label>Vendor<input placeholder="Vendor name" value={form.name} onChange={e=>set("name",e.target.value)}/></label>
+    <label>Service<input placeholder="Service bought" value={form.service}
+     onChange={e=>set("service",e.target.value)}/></label>
+    <label>Criticality<select value={form.criticality} onChange={e=>set("criticality",e.target.value)}>
      <option value="low">low</option><option value="medium">medium</option>
-     <option value="high">high</option><option value="critical">critical</option></select>
-    <label>Fee/mo <input type="number" min="0" value={form.monthly_fee}
-     onChange={e=>set("monthly_fee",e.target.value)} style={{width:90}}/></label>
-    <input aria-label="Currency" value={form.currency} onChange={e=>set("currency",e.target.value)}
-     style={{width:64}}/>
+     <option value="high">high</option><option value="critical">critical</option></select></label>
+    <label>Monthly fee<input type="number" min="0" value={form.monthly_fee}
+     onChange={e=>set("monthly_fee",e.target.value)}/></label>
+    <label>Currency<input value={form.currency} onChange={e=>set("currency",e.target.value)}/></label>
     <label>SLA % <input type="number" step="0.01" min="50" max="99.999" value={form.sla_target_percent}
-     onChange={e=>set("sla_target_percent",e.target.value)} style={{width:80}}/></label>
+     onChange={e=>set("sla_target_percent",e.target.value)}/></label>
     <label>Renewal <input type="date" value={form.renewal_date}
      onChange={e=>set("renewal_date",e.target.value)}/></label>
-   </div>
-   <div className="row wrap">
-    <input placeholder="Internal owner" value={form.owner} onChange={e=>set("owner",e.target.value)}
-     style={{width:150}}/>
-    <input placeholder="Vendor contact" value={form.contact}
-     onChange={e=>set("contact",e.target.value)} style={{flex:1,minWidth:160}}/>
-    <select value={form.data_sensitivity} onChange={e=>set("data_sensitivity",e.target.value)}
-     aria-label="Data sensitivity">
+    <label>Internal owner<input placeholder="Internal owner" value={form.owner} onChange={e=>set("owner",e.target.value)}/></label>
+    <label>Vendor contact<input placeholder="Vendor contact" value={form.contact}
+     onChange={e=>set("contact",e.target.value)}/></label>
+    <label>Data sensitivity<select value={form.data_sensitivity} onChange={e=>set("data_sensitivity",e.target.value)}>
      <option value="none">no data</option><option value="internal">internal data</option>
      <option value="confidential">confidential data</option>
-     <option value="regulated">regulated data</option></select>
-    <input placeholder="Backup provider (optional)" value={form.backup_provider}
-     onChange={e=>set("backup_provider",e.target.value)} style={{flex:1,minWidth:160}}/>
+     <option value="regulated">regulated data</option></select></label>
+    <label>Backup provider<input placeholder="Backup provider (optional)" value={form.backup_provider}
+     onChange={e=>set("backup_provider",e.target.value)}/></label>
    </div>
    <label>Exit plan<textarea placeholder="How would you leave this vendor? Data export, replacement, notice period…"
      value={form.exit_plan} onChange={e=>set("exit_plan",e.target.value)}/></label>
@@ -110,7 +104,7 @@ export function Vendors({api}){
      <select value={o.severity||"major"} onChange={e=>setO("severity",e.target.value)} aria-label="Severity">
       <option value="minor">minor</option><option value="major">major</option>
       <option value="critical">critical</option></select>
-     <input placeholder="Summary / ticket ref" value={o.summary||""}
+     <input aria-label="Outage summary" placeholder="Summary / ticket ref" value={o.summary||""}
       onChange={e=>setO("summary",e.target.value)} style={{flex:1,minWidth:160}}/>
      <button disabled={busy||!o.started_at||!o.ended_at} onClick={()=>act({action:"outage",id:v.id,
       outage:{started_at:new Date(o.started_at).toISOString(),

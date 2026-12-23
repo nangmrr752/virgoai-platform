@@ -86,7 +86,7 @@
 .build-chips [aria-pressed="true"] {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--accent);
+  color: var(--accent-text);
 }
 [data-theme="dark"] .build-chips [aria-pressed="true"] {
   border-color: var(--bar);

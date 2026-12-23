@@ -11,4 +11,6 @@
 .ff-bar i{display:block;height:100%;background:linear-gradient(90deg,#b8912a,#e3c565)}
 .ff-code{display:block;overflow-x:auto;white-space:pre;font-size:12.5px;background:rgba(10,20,50,.05);border-radius:12px;padding:10px 12px}
 .flags input[type=range]{accent-color:#b8912a}
-@media(max-width:640px){.ff-env{grid-template-columns:90px 60px 1fr}}
+.ff-env>.row{min-width:0}
+.ff-targets{grid-column:3}
+@media(max-width:640px){.ff-env{grid-template-columns:minmax(0,1fr) auto}.ff-env>.row{grid-column:1/-1}}

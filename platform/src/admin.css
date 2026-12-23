@@ -49,7 +49,7 @@
 }
 .admin-nav button[aria-current="page"] {
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--accent);
+  color: var(--accent-text);
 }
 [data-theme="dark"] .admin-nav button[aria-current="page"] {
   color: var(--bar);
@@ -170,7 +170,7 @@
   padding: 0 !important;
   background: none !important;
   border: 0 !important;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 0.82rem;
   text-decoration: underline;
 }
@@ -218,7 +218,7 @@
   padding: 2px 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
   text-decoration: underline;
 }

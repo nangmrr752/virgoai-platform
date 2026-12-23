@@ -5,6 +5,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 ## [Unreleased]
 
 ### Added
+- Service desk (`docs/service-desk.md`): workspace tickets with priority deadlines, assignment, escalation, second-operator plan review, history and audit log; AI triage suggestions, agent task drafts, related knowledge, and read-only Jira/ServiceNow import. Operators need Operations access; other people see only their own tickets. Migration `0057_service_desk`.
 - Feature flags & kill switches (`docs/feature-flags.md`, Operations → Flags): per-environment (production/staging/development) enablement, deterministic percentage rollout (stable subject bucketing — raising % only adds subjects), user/group allow targeting and deny lists, and an emergency kill switch that overrides everything and applies instantly for administrators. Increasing production exposure (enable, raise rollout, add allow targets, un-kill) needs a different administrator's approval; safe-direction changes apply immediately; every change is audit-logged with per-flag history and stale-flag badging. Token-authenticated SDK evaluate API (`POST /api/flags/evaluate`, Bearer `virgo_ff_` token shown once and stored hashed, 15s cache, rate-capped) with a copy-ready snippet and an in-UI evaluate tester. Migration `0053_feature_flags`.
 - Database health & slow-query advisor (`docs/db-health.md`, Operations → Database): ingest pg_stat_statements exports (CSV/JSON/psql table) or PostgreSQL slow-log `duration:` lines; queries are fingerprinted with every literal redacted to `?` before storage and aggregated by fingerprint (calls, total/mean/max ms, rows, share of total time). Deterministic pattern flags (SELECT *, unbounded scans, leading-% LIKE, sort without LIMIT, OFFSET pagination, NOT IN, functions on filtered columns, many joins, whole-table COUNT(*), N+1-shaped frequency, mean ≥100ms/≥1s), `CREATE INDEX CONCURRENTLY` drafts from WHERE/JOIN columns, a 0–100 health score with named reasons, and an AI summary that must cite queries as `[Q1]`, `[Q2]`, … (invented citations stripped, template fallback). Virgo holds no database credentials and never connects to or modifies any database. Migration `0052_db_health`.
 - Certificate & domain expiry watchdog (`docs/cert-watch.md`, Operations → Certs): public-domain registry (port, owner, registrar, domain-registration expiry, auto-renew flag, warning threshold), SSRF-safe live TLS checks (public addresses only, connection pinned to a validated IP with SNI, private/metadata answers refused, internal names and bare IPs rejected), ok/warning/high/critical/expired status from the worse of certificate vs registration expiry, deduped expiry incidents, manual expiry records for unreachable endpoints, and a six-step renewal checklist. Virgo observes only and never renews certificates, DNS or registrar records. Migration `0051_cert_watch`.
@@ -20,7 +21,15 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Command palette (**Ctrl/⌘ K** or **?**, also the header search button): fuzzy-jump to any module you can access, switch theme, or open account settings, with arrow-key/Enter navigation and Escape to close.
 
 ### Changed
+- Operations sections are grouped into Observe, Deliver, Resilience and Governance instead of one row of 18 tabs.
+- Each page has its own URL and title, so refresh, Back and bookmarks keep your place.
+- Vendor, certificate and chaos forms show a visible label on every field.
 - Premium UI pass across every page: refined navy/gold gradient accents, glass header, deeper soft shadows, gold KPI accents, gradient primary buttons, table row hover, toast-style error banner, skeleton shimmer on the boot screen, and a richer dark theme. CSS and palette only; no feature behavior changes.
+
+### Fixed
+- Selected tabs stay readable on hover and are visible in the dark theme; status chips and badges meet 4.5:1 contrast in both themes; the Pentest heading, routing rules and the Overview banner button no longer lose their text.
+- Malformed or out-of-range IDs return HTTP 400 or 404 instead of 502.
+- Non-JSON error pages from a proxy or restart show a readable message.
 
 ## [0.5.0-alpha] - 2026-12-22
 

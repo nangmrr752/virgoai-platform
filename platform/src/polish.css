@@ -467,19 +467,19 @@ main span[role="alert"]{display:block;padding:12px 14px;border:1px solid color-m
 main span[role="status"]{color:var(--muted)}
 /* Empty states: one centered, dashed, actionable pattern */
 .agent-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:36px 24px;border-style:dashed;grid-column:1/-1}
-.agent-empty svg{width:28px;height:28px;color:var(--accent)}
+.agent-empty svg{width:28px;height:28px;color:var(--accent-text)}
 .agent-empty h2,.agent-empty p{margin:0}
 .agent-empty p{color:var(--muted);max-width:44ch}
 /* Keyboard focus must be visible on every control, not just inputs */
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 details.card>summary{cursor:pointer;min-height:40px;display:flex;flex-direction:column;justify-content:center;gap:2px}
-details.card>summary:hover{color:var(--accent)}
+details.card>summary:hover{color:var(--accent-text)}
 /* Long unbroken strings (URLs, IDs, emails) must never widen a card */
 .card,.build-card,.pt-card,.rb-panel{min-width:0;overflow-wrap:break-word}
 td,th{overflow-wrap:anywhere}
 @media(max-width:760px){
-  /* Keep content clear of the fixed bottom dock */
-  main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* Keep focused content clear of the sticky dock without shifting it upward */
+  main{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   /* Wide tables scroll inside their card instead of crushing columns */
   table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
   /* Admin account rows: let role/workspace wrap under the email */
@@ -535,7 +535,7 @@ kbd{font:600 .72rem/1 ui-sans-serif,system-ui;padding:4px 7px;border-radius:6px;
 .palette-veil{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;background:rgb(6 18 44/.48);backdrop-filter:blur(8px) saturate(1.3);-webkit-backdrop-filter:blur(8px) saturate(1.3);animation:reveal var(--base) var(--ease-out)}
 .palette{width:min(620px,100%);border-radius:20px;overflow:hidden;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg);animation:palette-in 240ms var(--ease-spring)}
 .palette-input{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
-.palette-input svg{width:20px;height:20px;color:var(--accent);flex:none}
+.palette-input svg{width:20px;height:20px;color:var(--accent-text);flex:none}
 .palette-input input{flex:1;border:0;background:transparent;box-shadow:none;font-size:1.05rem;min-height:32px;padding:0}
 .palette-input input:focus{box-shadow:none}
 .palette-list{max-height:46vh;overflow:auto;padding:8px}
@@ -558,3 +558,164 @@ kbd{font:600 .72rem/1 ui-sans-serif,system-ui;padding:4px 7px;border-radius:6px;
   .palette-list button{flex-direction:column;align-items:flex-start;gap:2px}
   header{gap:8px}
 }
+
+/* ===== UI review (2026-12-23) ===== */
+/* Selected state: same solid treatment at rest and on hover, in both themes.
+   The generic hover rule used to leave white text on a pale background. */
+:is(.knowledge-tabs, .ops, main .row) > button[aria-pressed="true"],
+:is(.knowledge-tabs, .ops, main .row) > button[aria-pressed="true"]:hover:not(:disabled),
+.ops-sections > button[aria-pressed="true"],
+.ops-sections > button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--navy);
+  color: #fff;
+}
+[data-theme="dark"] :is(.knowledge-tabs, .ops, main .row) > button[aria-pressed="true"],
+[data-theme="dark"] :is(.knowledge-tabs, .ops, main .row) > button[aria-pressed="true"]:hover:not(:disabled),
+[data-theme="dark"] .ops-sections > button[aria-pressed="true"],
+[data-theme="dark"] .ops-sections > button[aria-pressed="true"]:hover:not(:disabled) {
+  background: #2f63c8;
+  color: #fff;
+}
+.tabs button { flex: 1 1 auto; padding-inline: 14px; }
+/* Fields inside a label keep normal weight; only the label text is emphasised */
+label :is(input, select, textarea) { font-weight: 400; }
+/* The banner button is white in both themes, so its hover must stay light */
+.banner button:hover:not(:disabled) { background: #e8efff; color: #102447; }
+/* The icon colour of an empty state must not reach its primary button */
+.agent-empty .primary svg { width: 18px; height: 18px; color: inherit; }
+/* Coder's "New session" stays a quiet outline button, as in Chat */
+.conversation .threads .primary,
+.conversation .threads .primary:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.conversation .threads .primary:hover:not(:disabled) { background: var(--soft); }
+.people-card > small:first-child { display: block; padding: 14px 20px 0; }
+
+/* Labelled fields for dense registration forms */
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.field-grid label { display: grid; gap: 6px; min-width: 0; }
+.field-grid :is(input, select):not([type="checkbox"]) { width: 100%; min-width: 0; }
+.field-grid .field-check { display: flex; align-items: center; min-height: 42px; }
+
+/* Status chips: readable on light and dark surfaces */
+.cert-badge,
+.ff-badge,
+.chaos-badge,
+.vendor-badge,
+.dr-badge,
+.comp-badge,
+.cap-badge,
+.cost-badge,
+.iac-badge,
+.db-badge { color: #6f5510; }
+.ff-pending { color: #7d4e00; }
+.ff-stale, .cert-high, .db-at-risk, .cap-warning { color: #8f4005; }
+.cert-warning, .chaos-caution, .vendor-medium, .cap-watch, .cost-warning, .iac-high, .iac-gate-caution, .db-watch, .dr-at-risk, .dr-weak, .dr-inconclusive, .comp-partial, .comp-progressing, .comp-early { color: #7d4e00; }
+[data-theme="dark"] .cert-badge,
+[data-theme="dark"] .ff-badge,
+[data-theme="dark"] .chaos-badge,
+[data-theme="dark"] .vendor-badge,
+[data-theme="dark"] .dr-badge,
+[data-theme="dark"] .comp-badge,
+[data-theme="dark"] .cap-badge,
+[data-theme="dark"] .cost-badge,
+[data-theme="dark"] .iac-badge,
+[data-theme="dark"] .db-badge,
+[data-theme="dark"] .cost-ref { color: #ecca74; }
+[data-theme="dark"] .cert-pill,
+[data-theme="dark"] .ff-pill,
+[data-theme="dark"] .chaos-pill,
+[data-theme="dark"] .vendor-pill,
+[data-theme="dark"] .dr-pill,
+[data-theme="dark"] .comp-pill,
+[data-theme="dark"] .cap-pill,
+[data-theme="dark"] .cost-pill,
+[data-theme="dark"] .db-pill,
+[data-theme="dark"] .iac-risk,
+[data-theme="dark"] .iac-gate,
+[data-theme="dark"] .iac-approval,
+[data-theme="dark"] .iac-action { background: color-mix(in srgb, currentColor 15%, transparent); }
+[data-theme="dark"] .cert-ok,
+[data-theme="dark"] .ff-on,
+[data-theme="dark"] .chaos-proceed,
+[data-theme="dark"] .chaos-ok,
+[data-theme="dark"] .vendor-low,
+[data-theme="dark"] .vendor-ok,
+[data-theme="dark"] .dr-passed,
+[data-theme="dark"] .dr-ready,
+[data-theme="dark"] .comp-met,
+[data-theme="dark"] .comp-attested,
+[data-theme="dark"] .comp-audit-ready,
+[data-theme="dark"] .cap-ok,
+[data-theme="dark"] .cost-save,
+[data-theme="dark"] .cost-status,
+[data-theme="dark"] .cost-save-amt,
+[data-theme="dark"] .cost-kpi-save strong,
+[data-theme="dark"] .iac-gate-proceed,
+[data-theme="dark"] .iac-approved,
+[data-theme="dark"] .iac-act-create,
+[data-theme="dark"] .db-healthy,
+[data-theme="dark"] .remediation .risk-low { color: #86e0ac; }
+[data-theme="dark"] .cert-warning,
+[data-theme="dark"] .ff-pending,
+[data-theme="dark"] .chaos-caution,
+[data-theme="dark"] .vendor-medium,
+[data-theme="dark"] .cap-watch,
+[data-theme="dark"] .cost-warning,
+[data-theme="dark"] .iac-high,
+[data-theme="dark"] .iac-gate-caution,
+[data-theme="dark"] .db-watch,
+[data-theme="dark"] .dr-at-risk,
+[data-theme="dark"] .dr-weak,
+[data-theme="dark"] .dr-inconclusive,
+[data-theme="dark"] .comp-partial,
+[data-theme="dark"] .comp-progressing,
+[data-theme="dark"] .comp-early,
+[data-theme="dark"] .remediation .risk-medium { color: #f6cf7d; }
+[data-theme="dark"] .ff-stale,
+[data-theme="dark"] .cert-high,
+[data-theme="dark"] .db-at-risk,
+[data-theme="dark"] .cap-warning { color: #ffb98a; }
+[data-theme="dark"] .cert-critical,
+[data-theme="dark"] .cert-expired,
+[data-theme="dark"] .chaos-block,
+[data-theme="dark"] .vendor-high,
+[data-theme="dark"] .vendor-breach,
+[data-theme="dark"] .dr-failed,
+[data-theme="dark"] .dr-critical,
+[data-theme="dark"] .dr-overdue,
+[data-theme="dark"] .comp-gap,
+[data-theme="dark"] .comp-starting,
+[data-theme="dark"] .cap-critical,
+[data-theme="dark"] .cost-exceeded,
+[data-theme="dark"] .iac-critical,
+[data-theme="dark"] .iac-gate-block,
+[data-theme="dark"] .iac-rejected,
+[data-theme="dark"] .iac-warn,
+[data-theme="dark"] .iac-act-delete,
+[data-theme="dark"] .iac-act-replace,
+[data-theme="dark"] .iac-act-failed,
+[data-theme="dark"] .db-critical,
+[data-theme="dark"] .remediation .risk-high { color: #ffaaa5; }
+[data-theme="dark"] .cert-unknown,
+[data-theme="dark"] .ff-off { color: #c0cbde; }
+[data-theme="dark"] .ff-killed { color: #fff; background: #b3261e; }
+/* Generated output keeps the dark code surface its light text was designed for */
+.vendor-claim, .chaos-yaml, .cap-yaml, .db-sql, .ff-code {
+  background: color-mix(in srgb, var(--navy) 94%, black);
+  color: #dbe7ff;
+}
+
+/* Accent used as text or icon colour; the dark theme needs a lighter shade */
+:root { --accent-text: var(--accent); }
+[data-theme="dark"] { --accent-text: #9dbbff; }
+[data-theme="dark"] main a:not([class]) { color: var(--accent-text); }
+[data-theme="dark"] .admin-status.live { color: #86e0ac; }

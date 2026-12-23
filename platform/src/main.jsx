@@ -9,6 +9,7 @@ import { AuditHistory } from "./audit.jsx";
 import Automation from "./automation.jsx";
 import { Graph, graphPrefix } from "./graph.jsx";
 import { Overview } from "./overview.jsx";
+import { ServiceDesk } from "./service-desk.jsx";
 import { AgentWorkspace } from "./agents.jsx";
 import { SecurityDashboard } from "./security.jsx";
 import {
@@ -23,6 +24,7 @@ import {
   PanelLeft,
   ChevronRight,
   AudioLines,
+  Headphones,
 } from "lucide-react";
 import { Runtime, Repository } from "./tools.jsx";
 import { McpServers } from "./mcp.jsx";
@@ -79,6 +81,7 @@ import "./polish.css";
 const icons = {
   Overview: LayoutDashboard,
   Operations: Server,
+  "Service Desk": Headphones,
   Chat: MessagesSquare,
   Coder: CodeXml,
   Security: ShieldCheck,
@@ -97,6 +100,9 @@ const tips = {
   Bots: "Talk with a published assistant",
   Agents: "Run specialist agents with scoped tools and private memory",
   Knowledge: "Browse shared documents",
+  "Service Desk": "Request IT support and track tickets",
+  Operations: "Check health, changes, resilience and cost",
+  Approvals: "Decide requests waiting for review",
 };
 async function api(path, data, signal) {
   const r = await fetch(
@@ -110,7 +116,11 @@ async function api(path, data, signal) {
         }
       : {},
   );
-  if (!r.ok) throw Error((await r.json()).error);
+  if (!r.ok) {
+    // A proxy or restart can answer with HTML instead of the API's JSON.
+    const body = await r.json().catch(() => null);
+    throw Error(body?.error || `Virgo is unavailable (${r.status}). Try again shortly.`);
+  }
   return signal ? r.body.pipeThrough(new TextDecoderStream()) : r.json();
 }
 function form(e) {
@@ -1865,7 +1875,15 @@ function Workspace({ page, user, org, fail }) {
     </section>
   );
 }
+function hashPage() {
+  try {
+    return decodeURIComponent(location.hash.slice(1)) || "Overview";
+  } catch {
+    return "Overview";
+  }
+}
 function App() {
+  const [deskDraft, setDeskDraft] = useState(null);
   const [state, set] = useState(),
     [page, route] = useState("Overview"),
     [incidentId, selectIncident] = useState(null),
@@ -1892,6 +1910,9 @@ function App() {
       phone.removeEventListener("change", closeDrawer);
     };
   }, []);
+  useEffect(() => {
+    document.title = page === "Overview" ? "Virgo AI" : page + " · Virgo AI";
+  }, [page]);
   const fail = (e) => warn(e.message);
   const reload = () => api("state").then(set);
   useEffect(() => {
@@ -1901,8 +1922,8 @@ function App() {
   useEffect(() => {
     if (!state?.user) return;
     const follow = () => {
-      const k = decodeURIComponent(location.hash.slice(1));
-      if (k && (k === "Overview" || state.user.modules.includes(k))) go(k);
+      const k = hashPage();
+      if (k === "Overview" || state.user.modules.includes(k)) go(k);
     };
     follow();
     addEventListener("hashchange", follow);
@@ -1956,10 +1977,14 @@ function App() {
       opener?.focus?.();
     };
   }, [drawer]);
-  function go(k) {
+  function go(k, draft = null) {
+    setDeskDraft(k === "Agents" ? draft : null);
     selectIncident(null);
     document.querySelector("main")?.scrollTo(0, 0);
     route(k);
+    // Give each page a URL so refresh and the Back button keep the user's place.
+    if (hashPage() !== k)
+      history.pushState(null, "", "#" + encodeURIComponent(k));
     open(false);
     warn("");
   }
@@ -2105,10 +2130,12 @@ function App() {
               selectIncident(id);
             } : null}
           />
+        ) : page === "Service Desk" ? (
+          <ServiceDesk api={api} user={state.user} handoff={draft => go("Agents", draft)} />
         ) : page === "Approvals" ? (
           <Approvals user={state.user} api={api} />
         ) : page === "Agents" ? (
-          <AgentWorkspace {...props} api={api} />
+          <AgentWorkspace {...props} api={api} draft={deskDraft} />
         ) : page === "Security" ? (
           <SecurityDashboard
             initialIncident={incidentId}

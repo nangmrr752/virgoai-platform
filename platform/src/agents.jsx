@@ -24,7 +24,7 @@ const STATUS_LABEL = {
   waiting_approval: "Waiting for approval",
 };
 
-export function AgentWorkspace({ user, org, fail, api }) {
+export function AgentWorkspace({ user, org, fail, api, draft }) {
   const [board, setBoard] = useState(false);
   const [agents, setAgents] = useState([]);
   const [skills, setSkills] = useState(null);
@@ -84,7 +84,14 @@ export function AgentWorkspace({ user, org, fail, api }) {
     api("agents/approvals").then(setApprovals).catch(fail);
 
   useEffect(() => {
-    api("agents").then(setAgents).catch(fail);
+    api("agents").then(rows => {
+      setAgents(rows);
+      const target = rows.find(agent => agent.id === draft?.id);
+      if (target) {
+        choose(target);
+        setPrompt(draft.prompt);
+      }
+    }).catch(fail);
     api("agents/skills").then(setSkills).catch(fail);
     loadApprovals();
   }, []);

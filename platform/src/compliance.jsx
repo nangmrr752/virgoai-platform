@@ -26,7 +26,7 @@ export function Compliance({api}){
    <small className="right">{c.detail}</small></div>
    {c.attestation&&<small>Attested: {c.attestation.note}</small>}
    {data.admin&&c.status==="gap"&&<div className="row wrap">
-    <input placeholder="Evidence outside Virgo (what, where)…" value={notes[c.id]||""}
+    <input aria-label={"Evidence for "+c.id} placeholder="Evidence outside Virgo (what, where)…" value={notes[c.id]||""}
      onChange={e=>setNotes({...notes,[c.id]:e.target.value})} style={{flex:1,minWidth:220}}/>
     <button disabled={busy} onClick={()=>attest(c.id)}>Attest</button></div>}
   </article>)}

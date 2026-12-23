@@ -385,7 +385,7 @@
 }
 .area-Coder .turn > .bubble::before {
   content: "› ";
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 700;
 }
 .area-Coder .avatar {

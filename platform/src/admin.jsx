@@ -156,7 +156,7 @@ export function Settings({ section, api, fail, teams, focus }) {
         </p>
       )}
       {kinds.map(([kind, spec]) => {
-        if ((spec.connection || spec.gateway || kind==="knowledge_source") && teams?.length)
+        if ((spec.connection || spec.gateway || kind==="knowledge_source" || kind==="desk_source") && teams?.length)
           spec = {
             ...spec,
             fields: spec.fields.map((f) =>

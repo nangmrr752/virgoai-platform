@@ -92,6 +92,8 @@ test(
           }),
         );
       if (request.stream === false) {
+        if (request.messages[0]?.content?.startsWith("Classify an untrusted support ticket"))
+          return res.end(JSON.stringify({choices:[{message:{content:JSON.stringify({category:"Network",priority:"High",advice:"Check link health"})}}]}));
         const last = request.messages.at(-1);
         if (request.messages[0]?.content?.includes("defensive DevOps incident analyst"))
           return res.end(JSON.stringify({
@@ -240,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -545,6 +547,43 @@ test(
     const deputy = {email:"deputy@example.org",password:randomUUID(),role:"admin"};
     assert.equal((await request("admin/user", deputy, admin)).status, 200);
     const secondAdmin = await session(deputy);
+    const ticketData={title:"Link unavailable",description:"Test desk note",category:"Network",priority:"High"};
+    const deskCreated=await request("desk",ticketData,user);
+    assert.equal(deskCreated.status,201);
+    const deskId=(await deskCreated.json()).id;
+    const ticketPath="desk/"+deskId;
+    const assignDesk={...ticketData,action:"Assign",revision:1,assignee:(await (await request("state",null,admin)).json()).user.id};
+    assert.equal((await request(ticketPath,assignDesk,user)).status,403);
+    assert.equal((await request(ticketPath,assignDesk,admin)).status,200);
+    assert.equal((await request(ticketPath,assignDesk,admin)).status,409);
+    assert.equal((await (await request(ticketPath+"/triage",{},admin)).json()).category,"Network");
+    const deskAction=(action,revision,who)=>request(ticketPath,{action,revision,note:"Verify service state"},who);
+    assert.equal((await deskAction("Escalate",2,user)).status,200);
+    assert.equal((await deskAction("Escalate",3,user)).status,409);
+    assert.ok((await (await request("desk",null,admin)).json()).tickets.find(t=>t.id===deskId).escalated);
+    assert.equal((await deskAction("Propose",3,admin)).status,200);
+    assert.equal((await deskAction("Approve",4,admin)).status,403);
+    assert.equal((await deskAction("Resolve",4,admin)).status,403);
+    assert.equal((await deskAction("Approve",4,secondAdmin)).status,200);
+    // An approved plan can be handed back and reassigned, then needs a new review.
+    assert.equal((await deskAction("Return",5,user)).status,403);
+    assert.equal((await deskAction("Return",5,secondAdmin)).status,200);
+    assert.equal((await deskAction("Return",6,secondAdmin)).status,409);
+    assert.equal((await request(ticketPath,{...assignDesk,revision:6},secondAdmin)).status,200);
+    assert.equal((await deskAction("Propose",7,admin)).status,200);
+    assert.equal((await deskAction("Resolve",8,admin)).status,403);
+    assert.equal((await deskAction("Approve",8,secondAdmin)).status,200);
+    assert.equal((await deskAction("Resolve",9,admin)).status,200);
+    const deskClosed=await (await request(ticketPath,null,user)).json();
+    assert.equal(deskClosed.status,"Resolved");
+    assert.equal(deskClosed.history.length,9);
+    assert.ok(deskClosed.requester_email.includes("@")&&deskClosed.history.every(h=>h.actor_email.includes("@")));
+    assert.equal((await deskAction("Comment",10,user)).status,409);
+    for(const id of ["abc","0","99999999999"])
+      assert.equal((await request("desk/"+id,null,admin)).status,404);
+    const malformed=await request("agents/runs/abc",null,admin);
+    assert.ok(malformed.status>=400&&malformed.status<500);
+    assert.equal((await request("admin/settings",{kind:"desk_source",name:"bad",config:{provider:"ServiceNow",team:"General",endpoint:"https://example.org"},secrets:{token:"fake"}},admin)).status,400);
     assert.equal((await configureRights({...clearRights,revision:2,independent:["Security"]})).status, 200);
     assert.deepEqual((await (await request("approvals", null, admin)).json()).security, []);
     assert.equal((await request("security/triage/" + triage.id + "/decision", {decision:"approved"},admin)).status,403);
@@ -1224,6 +1263,8 @@ test(
     );
     assert.equal((await request("admin/user", other, admin)).status, 200);
     const foreign = await session(other);
+    assert.equal((await request(ticketPath,null,foreign)).status,404);
+    assert.equal((await (await request("desk",null,foreign)).json()).tickets.length,0);
     assert.deepEqual(await published(foreign),[]);
     const findRunbook=async cookie=>(await request("chat/Chat",{thread:randomUUID(),resource:"auto",prompt:"checkoutlatency"},cookie)).text();
     assert.match(await findRunbook(admin),/Runbook v4/);
@@ -1347,7 +1388,12 @@ test(
     assert.equal(line.cost,(Number(line.input)+2*Number(line.output))/1e6);
     assert.ok(line.p95>=0);
     assert.deepEqual((await (await request("state",null,user)).json()).org.allowedModels,["local"]);
-    const send = (prompt,model="local",as=user) => request("chat/Chat",{thread:randomUUID(),prompt,model},as);
+    const send = async (prompt,model="local",as=user) => {
+      const response = await request("chat/Chat",{thread:randomUUID(),prompt,model},as);
+      // Wait for the stream to end and release its inference lease.
+      await response.text();
+      return response;
+    };
     const priced=await (await request("agents/runs/"+delegation.id,null,user)).json();
     const pricedChild=priced.children[0];
     assert.ok(Math.abs(priced.cost_usd-(priced.input_tokens+2*priced.output_tokens+Number(pricedChild.input_tokens)+2*pricedChild.output_tokens)/1e6)<1e-10);
@@ -6718,4 +6764,31 @@ test("Gateway reserves backups for primary failures",async()=>{
   const send=()=>route({model:"demo"},undefined,{team:"General"});
   await send();await send();fail=true;await send();
   assert.deepEqual(attempts,["primary","primary","primary","backup"]);
+});
+
+test("Desk triage accepts fenced JSON and rejects unknown values",async()=>{
+  const {parseTriage}=await import("./service-desk.mjs");
+  const good={category:"Network",priority:"High",advice:"Check link"};
+  assert.deepEqual(parseTriage(JSON.stringify(good)),good);
+  assert.deepEqual(parseTriage("Here you go:\n```json\n"+JSON.stringify(good)+"\n```"),good);
+  for(const bad of [undefined,"","no json","{}",JSON.stringify({...good,category:"Root"}),
+    JSON.stringify({...good,priority:"toString"}),JSON.stringify({...good,advice:5})])
+    assert.equal(parseTriage(bad),null);
+});
+
+test("Desk imports request only selected ticket fields and reject unsafe keys",async()=>{
+  const {importTicket}=await import("./service-desk.mjs");
+  for(const provider of ["Jira","ServiceNow"]){
+    const jira=provider==="Jira",key=jira?"OPS-23":"a".repeat(32);
+    const source={provider,endpoint:"https://fixture.invalid",token:"fixture",email:"it@example.org"};
+    await assert.rejects(importTicket(source,"../credentials"),/Enter/);
+    const ticket=await importTicket(source,key,async(url,opts)=>{
+      assert.equal(opts.redirect,"error");
+      assert.ok(url.pathname.endsWith("/"+key));
+      assert.equal(opts.method,undefined);
+      return Response.json(jira?{fields:{summary:"Issue",description:{type:"text",text:"note"}}}:{result:{short_description:"Issue",description:"note"}});
+    });
+    assert.equal(ticket.title,"Issue");
+    assert.match(ticket.description,/note/);
+  }
 });

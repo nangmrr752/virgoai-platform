@@ -516,6 +516,59 @@ function ConnectionPicker({ list, kind, value, onChange, disabled }) {
   );
 }
 
+const SECTIONS = {
+  Observe: {
+    health: "Health",
+    ai: "AI services",
+    monitoring: "Monitoring",
+    search: "Log search",
+    logs: "Log analysis",
+  },
+  Deliver: {
+    ci: "Builds",
+    gitlab: "GitLab",
+    changes: "Changes",
+    iac: "IaC",
+    flags: "Flags",
+  },
+  Resilience: {
+    capacity: "Capacity",
+    database: "Database",
+    certs: "Certs",
+    dr: "DR",
+    chaos: "Chaos",
+  },
+  Governance: { cost: "Cost", vendors: "Vendors", compliance: "Compliance" },
+};
+function SectionNav({ tab, show }) {
+  const group = Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
+  return (
+    <nav className="ops-nav" aria-label="Operations sections">
+      <div className="tabs">
+        {Object.keys(SECTIONS).map((g) => (
+          <button
+            key={g}
+            aria-pressed={g === group}
+            onClick={() => g !== group && show(Object.keys(SECTIONS[g])[0])}
+          >
+            {g}
+          </button>
+        ))}
+      </div>
+      <div className="ops-sections">
+        {Object.entries(SECTIONS[group]).map(([key, label]) => (
+          <button
+            key={key}
+            aria-pressed={tab === key}
+            onClick={() => show(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
 export function Operations({ api, org, openIncident }) {
   const [list, setList] = useState(null),
     [error, warn] = useState("");
@@ -588,81 +641,7 @@ function Dashboard({ api, org, list, openIncident }) {
               timeStyle: "short",
             })}
           </small>
-          <div className="row wrap">
-            <button
-              aria-pressed={tab === "health"}
-              onClick={() => show("health")}
-            >
-              Health
-            </button>
-            <button aria-pressed={tab === "ai"} onClick={() => show("ai")}>AI services</button>
-            <button
-              aria-pressed={tab === "monitoring"}
-              onClick={() => show("monitoring")}
-            >
-              Monitoring
-            </button>
-            <button aria-pressed={tab === "ci"} onClick={() => show("ci")}>
-              Builds
-            </button>
-            <button
-              aria-pressed={tab === "gitlab"}
-              onClick={() => show("gitlab")}
-            >
-              GitLab
-            </button>
-            <button
-              aria-pressed={tab === "changes"}
-              onClick={() => show("changes")}
-            >
-              Changes
-            </button>
-            <button
-              aria-pressed={tab === "iac"}
-              onClick={() => show("iac")}
-            >
-              IaC
-            </button>
-            <button
-              aria-pressed={tab === "cost"}
-              onClick={() => show("cost")}
-            >
-              Cost
-            </button>
-            <button aria-pressed={tab === "dr"} onClick={() => show("dr")}>
-              DR
-            </button>
-            <button aria-pressed={tab === "compliance"} onClick={() => show("compliance")}>
-              Compliance
-            </button>
-            <button aria-pressed={tab === "capacity"} onClick={() => show("capacity")}>
-              Capacity
-            </button>
-            <button aria-pressed={tab === "chaos"} onClick={() => show("chaos")}>
-              Chaos
-            </button>
-            <button aria-pressed={tab === "vendors"} onClick={() => show("vendors")}>
-              Vendors
-            </button>
-            <button aria-pressed={tab === "certs"} onClick={() => show("certs")}>
-              Certs
-            </button>
-            <button aria-pressed={tab === "database"} onClick={() => show("database")}>
-              Database
-            </button>
-            <button aria-pressed={tab === "flags"} onClick={() => show("flags")}>
-              Flags
-            </button>
-            <button
-              aria-pressed={tab === "search"}
-              onClick={() => show("search")}
-            >
-              Log search
-            </button>
-            <button aria-pressed={tab === "logs"} onClick={() => show("logs")}>
-              Log analysis
-            </button>
-          </div>
+          <SectionNav tab={tab} show={show} />
           {tab === "ai" && <AiOperations api={api} list={list} openIncident={openIncident} />}
           <div hidden={tab !== "search"}>
             <LogSearch

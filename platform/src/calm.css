@@ -35,7 +35,7 @@
   font-weight: 600;
 }
 .conversation:not(.area-Coder) .threads .primary svg {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .conversation:not(.area-Coder) .threads .primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--calm-line) 50%, transparent);
@@ -348,7 +348,7 @@ small.composer-model {
   font-weight: 600;
 }
 .conversation .threads .primary svg {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 section.security-console .sc-detail .tabs button,
 section.security-console .sc-detail .tabs button[aria-pressed="true"] {
@@ -606,7 +606,7 @@ section.security-console .sc-detail .tabs {
   font-weight: 600;
 }
 .build-card-actions button.primary {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .build-card-actions button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--soft) 80%, transparent);

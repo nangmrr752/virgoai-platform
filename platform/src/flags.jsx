@@ -103,8 +103,7 @@ export function Flags({api}){
      <span className="ff-bar" style={{flex:1,minWidth:80}}>
       <i style={{width:e[env].rollout_percent+"%"}}/></span>
     </span>
-    <span/><span/>
-    <span className="row wrap">
+    <span className="row wrap ff-targets">
      <input value={e[env].allow_users} placeholder="allow users (comma list)"
       aria-label={env+" allow users"} style={{flex:1,minWidth:140}}
       onChange={ev=>setEnv(f,env,{allow_users:ev.target.value})}/>

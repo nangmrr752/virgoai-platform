@@ -40,21 +40,20 @@ export function Chaos({api}){
   </article>
   <article className="card stack chaos-card">
    <strong>New experiment plan</strong>
-   <div className="row wrap">
-    <select value={form.kind} onChange={e=>pick(e.target.value)} aria-label="Template">
+   <div className="field-grid">
+    <label>Template<select value={form.kind} onChange={e=>pick(e.target.value)}>
      {(data.templates||[]).map(t=><option key={t.kind} value={t.kind}>{t.title}</option>)}
-    </select>
-    <input placeholder="Target service" value={form.service}
-     onChange={e=>set("service",e.target.value)} style={{flex:1,minWidth:140}}/>
-    <select value={form.environment} onChange={e=>set("environment",e.target.value)} aria-label="Environment">
+    </select></label>
+    <label>Target service<input placeholder="Target service" value={form.service}
+     onChange={e=>set("service",e.target.value)}/></label>
+    <label>Environment<select value={form.environment} onChange={e=>set("environment",e.target.value)}>
      <option value="staging">staging</option><option value="development">development</option>
-     <option value="production">production</option></select>
+     <option value="production">production</option></select></label>
     <label>Blast % <input type="number" min="1" max="100" value={form.blast_percent}
-     onChange={e=>set("blast_percent",e.target.value)} style={{width:64}}/></label>
+     onChange={e=>set("blast_percent",e.target.value)}/></label>
     <label>Minutes <input type="number" min="5" max="480" value={form.duration_minutes}
-     onChange={e=>set("duration_minutes",e.target.value)} style={{width:64}}/></label>
-    <input placeholder="Owner" value={form.owner} onChange={e=>set("owner",e.target.value)}
-     style={{width:130}}/>
+     onChange={e=>set("duration_minutes",e.target.value)}/></label>
+    <label>Owner<input placeholder="Owner" value={form.owner} onChange={e=>set("owner",e.target.value)}/></label>
    </div>
    <label>Hypothesis<textarea value={form.hypothesis}
      onChange={e=>set("hypothesis",e.target.value)}/></label>
@@ -101,14 +100,14 @@ export function Chaos({api}){
     {p.yaml&&<details><summary>Draft experiment YAML for your tooling (Virgo never applies it)</summary>
      <pre className="chaos-yaml">{p.yaml}</pre></details>}
     {x.status==="pending_approval"&&<div className="row wrap">
-     <input placeholder="Reason (required for block gate / rejection)" value={reason[x.id]||""}
+     <input aria-label="Decision reason" placeholder="Reason (required for block gate / rejection)" value={reason[x.id]||""}
       onChange={e=>setReason({...reason,[x.id]:e.target.value})} style={{flex:1,minWidth:220}}/>
      <button disabled={busy} onClick={()=>act({action:"approve",id:x.id,reason:reason[x.id]||""},
       "Plan approved.")}><CheckCircle2 size={15}/> Approve (admin)</button>
      <button disabled={busy} onClick={()=>act({action:"reject",id:x.id,reason:reason[x.id]||""},
       "Plan rejected.")}>Reject</button></div>}
     {x.status==="approved"&&<div className="row wrap">
-     <input type="datetime-local" value={when[x.id]||""}
+     <input aria-label="Game day start" type="datetime-local" value={when[x.id]||""}
       onChange={e=>setWhen({...when,[x.id]:e.target.value})}/>
      <button disabled={busy||!when[x.id]} onClick={()=>act({action:"schedule",id:x.id,
       scheduled_at:new Date(when[x.id]).toISOString()},"Game day scheduled.")}>
@@ -118,7 +117,7 @@ export function Chaos({api}){
       "Experiment running — inject the fault with your own tooling now.")}>
       <Play size={15}/> Start (guardrails must be complete)</button></div>}
     {x.status==="running"&&<div className="stack">
-     <textarea placeholder={"Observation evidence, e.g. alert fired, detected in 3 min, error rate 0.4%, recovered in 12 min"}
+     <textarea aria-label="Observation evidence" placeholder={"Observation evidence, e.g. alert fired, detected in 3 min, error rate 0.4%, recovered in 12 min"}
       value={evidence[x.id]||""} onChange={e=>setEvidence({...evidence,[x.id]:e.target.value})}/>
      <div className="row wrap">
       <label>Hypothesis held?

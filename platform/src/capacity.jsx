@@ -50,7 +50,7 @@ export function Capacity({api}){
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <article className="card stack cap-card">
    <div className="row wrap">
-    <input placeholder="Snapshot name (e.g. prod weekly)" value={name}
+    <input aria-label="Snapshot name" placeholder="Snapshot name (e.g. prod weekly)" value={name}
      onChange={e=>setName(e.target.value)} style={{flex:1,minWidth:200}}/>
     <label>Replicas <input type="number" min="1" max="1000" value={replicas}
      onChange={e=>setReplicas(e.target.value)} style={{width:70}}/></label>
@@ -59,7 +59,7 @@ export function Capacity({api}){
       onChange={async e=>{const f=e.target.files[0];if(f)setInput(await f.text());}}/></label>
     <button onClick={()=>setInput(SAMPLE)}>Sample metrics</button>
    </div>
-   <textarea placeholder="timestamp,resource,metric,value,capacity&#10;2026-12-01T00:00:00Z,api,cpu_percent,42,100"
+   <textarea aria-label="Metric history" placeholder="timestamp,resource,metric,value,capacity&#10;2026-12-01T00:00:00Z,api,cpu_percent,42,100"
     value={input} onChange={e=>setInput(e.target.value)}/>
    <div className="row wrap">
     <button disabled={busy||!input.trim()}

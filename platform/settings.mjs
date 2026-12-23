@@ -117,6 +117,13 @@ export const catalog = {
       secret("voice_key", "Voice API key"),
     ],
   },
+  desk_source: {
+    section:"Connectors",label:"Service desk import",status:"live",many:true,
+    description:"Read-only ticket import for workspace operators. Use the HTTPS tenant origin and a least-privilege integration account.",
+    fields:[text("team","Workspace",{required:true}),select("provider","Provider",["Jira","ServiceNow"],{required:true}),
+      url("endpoint","Tenant origin",{required:true,https:true}),text("email","Jira account email"),
+      secret("token","Jira API token or ServiceNow bearer token",{required:true})]
+  },
   knowledge_source: {
     section:"Connectors",label:"Knowledge source",status:"live",many:true,test:true,
     description:"One HTTPS file or page per source. Use a GitLab raw file API, SharePoint REST file content, Confluence page with storage body or ServiceNow Table API article (/api/now/table/kb_knowledge/<sys_id>). Import from Knowledge after saving.",
@@ -657,6 +664,17 @@ export function installSettingsRoutes(
           400,
         );
       }
+    }
+    if(kind==="desk_source"){
+      const url=new URL(config.endpoint);
+      const jira=config.provider==="Jira";
+      const host=jira?/^[a-z0-9-]+\.atlassian\.net$/:/^[a-z0-9-]+\.service-now\.com$/;
+      check(host.test(url.hostname)&&!url.port&&url.pathname==="/"&&!url.search&&!url.hash,
+        "Enter the HTTPS tenant origin on atlassian.net or service-now.com",400);
+      check(!jira||config.email?.includes("@"),"Jira requires an account email",400);
+      check(await one("select 1 from teams where name=$1",config.team),"Unknown workspace",400);
+      if(existing&&!secrets.token&&["endpoint","team","provider","email"].some(k=>config[k]!==existing.config[k]))
+        bad("Re-enter the token when changing the connection");
     }
     if(kind==="knowledge_source"){
       const url=new URL(config.endpoint);

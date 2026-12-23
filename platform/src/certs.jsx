@@ -37,20 +37,19 @@ export function Certs({api}){
   </article>
   <article className="card stack cert-card">
    <strong>Register domain</strong>
-   <div className="row wrap">
-    <input placeholder="app.example.com" value={form.domain}
-     onChange={e=>set("domain",e.target.value)} style={{flex:1,minWidth:180}}/>
+   <div className="field-grid">
+    <label>Domain<input placeholder="app.example.com" value={form.domain}
+     onChange={e=>set("domain",e.target.value)}/></label>
     <label>Port <input type="number" min="1" max="65535" value={form.port}
-     onChange={e=>set("port",e.target.value)} style={{width:80}}/></label>
-    <input placeholder="Owner" value={form.owner} onChange={e=>set("owner",e.target.value)}
-     style={{width:150}}/>
-    <input placeholder="Registrar (optional)" value={form.registrar}
-     onChange={e=>set("registrar",e.target.value)} style={{width:160}}/>
+     onChange={e=>set("port",e.target.value)}/></label>
+    <label>Owner<input placeholder="Owner" value={form.owner} onChange={e=>set("owner",e.target.value)}/></label>
+    <label>Registrar<input placeholder="Registrar (optional)" value={form.registrar}
+     onChange={e=>set("registrar",e.target.value)}/></label>
     <label>Domain expiry <input type="date" value={form.domain_expiry}
      onChange={e=>set("domain_expiry",e.target.value)}/></label>
     <label>Warn days <input type="number" min="1" max="180" value={form.warn_days}
-     onChange={e=>set("warn_days",e.target.value)} style={{width:70}}/></label>
-    <label><input type="checkbox" checked={form.auto_renew}
+     onChange={e=>set("warn_days",e.target.value)}/></label>
+    <label className="field-check"><input type="checkbox" checked={form.auto_renew}
      onChange={e=>set("auto_renew",e.target.checked)}/> Auto-renew on</label>
    </div>
    <div className="row wrap">

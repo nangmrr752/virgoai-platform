@@ -119,7 +119,7 @@ main > section.security-console > .page-head {
 }
 .sc-assist-toggle.on {
   background: color-mix(in srgb, var(--accent) 16%, var(--soft));
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .security-notice {
   display: flex;
@@ -205,7 +205,7 @@ main > section.security-console > .page-head {
 .sc-chips [aria-pressed="true"] {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .sc-list {
   display: flex;
@@ -339,7 +339,7 @@ main > section.security-console > .page-head {
   width: 16px;
   height: 16px;
   vertical-align: -3px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .sc-confidence {
   display: inline-flex;
@@ -414,7 +414,7 @@ main > section.security-console > .page-head {
   border-bottom: 1px solid var(--line);
 }
 .sc-assistant-head svg {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .sc-assistant-head button {
   min-height: 34px;

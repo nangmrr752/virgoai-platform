@@ -32,7 +32,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   white-space: nowrap;
 }
 .mcp-server h3 {
@@ -73,7 +73,7 @@
 .mcp-empty svg {
   width: 32px;
   height: 32px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .mcp label.check input[type="checkbox"] {
   width: auto;

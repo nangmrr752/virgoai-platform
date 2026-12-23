@@ -1,3 +1,4 @@
+import {installDesk} from "./service-desk.mjs";
 import {installKnowledge, expiry, hybrid} from "./knowledge.mjs";
 import {installRouting} from "./routing.mjs";
 import {gateway, discoverProvider, connectionIssue, providerValid, providerModels} from "./gateway.mjs";
@@ -101,7 +102,7 @@ const app = express();
 app.use(httpMetrics);
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 const roles = {
-  member: ["Chat", "Knowledge", "Bots", "Agents", "Approvals"],
+  member: ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"],
   reviewer: [],
   developer: ["Coder", "Studio"],
   analyst: ["Security"],
@@ -644,6 +645,7 @@ const agentQueue = installAgentRoutes({
     return user;
   },
 });
+installDesk({app,acquireLease,allow,one,rows,check,field,settings:settingsStore,knowledgeMatches,upstream,reserveUsage,releaseUsage,estimateTokens,routing,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installOperations({ gatewayHealth: team => routeCompletion.health(team), app, pool, confirm: (req, summary) => duo.confirm(req.user, summary), one, rows, settings: settingsStore, allow, event, check, field, upstream, reserveUsage, releaseUsage, estimateTokens, maxResponseTokens: MAX_RESPONSE_TOKENS });
 installAlertmanagerAdmin(app,{one,check,allow,event,origin:ORIGIN});
 incidentNotifier=createIncidentNotifier({one,rows,settings:settingsStore,origin:ORIGIN});
@@ -1698,7 +1700,11 @@ async function runChat(req, res) {
   return answer;
 }
 app.use((err, req, res, next) => {
-  const error = err.public
+  // PostgreSQL rejects malformed or out-of-range ids; that is the caller's input.
+  const badInput = !err.public && ["22P02", "22003"].includes(err.code);
+  const error = badInput
+    ? "Invalid request"
+    : err.public
     ? err.message
     : err.code === "23505"
       ? "Account already exists"
@@ -1708,7 +1714,7 @@ app.use((err, req, res, next) => {
           ? "Cannot reach model server"
           : "Request failed";
   if (res.headersSent) return res.end(JSON.stringify({ error }) + "\n");
-  res.status(err.status || 502).json({ error });
+  res.status(err.status || (badInput ? 400 : 502)).json({ error });
 });
 const server = app.listen(process.env.PORT || 3080);
 server.keepAliveTimeout = 5000;

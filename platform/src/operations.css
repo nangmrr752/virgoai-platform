@@ -5,10 +5,29 @@
 .ops [hidden] {
   display: none;
 }
-.ops button[aria-pressed="true"] {
-  color: var(--text);
-  background: var(--soft);
-  border-color: var(--accent);
+/* Module panels are nested sections; the page already provides the padding. */
+.ops section:not(.card) {
+  padding: 0;
+  width: 100%;
+}
+.ops-nav {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ops-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .ops-nav .tabs button {
+    padding-inline: 4px;
+    font-size: 0.8rem;
+  }
+  .ops-sections button {
+    padding-inline: 12px;
+  }
 }
 .ops-metrics,
 .ops-workload {

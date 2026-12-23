@@ -134,7 +134,7 @@ export function Iac({ api }) {
           {p.approval_status === "pending" && data.admin && (
             <div className="row wrap">
               <input value={reason} onChange={(e) => setReason(e.target.value)}
-                placeholder={p.gate === "block" ? "Reason required to approve a blocked plan" : "Approval / rejection reason"} />
+                aria-label="Decision reason" placeholder={p.gate === "block" ? "Reason required to approve a blocked plan" : "Approval / rejection reason"} />
               <button className="primary" disabled={busy}
                 onClick={() => act({ action: "approve", id: p.id, reason }, "Approved — apply outside Virgo with your normal pipeline.")}>
                 Approve plan

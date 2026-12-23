@@ -57,7 +57,7 @@
   height: 40px;
   padding: 9px;
   border-radius: 12px;
-  color: var(--accent, #2563eb);
+  color: var(--accent-text);
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 .agent-empty p {
@@ -194,7 +194,7 @@
   font-size: 0.72rem;
   padding: 1px 7px;
   border-radius: 999px;
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 .agent-status {

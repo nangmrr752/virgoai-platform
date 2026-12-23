@@ -48,7 +48,7 @@
 }
 .doc-meta b {
   background: var(--soft);
-  color: var(--accent);
+  color: var(--accent-text);
   padding: 4px 8px;
   border-radius: 6px;
 }
