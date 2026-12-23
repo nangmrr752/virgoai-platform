@@ -121,7 +121,7 @@ export function installAiOperations({
       "100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))",
       "avg(DCGM_FI_DEV_GPU_UTIL)",
     ];
-    const [health, usage, policy, traffic, hardware, departments] =
+    const [health, usage, policy, traffic, hardware, departments, activity] =
       await Promise.all([
         snapshot(team),
         rows(
@@ -148,17 +148,55 @@ export function installAiOperations({
         req.user.role === "admin"
           ? rows(
               `select team, count(*)::int requests, sum(input_tokens+output_tokens)::text tokens,
-           percentile_disc(0.95) within group(order by ms) p95
-         from model_usage where created >= $1 and created <= $2
+           percentile_disc(0.95) within group(order by ms) p95,
+           case when count(rate.model)=count(*) then
+             sum(input_tokens*rate.input+output_tokens*rate.output)/1000000.0 end cost
+         from model_usage u left join ai_policies p using(team)
+         left join lateral jsonb_to_recordset(p.prices)
+           as rate(model text,input float8,output float8) on rate.model=u.model
+         where u.created >= $1 and u.created <= $2
          group by team order by sum(input_tokens+output_tokens) desc,team`,
               start,
               now,
             )
           : undefined,
+        req.user.role === "admin" ? one(
+          `with runs as (
+            select 'Agents' kind,id,status,coalesce(completed_at,created_at) updated,person
+            from agent_runs where team=$1 and (status in ('queued','running','waiting_approval')
+              or completed_at>=now()-interval '24 hours')
+            union all
+            select 'Studio',s.id,s.status,s.updated,a.person
+            from studio_runs s join studio_automations a on a.id=s.automation
+            join people p on p.id=a.person where p.team=$1 and
+              (s.status in ('queued','running','pending') or s.updated>=now()-interval '24 hours')
+          )
+          select
+            (select count(*)::int from security_incidents where team=$1
+              and status not in ('resolved','closed')) incidents,
+            (select json_agg(stats) from (
+              select kind,count(*) filter(where status in ('queued','running')) active,
+                count(*) filter(where status in ('waiting_approval','pending')) pending,
+                count(*) filter(where status in ('succeeded','completed')) completed,
+                count(*) filter(where status='failed') failed
+              from runs group by kind
+            ) stats) runs,
+            (select json_agg(f) from (
+              select kind,id,updated,person=$2 mine from runs where status='failed'
+              order by updated desc,id desc limit 8
+            ) f) failures,
+            (select json_agg(e) from (
+              select module,max(created) created,count(*) events from audit_log
+                where team=$1 and created>=now()-interval '24 hours'
+                group by module order by created desc limit 5
+            ) e) audit`,
+          team, req.user.id,
+        ) : undefined,
       ]);
     res.json({
       team,
       departments,
+      activity,
       ...health,
       ...forecast(usage, policy?.prices || [], now),
       traffic,

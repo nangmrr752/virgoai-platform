@@ -1332,6 +1332,12 @@ test(
     discoveryDown=true;
     const center=await (await request("operations/ai",null,admin)).json();
     assert.equal(center.team,"General");
+    assert.equal(center.departments.find(d=>d.team===center.team).cost,center.cost);
+    assert.ok(center.activity.runs.some(r=>r.kind==="Agents" && r.completed>0));
+    assert.ok(center.activity.runs.some(r=>r.kind==="Studio"));
+    assert.ok(center.activity.audit.length<=5);
+    assert.ok(center.activity.incidents>=0);
+    assert.doesNotMatch(JSON.stringify(center.activity), /"prompt"|"action"|"answer"|"error"/);
     assert.ok(center.departments.some(row=>row.team===other.team));
     assert.ok(center.departments.some(row=>row.team===center.team&&Number(row.tokens)===center.tokens));
     assert.deepEqual(center.services.map(s=>s.status),["Connected","Failed"]);

@@ -120,6 +120,7 @@ export function AiOperations({ api, list, openIncident }) {
               </div>
             ))}
           </div>
+          {data.activity && <ActivityPanel activity={data.activity} />}
           <div className="ai-panes">
             <section className="card stack">
               <h3 className="row">
@@ -267,7 +268,7 @@ export function AiOperations({ api, list, openIncident }) {
                 <table>
                   <thead>
                     <tr>
-                      <th>Workspace</th>
+                      <th>Workspace</th><th>Estimated cost</th>
                       <th>Requests</th>
                       <th>Tokens</th>
                       <th>P95 latency</th>
@@ -276,7 +277,7 @@ export function AiOperations({ api, list, openIncident }) {
                   <tbody>
                     {data.departments.map((row) => (
                       <tr key={row.team}>
-                        <td>{row.team}</td>
+                        <td>{row.team}</td><td>{money(row.cost)}</td>
                         <td>{count(row.requests)}</td>
                         <td>{count(Number(row.tokens))}</td>
                         <td>
@@ -291,6 +292,62 @@ export function AiOperations({ api, list, openIncident }) {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function ActivityPanel({ activity }) {
+  const { runs, failures, audit, incidents } = activity;
+  return (
+    <div className="ai-panes">
+      <section className="card stack">
+        <h3>Execution monitor</h3>
+        <small>Active includes queued runs. Outcomes cover the last 24 hours.</small>
+        {["Agents", "Studio"].map(kind => {
+          const row = runs?.find(r => r.kind === kind);
+          return (
+            <div className="ai-service" key={kind}>
+              <a href={"#" + kind}>{kind} ↗</a>
+              <div className="run-counts">
+                {["active", "pending", "completed", "failed"].map(key => (
+                  <div key={key}>
+                    <strong className={key === "failed" && row?.failed ? "ai-warn" : ""}>
+                      {count(row?.[key] ?? 0)}
+                    </strong>
+                    {key === "pending" ? "Approval" : key}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <a href="#Approvals">Review approvals →</a>
+        {failures?.length > 0 && (
+          <details>
+            <summary>Recent failures · latest {failures.length}</summary>
+            <p>Check your run history before starting another run. Ask the owner to investigate other runs.</p>
+            {failures.map(f => (
+              <div key={f.kind + f.id} className="ai-service">
+                {f.kind} #{f.id} · {new Date(f.updated).toLocaleString()}
+                {f.mine && <p><a href={"#" + f.kind}>Open {f.kind} →</a></p>}
+              </div>
+            ))}
+          </details>
+        )}
+      </section>
+      <section className="card stack">
+        <h3>Workspace activity</h3>
+        <a href="#Security">{count(incidents)} open security incidents →</a>
+        <small>Most recently audited modules · 24 hours</small>
+        {audit?.map(e => (
+          <div className="row wrap ai-service" key={e.module}>
+            <strong>{e.module}</strong>
+            <span>{count(e.events)} {e.events === 1 ? "event" : "events"}</span>
+            <time className="right">{new Date(e.created).toLocaleTimeString()}</time>
+          </div>
+        )) ?? <small>No events recorded.</small>}
+        <a href="#Admin">Open Admin for audit logs →</a>
+      </section>
     </div>
   );
 }

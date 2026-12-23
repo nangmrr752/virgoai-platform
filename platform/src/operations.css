@@ -200,3 +200,17 @@
   .ai-stats { gap: 8px; }
   .ai-stats .card { padding: 12px; }
 }
+.ai-ops .run-counts {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.run-counts strong { display: block; font-size: 20px; }
+.ai-ops a { color: var(--accent, #4675ce); font-weight: 600; }
+.ai-ops summary { cursor: pointer; }
+@container (max-width: 355px) {
+  .ai-ops .run-counts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
