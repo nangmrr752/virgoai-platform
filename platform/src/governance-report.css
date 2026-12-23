@@ -96,3 +96,56 @@
     margin-left: 0;
   }
 }
+.gov-checks .gov-outcome strong {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.gov-finding {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #e19b25 12%, transparent);
+}
+.gov-finding svg {
+  color: #c97a12;
+  flex: none;
+}
+.gov-checks .gov-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.gov-rule small {
+  display: block;
+  margin-top: 5px;
+}
+.gov-checks details {
+  border-top: 1px solid var(--line);
+}
+.gov-checks .grant {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gov-checks form button {
+  justify-self: start;
+}
+@container (max-width:500px) {
+  .gov-checks button,
+  .gov-checks select {
+    min-height: 44px;
+  }
+  .gov-checks form button {
+    width: 100%;
+  }
+  .gov-checks .gov-outcome {
+    padding: 10px;
+  }
+}

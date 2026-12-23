@@ -49,6 +49,7 @@ const defaults = {
   screen_credentials: false,
   dlp_mode: "off",
   prices: [],
+  spend_alert: 0,
 };
 
 export function governance({
@@ -66,14 +67,24 @@ export function governance({
   async function policy(team) {
     return (
       (await one(
-        "select revision,models,local_only,screen_credentials,prices,dlp_mode from ai_policies where team=$1",
+        "select revision,models,local_only,screen_credentials,prices,dlp_mode,spend_alert::float8 from ai_policies where team=$1",
         team,
       )) ?? defaults
     );
   }
+  async function roleModels(user) {
+    const rule = await one(
+      `select models from model_access_reviews where team=$1 and role=$2
+       and status='approved' order by id desc limit 1`,
+      user.team,
+      user.role,
+    );
+    return rule?.models ?? [];
+  }
   async function enforce(user, path, data, url) {
     check(user?.team, "Workspace required for model requests", 403);
     const rules = await policy(user.team);
+    const roleList = path === "/chat/completions" ? await roleModels(user) : [];
     let reason;
     if (rules.local_only && !privateEndpoint(url))
       reason = "Workspace requires a local inference endpoint";
@@ -83,6 +94,10 @@ export function governance({
       !rules.models.includes(data.model)
     )
       reason = "Model is outside the workspace allowlist";
+    else if (path === "/chat/completions" && !user.role)
+      reason = "Workspace role required";
+    else if (roleList.length && !roleList.includes(data.model))
+      reason = "Model is outside the role allowlist";
     else if (rules.screen_credentials && data instanceof FormData)
       reason = "Audio uploads are unavailable with credential screening";
     else if (rules.screen_credentials && containsCredential(data))
@@ -110,6 +125,101 @@ export function governance({
     );
     return team;
   }
+  app.post(base + "/access", async (req, res) => {
+    const team = await workspace(req.body.team);
+    const { role, models } = req.body;
+    check(
+      [
+        "member",
+        "builder",
+        "developer",
+        "analyst",
+        "reviewer",
+        "admin",
+      ].includes(role),
+      "Invalid role",
+      400,
+    );
+    check(
+      Array.isArray(models) && models.length <= 100,
+      "Select up to 100 models",
+      400,
+    );
+    const ids = [...new Set(models.map((m) => field(m)))];
+    const org = await one("select models from org");
+    const configured = Object.values(org.models).flat();
+    check(
+      ids.every((m) => configured.includes(m) && permittedModel(m)),
+      "Select configured models permitted by deployment",
+      400,
+    );
+    const request = await one(
+      `with proposal as (
+         insert into model_access_reviews(team,role,models,requested_by)
+         values($1,$2,$3,$4) on conflict do nothing returning id
+       ) insert into audit_log(team,person,module,action)
+       select $1,$4,'Governance','Requested '||$2||' model rule #'||id from proposal
+       returning (select id from proposal) id`,
+      team,
+      role,
+      ids,
+      req.user.id,
+    );
+    check(request, "A change for this role is already pending", 409);
+    res.status(201).json(request);
+  });
+  app.post(base + "/access/:id", async (req, res) => {
+    const team = await workspace(req.body.team);
+    const { decision } = req.body;
+    check(
+      ["approved", "rejected", "withdrawn"].includes(decision),
+      "Invalid decision",
+      400,
+    );
+    const result = await one(
+      `with change as (
+        update model_access_reviews set status=$1,decided_by=$2,decided_at=now()
+        where team=$3 and id=$4 and status='pending'
+          and (requested_by=$2)=($1='withdrawn')
+          and ($1<>'approved' or exists(select 1 from people p where p.id=requested_by and p.role='admin'))
+        returning id,role
+      ) insert into audit_log(team,person,module,action)
+      select $3,$2,'Governance','Model rule #'||id||' for '||role||' '||$1 from change returning id`,
+      decision,
+      req.user.id,
+      team,
+      req.params.id,
+    );
+    check(
+      result,
+      "A different administrator must decide a pending request",
+      409,
+    );
+    res.json({ ok: true });
+  });
+  app.post(base + "/agents/:id/review", async (req, res) => {
+    const team = await workspace(req.body.team);
+    const revision = field(req.body.revision, 80);
+    const result = await one(
+      `with reviewed as (
+        insert into agent_access_reviews(agent,revision,reviewer)
+        select id,updated_at,$3 from agents where team=$1 and id=$2 and active and updated_at::text=$4
+        on conflict(agent) do update set revision=excluded.revision,reviewer=$3,reviewed_at=now()
+        returning agent
+      ) insert into audit_log(team,person,module,action)
+      select $1,$3,'Governance','Reviewed permissions for agent #'||agent from reviewed returning id`,
+      team,
+      req.params.id,
+      req.user.id,
+      revision,
+    );
+    check(
+      result,
+      "Agent changed or unavailable. Reload before reviewing.",
+      409,
+    );
+    res.json({ ok: true });
+  });
   app.get(base + "/report", async (req, res) => {
     const team = await workspace(req.query.team);
     const days = Number(req.query.days);
@@ -129,6 +239,9 @@ export function governance({
       automation,
       incidents,
       recovery,
+      access,
+      monthUsage,
+      budget,
     ] = await Promise.all([
       policy(team),
       rows(
@@ -148,6 +261,8 @@ export function governance({
       ),
       one(
         `select count(*) filter(where action like 'Blocked inference: %')::int total,
+        count(*) filter(where action='Blocked inference: Model is outside the role allowlist')::int role_blocks,
+        count(*) filter(where action='Blocked inference: Model is outside the workspace allowlist')::int workspace_blocks,
         count(*) filter(where action='Masked sensitive model input')::int masked,
         count(*) filter(where action like 'Blocked inference: Sensitive data%' or action='Blocked inference: Data protection requires text input')::int sensitive,
         count(*) filter(where action='Blocked inference: Confidential text requires a private endpoint')::int confidential,
@@ -157,8 +272,10 @@ export function governance({
         ...range,
       ),
       rows(
-        `select name,audience,require_approval,allow_delegation,tools from agents
-        where team=$1 and active order by name`,
+        `select a.id,a.name,a.audience,a.model,a.require_approval,a.allow_delegation,a.tools,
+          a.delegate_ids,a.memory_enabled,a.updated_at::text revision,r.reviewed_at,r.reviewer
+        from agents a left join agent_access_reviews r on r.agent=a.id and r.revision=a.updated_at
+        where a.team=$1 and a.active order by a.name`,
         team,
       ),
       rows(
@@ -183,7 +300,34 @@ export function governance({
         where b.team=$1 and r.target_incident is not null and r.created_at between $2 and $3 group by r.status`,
         ...range,
       ),
+      rows(
+        `select id,role,models,status,requested_at,requested_by,decided_at,decided_by
+        from model_access_reviews where team=$1 and (status='pending' or id in
+          (select distinct on (role) id from model_access_reviews where team=$1 and status='approved' order by role,id desc)
+          or decided_at between $2 and $3) order by id desc`,
+        ...range,
+      ),
+      rows(
+        `select model,sum(input_tokens) as input,sum(output_tokens) as output
+        from model_usage where team=$1 and created>=date_trunc('month',now()) group by model`,
+        team,
+      ),
+      one("select monthly_tokens from team_budgets where team=$1", team),
     ]);
+    const month = {
+      tokens: 0,
+      limit: Number(budget?.monthly_tokens || 0),
+      usd: 0,
+      alert: rules.spend_alert,
+      unpriced: 0,
+    };
+    for (const row of monthUsage) {
+      month.tokens += Number(row.input) + Number(row.output);
+      const rate = rules.prices.find((p) => p.model === row.model);
+      if (rate)
+        month.usd += (row.input * rate.input + row.output * rate.output) / 1e6;
+      else month.unpriced++;
+    }
     const group = (key) => {
       const result = new Map();
       for (const row of usage) {
@@ -223,6 +367,11 @@ export function governance({
       end,
       days,
       policyRevision: rules.revision,
+      month,
+      access,
+      localOnly: rules.local_only,
+      screening: rules.screen_credentials,
+      workspaceModels: rules.models,
       dlpMode: rules.dlp_mode,
       daily,
       totals: group(() => team)[0] ?? {
@@ -322,15 +471,29 @@ export function governance({
       "Duplicate price for a model",
       400,
     );
+    const alert = req.body.spend_alert;
+    check(
+      alert === undefined ||
+        (Number.isFinite(alert) &&
+          alert >= 0 &&
+          alert <= 1e9 &&
+          Number(alert.toFixed(2)) === alert),
+      "Enter a monthly USD alert with up to two decimals",
+      400,
+    );
     const mode = req.body.dlp_mode;
-    check(mode === undefined || ["off","mask","block"].includes(mode), "Invalid data protection mode", 400);
+    check(
+      mode === undefined || ["off", "mask", "block"].includes(mode),
+      "Invalid data protection mode",
+      400,
+    );
     const saved = await one(
       `with saved as (
-         insert into ai_policies as a(team,revision,models,local_only,screen_credentials,prices,dlp_mode)
-         select $1,1,$3,$4,$5,$6,coalesce($9::text,'off') where $2::int=0 or exists
+         insert into ai_policies as a(team,revision,models,local_only,screen_credentials,prices,dlp_mode,spend_alert)
+         select $1,1,$3,$4,$5,$6,coalesce($9::text,'off'),coalesce($10::numeric,0) where $2::int=0 or exists
            (select 1 from ai_policies where team=$1 and revision=$2)
          on conflict(team) do update set revision=a.revision+1,models=excluded.models,
-           local_only=$4,screen_credentials=$5,prices=$6,dlp_mode=coalesce($9,a.dlp_mode) where a.revision=$2 returning revision,dlp_mode
+           local_only=$4,screen_credentials=$5,prices=$6,spend_alert=coalesce($10,a.spend_alert),dlp_mode=coalesce($9,a.dlp_mode) where a.revision=$2 returning revision,dlp_mode
        ) insert into audit_log(person,team,module,action)
          select $7,$1,'Governance','Updated policy v'||revision||$8::text||' · protection '||dlp_mode from saved returning id`,
       team,
@@ -348,6 +511,7 @@ export function governance({
         allowed.length +
         " allowed model IDs",
       mode ?? null,
+      alert ?? null,
     );
     check(saved, "Workspace policy changed. Reload and try again.", 409);
     res.json({ ok: true });
@@ -377,5 +541,5 @@ export function governance({
     check(saved, "Account not found in workspace", 404);
     res.json({ ok: true });
   });
-  return { policy, enforce };
+  return { policy, enforce, roleModels };
 }

@@ -1,3 +1,4 @@
+import { Controls, risks } from "./governance-controls.jsx";
 import React, { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import "./governance-report.css";
@@ -55,6 +56,17 @@ function summary(r) {
     number(r.blocks.masked) + " masked requests",
     number(r.blocks.sensitive) + " sensitive or unsupported inputs blocked",
     number(r.blocks.confidential) + " confidential requests blocked",
+    "",
+    "Current policy checks",
+    ...risks(r),
+    "Month to date · " +
+      number(r.month.tokens) +
+      " tokens · " +
+      money(r.month.usd) +
+      " priced usage",
+    r.agents.filter((a) => !a.reviewed_at).length + " agent reviews due",
+    r.access.filter((a) => a.status === "pending").length +
+      " pending role requests",
     "",
     "Oversight",
     r.blocks.total +
@@ -175,7 +187,7 @@ function Outcome({ title, counts }) {
     </div>
   );
 }
-function Dashboard({ report: r }) {
+function Dashboard({ report: r, ...controls }) {
   const [group, select] = useState("models");
   const t = r.totals;
   const finished = (r.automation.completed || 0) + (r.automation.failed || 0);
@@ -207,6 +219,7 @@ function Dashboard({ report: r }) {
           </div>
         ))}
       </div>
+      <Controls r={r} money={money} {...controls} />
       <section className="card stack">
         <div className="row wrap">
           <h2>Data protection</h2>
@@ -304,27 +317,6 @@ function Dashboard({ report: r }) {
           incidents resolved in this period.
         </small>
       </section>
-      <section className="card stack">
-        <h2>Active agent permissions · {r.agents.length}</h2>
-        {r.agents.map((a) => (
-          <details key={a.name}>
-            <summary>
-              {a.name} · {a.audience} · {a.tools.length} tools
-            </summary>
-            <p>
-              Approval required by agent setting ·{" "}
-              {a.require_approval ? "Yes" : "No"}
-              <br />
-              Delegation · {a.allow_delegation ? "Allowed" : "Off"}
-            </p>
-            <small>{a.tools.join(", ") || "No tools assigned"}</small>
-          </details>
-        ))}
-        <small>
-          Current settings. Workspace and tool rules may impose additional
-          restrictions.
-        </small>
-      </section>
       <div className="row wrap">
         <button onClick={() => download(r, true)}>
           <Download size={16} /> Executive summary
@@ -340,7 +332,8 @@ function Dashboard({ report: r }) {
     </>
   );
 }
-export function GovernanceReport({ team, api }) {
+export function GovernanceReport({ team, api, ...props }) {
+  const [version, refresh] = useState(0);
   const [days, range] = useState(30),
     [report, set] = useState(null),
     [error, warn] = useState("");
@@ -361,7 +354,7 @@ export function GovernanceReport({ team, api }) {
     return () => {
       active = false;
     };
-  }, [team, days]);
+  }, [team, days, version]);
   return (
     <div className="gov-report stack">
       <div className="row wrap">
@@ -387,7 +380,12 @@ export function GovernanceReport({ team, api }) {
       {error ? (
         <p role="alert">{error}</p>
       ) : report ? (
-        <Dashboard report={report} />
+        <Dashboard
+          report={report}
+          {...props}
+          api={api}
+          refresh={() => refresh((v) => v + 1)}
+        />
       ) : (
         <small>Loading activity…</small>
       )}

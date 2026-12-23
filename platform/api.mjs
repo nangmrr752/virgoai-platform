@@ -330,6 +330,7 @@ app.get("/api/state", async (req, res) => {
           ...org,
           workloadRules: (await routing.read(req.user.team)).rules,
           allowedModels: (await ai.policy(req.user.team)).models,
+          roleModels: await ai.roleModels(req.user),
           semantic: !!vectors,
           stt: !!(VOICE_URL && STT_MODEL),
           tts: !!(VOICE_URL && TTS_MODEL),

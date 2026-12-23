@@ -65,7 +65,7 @@ function Budget({ people, save, busy }) {
   );
 }
 
-export function Governance({ api, user, teams, reload }) {
+export function Governance({ api, user, teams, reload, org }) {
   const [dashboard, show] = useState(true);
   const [team, select] = useState(user.team),
     [data, set] = useState(null);
@@ -143,6 +143,7 @@ export function Governance({ api, user, teams, reload }) {
           local_only,
           screen_credentials,
           dlp_mode: data.dlp_mode,
+          spend_alert: Number(data.spend_alert),
           models: models
             .split(",")
             .map((m) => m.trim())
@@ -209,7 +210,16 @@ export function Governance({ api, user, teams, reload }) {
         </button>
       </div>
       {dashboard && (
-        <GovernanceReport key={team + ":" + version} team={team} api={api} />
+        <GovernanceReport
+          key={team + ":" + version}
+          team={team}
+          api={api}
+          user={user}
+          models={[
+            ...new Set(Object.values(org.models).flat().filter(Boolean)),
+          ]}
+          openPolicy={() => show(false)}
+        />
       )}
       {data && !dashboard && (
         <>
@@ -345,6 +355,21 @@ export function Governance({ api, user, teams, reload }) {
             </section>
             <section className="card stack">
               <h2>Model rates</h2>
+              <label>
+                Monthly spending alert (USD)
+                <input
+                  type="number"
+                  min="0"
+                  max="1000000000"
+                  step="0.01"
+                  value={data.spend_alert}
+                  onChange={(e) => edit({ spend_alert: e.target.value })}
+                />
+              </label>
+              <small>
+                Show a dashboard warning from 80% of this amount. Zero disables
+                the alert. Missing rates are excluded.
+              </small>
               <small>
                 USD per million tokens. Current rates apply to the whole month,
                 including earlier usage.

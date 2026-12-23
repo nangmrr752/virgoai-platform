@@ -696,6 +696,12 @@ Response shows the latest 20 explicitly linked runs. Select a run to compare its
 
 ### Governance reporting
 
+**Admin → Governance → Dashboard** shows current policy checks alongside period activity. Monthly token and priced usage warnings appear from 80% of their thresholds. Set the optional USD alert under **Policy and budgets → Model rates**. Zero disables it. The USD threshold is informational and token limits remain independently enforced.
+
+**Model access by role** restricts the selected workspace’s built-in base role. Choose configured model IDs and request a change. A different administrator must approve it before enforcement. To remove a rule, request restoration of workspace inheritance. Rules apply to the final model used for chat completions, including routed and agent calls. Deployment and workspace restrictions still apply. Check the intersection before approval, since a role can lose all completion access. Custom permission groups do not replace the base role.
+
+**Agent permission reviews** records the reviewing account and time against the current agent revision. Edits invalidate that review. Recording a review leaves tool permissions and approval requirements unchanged. JSON exports include review metadata, pending requests, the latest approved rule for each role, and decisions in the selected period.
+
 Administrators can open Admin → Governance → Dashboard and choose a workspace and 7, 30 or 90 UTC calendar days including today. The chart supports arrow keys. Usage covers recorded model requests. Costs apply current USD prices to recorded tokens, including estimates. Missing prices are excluded. Earlier requests have unknown endpoint type. New records use the configured model address and the existing private endpoint rules. External addresses do not establish cloud hosting.
 
 Studio runs use the current owner's workspace. The success rate divides completed runs by completed plus failed runs. Agent permissions reflect active configuration. Approval and recovery counts reflect current status for requests created during the period. Median resolution time uses incidents resolved in the period. Policy blocks count recorded enforcement events, including suspected credential matches.

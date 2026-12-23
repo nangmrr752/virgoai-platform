@@ -336,7 +336,7 @@ function Admin({ user, org, reload, fail }) {
           )}
           {tab==="Routing"&&data&&<Routing teams={data.teams} user={user} api={api} reload={reload}/>}
           {tab === "Governance" && data && (
-            <Governance api={api} user={user} teams={data.teams} reload={reload} />
+            <Governance api={api} org={org} user={user} teams={data.teams} reload={reload} />
           )}
           {tab === "Sessions" && <Sessions api={api} admin />}
           {tab === "Roles & groups" && data && (
@@ -729,7 +729,8 @@ function Workspace({ page, user, org, fail }) {
         Boolean,
       ),
     ),
-  ].filter(id => !org.allowedModels?.length || org.allowedModels.includes(id));
+  ].filter(id => (!org.allowedModels?.length || org.allowedModels.includes(id)) &&
+    (!org.roleModels?.length || org.roleModels.includes(id)));
   const [model, setModelChoice] = useState(() => {
     const saved = localStorage["model:" + page];
     return pickable && choices.includes(saved)
