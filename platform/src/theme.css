@@ -574,7 +574,7 @@ main .card.row {
 }
 .ops .stack > small,
 .ops .card > p {
-  max-width: 100ch;
+  max-width: 150ch;
 }
 main .stack > button {
   align-self: flex-start;
@@ -613,7 +613,7 @@ main .stack > button {
   max-width: 320px;
 }
 .field-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 }
 main .ops-summary > button[aria-pressed="true"],
 main .ops-summary > button[aria-pressed="true"]:hover:not(:disabled) {
@@ -630,9 +630,6 @@ main .ops-summary > button[aria-pressed="true"]:hover:not(:disabled) {
 }
 .comp-control + .comp-control {
   border-top: 1px solid var(--line);
-}
-.cap-chart {
-  max-width: 760px;
 }
 .ops details > summary {
   width: fit-content;
@@ -1106,4 +1103,479 @@ button small {
 /* Fields share a baseline when one label needs two lines. */
 .admin-form {
   align-items: end;
+}
+
+/* ---------- Overview and Operations: every panel fills the page grid ---------- */
+main :is(.ops, .overview) section {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+:is(.ops, .overview) .ops-split,
+.activity-grid,
+.ops-halves,
+.cap-split {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+:is(.ops, .overview) > *,
+.ops-split > *,
+.ops-halves > *,
+.cap-split > *,
+.activity-grid > * {
+  min-width: 0;
+}
+.overview .work-grid,
+.overview .kpis,
+.activity-grid,
+.ops-metrics,
+.monitor-charts,
+.cost-kpis {
+  gap: 16px;
+}
+.activity-grid {
+  align-items: stretch;
+}
+@media (min-width: 1100px) {
+  /* Same three columns as My work, so card edges line up down the page. */
+  .overview .work-grid:has(> :nth-child(3)),
+  .activity-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .activity-chart {
+    grid-column: span 2;
+  }
+  .ops-split {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ops-split > :first-child {
+    grid-column: span 3;
+  }
+  .cap-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+}
+@media (min-width: 1600px) {
+  .ops-halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Pickers read as one line: label, then value. */
+.ops > label:has(> select),
+.ops > * > label:has(> select),
+.ops .monitor .ops-controls > label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.ops > label > select,
+.ops > * > label > select,
+.ops .monitor .ops-controls select {
+  width: 240px;
+  min-width: 0;
+}
+.monitor .ops-controls {
+  align-items: center;
+  justify-content: flex-start;
+}
+.monitor .ops-controls > button {
+  margin-left: auto;
+}
+
+/* Overview chart */
+.activity-chart,
+.activity-modules {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+.activity-chart .legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+}
+.activity-chart .legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--chart-1);
+}
+.activity-chart .legend i + i,
+.activity-chart .legend [data-failed] {
+  margin-left: 8px;
+}
+:root {
+  --chart-1: #2f62c9;
+  --chart-2: #c2621b;
+}
+[data-theme="dark"] {
+  --chart-1: #4a7fe8;
+  --chart-2: #c96f2e;
+}
+.activity-chart .legend [data-failed],
+.bars-stack [data-failed] {
+  background: var(--chart-2);
+}
+.bars {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  min-height: 260px;
+}
+.bars-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: -8px 0 20px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  text-align: right;
+}
+.bars-plot {
+  display: flex;
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% calc(50% - 14px);
+}
+.bars-day {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.bars-day:hover {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.bars-stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  width: min(66%, 48px);
+}
+.bars-stack i {
+  flex: 0 0 auto;
+  min-height: 2px;
+  background: var(--chart-1);
+}
+.bars-stack i:first-child {
+  border-radius: 4px 4px 0 0;
+}
+.bars-day > small {
+  height: 28px;
+  padding-top: 10px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.bars-tip {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: calc(50% + 12px);
+  display: none;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bars-tip[data-edge="right"] {
+  right: calc(50% + 12px);
+  left: auto;
+}
+.bars-tip strong {
+  color: var(--text);
+}
+.bars-day:hover .bars-tip {
+  display: grid;
+}
+.overview :is(.activity-modules, .breakdown) table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+}
+.overview table :is(th, td) {
+  padding: 9px 0 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: right;
+}
+.overview table tr:last-child td {
+  border-bottom: 0;
+}
+.overview table :is(th, td):first-child,
+.overview .breakdown :is(th, td):nth-child(2) {
+  padding-left: 0;
+  text-align: left;
+}
+.overview table th {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.activity-modules th {
+  white-space: nowrap;
+}
+.activity-modules :is(th, td):first-child {
+  width: 100%;
+}
+.activity-modules td i {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--chart-1);
+}
+.activity-modules td[data-failed] {
+  color: light-dark(#a1451b, #ffc397);
+  font-weight: 650;
+}
+
+/* Operations health */
+.ops .ops-summary {
+  justify-content: flex-start;
+  gap: 8px 24px;
+}
+.ops-clusters {
+  display: grid;
+  gap: 8px;
+}
+main .ops-clusters > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+}
+main .ops-clusters > button[aria-pressed="true"] {
+  border-color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.ops-clusters strong {
+  overflow-wrap: anywhere;
+}
+.ops-clusters small {
+  grid-column: 1 / -1;
+}
+.ops-clusters span {
+  font-size: var(--fs-sm);
+}
+.ops-facts {
+  display: grid;
+  margin: 0;
+}
+.ops-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.ops-facts dt {
+  color: var(--muted);
+}
+.ops-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Rows and forms that use the full width */
+.text-grid,
+.check-grid,
+.link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px 16px;
+}
+.check-grid {
+  gap: 10px 16px;
+}
+.check-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.link-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.comp-row {
+  display: grid;
+  grid-template-columns: 80px minmax(160px, 1.1fr) 190px 84px minmax(0, 1.4fr);
+  align-items: center;
+  gap: 4px 16px;
+}
+.comp-row > .comp-pill {
+  justify-self: start;
+}
+.comp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.comp-control > :is(details, small) {
+  display: block;
+  margin: 6px 0 0 96px;
+}
+@media (max-width: 1000px) {
+  .comp-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .comp-row > .comp-pill {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .comp-row > .comp-tags,
+  .comp-row > small {
+    grid-column: 1 / -1;
+  }
+  .comp-control > :is(details, small) {
+    margin-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .bars {
+    min-height: 200px;
+  }
+  .ops > label:has(> select),
+  .ops > * > label:has(> select),
+  .ops .monitor .ops-controls > label {
+    display: grid;
+    gap: 6px;
+    width: 100%;
+  }
+  .ops > label > select,
+  .ops > * > label > select,
+  .ops .monitor .ops-controls select {
+    width: 100%;
+  }
+}
+.text-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+@media (min-width: 1100px) {
+  .text-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+main .ops-clusters > button,
+main .ops-clusters > button[aria-pressed="true"],
+main .ops-clusters > button strong {
+  color: var(--text);
+}
+/* The same inset in every card, so text lines up from card to card. */
+main :is(.ops, .overview) .card {
+  padding: 18px;
+}
+main :is(.ops, .overview) .card.comp-list {
+  padding-block: 0;
+}
+main .overview .card.breakdown {
+  padding-block: 8px;
+}
+/* The tabs stay put when a view adds a button to the title row. */
+main > .ops > .row:first-child {
+  min-height: var(--control);
+}
+.overview > .page-head {
+  margin: 8px 0 -4px;
+  padding: 0;
+}
+.work-group li + li {
+  border-top: 1px solid var(--line);
+}
+.overview .breakdown > summary {
+  display: list-item;
+  width: fit-content;
+  color: var(--accent-text);
+}
+/* The header bar carries on into the space kept for the scrollbar. */
+@media (min-width: 761px) {
+  main > header {
+    box-sizing: border-box;
+    height: 58px;
+  }
+  main:has(> header) {
+    background: linear-gradient(var(--surface) 57px, var(--line) 57px 58px, var(--bg) 58px);
+  }
+}
+.monitor-notify-grid {
+  align-items: end;
+}
+.monitor-webhook .row > label:has(> input[type="number"]) {
+  flex: 0 1 150px;
+}
+main > :is(.ops, .overview),
+main .ops :is(.vendor, .chaos, .certs, .dr, .cost, .flags, .iac, .database, .comp, .cap, .monitor),
+main .ops > div > .stack,
+.ops-split > .stack,
+.ops-halves > .stack {
+  gap: 16px;
+}
+main > .ops > small {
+  margin-top: -10px;
+}
+/* The switch comes first, then the numbers it controls. */
+.monitor-webhook .row:has(> label > input[type="number"]) > label:has(> input[type="checkbox"]) {
+  flex: 1 0 100%;
+}
+@media (min-width: 761px) and (max-width: 1700px) {
+  .cap-chart text {
+    font-size: 14px;
+  }
+}
+.bars-day:last-child > small {
+  align-self: flex-end;
+}
+.bars-plot[data-days="7"] .bars-day:last-child > small {
+  align-self: center;
+}
+@media (max-width: 760px) {
+  main .overview .kpis {
+    gap: 10px;
+  }
+  main .overview .kpis .card {
+    padding: 12px;
+  }
+  .overview .kpis small {
+    white-space: nowrap;
+  }
+  .overview .kpis strong {
+    font-size: var(--fs-lg);
+  }
+  .bars-day > small[data-alt] {
+    visibility: hidden;
+  }
+  .monitor-charts > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .monitor .ops-controls > .row {
+    flex-wrap: nowrap;
+  }
+  .monitor .ops-controls > .row > button {
+    flex: 1 1 0;
+  }
 }

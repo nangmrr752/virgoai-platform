@@ -56,6 +56,7 @@ export function Chaos({api}){
      onChange={e=>set("duration_minutes",e.target.value)}/></label>
     <label>Owner<input placeholder="Owner" value={form.owner} onChange={e=>set("owner",e.target.value)}/></label>
    </div>
+   <div className="text-grid">
    <label>Hypothesis<textarea value={form.hypothesis}
      onChange={e=>set("hypothesis",e.target.value)}/></label>
    <label>Fault (run externally)<textarea value={form.fault}
@@ -64,6 +65,7 @@ export function Chaos({api}){
      onChange={e=>set("abort_criteria",e.target.value)}/></label>
    <label>Rollback / stop step<textarea value={form.rollback}
      onChange={e=>set("rollback",e.target.value)}/></label>
+   </div>
    <div className="row wrap">
     <button className="primary" disabled={busy} onClick={()=>act({action:"create",plan:form},
      "Plan created — awaiting administrator approval.")}>
@@ -90,8 +92,8 @@ export function Chaos({api}){
     <small><strong>Fault:</strong> {p.fault} <strong>Abort:</strong> {p.abort_criteria}</small>
     <small><strong>Rollback:</strong> {p.rollback}</small>
     <small>Risk: {(p.risk?.reasons||[]).join(" · ")}</small>
-    <div className="stack">
-     <strong>Guardrails {done}/{(p.guardrails||[]).length}</strong>
+    <strong>Guardrails {done}/{(p.guardrails||[]).length}</strong>
+    <div className="check-grid">
      {(p.guardrails||[]).map((g,i)=><label key={i} className="check">
       <input type="checkbox" checked={!!g.done}
        disabled={busy||!["pending_approval","approved","scheduled"].includes(x.status)}

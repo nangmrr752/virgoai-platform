@@ -360,6 +360,7 @@ function Dashboards({ source, api }) {
             Showing {visible.length} of {list.length} loaded · Up to 100
             dashboards · Opens in Grafana
           </small>
+          <div className="link-grid">
           {visible.map((d) => (
             <a
               className="row"
@@ -372,6 +373,7 @@ function Dashboards({ source, api }) {
               <ExternalLink size={16} />
             </a>
           ))}
+          </div>
         </>
       )}
     </section>
@@ -1658,6 +1660,21 @@ function StatusPageCard({ api }) {
   );
 }
 
+function SetupCards({ api }) {
+  return (
+    <div className="ops-halves">
+      <div className="stack">
+        <NotificationsCard api={api} />
+        <AlertmanagerCard api={api} />
+        <StatusPageCard api={api} />
+      </div>
+      <div className="stack">
+        <RotationCard api={api} />
+        <SlackJiraCards api={api} />
+      </div>
+    </div>
+  );
+}
 export function Monitoring({ api, list, model, openIncident }) {
   const names = (kind) =>
     list.filter((c) => c.kind === kind).map((c) => c.name);
@@ -1680,11 +1697,7 @@ export function Monitoring({ api, list, model, openIncident }) {
           </p>
         </section>
         <SloSection api={api} openIncident={openIncident} />
-        <AlertmanagerCard api={api} />
-        <NotificationsCard api={api} />
-        <SlackJiraCards api={api} />
-        <RotationCard api={api} />
-        <StatusPageCard api={api} />
+        <SetupCards api={api} />
       </section>
     );
   return (
@@ -1746,11 +1759,7 @@ export function Monitoring({ api, list, model, openIncident }) {
         </>
       )}
       <SloSection api={api} openIncident={openIncident} />
-      <AlertmanagerCard api={api} />
-      <NotificationsCard api={api} />
-        <SlackJiraCards api={api} />
-      <RotationCard api={api} />
-        <StatusPageCard api={api} />
+      <SetupCards api={api} />
     </section>
   );
 }

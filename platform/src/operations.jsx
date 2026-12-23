@@ -23,7 +23,6 @@ import {
   FileText,
   Timer,
   Workflow,
-  Database,
   Sparkles,
 } from "lucide-react";
 import "./operations.css";
@@ -224,11 +223,12 @@ function ClusterOverview({ api, current, choose }) {
   return (
     <section className="card stack" aria-label="All clusters">
       <div className="row wrap"><Boxes /><h2>All clusters</h2><small className="right">{data.clusters.filter((c) => c.ok).length} / {data.clusters.length} reachable</small></div>
-      <div className="ops-summary">
+      <div className="ops-clusters">
         {data.clusters.map((c) => (
           <button key={c.name || "default"} aria-pressed={current === c.name} onClick={() => choose(c.name)}>
-            <strong>{c.name || "Server default"}</strong>{" "}
-            {c.ok ? `${c.podsReady ?? "—"}/${c.podsTotal ?? "—"} pods · ${c.nodesReady ?? "—"}/${c.nodesTotal ?? "—"} nodes · ${plural(c.warnings ?? 0, "warning")}` : "Unavailable"}
+            <strong>{c.name || "Server default"}</strong>
+            <span className={c.ok ? (c.warnings ? "ops-warn" : "ops-good") : "ops-warn"}>{c.ok ? (c.warnings ? plural(c.warnings, "warning") : "Healthy") : "Unavailable"}</span>
+            {c.ok && <small>{`${c.podsReady ?? "—"}/${c.podsTotal ?? "—"} pods · ${c.nodesReady ?? "—"}/${c.nodesTotal ?? "—"} nodes`}</small>}
           </button>
         ))}
       </div>
@@ -293,7 +293,7 @@ function Pipeline({ api, open, connection }) {
               {builds.length} recent builds · {success} successful ·{" "}
               {failures.length} failed or unstable
             </small>
-            <button aria-pressed={issues} onClick={() => filter(!issues)}>
+            <button className="right" aria-pressed={issues} onClick={() => filter(!issues)}>
               Failed or unstable
             </button>
           </div>
@@ -753,24 +753,27 @@ function Dashboard({ api, org, list, openIncident }) {
                   alert={stats.failures > 0}
                 />
               </div>
-              <div className="card ops-summary">
-                <span>
-                  <Server />
-                  API uptime · {Math.floor(data.api.uptime / 3600)}h{" "}
-                  {Math.floor((data.api.uptime % 3600) / 60)}m
-                </span>
-                <span>Process memory · {data.api.rss} MiB</span>
-                <span>
-                  <Database />
-                  Database query · {data.api.queryMs} ms
-                </span>
+              <div className="ops-split">
+                <Workloads
+                  cluster={data.cluster}
+                  logs={data.logs}
+                  open={(pod) => open({ ...pod, connection: cluster })}
+                />
+                <div className="stack">
+                  <ClusterOverview api={api} current={cluster} choose={(name) => { chooseCluster(name); refresh(name); }} />
+                  <section className="card stack">
+                    <div className="row wrap"><Server /><h2>Virgo server</h2></div>
+                    <dl className="ops-facts">
+                      <div>
+                        <dt>API uptime</dt>
+                        <dd>{Math.floor(data.api.uptime / 3600)}h {Math.floor((data.api.uptime % 3600) / 60)}m</dd>
+                      </div>
+                      <div><dt>Process memory</dt><dd>{data.api.rss} MiB</dd></div>
+                      <div><dt>Database query</dt><dd>{data.api.queryMs} ms</dd></div>
+                    </dl>
+                  </section>
+                </div>
               </div>
-              <ClusterOverview api={api} current={cluster} choose={(name) => { chooseCluster(name); refresh(name); }} />
-              <Workloads
-                cluster={data.cluster}
-                logs={data.logs}
-                open={(pod) => open({ ...pod, connection: cluster })}
-              />
             </div>
           </div>
           <div hidden={tab !== "logs"}>

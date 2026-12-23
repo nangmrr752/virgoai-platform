@@ -18,11 +18,11 @@ export function Compliance({api}){
    <small>Export the evidence pack for your auditor.</small></div>
    <div className="right row wrap">{["json","csv","md"].map(f=><a key={f} className="button" href={`/api/operations/compliance?format=${f}`} download><Download size={15}/> {f.toUpperCase()}</a>)}</div></article>
   <div className="card comp-list">
-  {data.controls.map(c=><article className="stack comp-control" key={c.id}>
-   <div className="row wrap"><strong>{c.id}</strong><span>{c.title}</span>
-   <span className="comp-pill">{c.framework}</span><span className="comp-pill">ISO {c.iso}</span>
+  {data.controls.map(c=><article className="comp-control" key={c.id}>
+   <div className="comp-row"><strong>{c.id}</strong><span>{c.title}</span>
+   <span className="comp-tags"><span className="comp-pill">{c.framework}</span><span className="comp-pill">ISO {c.iso}</span></span>
    <span className={"comp-pill comp-"+c.status}>{c.status}</span>
-   <small className="right">{c.detail}</small></div>
+   <small>{c.detail}</small></div>
    {c.attestation&&<small>Attested: {c.attestation.note}</small>}
    {data.admin&&c.status==="gap"&&<details><summary>Add evidence</summary><div className="row wrap">
     <input aria-label={"Evidence for "+c.id} placeholder="Evidence outside Virgo (what, where)…" value={notes[c.id]||""}

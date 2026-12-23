@@ -1,11 +1,6 @@
 import React, { useEffect, useState } from "react";
-import {
-  Plus,
-  ChartNoAxesCombined,
-  CheckCircle2,
-  TriangleAlert,
-  Download,
-} from "lucide-react";
+import { Download, Plus } from "lucide-react";
+import { fmtDay, plural } from "./format.js";
 import { MyWork } from "./my-work.jsx";
 export function Overview({ user, org, go, fail, icons, api, openResult }) {
   const [days, period] = useState(7),
@@ -39,7 +34,19 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
     const list = rows.filter((x) => x.day === date);
     return { date, value: sum(list), failed: sum(list, "failures") };
   });
-  const max = Math.max(1, ...points.map((p) => p.value));
+  // Round the axis up to a clean, even number.
+  const max = Math.max(2, ...points.map((p) => p.value)),
+    unit = 10 ** Math.floor(Math.log10(max));
+  const top =
+    [1, 2, 3, 4, 5, 6, 8, 10].map((n) => n * unit).find((n) => n >= max && n % 2 === 0) ||
+    max * 2;
+  const step = days === 7 ? 1 : days / 6;
+  const byModule = [...new Set(rows.map((r) => r.module))]
+    .map((name) => {
+      const list = rows.filter((r) => r.module === name);
+      return { name, total: sum(list), failed: sum(list, "failures") };
+    })
+    .sort((a, b) => b.total - a.total);
   const csv = [
     "Date UTC,Module,Events,Failures,Mean ms",
     ...rows.map((r) =>
@@ -77,27 +84,26 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
       </div>
       <div className="kpis">
         {[
-          [ChartNoAxesCombined, "Events", total],
+          ["Events", total.toLocaleString("en")],
           [
-            CheckCircle2,
             "Success rate",
             total ? +(((total - failed) * 100) / total).toFixed(1) + "%" : "—",
           ],
-          [TriangleAlert, "Failures", failed],
-        ].map(([Icon, name, value]) => (
+          ["Failures", failed.toLocaleString("en")],
+        ].map(([name, value]) => (
           <div key={name} className="card">
-            <Icon />
-            <div>
-              <small>{name}</small>
-              <strong>{data ? value : "…"}</strong>
-            </div>
+            <small>{name}</small>
+            <strong>{data ? value : "…"}</strong>
           </div>
         ))}
       </div>
-      <div className="summary">
-        <div className="card chart">
+      <div className="activity-grid">
+        <div className="card activity-chart">
           <div className="row wrap">
             <h2>Daily events</h2>
+            <small className="legend">
+              <i /> Succeeded <i data-failed /> Failed
+            </small>
             <select
               className="right compact"
               value={filter}
@@ -110,53 +116,44 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
               ))}
             </select>
           </div>
-          <svg
-            className="plot"
-            viewBox="0 0 600 160"
-            preserveAspectRatio="none"
+          <div
+            className="bars"
             role="img"
-            aria-label={total + " events in " + days + " days"}
+            aria-label={total + " events in " + days + " days, " + failed + " failed"}
           >
-            {[12, 60, 108, 156].map((y) => (
-              <path key={y} d={"M0 " + y + "h600"} stroke="var(--line)" />
-            ))}
-            {points.map(({ date, value, failed }, i) => {
-              const w = 600 / days;
-              return (
-                <g key={date}>
-                  <title>
-                    {date} · {value} events · {failed} failures
-                  </title>
-                  <rect
-                    x={w * (i + 0.5) - Math.min(w * 0.64, 28) / 2}
-                    y={156 - (value / max) * 144}
-                    width={Math.min(w * 0.64, 28)}
-                    height={(value / max) * 144}
-                    rx={Math.min(6, w / 5)}
-                    fill="var(--bar)"
-                  />
-                  <rect
-                    x={w * (i + 0.5) - Math.min(w * 0.64, 28) / 2}
-                    y={156 - (failed / max) * 144}
-                    width={Math.min(w * 0.64, 28)}
-                    height={(failed / max) * 144}
-                    fill="#d69147"
-                  />
-                </g>
-              );
-            })}
-          </svg>
-          <div className="row">
-            <small>{points[0].date.slice(5)}</small>
-            <small className="right">
-              {total ? "UTC" : "No activity recorded"}
-            </small>
-            <small className="right">{today.slice(5)}</small>
+            <div className="bars-axis" aria-hidden="true">
+              <span>{top}</span>
+              <span>{top / 2}</span>
+              <span>0</span>
+            </div>
+            <div className="bars-plot" data-days={days}>
+              {points.map(({ date, value, failed }, i) => (
+                <div className="bars-day" key={date}>
+                  <div className="bars-stack">
+                    {failed > 0 && (
+                      <i data-failed style={{ height: (failed / top) * 100 + "%" }} />
+                    )}
+                    {value > failed && (
+                      <i style={{ height: ((value - failed) / top) * 100 + "%" }} />
+                    )}
+                  </div>
+                  <span className="bars-tip" data-edge={i < days / 2 ? "left" : "right"}>
+                    <strong>{plural(value, "event")}</strong>
+                    {fmtDay(date + "T12:00")} · {failed} failed
+                  </span>
+                  <small data-alt={((days - 1 - i) / step) % 2 === 1 || undefined}>
+                    {(days - 1 - i) % step === 0 &&
+                      new Date(date + "T12:00").toLocaleDateString("en", {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                  </small>
+                </div>
+              ))}
+            </div>
           </div>
           <div className="row">
-            <small className="legend">
-              Events　 <span>Failures</span>
-            </small>
+            <small>{total ? "Days are in UTC" : "No activity recorded"}</small>
             <a
               className="right row"
               download="virgo-activity.csv"
@@ -167,20 +164,62 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
             </a>
           </div>
         </div>
+        <div className="card activity-modules">
+          <h2>By module</h2>
+          {!byModule.length ? (
+            <p>{data ? "No activity in this period." : "Loading…"}</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Module</th>
+                  <th>Events</th>
+                  <th>Failed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byModule.map((m) => (
+                  <tr key={m.name}>
+                    <td>
+                      {m.name}
+                      <i style={{ width: (m.total / byModule[0].total) * 100 + "%" }} />
+                    </td>
+                    <td>{m.total}</td>
+                    <td data-failed={m.failed > 0 || undefined}>{m.failed}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
-      <details className="card breakdown">
-        <summary>Activity details</summary>
-        {rows.map((r) => (
-          <div key={r.day + r.module} className="row wrap">
-            <strong>{r.module}</strong>
-            <small>{r.day}</small>
-            <small className="right">
-              {r.total} events · {r.failures} failed{" "}
-              {r.latency != null && " · " + r.latency + " ms"}
-            </small>
-          </div>
-        ))}
-      </details>
+      {rows.length > 0 && (
+        <details className="card breakdown">
+          <summary>Activity details</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Module</th>
+                <th>Events</th>
+                <th>Failed</th>
+                <th>Average time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.day + r.module}>
+                  <td>{fmtDay(r.day + "T12:00")}</td>
+                  <td>{r.module}</td>
+                  <td>{r.total}</td>
+                  <td>{r.failures}</td>
+                  <td>{r.latency != null ? r.latency + " ms" : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
     </section>
   );
 }

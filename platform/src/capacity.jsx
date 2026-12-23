@@ -87,13 +87,14 @@ export function Capacity({api}){
      {f.headroom_percent!=null?` ${f.headroom_percent}% headroom ·`:""} trend {f.slope_per_day}/day ·
      {f.days_to_exhaustion!=null?` exhaustion ~${f.days_to_exhaustion}d (${fmtDay(f.exhaustion_date)}) ·`:""}
      {" "}{f.confidence} confidence (R² {f.r2}, {f.points} pts / {f.span_days}d)</small></div>
-   <Chart s={s}/>
+   <div className="cap-split"><Chart s={s}/><div className="stack">
    {f.seasonal&&<small>Seasonality: peak day {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][f.seasonal.peak_dow]},
     trough {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][f.seasonal.trough_dow]},
     amplitude {f.seasonal.amplitude}. Forecast 7/30/90d: {f.horizon.map(h=>h.value).join(" / ")}.</small>}
    {(s.advice||[]).map((a,j)=><div className="stack" key={j}>
     <span><span className="cap-pill">{a.kind}</span> <strong>{a.title}</strong> — {a.detail}</span>
     {a.yaml&&<details><summary>Show YAML</summary><pre className="cap-yaml">{a.yaml}</pre></details>}</div>)}
+   </div></div>
   </article>;})}
  </section>;
 }

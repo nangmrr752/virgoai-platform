@@ -51,7 +51,7 @@ export function Dr({api}){
    {d.result&&<span className={"dr-pill dr-"+d.result}>{d.result}</span>}
    {d.duration_minutes!=null&&<span>{d.duration_minutes} min {d.within_rto?"· within RTO":"· over RTO"}</span>}
    <small className="right">{fmtDate(d.created_at)}</small></div>
-   <div className="dr-check">{(d.checklist||[]).map((c,i)=><label key={i} className="check"><input type="checkbox" checked={!!c.done} disabled={d.status!=="running"||busy}
+   <div className="check-grid">{(d.checklist||[]).map((c,i)=><label key={i} className="check"><input type="checkbox" checked={!!c.done} disabled={d.status!=="running"||busy}
      onChange={()=>act({action:"toggle_step",id:d.id,index:i})}/>{c.label}</label>)}</div>
    {d.status==="running"&&<><label>Restore evidence<textarea rows={5} value={evidence[d.id]||""} placeholder={SAMPLE}
      onChange={e=>setEvidence({...evidence,[d.id]:e.target.value})}/></label>
