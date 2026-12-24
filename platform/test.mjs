@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7563,4 +7563,68 @@ test("sbom: CycloneDX/SPDX/package-lock/CSV parse, license + vuln risk, diff", a
   assert.throws(() => parseSbom(""), /Paste or upload/);
   assert.throws(() => parseSbom('{"nope":1}'), /Unrecognized JSON/);
   assert.throws(() => parseSbom("x".repeat(200001)), /too large/);
+});
+
+test("gitops: Argo/Flux/CSV parse, drift risk, rollback, diff", async () => {
+  const { parseGitops, analyzeGitops, diffGitops, normSync, normHealth,
+    SAMPLE_GITOPS } = await import("./gitops.mjs");
+  assert.equal(normSync("OutOfSync"), "out_of_sync");
+  assert.equal(normHealth("Degraded"), "degraded");
+  const sample = analyzeGitops(parseGitops(SAMPLE_GITOPS));
+  assert.equal(sample.format, "Argo CD");
+  assert.equal(sample.summary.total, 3);
+  assert.equal(sample.summary.drifted, 1);
+  assert.equal(sample.summary.degraded, 1);
+  assert.equal(sample.summary.gate, "block");
+  assert.equal(sample.apps[0].name, "checkout-api");
+  assert.equal(sample.apps[0].level, "critical");
+  assert.ok(sample.apps[0].rollback[0].includes("argocd app rollback checkout-api fedcba987654"),
+    "rollback names previous revision");
+  const healthy = sample.apps.find(a => a.name === "storefront");
+  assert.equal(healthy.risk, 0);
+  assert.ok(healthy.rollback.some(s => s.includes("Auto-sync is on")));
+  const flux = analyzeGitops(parseGitops(JSON.stringify({ items: [
+    { apiVersion: "kustomize.toolkit.fluxcd.io/v1", kind: "Kustomization",
+      metadata: { name: "apps", namespace: "flux-system" },
+      spec: { path: "./apps", prune: true,
+        sourceRef: { kind: "GitRepository", name: "fleet" } },
+      status: { lastAppliedRevision: "main@sha1:aaa",
+        lastAttemptedRevision: "main@sha1:bbb",
+        conditions: [{ type: "Ready", status: "False", reason: "BuildFailed",
+          message: "kustomize build failed" }] } },
+    { apiVersion: "helm.toolkit.fluxcd.io/v2", kind: "HelmRelease",
+      metadata: { name: "redis", namespace: "cache" },
+      spec: { chart: { spec: { chart: "redis", version: "18.0.0" } } },
+      status: { history: [{ chartVersion: "18.0.0" }, { chartVersion: "17.0.0" }],
+        conditions: [{ type: "Ready", status: "True" }] } }] })));
+  assert.equal(flux.format, "Flux");
+  assert.equal(flux.apps[0].name, "apps");
+  assert.equal(flux.apps[0].sync, "failed");
+  assert.ok(flux.apps[0].rollback[0].includes("flux suspend kustomization apps"));
+  assert.equal(flux.apps.find(a => a.name === "redis").previous_revision, "17.0.0");
+  const csv = analyzeGitops(parseGitops(
+    "name,namespace,controller,sync,health,repo,revision,previous\n" +
+    "web,prod,argocd,Synced,Healthy,https://user:tok123@github.com/x/web.git,abc123,def456\n"));
+  assert.equal(csv.format, "CSV");
+  assert.equal(csv.summary.risk, 0);
+  assert.ok(!JSON.stringify(csv).includes("tok123"), "repo credentials redacted");
+  const fixed = analyzeGitops(parseGitops(JSON.stringify({ items: [
+    { metadata: { name: "checkout-api" },
+      spec: { destination: { namespace: "checkout" } },
+      status: { sync: { status: "Synced",
+          revision: "deadbeefcafe0123456789abcdef0123456789ab" },
+        health: { status: "Healthy" },
+        history: [{ id: 8, revision: "deadbeefcafe0123456789abcdef0123456789ab" }] } },
+    { metadata: { name: "storefront" },
+      spec: { destination: { namespace: "storefront" } },
+      status: { sync: { status: "Synced",
+          revision: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2" },
+        health: { status: "Healthy" } } }] })));
+  const diff = diffGitops(sample, fixed);
+  assert.equal(diff.counts.recovered, 1);
+  assert.ok(diff.revision_changed.some(x => x.includes("checkout-api")));
+  assert.ok(diff.risk_after < diff.risk_before);
+  assert.throws(() => parseGitops(""), /Paste or upload/);
+  assert.throws(() => parseGitops('{"nope":1}'), /Unrecognized JSON/);
+  assert.throws(() => parseGitops("x".repeat(300001)), /too large/);
 });
