@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7511,4 +7511,56 @@ test("journeys: validation, extraction, assertions, cookie carry-over, stop-on-f
   assert.equal(bad.failed_step, "Login page");
   assert.equal(bad.steps[1].status, "skipped");
   assert.match(bad.error, /status 2xx-3xx \(got 500\)/);
+});
+
+test("sbom: CycloneDX/SPDX/package-lock/CSV parse, license + vuln risk, diff", async () => {
+  const { parseSbom, analyzeSbom, diffSbom, licenseRisk, SAMPLE_SBOM } =
+    await import("./sbom.mjs");
+  assert.equal(licenseRisk("MIT").class, "permissive");
+  assert.equal(licenseRisk("GPL-3.0-only").class, "strong-copyleft");
+  assert.equal(licenseRisk("LGPL-2.1").class, "weak-copyleft");
+  assert.equal(licenseRisk("").class, "unknown");
+  const sample = analyzeSbom(parseSbom(SAMPLE_SBOM));
+  assert.equal(sample.format, "CycloneDX");
+  assert.equal(sample.summary.total, 6);
+  assert.equal(sample.summary.by_severity.critical, 1);
+  assert.equal(sample.summary.by_severity.high, 1);
+  assert.equal(sample.summary.gate, "block");
+  assert.equal(sample.components[0].name, "log4j-core");
+  assert.equal(sample.components[0].level, "critical");
+  assert.equal(sample.summary.by_license["strong-copyleft"], 1);
+  assert.equal(sample.summary.by_license.unknown, 1);
+  const spdx = analyzeSbom(parseSbom(JSON.stringify({
+    spdxVersion: "SPDX-2.3", name: "app", packages: [
+      { name: "left-pad", versionInfo: "1.3.0", licenseConcluded: "MIT",
+        externalRefs: [{ referenceType: "purl",
+          referenceLocator: "pkg:npm/left-pad@1.3.0" }] }] })));
+  assert.equal(spdx.format, "SPDX");
+  assert.equal(spdx.components[0].ecosystem, "npm");
+  assert.equal(spdx.summary.risk, 0);
+  const lock = analyzeSbom(parseSbom(JSON.stringify({ name: "app",
+    packages: { "": { name: "app", version: "1.0.0" },
+      "node_modules/express": { version: "4.19.2", license: "MIT" },
+      "node_modules/express/node_modules/qs": { version: "6.11.0", license: "BSD-3-Clause" } } })));
+  assert.equal(lock.format, "package-lock");
+  assert.equal(lock.summary.total, 2);
+  assert.equal(lock.components.find(c => c.name === "express").direct, true);
+  const csv = analyzeSbom(parseSbom(
+    "name,version,license,ecosystem,vuln,severity,fixed\n" +
+    "foo,1.0,MIT,npm,,,\nbar,2.0,GPL-2.0,npm,CVE-1,high,2.1\n"));
+  assert.equal(csv.format, "CSV");
+  assert.equal(csv.summary.by_severity.high, 1);
+  assert.equal(csv.summary.fixable, 1);
+  const fixed = analyzeSbom(parseSbom(JSON.stringify({ bomFormat: "CycloneDX",
+    components: [{ name: "log4j-core", version: "2.17.1",
+      purl: "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.1",
+      licenses: [{ license: { id: "Apache-2.0" } }] },
+      { name: "react", version: "18.3.1", licenses: [{ license: { id: "MIT" } }] }] })));
+  const diff = diffSbom(sample, fixed);
+  assert.ok(diff.counts.fixed_vulns >= 1, "Log4Shell counted fixed");
+  assert.ok(diff.changed.some(x => x.includes("log4j-core")), "version change listed");
+  assert.ok(diff.risk_after < diff.risk_before);
+  assert.throws(() => parseSbom(""), /Paste or upload/);
+  assert.throws(() => parseSbom('{"nope":1}'), /Unrecognized JSON/);
+  assert.throws(() => parseSbom("x".repeat(200001)), /too large/);
 });

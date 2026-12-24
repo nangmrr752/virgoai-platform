@@ -1,0 +1,16 @@
+-- SBOM & dependency risk (Operations → Governance → SBOM).
+-- One row per ingested SBOM snapshot; detail holds the scored
+-- components/vulnerabilities summary and the diff vs the previous
+-- snapshot of the same application.
+create table sbom_snapshots (
+  id bigserial primary key,
+  team text not null references teams(name),
+  name text not null check (char_length(name) between 1 and 160),
+  status text not null default 'active'
+    check (status in ('active','archived')),
+  detail jsonb not null default '{}'::jsonb,
+  created_by integer references people(id),
+  created_at timestamptz not null default now()
+);
+create index sbom_snapshots_team_idx on sbom_snapshots(team, id desc);
+create index sbom_snapshots_name_idx on sbom_snapshots(team, name, id desc);

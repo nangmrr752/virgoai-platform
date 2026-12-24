@@ -18,6 +18,7 @@ import { Secrets } from "./secrets.jsx";
 import { ShieldPage } from "./shield.jsx";
 import { Uptime } from "./uptime.jsx";
 import { Journeys } from "./journeys.jsx";
+import { Sbom } from "./sbom.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -542,7 +543,7 @@ const SECTIONS = {
     dr: "DR",
     chaos: "Chaos",
   },
-  Governance: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield" },
+  Governance: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM" },
 };
 function SectionNav({ tab, show }) {
   const group = Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
@@ -670,6 +671,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "shield" && <ShieldPage api={api} />}
           {tab === "uptime" && <Uptime api={api} />}
           {tab === "journeys" && <Journeys api={api} />}
+          {tab === "sbom" && <Sbom api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
