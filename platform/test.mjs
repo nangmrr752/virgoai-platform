@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7627,4 +7627,56 @@ test("gitops: Argo/Flux/CSV parse, drift risk, rollback, diff", async () => {
   assert.throws(() => parseGitops(""), /Paste or upload/);
   assert.throws(() => parseGitops('{"nope":1}'), /Unrecognized JSON/);
   assert.throws(() => parseGitops("x".repeat(300001)), /too large/);
+});
+
+test("weekly brief: evidence, health, cited AI, schedule, export", async () => {
+  const { buildEvidence, healthScore, templateBrief, parseAiBrief,
+    analyzeBrief, renderMarkdown, nextRunAt } =
+    await import("./weekly-brief.mjs");
+  const data = {
+    incidents: { opened: 5, resolved: 3, open: 2, open_critical: 1,
+      open_high: 1, top: ["DB down"] },
+    changes: { deployed: 9, failed: 1, rolled_back: 0, upcoming: 2,
+      upcoming_block: 1, upcoming_caution: 0 },
+    slo: { total: 3, critical: 1, warning: 0, names: ["api (critical)"] },
+    uptime: { monitors: 4, checks: 100, down: 2 },
+    journeys: { monitors: 1, checks: 20, down: 0 },
+    findings: { new: 2, resolved: 1, open: 4, open_critical: 0,
+      open_high: 2, top: ["CORS"] },
+    sbom: { apps: 1, gate: "block", risk: 70, critical: 1, high: 1 },
+    gitops: { apps: 3, gate: "caution", risk: 55, drifted: 1, degraded: 0 },
+    secrets: { total: 5, overdue: 1, due_soon: 0 },
+    certs: { total: 2, urgent: 0, warning: 1 },
+    cost: { name: "aws", monthly_total: 1200, savings_monthly: 300,
+      savings_pct: 25 },
+  };
+  const ev = buildEvidence(data);
+  assert.equal(ev.length, 8);
+  assert.equal(ev[0].level, "critical");
+  assert.equal(ev[0].ref, "B1");
+  assert.ok(ev.every(e => /^B\d+$/.test(e.ref)));
+  const h = healthScore(ev);
+  assert.ok(h.score < 65, "problems deduct from health");
+  const brief = analyzeBrief(data, 7);
+  assert.match(brief.summary, /\[B1\]/);
+  assert.ok(brief.actions.length >= 3);
+  assert.match(templateBrief(buildEvidence({}), 7), /No module reports/);
+  assert.equal(healthScore(buildEvidence({})).score, 100);
+  assert.match(parseAiBrief("Risk [B1] and fake [B99].", ev), /\[B1\]/);
+  assert.doesNotMatch(parseAiBrief("Risk [B1] and fake [B99].", ev), /B99/);
+  assert.equal(parseAiBrief("No citations here.", ev), null);
+  const md = renderMarkdown({ id: 7, source: "template",
+    created_at: "2026-12-24T00:00:00Z", summary: brief.summary,
+    detail: brief });
+  assert.match(md, /# Weekly ops brief/);
+  assert.match(md, /\*\*\[B1\]/);
+  assert.match(md, /Recommended actions/);
+  // Monday 01:00 UTC from Thursday 2026-12-24 -> Monday 2026-12-28.
+  assert.equal(nextRunAt(1, 1, new Date("2026-12-24T12:00:00Z"))
+    .toISOString(), "2026-12-28T01:00:00.000Z");
+  // Same weekday before the hour stays today; after it, next week.
+  assert.equal(nextRunAt(4, 23, new Date("2026-12-24T12:00:00Z"))
+    .toISOString(), "2026-12-24T23:00:00.000Z");
+  assert.equal(nextRunAt(4, 1, new Date("2026-12-24T12:00:00Z"))
+    .toISOString(), "2026-12-31T01:00:00.000Z");
 });

@@ -73,6 +73,7 @@
 !journeys.mjs
 !sbom.mjs
 !gitops.mjs
+!weekly-brief.mjs
 !dlp.mjs
 !ai-operations.mjs
 !service-desk.mjs
