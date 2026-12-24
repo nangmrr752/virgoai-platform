@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7279,6 +7279,45 @@ test("Pentest phase 3 loop helpers: approval, frontier, noise, coverage, judgeme
 });
 
 
+
+
+test("Pentest phase 9 findings SLA: owner, overdue, dedupe, trend", async () => {
+  const { SLA_DAYS, validateFindingOwner, findingSla, findingFingerprint,
+    findingsSlaSummary } = await import("./pentest.mjs");
+  assert.equal(SLA_DAYS.critical, 7);
+  assert.deepEqual(validateFindingOwner({ owner: " AppSec ", sla_days: 14 }),
+    { owner: "AppSec", sla_days: 14 });
+  assert.equal(validateFindingOwner({ owner: "" }).owner, null);
+  assert.throws(() => validateFindingOwner({ sla_days: 0 }), /SLA days/);
+  const now = new Date("2026-12-24T00:00:00Z");
+  const old = { severity: "critical", status: "open", first_seen: "2026-12-01T00:00:00Z" };
+  assert.equal(findingSla(old, now).state, "overdue");
+  assert.equal(findingSla({ ...old, status: "fixed" }, now).state, "closed");
+  assert.equal(findingSla({ severity: "low", status: "open",
+    first_seen: "2026-12-23T00:00:00Z" }, now).state, "on_track");
+  assert.equal(findingFingerprint({ asset_value: "https://App.Example.com/",
+    dedupe_key: "9:active:cors" }), "app.example.com|active:cors");
+  const findings = [
+    { id: 1, engagement_id: 1, engagement_name: "A", asset_value: "app.example.com",
+      dedupe_key: "1:active:cors", title: "CORS", severity: "high", status: "open",
+      owner: "AppSec", first_seen: "2026-11-01T00:00:00Z" },
+    { id: 2, engagement_id: 2, engagement_name: "B", asset_value: "app.example.com",
+      dedupe_key: "7:active:cors", title: "CORS", severity: "high", status: "open",
+      first_seen: "2026-12-20T00:00:00Z" },
+    { id: 3, engagement_id: 1, engagement_name: "A", asset_value: "app.example.com",
+      dedupe_key: "1:headers:missing", title: "Headers", severity: "medium",
+      status: "fixed", first_seen: "2026-12-18T00:00:00Z",
+      resolved_at: "2026-12-22T00:00:00Z" }];
+  const summary = findingsSlaSummary(findings, now);
+  assert.equal(summary.counts.open, 2);
+  assert.equal(summary.counts.overdue, 1);
+  assert.equal(summary.counts.unassigned, 1);
+  assert.equal(summary.counts.duplicate_groups, 1);
+  assert.equal(summary.duplicates[0].engagements, 2);
+  assert.equal(summary.owners.find((o) => o.owner === "AppSec").overdue, 1);
+  assert.equal(summary.trend.length, 8);
+  assert.equal(summary.trend.at(-1).resolved, 1);
+});
 
 test("Pentest phase 8 attack chain: graph, hints, todolist", async () => {
   const { buildAttackChain, validateHint, hintSuggestions } = await import("./pentest.mjs");
