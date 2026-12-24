@@ -75,6 +75,7 @@
 !gitops.mjs
 !weekly-brief.mjs
 !cloud-assets.mjs
+!threat-intel.mjs
 !dlp.mjs
 !ai-operations.mjs
 !service-desk.mjs
