@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7764,4 +7764,94 @@ test("cloud assets: AWS/GCP/Azure/CSV parse, exposure + owner risk, diff", async
   assert.throws(() => parseCloudAssets(""), /Paste or upload/);
   assert.throws(() => parseCloudAssets('{"nope":1}'), /Unrecognized JSON/);
   assert.throws(() => parseCloudAssets("x".repeat(500001)), /too large/);
+});
+
+test("threat intel: KEV/EPSS/NVD/CSV parse, SBOM match, priority, diff", async () => {
+  const { parseThreatIntel, analyzeThreatIntel, diffThreatIntel,
+    SAMPLE_THREAT_INTEL } = await import("./threat-intel.mjs");
+  const sbomApps = [{ app: "checkout-api", components: [
+    { name: "log4j-core", version: "2.14.1", ecosystem: "maven",
+      vulns: [{ id: "CVE-2021-44228", severity: "critical", cvss: 10 }] },
+    { name: "lodash", version: "4.17.20", ecosystem: "npm", vulns: [] },
+    { name: "react", version: "18.3.1", ecosystem: "npm", vulns: [] },
+  ] }];
+  const sample = analyzeThreatIntel(parseThreatIntel(SAMPLE_THREAT_INTEL),
+    sbomApps, new Date("2026-12-24T00:00:00Z"));
+  assert.equal(sample.summary.total, 5);
+  assert.equal(sample.summary.kev, 2);
+  assert.equal(sample.summary.ransomware, 1);
+  assert.equal(sample.summary.confirmed, 1);
+  assert.equal(sample.summary.possible, 1);
+  assert.equal(sample.summary.matched_kev, 1);
+  assert.equal(sample.summary.gate, "block");
+  assert.equal(sample.entries[0].cve, "CVE-2021-44228");
+  assert.equal(sample.entries[0].ref, "T1");
+  assert.equal(sample.entries[0].match_level, "confirmed");
+  assert.ok(sample.entries[0].priority >= 70);
+  assert.ok(sample.entries[0].reasons.some(r => r.includes("KEV")));
+  assert.ok(sample.entries[0].reasons.some(r => r.includes("EPSS")));
+  const lodash = sample.entries.find(e => e.cve === "CVE-2021-23337");
+  assert.equal(lodash.match_level, "possible");
+  const kev = analyzeThreatIntel(parseThreatIntel(JSON.stringify({
+    title: "CISA Catalog of Known Exploited Vulnerabilities",
+    vulnerabilities: [{ cveID: "CVE-2023-44487", vendorProject: "IETF",
+      product: "HTTP/2", vulnerabilityName: "HTTP/2 Rapid Reset",
+      dateAdded: "2023-10-10", shortDescription: "Rapid reset DoS.",
+      requiredAction: "Apply mitigations.", dueDate: "2023-10-31",
+      knownRansomwareCampaignUse: "Unknown" }],
+  })), [], new Date("2026-12-24T00:00:00Z"));
+  assert.equal(kev.format, "CISA KEV");
+  assert.equal(kev.entries[0].kev, true);
+  assert.equal(kev.entries[0].ransomware, false);
+  assert.equal(kev.summary.overdue, 1);
+  assert.equal(kev.summary.gate, "proceed"); // unmatched KEV is watch-only
+  const epss = analyzeThreatIntel(parseThreatIntel(JSON.stringify({
+    status: "OK", data: [{ cve: "CVE-2021-44228", epss: "0.97565",
+      percentile: "0.99942", date: "2026-12-24" }],
+  })), sbomApps);
+  assert.equal(epss.format, "FIRST EPSS");
+  assert.equal(epss.entries[0].match_level, "confirmed");
+  assert.ok(epss.entries[0].epss > 0.97);
+  const epssCsv = parseThreatIntel(
+    "#model_version:v2025.03.14,score_date:2026-12-24T00:00:00+0000\n" +
+    "cve,epss,percentile\nCVE-2021-44228,0.97565,0.99942\n");
+  assert.equal(epssCsv.format, "FIRST EPSS CSV");
+  assert.equal(epssCsv.entries[0].epss, 0.97565);
+  const nvd = parseThreatIntel(JSON.stringify({ vulnerabilities: [
+    { cve: { id: "CVE-2024-29041",
+      descriptions: [{ lang: "en", value: "Express open redirect." }],
+      metrics: { cvssMetricV31: [{ cvssData: { baseScore: 6.1,
+        baseSeverity: "MEDIUM" } }] },
+      configurations: [{ nodes: [{ cpeMatch: [
+        { criteria: "cpe:2.3:a:expressjs:express:4.19.1:*:*:*:*:*:*:*" }] }] }],
+    } }] }));
+  assert.equal(nvd.format, "NVD");
+  assert.equal(nvd.entries[0].cvss, 6.1);
+  assert.equal(nvd.entries[0].product, "express");
+  // Mixed KEV + EPSS rows for one CVE merge into a single entry.
+  const merged = parseThreatIntel(JSON.stringify([
+    { cveID: "CVE-2021-44228", vendorProject: "Apache", product: "Log4j2",
+      dueDate: "2021-12-24", knownRansomwareCampaignUse: "Known" },
+    { cve: "CVE-2021-44228", epss: 0.97, percentile: 0.999 },
+  ]));
+  assert.equal(merged.entries.length, 1);
+  assert.equal(merged.entries[0].kev, true);
+  assert.equal(merged.entries[0].ransomware, true);
+  assert.equal(merged.entries[0].epss, 0.97);
+  // Same CVE still in the feed, but the SBOM no longer contains the
+  // component (patched/removed) -> match resolved, not just removed.
+  const clean = analyzeThreatIntel(parseThreatIntel(JSON.stringify({
+    entries: [{ cve: "CVE-2021-44228", product: "log4j-core", kev: true,
+      epss: 0.97 },
+    { cve: "CVE-2025-0001", product: "unrelated-widget",
+      severity: "low", cvss: 3.1, epss: 0.001 }] })), []);
+  const diff = diffThreatIntel(sample, clean);
+  assert.equal(diff.counts.removed, 3);
+  assert.ok(diff.counts.match_resolved >= 1);
+  assert.ok(diff.risk_after < diff.risk_before);
+  assert.throws(() => parseThreatIntel(""), /Paste or upload/);
+  assert.throws(() => parseThreatIntel('{"nope":1}'), /Unrecognized JSON/);
+  assert.throws(() => parseThreatIntel("x".repeat(1000001)), /too large/);
+  assert.throws(() => parseThreatIntel('{"entries":[{"cve":"not-a-cve"}]}'),
+    /No CVE entries/);
 });
