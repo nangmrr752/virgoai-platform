@@ -17,6 +17,7 @@ import { Flags } from "./flags.jsx";
 import { Secrets } from "./secrets.jsx";
 import { ShieldPage } from "./shield.jsx";
 import { Uptime } from "./uptime.jsx";
+import { Journeys } from "./journeys.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -523,6 +524,7 @@ const SECTIONS = {
     ai: "AI services",
     monitoring: "Monitoring",
     uptime: "Uptime",
+    journeys: "Journeys",
     search: "Log search",
     logs: "Log analysis",
   },
@@ -667,6 +669,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "secrets" && <Secrets api={api} />}
           {tab === "shield" && <ShieldPage api={api} />}
           {tab === "uptime" && <Uptime api={api} />}
+          {tab === "journeys" && <Journeys api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}

@@ -1,0 +1,18 @@
+.jr-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
+.jr-card{border-radius:18px;background:linear-gradient(160deg,rgba(201,162,39,.07),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
+.jr-pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
+.jr-ok{color:#17663a;background:rgba(46,160,90,.15)}
+.jr-warn{color:#9a6206;background:rgba(245,176,65,.22)}
+.journeys .jr-bad{color:#fff;background:#b3261e}
+.jr-off{color:#666;background:rgba(120,120,120,.16)}
+.jr-spark{display:flex;gap:2px;align-items:flex-end;height:22px}
+.jr-spark i{width:5px;border-radius:2px;background:#2ea05a;height:18px;display:block}
+.jr-spark i.down{background:#b3261e;height:8px}
+.jr-steps{display:flex;flex-direction:column;gap:6px}
+.jr-step{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:rgba(20,40,90,.05)}
+.jr-step.failed{background:rgba(179,38,30,.08)}
+.jr-step.skipped{opacity:.55}
+.jr-assert{font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(46,160,90,.14);color:#17663a}
+.jr-assert.bad{background:rgba(179,38,30,.14);color:#b3261e}
+.jr-form-step{border:1px dashed rgba(20,40,90,.25);border-radius:14px;padding:10px}
+@media(max-width:640px){.jr-card input,.jr-card select,.jr-card textarea{min-width:0}}
