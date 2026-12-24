@@ -71,6 +71,7 @@
 !api-shield.mjs
 !uptime.mjs
 !journeys.mjs
+!sbom.mjs
 !dlp.mjs
 !ai-operations.mjs
 !service-desk.mjs
