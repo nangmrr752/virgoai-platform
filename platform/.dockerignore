@@ -70,6 +70,7 @@
 !secrets-rotation.mjs
 !api-shield.mjs
 !uptime.mjs
+!journeys.mjs
 !dlp.mjs
 !ai-operations.mjs
 !service-desk.mjs

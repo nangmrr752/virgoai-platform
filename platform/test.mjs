@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7471,4 +7471,44 @@ test("Pentest phase 6 recording proxy: scope-only capture, auth, HAR", async () 
   } finally {
     server.close(); upstream.close();
   }
+});
+
+test("journeys: validation, extraction, assertions, cookie carry-over, stop-on-fail", async () => {
+  const { validateJourney, runJourney, jsonPathValue } =
+    await import("./journeys.mjs");
+  assert.throws(() => validateJourney({ name: "x", base_url: "https://127.0.0.1", steps: [{ path: "/" }] }),
+    /Private\/reserved/);
+  assert.throws(() => validateJourney({ name: "x", base_url: "https://app.example.com",
+    steps: [{ path: "/", headers: { Authorization: "Bearer s" } }] }), /not allowed/);
+  assert.throws(() => validateJourney({ name: "x", base_url: "https://app.example.com",
+    steps: [{ path: "https://other.example.com/" }] }), /base origin/);
+  assert.equal(jsonPathValue({ data: { items: [{ id: 7 }] } }, "data.items[0].id"), 7);
+  const detail = validateJourney({ name: "Checkout", base_url: "https://app.example.com",
+    steps: [
+      { name: "Login page", path: "/login", keyword: "Sign in" },
+      { name: "Create order", method: "POST", path: "/api/orders",
+        body: '{"item":1}', expect_status: 201, json_path: "data.status",
+        expect_value: "created", extract: { id: "data.id" } },
+      { name: "Fetch order", path: "/api/orders/{{id}}", keyword: "created" },
+    ] });
+  const seen = [];
+  const ok = await runJourney(detail, { fetchStep: async (d, step, vars, cookies) => {
+    seen.push({ path: step.path, vars: { ...vars }, cookies: [...cookies.keys()] });
+    if (step.path === "/login")
+      return { status: 200, headers: { "set-cookie": ["session=abc; HttpOnly"] }, body: "Sign in" };
+    if (step.path === "/api/orders")
+      return { status: 201, headers: {}, body: JSON.stringify({ data: { id: 42, status: "created" } }) };
+    return { status: 200, headers: {}, body: "created" };
+  } });
+  assert.equal(ok.status, "up");
+  assert.equal(ok.steps.filter(s => s.status === "passed").length, 3);
+  assert.equal(seen[2].vars.id, 42);
+  assert.deepEqual(seen[1].cookies, ["session"]);
+  assert.ok(!JSON.stringify(ok).includes("abc"), "cookie values never stored");
+  const bad = await runJourney(detail, { fetchStep: async () =>
+    ({ status: 500, headers: {}, body: "boom" }) });
+  assert.equal(bad.status, "down");
+  assert.equal(bad.failed_step, "Login page");
+  assert.equal(bad.steps[1].status, "skipped");
+  assert.match(bad.error, /status 2xx-3xx \(got 500\)/);
 });
