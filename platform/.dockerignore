@@ -74,6 +74,7 @@
 !sbom.mjs
 !gitops.mjs
 !weekly-brief.mjs
+!cloud-assets.mjs
 !dlp.mjs
 !ai-operations.mjs
 !service-desk.mjs
