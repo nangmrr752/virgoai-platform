@@ -21,6 +21,7 @@ import { Journeys } from "./journeys.jsx";
 import { Sbom } from "./sbom.jsx";
 import { Gitops } from "./gitops.jsx";
 import { WeeklyBrief } from "./weekly-brief.jsx";
+import { CloudAssets } from "./cloud-assets.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -547,7 +548,7 @@ const SECTIONS = {
     dr: "DR",
     chaos: "Chaos",
   },
-  Governance: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM" },
+  Governance: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets" },
 };
 function SectionNav({ tab, show }) {
   const group = Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
@@ -678,6 +679,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "sbom" && <Sbom api={api} />}
           {tab === "gitops" && <Gitops api={api} />}
           {tab === "brief" && <WeeklyBrief api={api} />}
+          {tab === "assets" && <CloudAssets api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}

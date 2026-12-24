@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7679,4 +7679,89 @@ test("weekly brief: evidence, health, cited AI, schedule, export", async () => {
     .toISOString(), "2026-12-24T23:00:00.000Z");
   assert.equal(nextRunAt(4, 1, new Date("2026-12-24T12:00:00Z"))
     .toISOString(), "2026-12-31T01:00:00.000Z");
+});
+
+test("cloud assets: AWS/GCP/Azure/CSV parse, exposure + owner risk, diff", async () => {
+  const { parseCloudAssets, analyzeCloudAssets, diffCloudAssets,
+    assetCategory, SAMPLE_CLOUD_ASSETS } = await import("./cloud-assets.mjs");
+  assert.equal(assetCategory("Microsoft.Storage/storageAccounts"), "storage");
+  assert.equal(assetCategory("rds/postgres"), "database");
+  const sample = analyzeCloudAssets(parseCloudAssets(SAMPLE_CLOUD_ASSETS));
+  assert.equal(sample.summary.total, 7);
+  assert.equal(sample.summary.providers.aws, 3);
+  assert.equal(sample.summary.providers.gcp, 2);
+  assert.equal(sample.summary.providers.azure, 2);
+  assert.equal(sample.summary.public_storage, 2);
+  assert.equal(sample.summary.sensitive_ports, 2);
+  assert.equal(sample.summary.unowned, 2);
+  assert.equal(sample.summary.gate, "block");
+  assert.equal(sample.assets[0].ref, "A1");
+  assert.ok(sample.assets[0].risk >= 70);
+  const healthy = sample.assets.find(a => a.name === "orders-db");
+  assert.equal(healthy.risk, 0);
+  assert.equal(healthy.owner, "backend-team");
+  const aws = analyzeCloudAssets(parseCloudAssets(JSON.stringify({
+    Reservations: [{ Instances: [{ InstanceId: "i-123",
+      PublicIpAddress: "203.0.113.10", State: { Name: "running" },
+      Placement: { AvailabilityZone: "ap-southeast-1a" },
+      Tags: [{ Key: "Name", Value: "web" },
+        { Key: "Owner", Value: "platform-team" },
+        { Key: "Environment", Value: "production" }] }] }],
+  })));
+  assert.equal(aws.format, "AWS EC2");
+  assert.equal(aws.assets[0].name, "web");
+  assert.equal(aws.assets[0].region, "ap-southeast-1");
+  assert.equal(aws.assets[0].exposure, "public");
+  const sg = analyzeCloudAssets(parseCloudAssets(JSON.stringify({
+    SecurityGroups: [{ GroupId: "sg-1", GroupName: "open-ssh",
+      IpPermissions: [{ IpProtocol: "tcp", FromPort: 22, ToPort: 22,
+        IpRanges: [{ CidrIp: "0.0.0.0/0" }] }] }],
+  })));
+  assert.deepEqual(sg.assets[0].sensitive_ports, [22]);
+  assert.ok(sg.assets[0].reasons.some(r => r.includes("sensitive port")));
+  const gcp = analyzeCloudAssets(parseCloudAssets(JSON.stringify({ assets: [
+    { name: "//compute.googleapis.com/projects/demo/zones/asia-southeast1-a/instances/vm1",
+      assetType: "compute.googleapis.com/Instance",
+      resource: { data: { status: "RUNNING",
+        labels: { owner: "data-team", environment: "production" },
+        networkInterfaces: [{ accessConfigs: [{ natIP: "203.0.113.20" }] }] } } },
+  ] })));
+  assert.equal(gcp.format, "GCP Cloud Asset");
+  assert.equal(gcp.assets[0].account, "demo");
+  assert.equal(gcp.assets[0].region, "asia-southeast1");
+  assert.equal(gcp.assets[0].exposure, "public");
+  const azure = analyzeCloudAssets(parseCloudAssets(JSON.stringify({ data: [
+    { id: "/subscriptions/sub-1/resourceGroups/prod/providers/Microsoft.Storage/storageAccounts/media",
+      name: "media", type: "Microsoft.Storage/storageAccounts",
+      location: "southeastasia", tags: { owner: "web-team", environment: "production" },
+      properties: { allowBlobPublicAccess: true,
+        supportsHttpsTrafficOnly: false } },
+  ] })));
+  assert.equal(azure.format, "Azure Resource Graph");
+  assert.equal(azure.assets[0].public_storage, true);
+  assert.equal(azure.assets[0].encrypted, false);
+  assert.equal(azure.assets[0].account, "sub-1");
+  const csv = analyzeCloudAssets(parseCloudAssets(
+    "name,provider,type,region,owner,environment,public,encrypted,ports,state\n" +
+    "db1,aws,rds/postgres,ap-southeast-1,,production,true,false,5432,available\n"));
+  assert.equal(csv.format, "CSV");
+  assert.deepEqual(csv.assets[0].sensitive_ports, [5432]);
+  assert.equal(csv.summary.unowned, 1);
+  const fixed = analyzeCloudAssets(parseCloudAssets(JSON.stringify({ assets: [
+    { provider: "aws", name: "customer-uploads", type: "s3/bucket",
+      account: "prod-account", region: "ap-southeast-1",
+      owner: "platform-team", environment: "production",
+      public: false, encrypted: true, state: "active" },
+    { provider: "aws", name: "orders-db", type: "rds/postgres",
+      account: "prod-account", region: "ap-southeast-1",
+      owner: "backend-team", environment: "production",
+      public: false, encrypted: true, state: "available" },
+  ] })));
+  const diff = diffCloudAssets(sample, fixed);
+  assert.ok(diff.counts.exposure_resolved >= 1);
+  assert.ok(diff.owner_assigned.some(x => x.includes("customer-uploads")));
+  assert.ok(diff.risk_after < diff.risk_before);
+  assert.throws(() => parseCloudAssets(""), /Paste or upload/);
+  assert.throws(() => parseCloudAssets('{"nope":1}'), /Unrecognized JSON/);
+  assert.throws(() => parseCloudAssets("x".repeat(500001)), /too large/);
 });
