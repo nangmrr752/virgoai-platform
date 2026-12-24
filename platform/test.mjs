@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7276,6 +7276,40 @@ test("Pentest phase 3 loop helpers: approval, frontier, noise, coverage, judgeme
   assert.ok(follow.some((i) => i.kind === "cors_check" && i.priority === 70));
   assert.equal(replanFollowups({ kind: "http_headers" },
     { id: 1, kind: "domain", value: "example.com" }, { active_enabled: false }).length, 0);
+});
+
+
+test("Pentest phase 7 recurring scans: schedule, diff, AI budget", async () => {
+  const { validateSchedule, nextScanAt, findingSnapshot, diffFindings,
+    aiReplanBudgetDecision } = await import("./pentest.mjs");
+  const schedule = validateSchedule({ name: "Weekly", cadence_hours: 168,
+    max_checks_per_run: 20, ai_replan: true, ai_token_budget_per_run: 4000 });
+  assert.equal(schedule.cadence_hours, 168);
+  assert.throws(() => validateSchedule({ name: "x", cadence_hours: 0 }), /Cadence/);
+  assert.throws(() => validateSchedule({ name: "x", max_checks_per_run: 101 }), /Max checks/);
+  assert.equal(nextScanAt("2026-12-24T00:00:00Z", 24).toISOString(), "2026-12-25T00:00:00.000Z");
+  const prev = [
+    { dedupe_key: "1:cors", title: "CORS", severity: "high", status: "open", asset_id: 1 },
+    { dedupe_key: "1:cookie", title: "Cookie", severity: "low", status: "open", asset_id: 1 },
+    { dedupe_key: "1:tls", title: "TLS", severity: "medium", status: "fixed", asset_id: 1 },
+    { dedupe_key: "1:gone", title: "Gone", severity: "low", status: "open", asset_id: 1 }];
+  const curr = [
+    { dedupe_key: "1:cors", title: "CORS", severity: "critical", status: "open", asset_id: 1 },
+    { dedupe_key: "1:cookie", title: "Cookie", severity: "low", status: "fixed", asset_id: 1 },
+    { dedupe_key: "1:tls", title: "TLS", severity: "medium", status: "open", asset_id: 1 },
+    { dedupe_key: "1:new", title: "New", severity: "medium", status: "open", asset_id: 1 }];
+  const diff = diffFindings(prev, curr);
+  assert.deepEqual(diff.counts, { new: 1, reopened: 1, resolved: 2, severity_changed: 1, unchanged: 0 });
+  assert.equal(diff.severity_changed[0].previous_severity, "high");
+  assert.equal(findingSnapshot(curr)[0].key, "1:cors");
+  assert.equal(aiReplanBudgetDecision({ enabled: false, perRunBudget: 4000,
+    engagementBudget: 20000, tokensUsed: 0, estimatedTokens: 10 }).status, "disabled");
+  assert.equal(aiReplanBudgetDecision({ enabled: true, perRunBudget: 100,
+    engagementBudget: 20000, tokensUsed: 0, estimatedTokens: 101 }).status, "skipped_budget");
+  assert.equal(aiReplanBudgetDecision({ enabled: true, perRunBudget: 4000,
+    engagementBudget: 20000, tokensUsed: 19950, estimatedTokens: 100 }).allowed, false);
+  assert.equal(aiReplanBudgetDecision({ enabled: true, perRunBudget: 4000,
+    engagementBudget: 20000, tokensUsed: 0, estimatedTokens: 100 }).allowed, true);
 });
 
 test("Pentest phase 5 tool profiles: fixed argv, caps, parsers", async () => {
