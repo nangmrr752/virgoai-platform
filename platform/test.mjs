@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7304,4 +7304,75 @@ test("Pentest phase 5 tool profiles: fixed argv, caps, parsers", async () => {
     '<port protocol="tcp" portid="3306"><state state="open"/><service name="mysql" product="MySQL" version="8"/></port>');
   assert.equal(scan.findings[0].severity, "medium");
   assert.ok(!redactToolOutput("Authorization: Bearer abcdefghijklmnop").includes("abcdefghijklmnop"));
+});
+
+test("Pentest phase 6 recording proxy: scope-only capture, auth, HAR", async () => {
+  const http = await import("node:http");
+  const { createRecordingProxy, captureDecision, captureTokenHash, proxyAuthOk,
+    buildHarDocument } = await import("./pentest.mjs");
+  const scope = { allow: ["127.0.0.1"], deny: [] };
+  assert.equal(captureDecision(scope, "GET", "http://127.0.0.1:8899/a?token=x").allowed, true);
+  assert.equal(captureDecision(scope, "GET", "http://example.com/").allowed, false);
+  assert.equal(captureDecision(scope, "GET", "ftp://127.0.0.1/").allowed, false);
+  const hash = captureTokenHash("tok123");
+  assert.equal(proxyAuthOk("Basic " + Buffer.from("virgo:tok123").toString("base64"), hash), true);
+  assert.equal(proxyAuthOk("Basic " + Buffer.from("virgo:wrong").toString("base64"), hash), false);
+  assert.equal(proxyAuthOk("", hash), false);
+
+  const upstream = http.createServer((req, res) => {
+    res.writeHead(200, { "content-type": "text/plain", "set-cookie": "sid=secretvalue; HttpOnly" });
+    res.end("hello " + req.url);
+  });
+  await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  const upPort = upstream.address().port;
+  const captured = [], skipped = [];
+  const { server, stats } = createRecordingProxy({ scope, tokenHash: hash,
+    onCapture: (e) => captured.push(e), onSkip: (k) => skipped.push(k) });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const proxyPort = server.address().port;
+  const viaProxy = (target, auth = "tok123") => new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port: proxyPort, path: target,
+      headers: auth ? { "Proxy-Authorization":
+        "Basic " + Buffer.from("virgo:" + auth).toString("base64"),
+        cookie: "sid=secretvalue", authorization: "Bearer secretvalue" } : {} },
+      (res) => { let body = ""; res.on("data", (c) => body += c);
+        res.on("end", () => resolve({ status: res.statusCode, body })); });
+    req.on("error", reject); req.end();
+  });
+  try {
+    const ok = await viaProxy(`http://127.0.0.1:${upPort}/api/me?token=secretvalue`);
+    assert.equal(ok.status, 200); assert.match(ok.body, /hello/);
+    const denied = await viaProxy("http://example.com/admin");
+    assert.equal(denied.status, 403);
+    const unauth = await viaProxy(`http://127.0.0.1:${upPort}/`, null);
+    assert.equal(unauth.status, 407);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(captured.length, 1);
+    assert.equal(captured[0].status, 200);
+    assert.ok(!JSON.stringify(captured[0]).includes("secretvalue"),
+      "secrets must be redacted from captured entry");
+    assert.equal(stats().skipped_out_of_scope, 1);
+    const har = buildHarDocument([{ ...captured[0], created_at: new Date() }]);
+    assert.equal(har.log.version, "1.2");
+    assert.equal(har.log.entries.length, 1);
+    assert.ok(!JSON.stringify(har).includes("secretvalue"));
+    // CONNECT to in-scope host records metadata only.
+    const net = await import("node:net");
+    await new Promise((resolve, reject) => {
+      const socket = net.connect(proxyPort, "127.0.0.1", () => {
+        socket.write(`CONNECT 127.0.0.1:${upPort} HTTP/1.1\r\nHost: 127.0.0.1:${upPort}\r\n` +
+          `Proxy-Authorization: Basic ${Buffer.from("virgo:tok123").toString("base64")}\r\n\r\n`);
+      });
+      let data = "";
+      socket.on("data", (c) => { data += c;
+        if (data.includes("200")) { socket.end(); resolve(); } });
+      socket.on("error", reject);
+      setTimeout(() => reject(Error("CONNECT timeout: " + data)), 3000);
+    });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(captured.some((e) => e.method === "CONNECT" &&
+      /not decrypted/.test(e.quote)), "CONNECT metadata recorded");
+  } finally {
+    server.close(); upstream.close();
+  }
 });
