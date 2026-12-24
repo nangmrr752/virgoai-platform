@@ -20,6 +20,7 @@ import { Uptime } from "./uptime.jsx";
 import { Journeys } from "./journeys.jsx";
 import { Sbom } from "./sbom.jsx";
 import { Gitops } from "./gitops.jsx";
+import { WeeklyBrief } from "./weekly-brief.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -527,6 +528,7 @@ const SECTIONS = {
     monitoring: "Monitoring",
     uptime: "Uptime",
     journeys: "Journeys",
+    brief: "Weekly brief",
     search: "Log search",
     logs: "Log analysis",
   },
@@ -675,6 +677,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "journeys" && <Journeys api={api} />}
           {tab === "sbom" && <Sbom api={api} />}
           {tab === "gitops" && <Gitops api={api} />}
+          {tab === "brief" && <WeeklyBrief api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
