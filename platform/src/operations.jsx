@@ -19,6 +19,7 @@ import { ShieldPage } from "./shield.jsx";
 import { Uptime } from "./uptime.jsx";
 import { Journeys } from "./journeys.jsx";
 import { Sbom } from "./sbom.jsx";
+import { Gitops } from "./gitops.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -535,6 +536,7 @@ const SECTIONS = {
     changes: "Changes",
     iac: "IaC",
     flags: "Flags",
+    gitops: "GitOps",
   },
   Resilience: {
     capacity: "Capacity",
@@ -672,6 +674,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "uptime" && <Uptime api={api} />}
           {tab === "journeys" && <Journeys api={api} />}
           {tab === "sbom" && <Sbom api={api} />}
+          {tab === "gitops" && <Gitops api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
