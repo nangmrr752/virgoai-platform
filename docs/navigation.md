@@ -49,3 +49,10 @@ beside Monitoring/Uptime, with canonical deep link `#Observe/noise`.
 It is registered in `platform/src/navigation.js`, so the sidebar,
 Ctrl/⌘ K palette, favorites and recent list all reach it under the
 Operations permission. See [AI alert noise reducer](alert-noise.md).
+
+## Log anomaly
+
+Scheduled log anomaly and attack correlation lives in **Observe** as
+“Log anomaly” (`#Observe/anomaly`) and in **Security** as “Attack
+correlation” (`#Security/anomaly`). See
+[AI log anomaly & attack correlation](log-anomaly.md).
