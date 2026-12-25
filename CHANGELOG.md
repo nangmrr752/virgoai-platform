@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- ARTEX depth (`docs/pentest.md`, Security → Pentest → ARTEX depth): bounded parallel workers (1–8, one in-flight check per host, noise governor and scope/SSRF/active/budget gates unchanged), searchable redacted worker trace memory, interception rules (string/regex/argv-prefix; deny wins, approve cannot bypass scope/active/blocked/kill gates, require-human), turbo approval only inside the explicit scope (deny list, active opt-in, SSRF and kill switch always win; pausing exits turbo), turn budget with wrap-up reserve alongside the AI token budget, and `decided_by` recorded as human/rule/model/system/turbo. Own implementation inspired by ARTEX; no ARTEX/NOCA code copied and no new check kinds. Migration `0080_artex_depth`.
+
 ## [0.7.0-alpha] - 2026-12-25
 
 ### Added
