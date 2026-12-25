@@ -67,6 +67,10 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 
 *Integration Marketplace: built-in catalog with configured/tested state; nothing third-party is installed.*
 
+![Virgo Connector Hub in Connect](docs/connectors.png)
+
+*Connector Hub with configured connections and health at a glance.*
+
 ## Honest limits
 
 - **Alpha:** interfaces, configuration and the database schema may change between releases. Evaluate with test data on an isolated network.
