@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8085,8 +8085,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 29);
-  assert.equal(new Set(opsTabs).size, 29);
+  assert.equal(opsTabs.length, 30);
+  assert.equal(new Set(opsTabs).size, 30);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
@@ -8165,4 +8165,52 @@ test("alert noise: Alertmanager/CSV parse, cluster, flap, dedupe, diff", async (
   assert.throws(() => parseAlerts("x".repeat(1000001)), /too large/);
   assert.throws(() => parseAlerts('{"alerts":[{"labels":{}}]}'),
     /No alerts/);
+});
+
+test("computer agent: target validation, exact-call, evidence gate", async () => {
+  const { validateTarget, validateRequirements, exactCallHash, hashOf,
+    stubObservation, assessCompletion, redactText } =
+    await import("./computer-agent.mjs");
+  const t = validateTarget({ name: "lab-vm-01", kind: "vm",
+    endpoint_host: "lab.example.com",
+    egress_allowlist: "lab.example.com, models.example.com",
+    credential_ref: "vault:computer/lab-vm-01",
+    image_digest: "sha256:" + "a".repeat(64),
+    signature_status: "unverified" });
+  assert.equal(t.credential_mode, "host_mediated");
+  assert.equal(t.single_target, true);
+  assert.throws(() => validateTarget({ name: "x", password: "hunter2" }),
+    /credential/);
+  assert.throws(() => validateTarget({ name: "x",
+    egress_allowlist: ["*.example.com"] }), /wildcards/);
+  assert.throws(() => validateTarget({ name: "x",
+    endpoint_host: "other.example.com",
+    egress_allowlist: ["lab.example.com"] }), /Single-target/);
+  assert.throws(() => validateTarget({ name: "x",
+    signature_status: "verified" }), /digest/);
+  assert.ok(validateTarget({ name: "x", account_privilege: "admin" })
+    .warnings.some(w => w.includes("inherits")));
+  assert.deepEqual(validateRequirements("A\nB\nA"), ["A", "B"]);
+  const obs = stubObservation(t, "desktop", 1);
+  assert.equal(obs.detail.executed, false);
+  const h1 = exactCallHash({ target_id: 1, tool: "desktop.observe",
+    args: { b: 2, a: 1 }, observation_hash: obs.hash });
+  const h2 = exactCallHash({ target_id: 1, tool: "desktop.observe",
+    args: { a: 1, b: 2 }, observation_hash: obs.hash });
+  assert.equal(h1, h2); // canonical args
+  assert.notEqual(h1, exactCallHash({ target_id: 1,
+    tool: "desktop.observe", args: { a: 1, b: 3 },
+    observation_hash: obs.hash }));
+  assert.notEqual(hashOf("a"), hashOf("b"));
+  const blocked = assessCompletion({ requirements: ["A", "B"],
+    evidence: [{ requirement: "A", verdict: "pass", citation: "[O1]" }],
+    calls: [{ id: 1, tool: "desktop.observe", status: "unknown" }] });
+  assert.equal(blocked.complete, false);
+  assert.deepEqual(blocked.missing, ["B"]);
+  assert.equal(blocked.unresolved.length, 1);
+  const done = assessCompletion({ requirements: ["A"],
+    evidence: [{ requirement: "A", verdict: "pass", citation: "[O1]" }],
+    calls: [{ id: 1, tool: "desktop.observe", status: "reconciled" }] });
+  assert.equal(done.complete, true);
+  assert.ok(!redactText("token=abc123secret").includes("abc123secret"));
 });
