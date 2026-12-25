@@ -77,6 +77,7 @@
 !cloud-assets.mjs
 !threat-intel.mjs
 !connector-hub.mjs
+!connector-network.mjs
 !alert-noise.mjs
 !dlp.mjs
 !ai-operations.mjs

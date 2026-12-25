@@ -58,10 +58,9 @@ modes, budgets, kill switch and SSRF rules are unchanged.
 
 ## Roadmap
 
-Network vendor APIs + config backup/diff, server SSH/WinRM executor
+Network config backup/diff + NetFlow/SNMPv3, server SSH/WinRM executor
 and hypervisors, security EDR/WAF/scanner/Vault live connectors,
 DevOps live APIs, and application health connectors — read-only
 first, stub-proven then live-proven, each labelled honestly.
 
-Migration `0078_connector_hub` (0077 is reserved by the held
-alert-noise branch).
+Migration `0078_connector_hub`.

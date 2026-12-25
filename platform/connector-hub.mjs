@@ -23,6 +23,11 @@ import { isIP, isIPv4 } from "node:net";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { loadKey, seal, open } from "./settings.mjs";
 import { isPrivateIp } from "./pentest.mjs";
+import { NETWORK_ADAPTERS, NETWORK_SSH_PROFILES, NETCONF_PROFILES,
+ buildNetconfRpc, normalizeNetworkPayload, normalizeSnmpTables,
+ sampleNetworkData, syncNetworkAdapter } from "./connector-network.mjs";
+export { buildNetconfRpc, normalizeNetworkPayload, normalizeSnmpTables,
+ sampleNetworkData, syncNetworkAdapter } from "./connector-network.mjs";
 
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
@@ -50,17 +55,30 @@ export const CONNECTOR_CATALOG=[
   "RFC3164/5424-style syslog parsing into normalized events; optional UDP receiver.",
   [["receive","Receive events"]]),
  entry("generic-snmp","Generic SNMPv2c device","network","snmp","generic-live",
-  "Read sysDescr/sysName/uptime/interfaces from switches, routers, UPS and printers.",
-  [["inventory","Read device inventory"],["interfaces","Read interfaces"]]),
+  "Read system, interfaces, VLANs, ARP and routes from switches, routers, UPS and printers.",
+  [["inventory","Read device inventory"],["interfaces","Read interfaces"],
+   ["vlans","Read VLANs"],["arp","Read ARP table"],["routes","Read routes"],
+   ["topology","Topology hints"]]),
+ entry("generic-netconf","Generic NETCONF device","network","netconf","profile-stub",
+  "Fixed NETCONF get RPC profiles only. SSH transport executor is not bundled yet.",
+  [["interfaces","Read interfaces"],["vlans","Read VLANs"],
+   ["routes","Read routes"],["topology","Topology hints"]]),
  entry("generic-ssh","Generic SSH host/device","server","ssh","generic-stub",
   "Fixed read-only command profiles only. Transport executor is not bundled in Phase 1.",
   [["inventory","Read host inventory"],["services","Read service status"]],
   [["action","Request an approved change"]]),
- // Vendor entries: catalogued for planning, usable today only through
- // the generic REST/webhook/syslog/SNMP protocols above.
- ...[["cisco","Cisco IOS/NX-OS","network"],["mikrotik","MikroTik RouterOS","network"],
-  ["ubiquiti","Ubiquiti UniFi","network"],["fortinet","Fortinet FortiGate","security"],
-  ["palo-alto","Palo Alto PAN-OS","security"],["pfsense","pfSense / OPNsense","network"],
+ // Phase 2 network vendor read adapters: stub-proven against local
+ // vendor-shaped servers, not claimed live on a real device yet.
+ ...Object.entries(NETWORK_ADAPTERS).map(([key,a])=>entry(key,a.label,
+   "network","rest","vendor-read-stub-proven",a.description,
+   [["inventory","Read device inventory"],["interfaces","Read interfaces"],
+    ["vlans","Read VLANs"],["arp","Read ARP/clients"],["routes","Read routes/gateways"],
+    ["topology","Topology hints"]],
+   [["action","Request an approved write action"]])),
+ // Remaining vendor entries: catalogued for planning, usable today only
+ // through the generic REST/webhook/syslog/SNMP protocols above.
+ ...[["fortinet","Fortinet FortiGate","security"],
+  ["palo-alto","Palo Alto PAN-OS","security"],
   ["printer-ups","Printer / UPS / PDU","device"],["ip-camera","IP camera / NVR","device"],
   ["crowdstrike","CrowdStrike Falcon","security"],["defender","Microsoft Defender","security"],
   ["nessus","Tenable / Nessus","security"],["openvas","OpenVAS / Greenbone","security"],
@@ -83,7 +101,7 @@ export const SSH_PROFILES={
  "linux-inventory":{label:"Linux inventory",commands:["hostname","uname -a","uptime","df -h","free -m"]},
  "linux-services":{label:"Linux services",commands:["systemctl list-units --type=service --state=running --no-pager"]},
  "network-show":{label:"Network show commands",commands:["show version","show interfaces status","show ip route summary"]},
- "mikrotik-read":{label:"MikroTik read",commands:["/system resource print","/interface print","/ip route print"]}};
+ ...NETWORK_SSH_PROFILES};
 const catalogByKey=new Map(CONNECTOR_CATALOG.map(x=>[x.key,x]));
 const HOST_RE=/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 function cleanHost(v){
@@ -109,8 +127,13 @@ export function validateConnector(input={}){
     allow_private:input.allow_private===true,
     interval_minutes:Math.round(clamp(input.interval_minutes,5,1440,60)),
     auth_type:["none","bearer","api-key","basic"].includes(input.auth_type)?
-      input.auth_type:"none",
-    username:str(input.username,160)};
+      input.auth_type:(NETWORK_ADAPTERS[spec.key]?.auth||"none"),
+    username:str(input.username,160),
+    adapter:NETWORK_ADAPTERS[spec.key]?spec.key:"",
+    site:str(input.site,80)||"default",
+    controller_type:["network-controller","unifi-os"].includes(input.controller_type)?
+      input.controller_type:"network-controller",
+    allow_self_signed:input.allow_self_signed===true};
   if(spec.protocol==="rest"||spec.protocol==="openapi"){
     let u;try{u=new URL(str(input.endpoint,500));}catch{
       bad("Enter a valid endpoint URL, e.g. https://tool.example.com");}
@@ -118,7 +141,7 @@ export function validateConnector(input={}){
     if(u.username||u.password)bad("URLs with embedded credentials are not allowed");
     detail.endpoint=u.origin;detail.host=cleanHost(u.hostname);
     detail.port=u.port?Number(u.port):(u.protocol==="https:"?443:80);
-    detail.path=cleanPath(input.path||u.pathname+u.search,
+    detail.path=detail.adapter?"/":cleanPath(input.path||u.pathname+u.search,
       spec.protocol==="openapi"?"/openapi.json":"/");
     detail.asset_path=str(input.asset_path,120);
     detail.event_path=str(input.event_path,120);
@@ -126,16 +149,22 @@ export function validateConnector(input={}){
       bad("Asset path: dotted JSON path only, e.g. data.items");
     if(detail.event_path&&!/^[a-z0-9_.-]+$/i.test(detail.event_path))
       bad("Event path: dotted JSON path only, e.g. data.events");
-  }else if(spec.protocol==="snmp"||spec.protocol==="ssh"){
+  }else if(["snmp","ssh","netconf"].includes(spec.protocol)){
     detail.host=cleanHost(input.host||input.endpoint);
     detail.port=Math.round(clamp(input.port,1,65535,
-      spec.protocol==="snmp"?161:22));
+      spec.protocol==="snmp"?161:spec.protocol==="netconf"?830:22));
     if(spec.protocol==="snmp"){
       detail.snmp_version=str(input.snmp_version,10)||"v2c";
       if(detail.snmp_version!=="v2c")
         bad("Phase 1 supports SNMPv2c read; SNMPv3 is roadmap, not claimed yet");
       detail.oids=["1.3.6.1.2.1.1.1.0","1.3.6.1.2.1.1.5.0",
         "1.3.6.1.2.1.1.3.0","1.3.6.1.2.1.2.1.0"];
+    }else if(spec.protocol==="netconf"){
+      detail.profile=str(input.profile,60)||"ietf-interfaces";
+      if(!NETCONF_PROFILES[detail.profile])
+        bad("Choose a fixed NETCONF read profile: "+Object.keys(NETCONF_PROFILES).join(", "));
+      if(!detail.username)bad("NETCONF username is required");
+      detail.rpc=buildNetconfRpc(detail.profile);
     }else{
       detail.profile=str(input.profile,60)||"linux-inventory";
       if(!SSH_PROFILES[detail.profile])
@@ -150,6 +179,12 @@ export function validateConnector(input={}){
   }
   if(spec.protocol==="snmp"&&!credentials.community&&input.require_credential!==false)
     bad("SNMP community is required (stored sealed, never shown)");
+  if(detail.adapter&&input.require_credential!==false){
+    if(detail.auth_type==="basic"&&!detail.username)
+      bad(`${spec.label} username is required`);
+    if(!credentials.password&&!credentials.token&&!credentials.api_key)
+      bad(`${spec.label} credential is required (stored sealed, never shown)`);
+  }
   return {name,spec,detail,credentials};
 }
 const sev=v=>["critical","high","medium","low","info"].includes(str(v,20).toLowerCase())?
@@ -208,7 +243,7 @@ export function parseSyslog(line){
     detail:{host,app,facility:pri==null?null:Math.floor(pri/8),
       severity_code:severityNum,when,source:"syslog"}};
 }
-async function resolveChecked(host,allowPrivate,resolve=lookup){
+export async function resolveChecked(host,allowPrivate,resolve=lookup){
   if(host==="169.254.169.254"||host.startsWith("169.254.")||
      host.toLowerCase().startsWith("fe80"))
     bad("Link-local/metadata addresses are always refused");
@@ -225,34 +260,42 @@ async function resolveChecked(host,allowPrivate,resolve=lookup){
   }
   return addresses.find(a=>isIPv4(a))||addresses[0];
 }
-export async function fetchPinned(detail,credentials={},opts={}){
+export async function fetchPinnedRequest(detail,credentials={},opts={}){
   const ip=await resolveChecked(detail.host,detail.allow_private,opts.resolve);
   const secure=detail.endpoint.startsWith("https:");
   const headers={host:new URL(detail.endpoint).host,accept:"application/json",
-    "user-agent":"Virgo-ConnectorHub/1.0"};
-  if(detail.auth_type==="bearer"&&credentials.token)
-    headers.authorization=`Bearer ${credentials.token}`;
-  if(detail.auth_type==="api-key"&&(credentials.api_key||credentials.token))
+    "user-agent":"Virgo-ConnectorHub/1.0",...(opts.headers||{})};
+  const auth=opts.auth||detail.auth_type;
+  if(auth==="bearer"&&(credentials.token||credentials.api_key))
+    headers.authorization=`Bearer ${credentials.token||credentials.api_key}`;
+  if(auth==="api-key"&&(credentials.api_key||credentials.token))
     headers["x-api-key"]=credentials.api_key||credentials.token;
-  if(detail.auth_type==="basic"&&credentials.password)
+  if(auth==="basic"&&(credentials.password||credentials.token))
     headers.authorization="Basic "+Buffer.from(
-      `${detail.username}:${credentials.password}`).toString("base64");
+      `${detail.username}:${credentials.password||credentials.token}`).toString("base64");
+  let body=null;
+  if(opts.body!==undefined){body=JSON.stringify(opts.body);
+    headers["content-type"]="application/json";
+    headers["content-length"]=Buffer.byteLength(body);}
   return await new Promise((resolve,reject)=>{
     const req=(secure?https:http).request({host:ip,port:detail.port,
-      path:detail.path,method:"GET",headers,timeout:10000,
+      path:opts.path||detail.path,method:opts.method||"GET",headers,
+      timeout:opts.timeout||10000,
       servername:secure&&!isIP(detail.host)?detail.host:undefined,
-      rejectUnauthorized:true},resp=>{
-      let body="",size=0;
-      resp.on("data",c=>{size+=c.length;if(size<=1048576)body+=c;});
+      rejectUnauthorized:!detail.allow_self_signed},resp=>{
+      let text="",size=0;
+      resp.on("data",c=>{size+=c.length;if(size<=1048576)text+=c;});
       resp.on("end",()=>{
         if(resp.statusCode<200||resp.statusCode>=300)
           return reject(Object.assign(
             Error(`Connector endpoint returned HTTP ${resp.statusCode}`),
             {status:502,public:true}));
-        let json;try{json=JSON.parse(body);}catch{
+        let json=null;
+        if(text){try{json=JSON.parse(text);}catch{
           return reject(Object.assign(Error("Connector endpoint did not return JSON"),
-            {status:502,public:true}));}
-        resolve({json,ip,status_code:resp.statusCode,bytes:size});
+            {status:502,public:true}));}}
+        resolve({json,text,headers:resp.headers,ip,
+          status_code:resp.statusCode,bytes:size});
       });
     });
     req.once("timeout",()=>{req.destroy();
@@ -260,8 +303,12 @@ export async function fetchPinned(detail,credentials={},opts={}){
     req.once("error",e=>reject(Object.assign(
       Error(`Connector request failed: ${e.code||e.message}`),
       {status:502,public:true})));
+    if(body)req.write(body);
     req.end();
   });
+}
+export async function fetchPinned(detail,credentials={},opts={}){
+  return fetchPinnedRequest(detail,credentials,opts);
 }
 // --- Minimal SNMPv2c GET (read-only, fixed OIDs) ---------------------
 function berLen(n){if(n<128)return Buffer.from([n]);
@@ -274,10 +321,10 @@ function berOid(oid){const p=oid.split(".").map(Number);
   for(const v of p.slice(2)){const stack=[v&127];let x=v>>7;
     while(x){stack.unshift((x&127)|128);x>>=7;}out.push(...stack);}
   return tlv(6,Buffer.from(out));}
-export function snmpGetPacket(community,oids,requestId=1){
+export function snmpGetPacket(community,oids,requestId=1,pduTag=0xa0){
   const vars=tlv(0x30,Buffer.concat(oids.map(o=>
     tlv(0x30,Buffer.concat([berOid(o),Buffer.from([5,0])])))));
-  const pdu=tlv(0xa0,Buffer.concat([berInt(requestId),berInt(0),berInt(0),vars]));
+  const pdu=tlv(pduTag,Buffer.concat([berInt(requestId),berInt(0),berInt(0),vars]));
   return tlv(0x30,Buffer.concat([berInt(1),
     tlv(4,Buffer.from(community)),pdu]));
 }
@@ -305,33 +352,80 @@ export function parseSnmpResponse(buf){
     let cur=0;for(const b of bytes.slice(1)){cur=(cur<<7)|(b&127);
       if(!(b&128)){oid.push(cur);cur=0;}}
     let value;
-    if(val.tag===4)value=val.value.toString("utf8");
-    else if([2,0x41,0x42,0x43].includes(val.tag)){
+    if(val.tag===4){
+      const printable=val.value.length&&[...val.value].every(b=>b>=32&&b<127);
+      value=printable?val.value.toString("utf8"):
+        [...val.value].map(b=>b.toString(16).padStart(2,"0")).join(":");
+    }else if(val.tag===0x40)value=[...val.value].join(".");
+    else if([2,0x41,0x42,0x43,0x46].includes(val.tag)){
       value=0;for(const b of val.value)value=(value<<8)|b;
-    }else value=val.value.toString("hex");
+    }else if([0x80,0x81,0x82].includes(val.tag))value=null;
+    else value=val.value.toString("hex");
     out.push({oid:oid.join("."),value});
   }
   return out;
 }
-export async function snmpRead(detail,credentials,opts={}){
+export async function snmpExchange(detail,credentials,packet,opts={}){
   const ip=await resolveChecked(detail.host,detail.allow_private,opts.resolve);
+  if(opts.transport)return {ip,values:parseSnmpResponse(await opts.transport(packet,ip))};
   const socket=dgram.createSocket(isIPv4(ip)?"udp4":"udp6");
   try{
     return await new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>reject(Object.assign(
-        Error("SNMP read timed out"),{status:502,public:true})),5000);
+        Error("SNMP read timed out"),{status:502,public:true})),opts.timeout||5000);
       socket.once("message",msg=>{clearTimeout(timer);
         try{resolve({ip,values:parseSnmpResponse(msg)});}
         catch(e){reject(Object.assign(Error("Invalid SNMP response"),
           {status:502,public:true}));}});
-      socket.once("error",e=>{clearTimeout(timer);reject(e);});
-      socket.send(snmpGetPacket(credentials.community||"public",
-        detail.oids,Date.now()%100000),detail.port,ip,e=>{
+      socket.once("error",e=>{clearTimeout(timer);reject(Object.assign(
+        Error(`SNMP socket failed: ${e.code||e.message}`),
+        {status:502,public:true}));});
+      socket.send(packet,detail.port,ip,e=>{
         if(e){clearTimeout(timer);reject(Object.assign(
           Error(`SNMP send failed: ${e.code||e.message}`),
           {status:502,public:true}));}});
     });
   }finally{socket.close();}
+}
+export async function snmpWalk(detail,credentials,baseOid,opts={}){
+  const rows=[];let cursor=baseOid;
+  const max=Math.min(300,Math.max(1,opts.max||200));
+  for(let i=0;i<max;i++){
+    const r=await snmpExchange(detail,credentials,
+      snmpGetPacket(credentials.community||"public",[cursor],
+        (Date.now()+i)%100000,0xa1),opts);
+    const v=r.values[0];
+    if(!v||v.value===null||!(v.oid===baseOid||v.oid.startsWith(baseOid+".")))break;
+    rows.push({oid:v.oid,index:v.oid.slice(baseOid.length+1),value:v.value});
+    if(v.oid===cursor)break;
+    cursor=v.oid;
+  }
+  return rows;
+}
+export const SNMP_TABLES={
+ ifDescr:"1.3.6.1.2.1.2.2.1.2",ifSpeed:"1.3.6.1.2.1.2.2.1.5",
+ ifPhysAddress:"1.3.6.1.2.1.2.2.1.6",ifAdminStatus:"1.3.6.1.2.1.2.2.1.7",
+ ifOperStatus:"1.3.6.1.2.1.2.2.1.8",
+ ipAdEntAddr:"1.3.6.1.2.1.4.20.1.1",ipAdEntIfIndex:"1.3.6.1.2.1.4.20.1.2",
+ dot1qVlanStaticName:"1.3.6.1.2.1.17.7.1.4.3.1.1",
+ ipNetToMediaIfIndex:"1.3.6.1.2.1.4.22.1.1",
+ ipNetToMediaPhysAddress:"1.3.6.1.2.1.4.22.1.2",
+ ipNetToMediaNetAddress:"1.3.6.1.2.1.4.22.1.3",
+ ipRouteDest:"1.3.6.1.2.1.4.21.1.1",ipRouteIfIndex:"1.3.6.1.2.1.4.21.1.2",
+ ipRouteNextHop:"1.3.6.1.2.1.4.21.1.7",ipRouteType:"1.3.6.1.2.1.4.21.1.8"};
+export async function snmpRead(detail,credentials,opts={}){
+  const systemPacket=snmpGetPacket(credentials.community||"public",
+    detail.oids||["1.3.6.1.2.1.1.1.0","1.3.6.1.2.1.1.5.0",
+      "1.3.6.1.2.1.1.3.0","1.3.6.1.2.1.2.1.0"],Date.now()%100000);
+  const first=await snmpExchange(detail,credentials,systemPacket,opts);
+  if(opts.systemOnly)return first;
+  const tables={};
+  for(const [name,oid] of Object.entries(SNMP_TABLES)){
+    try{tables[name]=await snmpWalk(detail,credentials,oid,
+      {...opts,timeout:opts.timeout||3000});}
+    catch{tables[name]=[];}
+  }
+  return {...first,tables};
 }
 export function sampleConnectorData(){
   return [
@@ -410,6 +504,8 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
       byCat[c]=list.filter(x=>x.category===c&&x.status!=="archived").length;
     return {catalog:CONNECTOR_CATALOG,categories:CATEGORIES,
       ssh_profiles:Object.entries(SSH_PROFILES).map(([id,v])=>({id,...v})),
+      netconf_profiles:Object.entries(NETCONF_PROFILES).map(([id,v])=>({id,...v})),
+      network_adapters:Object.entries(NETWORK_ADAPTERS).map(([id,v])=>({id,...v})),
       instances:list,assets:assets.map(a=>({...a,id:Number(a.id),
         instance_id:Number(a.instance_id)})),
       events:events.map(e=>({...e,id:Number(e.id),
@@ -422,12 +518,20 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
         healthy:list.filter(x=>x.last_status==="ok").length,
         assets:assets.length,events:events.length,
         pending_actions:actions.filter(a=>a.status==="pending").length,
+        network:list.filter(x=>x.category==="network"&&x.status!=="archived").length,
+        topology_hints:assets.reduce((n,a)=>n+(a.detail?.network?.topology?.length||0),0),
         by_category:byCat}};
   }
   async function syncInstance(row,actor="scheduler"){
     const detail=row.detail;let result,proof="live";
     try{
-      if(detail.protocol==="rest"){
+      if(detail.adapter){
+        const creds=row.credential_sealed&&key?
+          open(key,row.credential_sealed,aad(row.team,row.name)):{};
+        result=await syncNetworkAdapter(detail,creds,
+          (path,opts={})=>fetchPinnedRequest(detail,creds,{...opts,path}));
+        proof="live-read";
+      }else if(detail.protocol==="rest"){
         const creds=row.credential_sealed&&key?
           open(key,row.credential_sealed,aad(row.team,row.name)):{};
         const r=await fetchPinned(detail,creds);
@@ -451,15 +555,21 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
           open(key,row.credential_sealed,aad(row.team,row.name)):{};
         const r=await snmpRead(detail,creds);
         const get=oid=>r.values.find(v=>v.oid===oid)?.value;
-        result={assets:[{external_id:detail.host,
-          name:String(get("1.3.6.1.2.1.1.5.0")||row.name),kind:"network-device",
-          address:detail.host,status:"up",
-          detail:{description:String(get("1.3.6.1.2.1.1.1.0")||""),
-            version:"SNMPv2c"}}],
-          events:[{external_id:"snmp-ok",severity:"info",
-            title:"SNMP inventory read",
-            summary:`Uptime ticks ${get("1.3.6.1.2.1.1.3.0")??"?"}, interfaces ${get("1.3.6.1.2.1.2.1.0")??"?"}.`,
-            detail:{}}],note:"SNMPv2c read from "+r.ip};
+        result=normalizeSnmpTables(detail,{
+          sysDescr:String(get("1.3.6.1.2.1.1.1.0")||""),
+          sysName:String(get("1.3.6.1.2.1.1.5.0")||row.name)},r.tables||{});
+        result.note=`SNMPv2c read from ${r.ip}: ${result.note}`;
+            }else if(detail.protocol==="netconf"){
+        proof="stub";
+        result={assets:[{external_id:detail.host,name:row.name,
+          kind:"network-device",address:detail.host,status:"unknown",
+          detail:{adapter:"generic-netconf",proof:"profile-stub",
+            network:{interfaces:[],vlans:[],arp:[],routes:[],topology:[]}}}],
+          events:[{external_id:"netconf-profile-validated",severity:"info",
+            title:"NETCONF fixed profile validated",
+            summary:`Profile ${detail.profile}. Transport executor not bundled yet — no RPC was sent.`,
+            detail:{rpc:detail.rpc||buildNetconfRpc(detail.profile)}}],
+          note:"NETCONF profile validated; transport not executed (stub)"};
       }else if(detail.protocol==="ssh"){
         proof="stub";
         result={assets:[{external_id:detail.host,name:row.name,kind:"host",
@@ -547,6 +657,25 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
       }
       await event(req,"Operations","Connector Hub sample loaded (stub data, six categories)");
       return reply({created:6},201);
+    }
+    if(action==="sample_network"){
+      admin();
+      const samples=sampleNetworkData();
+      for(const s of samples){
+        const spec=catalogByKey.get(s.catalog_key);
+        const row=await one(`insert into connector_instances(team,name,catalog_key,category,protocol,status,detail,last_status,last_sync_at,created_by)
+          values($1,$2,$3,$4,$5,'active',$6,'ok',now(),$7)
+          on conflict(team,name) do update set last_status='ok',last_sync_at=now(),
+          detail=excluded.detail returning *`,team,s.name,s.catalog_key,
+          s.category,spec.protocol,JSON.stringify({catalog_key:s.catalog_key,
+            category:s.category,protocol:spec.protocol,maturity:spec.maturity,
+            adapter:s.catalog_key,proof:"stub",host:s.host,allow_private:false,
+            interval_minutes:60,last_note:"Network sample data (stub, not a live device)"}),
+          req.user.id);
+        await storeNormalized(team,row,s);
+      }
+      await event(req,"Operations","Connector network sample loaded (stub data, six vendor adapters)");
+      return reply({created:samples.length},201);
     }
     if(action==="create"){
       admin();
