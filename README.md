@@ -7,7 +7,7 @@
 **The self-hosted AI platform for IT teams.** Virgo connects to the infrastructure you already run — Kubernetes, Prometheus, Grafana, Jenkins, GitLab and your log stores — turns firing alerts into tracked incidents, notifies your team, and helps you investigate and respond with AI, governed by approvals and audit. Your infrastructure, your model server, your data: nothing leaves your network unless you configure it to.
 
 **Alpha release.** Use test data while evaluating the platform. You supply the inference server and model weights. Integrations are read-mostly by design; the Prometheus + Alertmanager alerting path is validated live end-to-end, other integrations so far against mocked tests — see [honest limits](#honest-limits).
-![Virgo IT operations dashboard](docs/operations.png)
+![Virgo anomaly detection and attack correlation](docs/operations.png) *Anomaly detection and attack correlation across your estate — risk-ranked, with AI-drafted incident plans.*
 
 ## What it does
 
@@ -57,11 +57,11 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 
 ![Virgo dashboard with activity and workspace shortcuts](docs/overview.png)
 
-*Administrator view with sample activity. Available workspaces depend on the signed-in account.*
+*Overview: workspace health, my work and shortcuts at a glance. Available workspaces depend on the signed-in account.*
 
 ![Virgo pentest workspace in Security Operations](docs/pentest.png)
 
-*Pentest workspace with a local dummy review, asset graph and exploration intents.*
+*Security workspace: ARTEX pentest runs with a local dummy review, asset graph and exploration intents.*
 
 ![Virgo integration Marketplace in Admin](docs/marketplace.png)
 
@@ -69,7 +69,7 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 
 ![Virgo Connector Hub in Connect](docs/connectors.png)
 
-*Connector Hub with configured connections and health at a glance.*
+*Connector Hub with configured connections and health at a glance.* ![Virgo computer agents in AI Workspace](docs/computer-agent.png) *Computer agents: browser and desktop agents with task history, approvals and schedules.* ![Virgo v0.8 full QA pass summary](docs/qa-preview.png) *v0.8 QA preview: full-QA pass across the platform, with no critical or high findings.*
 
 ## Honest limits
 
