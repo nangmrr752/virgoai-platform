@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8216,6 +8216,158 @@ test("connector server/security: vendor adapters, WinRM/SSH profiles, correlatio
   assert.ok(sample.every(x=>x.assets.length>=1&&x.events.length>=1));
   assert.equal(normalizeServerSecurityPayload("crowdsec",
     {decisions:[],alerts:[]},{host:"192.0.2.108"}).assets[0].status,"up");
+});
+
+
+test("connector devops/apps: vendor adapters, scope ref, metadata-only data health", async () => {
+  const { CONNECTOR_CATALOG, validateConnector, syncDevOpsAppsAdapter,
+    normalizeDevOpsAppsPayload, sampleDevOpsAppsData } =
+    await import("./connector-hub.mjs");
+  const keys=["github-actions","gitlab","jenkins","argocd","flux",
+    "terraform-cloud","ansible-awx","harbor","oci-registry","sonarqube",
+    "microsoft-teams","pagerduty","opsgenie","statuspage",
+    "postgres-health","mysql-health","redis-health","rabbitmq",
+    "kafka-health"];
+  for(const key of keys)
+    assert.equal(CONNECTOR_CATALOG.find(x=>x.key===key)?.maturity,
+      "vendor-read-stub-proven",key);
+  const gh=validateConnector({catalog_key:"github-actions",name:"ci",
+    endpoint:"https://api.github.com",token:"secret",
+    scope_ref:"nangmrr752/virgoai-platform"});
+  assert.equal(gh.detail.adapter,"github-actions");
+  assert.equal(gh.detail.scope_ref,"nangmrr752/virgoai-platform");
+  assert.throws(()=>validateConnector({catalog_key:"github-actions",
+    name:"ci",endpoint:"https://api.github.com",token:"secret",
+    scope_ref:"../etc"}),/Scope ref/);
+  assert.throws(()=>validateConnector({catalog_key:"pagerduty",name:"pd",
+    endpoint:"https://api.pagerduty.com"}),/credential is required/);
+
+  const detail=(adapter)=>({adapter,host:"192.0.2.201",name:adapter,
+    username:"admin",site:"default",zone_id:"",feed_path:"",
+    scope_ref:{"github-actions":"nangmrr752/virgoai-platform",
+      gitlab:"ksn/api","terraform-cloud":"ksn",harbor:"ksn",
+      sonarqube:"checkout",statuspage:"page1"}[adapter]||""});
+  const stub=(routes)=>async(path,opts={})=>{
+    const key=`${opts.method||"GET"} ${path}`;
+    if(!(key in routes))throw Error("unexpected "+key);
+    const v=routes[key];
+    if(typeof v==="function"){const r=v(opts);
+      return r&&typeof r==="object"&&"json" in r?r:{json:r,headers:{}};}
+    return {json:v,headers:{}};
+  };
+  const cases={
+   "github-actions":stub({
+    "GET /repos/nangmrr752/virgoai-platform/actions/runs?per_page=50":
+     {workflow_runs:[{id:1,name:"CI",conclusion:"failure",
+       status:"completed",head_branch:"main",actor:{login:"soknang"}}]},
+    "GET /repos/nangmrr752/virgoai-platform/actions/workflows?per_page=100":
+     {workflows:[{id:1,name:"CI",state:"active"}]}}),
+   gitlab:stub({
+    "GET /api/v4/projects?per_page=50&membership=true":(opts)=>{
+      assert.equal(opts.headers["private-token"],"secret");
+      return {json:[{id:7,name:"api",path_with_namespace:"ksn/api"}],
+        headers:{}};},
+    "GET /api/v4/projects/ksn%2Fapi/pipelines?per_page=50":
+     [{id:21,status:"failed",ref:"main",user:{username:"soknang"}}]}),
+   jenkins:stub({"GET /api/json":{jobs:[
+     {name:"build",color:"red",lastBuild:{number:9,result:"FAILURE"}}]}}),
+   argocd:stub({"GET /api/v1/applications":{items:[
+     {metadata:{name:"checkout",namespace:"argocd"},spec:{project:"default"},
+      status:{health:{status:"Degraded"},sync:{status:"OutOfSync"}}}]}}),
+   flux:stub({
+    "GET /apis/kustomize.toolkit.fluxcd.io/v1/kustomizations":{items:[
+     {metadata:{name:"apps",namespace:"flux-system"},
+      status:{conditions:[{type:"Ready",status:"True"}]}}]},
+    "GET /apis/helm.toolkit.fluxcd.io/v2/helmreleases":{items:[]}}),
+   "terraform-cloud":stub({
+    "GET /api/v2/organizations/ksn/workspaces?page[size]=100":{data:[
+     {id:"ws-1",attributes:{name:"prod","latest-run":{status:"errored"}}}]}}),
+   "ansible-awx":stub({
+    "GET /api/v2/job_templates/?page_size=100":{results:[{id:3,name:"patch"}]},
+    "GET /api/v2/jobs/?order_by=-finished&page_size=50":
+     {results:[{id:31,name:"patch",status:"failed"}]},
+    "GET /api/v2/hosts/?page_size=1":{count:24}}),
+   harbor:stub({
+    "GET /api/v2.0/projects?page_size=100":[
+     {project_id:1,name:"ksn",repo_count:4,metadata:{public:"false"}}],
+    "GET /api/v2.0/statistics":{total_project_count:1,total_repo_count:4},
+    "GET /api/v2.0/projects/ksn/repositories?page_size=100":[
+     {name:"ksn/checkout",artifact_count:12}]}),
+   "oci-registry":stub({
+    "GET /v2/_catalog?n=200":{repositories:["checkout"]},
+    "GET /v2/checkout/tags/list?n=100":{name:"checkout",tags:["1.4"]}}),
+   sonarqube:stub({
+    "GET /api/projects/search?ps=100":{components:[
+     {key:"checkout",name:"Checkout"}]},
+    "GET /api/qualitygates/project_status?projectKey=checkout":
+     {projectStatus:{status:"ERROR"}},
+    "GET /api/issues/search?severities=BLOCKER,CRITICAL&resolved=false&ps=50":
+     {issues:[{key:"i1",severity:"BLOCKER",message:"SQL injection",
+       component:"checkout:Login.java"}]}}),
+   "microsoft-teams":stub({
+    "GET /v1.0/me/joinedTeams":{value:[{id:"t1",displayName:"IT Ops"}]},
+    "GET /v1.0/teams/t1/channels":{value:[
+     {id:"c1",displayName:"incidents"}]}}),
+   pagerduty:stub({
+    "GET /incidents?limit=100":(opts)=>{
+      assert.equal(opts.headers.authorization,"Token token=secret");
+      return {json:{incidents:[{id:"i1",title:"Latency",status:"triggered",
+        urgency:"high",service:{summary:"checkout-api"}}]},headers:{}};},
+    "GET /services?limit=100":{services:[{id:"s1",name:"checkout-api"}]}}),
+   opsgenie:stub({
+    "GET /v2/alerts?limit=100":(opts)=>{
+      assert.equal(opts.headers.authorization,"GenieKey secret");
+      return {json:{data:[{id:"a1",message:"Disk full",priority:"P2",
+        status:"open",entity:"db01"}]},headers:{}};},
+    "GET /v2/teams":{data:[{id:"t1",name:"platform"}]}}),
+   statuspage:stub({
+    "GET /v1/pages/page1":(opts)=>{
+      assert.equal(opts.headers.authorization,"OAuth secret");
+      return {json:{id:"page1",name:"KSN Status"},headers:{}};},
+    "GET /v1/pages/page1/components":[
+     {id:"c1",name:"API",status:"operational"}],
+    "GET /v1/pages/page1/incidents/unresolved":[
+     {id:"i1",name:"Degraded",status:"investigating",impact:"major"}]}),
+   "postgres-health":stub({"GET /health":{status:"up",version:"16.4",
+     active_connections:42,replication_lag_seconds:2,
+     rows:[{email:"secret-row@example.com"}]}}),
+   "mysql-health":stub({"GET /health":{status:"up",version:"8.4",
+     threads_connected:18,replica_lag_seconds:95}}),
+   "redis-health":stub({"GET /health":{status:"up",version:"7.4",
+     connected_clients:64,keyspace_keys:120000,
+     keys:["secret-key"]}}),
+   rabbitmq:stub({
+    "GET /api/overview":{cluster_name:"rabbit@prod",
+     rabbitmq_version:"4.0",queue_totals:{messages_ready:15000},
+     object_totals:{connections:38}},
+    "GET /api/queues":[{name:"orders",vhost:"/",state:"running",
+     messages_ready:15000,consumers:3}],
+    "GET /api/nodes":[{name:"rabbit@prod",running:true}]}),
+   "kafka-health":stub({"GET /health":{status:"up",version:"3.9",
+     brokers:3,topics:42,partitions:318,consumer_lag:1200,
+     records:[{value:"secret-record"}]}})};
+  for(const [adapter,request] of Object.entries(cases)){
+    const r=await syncDevOpsAppsAdapter(detail(adapter),
+      {password:"secret",token:"secret",api_key:"secret"},request);
+    assert.ok(r.assets.length>=1,adapter);
+    assert.ok(r.events.some(e=>e.title.includes("inventory read")),adapter);
+    assert.ok(!JSON.stringify(r).includes("secret-row"),adapter+" data leak");
+    assert.ok(!JSON.stringify(r).includes("secret-key"),adapter+" key leak");
+    assert.ok(!JSON.stringify(r).includes("secret-record"),
+      adapter+" record leak");
+  }
+  const pd=await syncDevOpsAppsAdapter(detail("pagerduty"),
+    {token:"secret"},cases.pagerduty);
+  assert.equal(pd.events.find(e=>e.title==="Latency").severity,"critical");
+  const sample=sampleDevOpsAppsData();
+  assert.equal(sample.length,19);
+  assert.ok(sample.every(x=>x.assets.length>=1&&x.events.length>=1));
+  assert.ok(!JSON.stringify(sample).includes("secret-row"));
+  assert.equal(normalizeDevOpsAppsPayload("argocd",{apps:{items:[]}},
+    {host:"192.0.2.202"}).assets[0].status,"up");
+  await assert.rejects(()=>syncDevOpsAppsAdapter(
+    {...detail("github-actions"),scope_ref:""},{token:"secret"},
+    cases["github-actions"]),/scope is required/);
 });
 
 test("workflow navigation: registry, permissions, deep links, legacy hashes", async () => {

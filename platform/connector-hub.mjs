@@ -29,12 +29,19 @@ import { NETWORK_ADAPTERS, NETWORK_SSH_PROFILES, NETCONF_PROFILES,
 import { SERVER_SECURITY_ADAPTERS, SERVER_SSH_PROFILES, WINRM_PROFILES,
  normalizeServerSecurityPayload, sampleServerSecurityData,
  syncServerSecurityAdapter } from "./connector-server-security.mjs";
+import { DEVOPS_APPS_ADAPTERS, normalizeDevOpsAppsPayload,
+ sampleDevOpsAppsData, syncDevOpsAppsAdapter }
+ from "./connector-devops-apps.mjs";
 export { buildNetconfRpc, normalizeNetworkPayload, normalizeSnmpTables,
  sampleNetworkData, syncNetworkAdapter } from "./connector-network.mjs";
 export { SERVER_SECURITY_ADAPTERS, SERVER_SSH_PROFILES, WINRM_PROFILES,
  normalizeServerSecurityPayload, sampleServerSecurityData,
  syncServerSecurityAdapter } from "./connector-server-security.mjs";
-const ALL_ADAPTERS={...NETWORK_ADAPTERS,...SERVER_SECURITY_ADAPTERS};
+export { DEVOPS_APPS_ADAPTERS, normalizeDevOpsAppsPayload,
+ sampleDevOpsAppsData, syncDevOpsAppsAdapter }
+ from "./connector-devops-apps.mjs";
+const ALL_ADAPTERS={...NETWORK_ADAPTERS,...SERVER_SECURITY_ADAPTERS,
+ ...DEVOPS_APPS_ADAPTERS};
 
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
@@ -90,6 +97,13 @@ export const CONNECTOR_CATALOG=[
    [["inventory","Read inventory"],["events","Read security/ops events"],
     ["correlation","Feed log-anomaly correlation"]],
    [["action","Request an approved write action"]])),
+ // Phase 4 DevOps + application vendor read adapters: stub-proven
+ // against local vendor-shaped servers, not claimed live yet.
+ ...Object.entries(DEVOPS_APPS_ADAPTERS).map(([key,a])=>entry(key,a.label,
+   a.category,"rest","vendor-read-stub-proven",a.description,
+   [["inventory","Read inventory"],["events","Read ops/incident events"],
+    ["correlation","Feed log-anomaly correlation"]],
+   [["action","Request an approved write action"]])),
  entry("windows-server","Windows Server (WinRM)","server","winrm","profile-stub",
   "Fixed WinRM PowerShell read profiles only. Transport executor is not bundled yet; nothing executes.",
   [["inventory","Read host inventory"],["security","Read security posture"]],
@@ -102,12 +116,7 @@ export const CONNECTOR_CATALOG=[
   ["crowdstrike","CrowdStrike Falcon","security"],["defender","Microsoft Defender","security"],
   ["nessus","Tenable / Nessus","security"],["openvas","OpenVAS / Greenbone","security"],
   ["veeam","Veeam Backup","server"],
-  ["github-actions","GitHub Actions","devops"],["argocd","Argo CD live","devops"],
-  ["flux","Flux live","devops"],["terraform-cloud","Terraform Cloud","devops"],
-  ["ansible-awx","Ansible / AWX","devops"],["docker-registry","Docker / OCI registry","devops"],
-  ["pagerduty","PagerDuty","application"],["teams","Microsoft Teams","application"],
-  ["linear","Linear","application"],["postgres","PostgreSQL health","application"],
-  ["redis","Redis health","application"],["kafka","Kafka health","application"]]
+  ["linear","Linear","application"]]
  .map(([key,label,category])=>entry(key,label,category,"rest","planned-generic-rest",
    "Catalogued roadmap connector. Today: connect through Generic REST, webhook, syslog or SNMP where the tool supports it; vendor-native sync is not claimed yet.",
    [["assets","Read assets (via generic protocol)"],
@@ -151,7 +160,11 @@ export function validateConnector(input={}){
       input.controller_type:"network-controller",
     allow_self_signed:input.allow_self_signed===true,
     zone_id:str(input.zone_id,80),
+    scope_ref:str(input.scope_ref,200),
     feed_path:""};
+  if(detail.scope_ref&&(!/^[a-z0-9][a-z0-9._\/-]*$/i.test(detail.scope_ref)||
+     detail.scope_ref.includes("..")))
+    bad("Scope ref: letters, numbers, dot, dash, underscore and slash only");
   if(spec.protocol==="rest"||spec.protocol==="openapi"){
     let u;try{u=new URL(str(input.endpoint,500));}catch{
       bad("Enter a valid endpoint URL, e.g. https://tool.example.com");}
@@ -535,6 +548,8 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
       network_adapters:Object.entries(NETWORK_ADAPTERS).map(([id,v])=>({id,...v})),
       server_security_adapters:Object.entries(SERVER_SECURITY_ADAPTERS)
         .map(([id,v])=>({id,...v})),
+      devops_apps_adapters:Object.entries(DEVOPS_APPS_ADAPTERS)
+        .map(([id,v])=>({id,...v})),
       winrm_profiles:Object.entries(WINRM_PROFILES).map(([id,v])=>({id,...v})),
       instances:list,assets:assets.map(a=>({...a,id:Number(a.id),
         instance_id:Number(a.instance_id)})),
@@ -551,6 +566,8 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
         network:list.filter(x=>x.category==="network"&&x.status!=="archived").length,
         server:list.filter(x=>x.category==="server"&&x.status!=="archived").length,
         security:list.filter(x=>x.category==="security"&&x.status!=="archived").length,
+        devops:list.filter(x=>x.category==="devops"&&x.status!=="archived").length,
+        application:list.filter(x=>x.category==="application"&&x.status!=="archived").length,
         security_events:events.filter(e=>
           ["critical","high"].includes(e.severity)).length,
         topology_hints:assets.reduce((n,a)=>n+(a.detail?.network?.topology?.length||0),0),
@@ -565,7 +582,9 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
         const request=(path,opts={})=>fetchPinnedRequest(detail,creds,{...opts,path});
         result=NETWORK_ADAPTERS[detail.adapter]?
           await syncNetworkAdapter(detail,creds,request):
-          await syncServerSecurityAdapter(detail,creds,request);
+          SERVER_SECURITY_ADAPTERS[detail.adapter]?
+          await syncServerSecurityAdapter(detail,creds,request):
+          await syncDevOpsAppsAdapter(detail,creds,request);
         proof="live-read";
       }else if(detail.protocol==="rest"){
         const creds=row.credential_sealed&&key?
@@ -739,6 +758,25 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
         await storeNormalized(team,row,s);
       }
       await event(req,"Operations","Connector server/security sample loaded (stub data, fifteen adapters)");
+      return reply({created:samples.length},201);
+    }
+    if(action==="sample_devops_apps"){
+      admin();
+      const samples=sampleDevOpsAppsData();
+      for(const s of samples){
+        const spec=catalogByKey.get(s.catalog_key);
+        const row=await one(`insert into connector_instances(team,name,catalog_key,category,protocol,status,detail,last_status,last_sync_at,created_by)
+          values($1,$2,$3,$4,$5,'active',$6,'ok',now(),$7)
+          on conflict(team,name) do update set last_status='ok',last_sync_at=now(),
+          detail=excluded.detail returning *`,team,s.name,s.catalog_key,
+          s.category,spec.protocol,JSON.stringify({catalog_key:s.catalog_key,
+            category:s.category,protocol:spec.protocol,maturity:spec.maturity,
+            adapter:s.catalog_key,proof:"stub",host:s.host,allow_private:false,
+            interval_minutes:60,last_note:"DevOps/apps sample data (stub, not a live system)"}),
+          req.user.id);
+        await storeNormalized(team,row,s);
+      }
+      await event(req,"Operations","Connector DevOps/apps sample loaded (stub data, nineteen adapters)");
       return reply({created:samples.length},201);
     }
     if(action==="create"){
