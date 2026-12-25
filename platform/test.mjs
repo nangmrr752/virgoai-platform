@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8074,6 +8074,148 @@ test("connector network: vendor adapters, NETCONF profiles, SNMP tables, topolog
   assert.ok(snmp.assets[0].detail.network.topology.length>=2);
   assert.equal(normalizeNetworkPayload("mikrotik",{resource:{},
     interfaces:[],arp:[],routes:[]},{host:"192.0.2.1"}).assets[0].status,"up");
+});
+
+test("connector server/security: vendor adapters, WinRM/SSH profiles, correlation fields", async () => {
+  const { CONNECTOR_CATALOG, validateConnector, syncServerSecurityAdapter,
+    normalizeServerSecurityPayload, sampleServerSecurityData,
+    WINRM_PROFILES, SSH_PROFILES } = await import("./connector-hub.mjs");
+  const keys=["proxmox","vmware","truenas","redfish","docker","podman",
+    "wazuh","crowdsec","suricata","zeek","falco","trivy","grype","vault",
+    "cloudflare-waf"];
+  for(const key of keys)
+    assert.equal(CONNECTOR_CATALOG.find(x=>x.key===key)?.maturity,
+      "vendor-read-stub-proven",key);
+  assert.equal(CONNECTOR_CATALOG.find(x=>x.key==="windows-server")?.maturity,
+    "profile-stub");
+  const px=validateConnector({catalog_key:"proxmox",name:"pve",
+    endpoint:"https://192.0.2.101:8006",username:"root@pam!virgo",
+    token:"secret",allow_private:true,allow_self_signed:true});
+  assert.equal(px.detail.adapter,"proxmox");
+  assert.throws(()=>validateConnector({catalog_key:"wazuh",name:"w",
+    endpoint:"https://192.0.2.107",username:"admin"}),/credential is required/);
+  const docker=validateConnector({catalog_key:"docker",name:"d",
+    endpoint:"http://192.0.2.105:2375",allow_private:true});
+  assert.equal(docker.detail.auth_type,"none");
+  const winrm=validateConnector({catalog_key:"windows-server",name:"win",
+    host:"192.0.2.120",username:"ops",profile:"windows-security"});
+  assert.equal(winrm.detail.protocol,"winrm");
+  assert.equal(winrm.detail.port,5986);
+  assert.deepEqual(winrm.detail.commands,
+    WINRM_PROFILES["windows-security"].commands);
+  assert.throws(()=>validateConnector({catalog_key:"windows-server",name:"win",
+    host:"192.0.2.120",username:"ops",command:"Restart-Computer"}),
+    /Arbitrary commands/);
+  assert.ok(SSH_PROFILES["linux-security"].commands.includes("ss -tulpn"));
+  const cf=validateConnector({catalog_key:"cloudflare-waf",name:"cf",
+    endpoint:"https://api.cloudflare.com",token:"secret",zone_id:"zone1"});
+  assert.equal(cf.detail.zone_id,"zone1");
+
+  const detail=(adapter)=>({adapter,host:"192.0.2.101",name:adapter,
+    username:"admin",site:"default",zone_id:"zone1",feed_path:""});
+  const stub=(routes)=>async(path,opts={})=>{
+    const key=`${opts.method||"GET"} ${path}`;
+    if(!(key in routes))throw Error("unexpected "+key);
+    const v=routes[key];
+    if(typeof v==="function"){const r=v(opts);
+      return r&&typeof r==="object"&&"json" in r?r:{json:r,headers:{}};}
+    return {json:v,headers:{}};
+  };
+  const cases={
+   proxmox:stub({
+    "GET /api2/json/nodes":(opts)=>{
+      assert.match(opts.headers.authorization,/^PVEAPIToken=/);
+      return {json:{data:[{node:"pve1",status:"online",cpu:0.2,mem:1073741824}]},headers:{}};},
+    "GET /api2/json/cluster/resources":{data:[
+      {type:"qemu",vmid:100,name:"api",node:"pve1",status:"running"}]},
+    "GET /api2/json/cluster/status":{data:[{type:"cluster",quorate:true}]}}),
+   vmware:stub({
+    "POST /api/session":()=>"session-token",
+    "GET /api/vcenter/vm":(opts)=>{
+      assert.equal(opts.headers["vmware-api-session-id"],"session-token");
+      return {json:{value:[{vm:"vm-1",name:"erp",power_state:"POWERED_ON"}]},headers:{}};},
+    "GET /api/vcenter/host":{value:[{host:"h1",name:"esxi01",connection_state:"CONNECTED"}]},
+    "GET /api/vcenter/datastore":{value:[]}}),
+   truenas:stub({
+    "GET /api/v2.0/system/info":{hostname:"nas01",model:"Mini",version:"24.04"},
+    "GET /api/v2.0/pool":[{name:"tank",healthy:false}],
+    "GET /api/v2.0/service":[], "GET /api/v2.0/alert/list":[]}),
+   redfish:stub({
+    "GET /redfish/v1/Systems":{Members:[{"@odata.id":"/redfish/v1/Systems/1"}]},
+    "GET /redfish/v1/Systems/1":{HostName:"srv01",Model:"R750",
+      SerialNumber:"S1",PowerState:"On",Status:{Health:"Critical"}},
+    "GET /redfish/v1/Chassis":{Members:[]},
+    "GET /redfish/v1/Managers":{Members:[]}}),
+   docker:stub({
+    "GET /version":{Version:"27.0"},
+    "GET /containers/json?all=1":[{Id:"a1",Names:["/api"],Image:"api:1",State:"running",Status:"Up"}],
+    "GET /images/json":[], "GET /info":{Name:"docker01",NCPU:4}}),
+   podman:stub({
+    "GET /libpod/version":{version:{Version:"5.0"}},
+    "GET /libpod/containers/json?all=1":[{Id:"p1",Names:["api"],State:"running"}],
+    "GET /libpod/images/json":[], "GET /libpod/info":{host:{os:"linux"}}}),
+   wazuh:stub({
+    "POST /security/user/authenticate":{data:{token:"jwt"}},
+    "GET /agents?limit=200":(opts)=>{
+      assert.equal(opts.headers.authorization,"Bearer jwt");
+      return {json:{data:{affected_items:[
+        {id:"001",name:"web01",ip:"192.0.2.50",status:"active"}]}},headers:{}};},
+    "GET /manager/status":{data:{affected_items:[{version:"4.8"}]}},
+    "GET /alerts?limit=100":{data:{affected_items:[{id:"a1",
+      rule:{level:12,description:"Exploit attempt"},
+      agent:{name:"web01"},data:{srcip:"198.51.100.23",srcuser:"admin"}}]}}}),
+   crowdsec:stub({
+    "GET /v1/decisions":[{id:1,type:"ban",scope:"ip",value:"198.51.100.23",
+      scenario:"crowdsecurity/ssh-bf",duration:"4h"}],
+    "GET /v1/alerts?limit=100":[]}),
+   suricata:stub({"GET /eve.json":[{event_type:"alert",flow_id:1,
+     src_ip:"198.51.100.23",dest_ip:"192.0.2.50",dest_port:443,
+     alert:{signature:"ET EXPLOIT",severity:1}}]}),
+   zeek:stub({"GET /zeek.json":[{_path:"notice",uid:"C1",
+     "id.orig_h":"198.51.100.23","id.resp_h":"192.0.2.50","id.resp_p":22,
+     note:"SSH::Password_Guessing",msg:"guessing"}]}),
+   falco:stub({"GET /events":{events:[{rule:"Shell in container",
+     priority:"Critical",output:"shell",
+     output_fields:{"container.name":"api","user.name":"www-data"}}]}}),
+   trivy:stub({"GET /report.json":{Results:[{Target:"api:1",Vulnerabilities:[
+     {VulnerabilityID:"CVE-1",PkgName:"openssl",InstalledVersion:"3.0",
+      FixedVersion:"3.1",Severity:"CRITICAL",Title:"overflow"}]}]}}),
+   grype:stub({"GET /report.json":{matches:[{vulnerability:{id:"CVE-2",
+     severity:"High",fix:{versions:["8.5"]}},
+     artifact:{name:"curl",version:"8.4"}}]}}),
+   vault:stub({
+    "GET /v1/sys/health":(opts)=>{
+      assert.equal(opts.headers["x-vault-token"],"secret");
+      return {json:{sealed:true,version:"1.17"},headers:{}};},
+    "GET /v1/sys/mounts":{data:{"secret/":{type:"kv",config:{default_lease_ttl:3600}}}},
+    "GET /v1/sys/auth":{data:{"token/":{type:"token"}}}}),
+   "cloudflare-waf":stub({
+    "GET /client/v4/zones/zone1":{result:{id:"zone1",name:"example.com",status:"active"}},
+    "GET /client/v4/zones/zone1/firewall/events?limit=100":{result:[
+      {ray_id:"r1",action:"block",host:"example.com",uri:"/login",
+       client_ip:"198.51.100.23"}]}})};
+  for(const [adapter,request] of Object.entries(cases)){
+    const r=await syncServerSecurityAdapter(detail(adapter),
+      {password:"secret",token:"secret",api_key:"secret"},request);
+    assert.ok(r.assets.length>=1,adapter);
+    assert.ok(r.events.some(e=>e.title.includes("inventory read")),adapter);
+    assert.ok(!JSON.stringify(r).includes("session-token"),adapter+" token leak");
+  }
+  const wazuh=await syncServerSecurityAdapter(detail("wazuh"),
+    {password:"secret"},cases.wazuh);
+  const alert=wazuh.events.find(e=>e.title==="Exploit attempt");
+  assert.equal(alert.severity,"critical");
+  assert.equal(alert.detail.ip,"198.51.100.23");
+  assert.equal(alert.detail.user,"admin");
+  const vault=await syncServerSecurityAdapter(detail("vault"),
+    {token:"secret"},cases.vault);
+  assert.ok(vault.events.some(e=>e.severity==="critical"));
+  assert.ok(!JSON.stringify(vault).includes("default_lease_ttl"));
+  const sample=sampleServerSecurityData();
+  assert.equal(sample.length,15);
+  assert.ok(sample.every(x=>x.assets.length>=1&&x.events.length>=1));
+  assert.equal(normalizeServerSecurityPayload("crowdsec",
+    {decisions:[],alerts:[]},{host:"192.0.2.108"}).assets[0].status,"up");
 });
 
 test("workflow navigation: registry, permissions, deep links, legacy hashes", async () => {
