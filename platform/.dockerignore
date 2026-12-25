@@ -84,6 +84,7 @@
 !log-anomaly.mjs
 !ai-defense.mjs
 !prompt-firewall.mjs
+!agent-identity.mjs
 !computer-agent.mjs
 !dlp.mjs
 !ai-operations.mjs
