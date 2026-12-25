@@ -24,9 +24,7 @@ with sync_playwright() as pw:
         'Admin': ('Admin', 'People', 'People'),
         'Chat': ('AI Workspace', 'Chat', 'Chat'),
         'Coder': ('AI Workspace', 'Coder', 'Coder'),
-        # Security has one feature, so the workflow button opens it directly
-        # and no feature row is rendered.
-        'Security': ('Security', None, 'Pentest · ARTEX'),
+        'Security': ('Security', 'Pentest · ARTEX', 'Pentest · ARTEX'),
         'Studio': ('AI Workspace', 'Studio', 'Studio'),
         'Bots': ('AI Workspace', 'Bots', 'Bots'),
         'Agents': ('AI Workspace', 'Agents', 'Agents'),
