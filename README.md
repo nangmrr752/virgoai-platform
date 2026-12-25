@@ -47,11 +47,11 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 | --- | --- |
 | Overview | Health at a glance, My work, weekly ops brief |
 | Connect | Connector Hub for device, network, security, server, DevOps and application tools; Kubernetes, Prometheus, Grafana, Jenkins, GitLab and log-store connections |
-| Observe | Uptime, browser journeys, SLOs, capacity and alert-noise analysis |
+| Observe | Uptime, browser journeys, SLOs, capacity, alert-noise and scheduled log anomaly/attack correlation |
 | Respond | Incidents with evidence, AI commander/root-cause, remediation approvals, on-call and runbooks; Alertmanager alerts open incidents automatically |
 | Deliver | Change intelligence, GitOps drift, IaC drift and feature flags |
 | Govern | SBOM, cloud assets, threat intel, secrets rotation, compliance and cloud cost |
-| Security | ARTEX-style pentest workflow: closed loop, evidence, sandboxed tools, attack chains and findings SLA |
+| Security | ARTEX-style pentest workflow plus log attack correlation: closed loop, evidence, sandboxed tools, attack chains and findings SLA |
 | AI Workspace | Chat, Knowledge, Coder, Studio, Bots and Agents with your own models and approved MCP tools |
 | Admin | Accounts, roles, OIDC/MFA, model routing, quotas, usage, cost and audit |
 
@@ -115,7 +115,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 - [Run on Cloudflare (Workers + Containers)](docs/cloudflare-containers.md)
 - [Optional isolated Coder executor](coder-executor/README.md)
 - [Kubernetes Helm chart](platform/helm)
-- [Synthetic uptime checks](docs/uptime.md), [browser journey synthetics](docs/browser-journeys.md), [SBOM & dependency risk](docs/sbom-risk.md), [GitOps deploy tracker](docs/gitops-tracker.md), [AI weekly ops brief](docs/weekly-brief.md), [cloud asset inventory](docs/cloud-assets.md), [threat intel CVE watch](docs/threat-intel.md), [AI alert noise reducer](docs/alert-noise.md), [Connector Hub](docs/connector-hub.md), [network device connectors](docs/connector-network.md), [workflow navigation](docs/navigation.md), [computer agents (NOCA-style guarded actions)](docs/computer-agent.md), [API rate-limit & abuse shield](docs/api-shield.md) and [secrets rotation tracker](docs/secrets-rotation.md)
+- [Synthetic uptime checks](docs/uptime.md), [browser journey synthetics](docs/browser-journeys.md), [SBOM & dependency risk](docs/sbom-risk.md), [GitOps deploy tracker](docs/gitops-tracker.md), [AI weekly ops brief](docs/weekly-brief.md), [cloud asset inventory](docs/cloud-assets.md), [threat intel CVE watch](docs/threat-intel.md), [AI alert noise reducer](docs/alert-noise.md), [AI log anomaly & attack correlation](docs/log-anomaly.md), [Connector Hub](docs/connector-hub.md), [network device connectors](docs/connector-network.md), [workflow navigation](docs/navigation.md), [computer agents (NOCA-style guarded actions)](docs/computer-agent.md), [API rate-limit & abuse shield](docs/api-shield.md) and [secrets rotation tracker](docs/secrets-rotation.md)
 - [Feature flags & kill switches](docs/feature-flags.md), [database health](docs/db-health.md) and [certificate watchdog](docs/cert-watch.md)
 - [Vendor risk & SLA credits](docs/vendor-risk.md), [chaos game days](docs/chaos.md), [capacity forecasting](docs/capacity.md)
 - [Compliance evidence](docs/compliance.md), [backup & DR drills](docs/dr-drills.md), [cloud cost](docs/cloud-cost.md) and [IaC drift](docs/iac-drift.md)

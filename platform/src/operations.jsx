@@ -25,6 +25,7 @@ import { CloudAssets } from "./cloud-assets.jsx";
 import { ThreatIntel } from "./threat-intel.jsx";
 import { Connectors } from "./connectors.jsx";
 import { AlertNoise } from "./alert-noise.jsx";
+import { LogAnomaly } from "./log-anomaly.jsx";
 import { ComputerAgent } from "./computer-agent.jsx";
 import React, { useEffect, useState } from "react";
 import {
@@ -536,6 +537,7 @@ const SECTIONS = {
     journeys: "Journeys",
     brief: "Weekly brief",
     noise: "Noise",
+    anomaly: "Log anomaly",
     search: "Log search",
     logs: "Log analysis",
     capacity: "Capacity",
@@ -687,6 +689,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "intel" && <ThreatIntel api={api} />}
           {tab === "connectors" && <Connectors api={api} />}
           {tab === "noise" && <AlertNoise api={api} />}
+          {tab === "anomaly" && <LogAnomaly api={api} />}
           {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (
             <Monitoring
