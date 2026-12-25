@@ -43,15 +43,17 @@
 ### And the rest of the team platform
 Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspace, Studio workflow automation, Bots and Agents with approved MCP tools, and a deep Admin console — with a Khmer-inspired interface and English/Khmer support.
 
-| Workspace | What you can do |
+| Workflow | What you can do |
 | --- | --- |
-| Operations | Monitor Kubernetes, Prometheus, Grafana, Jenkins and GitLab; search logs; Alertmanager alerts open incidents automatically |
-| Security | Incident queue with evidence, AI triage, runbooks and approvals; review redacted logs and read-only Kubernetes/Elasticsearch feeds |
-| Chat | Stream Markdown responses, attach documents, choose models and use optional English or Khmer voice services |
-| Knowledge | Publish role-scoped documents and retrieve passages by keyword or optional pgvector search |
-| Coder | Test JavaScript locally, review code and optionally edit configured GitHub or GitLab files |
-| Studio, Bots and Agents | Build versioned workflows with branching, knowledge and approved sources; share team assistants; run agents with approved MCP tools |
-| Administration | Manage accounts, roles, OIDC/MFA, model routing, quotas, usage, cost and audit |
+| Overview | Health at a glance, My work, weekly ops brief |
+| Connect | Connector Hub for device, network, security, server, DevOps and application tools; Kubernetes, Prometheus, Grafana, Jenkins, GitLab and log-store connections |
+| Observe | Uptime, browser journeys, SLOs, capacity and alert-noise analysis |
+| Respond | Incidents with evidence, AI commander/root-cause, remediation approvals, on-call and runbooks; Alertmanager alerts open incidents automatically |
+| Deliver | Change intelligence, GitOps drift, IaC drift and feature flags |
+| Govern | SBOM, cloud assets, threat intel, secrets rotation, compliance and cloud cost |
+| Security | ARTEX-style pentest workflow: closed loop, evidence, sandboxed tools, attack chains and findings SLA |
+| AI Workspace | Chat, Knowledge, Coder, Studio, Bots and Agents with your own models and approved MCP tools |
+| Admin | Accounts, roles, OIDC/MFA, model routing, quotas, usage, cost and audit |
 
 ![Virgo dashboard with activity and workspace shortcuts](docs/overview.png)
 
@@ -72,6 +74,10 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 - The Prometheus + Alertmanager path (firing alert → incident → notification → on-call escalation → auto-resolve) is validated live end-to-end against real Prometheus 3.17 and Alertmanager 0.35.1. Other integrations (Kubernetes, Jenkins, GitLab, Grafana, log stores) are proven against mocked tests and disposable CI environments, not yet against a wide range of real production clusters.
 - Kubernetes supports multiple named clusters per workspace with namespace allowlists and an All-clusters aggregate view (validated against a real k3s apiserver; see [docs/kubernetes.md](docs/kubernetes.md)). Other connections still cover a single project or instance each.
 - Alerting covers Alertmanager ingestion and notifications; unacknowledged incidents escalate to the same channels, and each workspace can keep one on-call rotation (daily/weekly roster, date overrides, optional auto-assign) whose holder is named in notifications — but there is no per-person paging (phone/SMS/push) or per-service roster yet. See [docs/oncall.md](docs/oncall.md).
+- Several governance/observability modules are **snapshot-based**: SBOM, GitOps, cloud assets, threat intel and alert noise score exports you ingest — Virgo does not poll those providers live, and a partial export looks like a smaller estate. Scores are triage heuristics with named reasons, not proof. See the per-feature docs linked below.
+- **Connector Hub** network adapters (MikroTik, UniFi, Cisco IOS-XE, Arista, pfSense, OPNsense) are proven against local vendor-shaped stubs, not live devices; SNMP walks are unit-proven, and NETCONF/SSH transports are stub/not executed. Connector writes are approval-only and never executed in this release. See [docs/connector-network.md](docs/connector-network.md).
+- **Pentest** is for systems you own or are explicitly authorized to test. Active/tool checks are approval-gated and run only in the isolated executor; the recording proxy captures plain-HTTP content and HTTPS metadata only (TLS is never decrypted), and nmap egress depends on operator firewall rules. See [docs/pentest.md](docs/pentest.md).
+- Slack/Jira are proven end-to-end against local stubs; live Slack/Jira/ServiceNow/Splunk tenants are unproven without operator credentials (a [live-validation harness](docs/live-validation.md) is included). Several AI summaries are template-proven only where no model server was available during testing, and are labelled as such in the UI.
 
 ## Quick start
 
@@ -110,6 +116,9 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 - [Vendor risk & SLA credits](docs/vendor-risk.md), [chaos game days](docs/chaos.md), [capacity forecasting](docs/capacity.md)
 - [Compliance evidence](docs/compliance.md), [backup & DR drills](docs/dr-drills.md), [cloud cost](docs/cloud-cost.md) and [IaC drift](docs/iac-drift.md)
 - [AI incident commander](docs/incident-commander.md) and [live-validation harness](docs/live-validation.md)
+- [Pentest (ARTEX-style workflow)](docs/pentest.md), [root-cause copilot](docs/root-cause.md), [postmortems](docs/postmortem.md) and [incident recovery](docs/incident-recovery.md)
+- [Model routing & pools](docs/model-routing.md), [data protection / DLP](docs/data-protection.md), [governance reporting](docs/governance-reporting.md) and [AI operations](docs/ai-operations.md)
+- [Knowledge](docs/knowledge.md), [agent templates](docs/agent-templates.md), [Studio reviews](docs/studio-reviews.md), [Marketplace](docs/marketplace.md) and [production runbook](docs/production-runbook.md)
 - [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [security reporting](SECURITY.md)
 
