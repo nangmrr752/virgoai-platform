@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from "react";
-import {Monitor,ShieldCheck,RefreshCw,Play,Pause,Hand,OctagonX,Camera,Check,X,HelpCircle,Scale} from "lucide-react";
+import {Monitor,ShieldCheck,RefreshCw,Play,Pause,Hand,OctagonX,Camera,Check,X,HelpCircle,Scale,Send,Globe,MousePointerClick,Keyboard,TerminalSquare,Link2} from "lucide-react";
 import "./computer-agent.css";
 export function ComputerAgent({api}){
  const [data,setData]=useState(null),[error,warn]=useState(""),
@@ -26,16 +26,17 @@ export function ComputerAgent({api}){
  const latestObs=(taskId,surface)=>obs.find(o=>o.task_id===taskId&&o.surface===surface);
  return <section className="stack computer-agent">
   <div className="row wrap"><Monitor/><h2>Computer agents · NOCA-style</h2>
-   <span className="ca-badge">read-only foundation</span></div>
+   <span className="ca-badge">guarded actions · isolated executor only</span></div>
   <small>AI Workspace computer tasks on isolated targets, managed from
    Connect. Planner proposes, deterministic policy decides, assessor
    requires evidence. Credentials stay host-side and never enter the
    sandbox; approvals bind to the exact call + observation; unknown
-   outcomes are reconciled, never replayed. This phase executes
-   <strong> no desktop, browser or terminal action</strong> — observations
-   are read-only stub-proven and approved calls are recorded
-   approved-not-executed. External NOCA/OpenShell is an optional
-   operator-installed executor; no NVIDIA code is embedded.</small>
+   outcomes are reconciled, never replayed. Guarded browser/desktop/
+   terminal actions dispatch <strong>only to an external isolated
+   executor</strong> — the platform host never drives the target itself.
+   Bundled computer-executor is a stub contract (simulated, labelled);
+   external NOCA/OpenShell is an optional operator-installed executor;
+   no NVIDIA code is embedded.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <div className="row wrap">
    <span className="ca-pill">{s.targets||0} target(s) · {s.active||0} active</span>
@@ -44,7 +45,9 @@ export function ComputerAgent({api}){
    <span className={"ca-pill "+(s.awaiting?"ca-warn":"ca-ok")}>{s.awaiting||0} awaiting approval</span>
    <span className={"ca-pill "+(s.unknown?"ca-bad":"ca-ok")}>{s.unknown||0} unknown outcome</span>
    <span className="ca-pill ca-ok">{s.executed||0} actions executed</span>
-   <button disabled={busy} onClick={()=>act({action:"sample"},"Sample target, task, observations and exact-call loaded")}>
+   <span className={"ca-pill "+(data.executor_configured?"ca-ok":"ca-warn")}>
+    executor {data.executor_configured?"configured":"not configured — approved calls queue"}</span>
+   <button disabled={busy} onClick={()=>act({action:"sample"},"Sample target, task, observations and guarded navigate loaded")}>
     <Play size={15}/> Load sample</button>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
   </div>
@@ -126,6 +129,36 @@ export function ComputerAgent({api}){
         args:{surface:o.surface,intent:"read-only confirmation"},
         reason:"Confirm current surface state before any guarded action"},
         "Exact call proposed")}>Propose exact call</button>
+      {o.surface==="browser"&&<>
+       <button disabled={busy} onClick={()=>act({action:"propose_call",task_id:t.id,
+         observation_id:o.id,tool:"browser.navigate",
+         args:{url:"https://lab-vm-01.internal.example/"},
+         reason:"Guarded navigate inside egress allowlist"},
+         "Guarded navigate proposed")}><Globe size={14}/> Navigate</button>
+       <button disabled={busy} onClick={()=>act({action:"propose_call",task_id:t.id,
+         observation_id:o.id,tool:"browser.click",args:{selector:"#main"},
+         reason:"Guarded browser click bound to observation"},
+         "Guarded click proposed")}><MousePointerClick size={14}/> Click</button>
+       <button disabled={busy} onClick={()=>act({action:"propose_call",task_id:t.id,
+         observation_id:o.id,tool:"browser.type",
+         args:{selector:"#search",text:"virgo",submit:false},
+         reason:"Guarded browser type, bounded text"},
+         "Guarded type proposed")}><Keyboard size={14}/> Type</button></>}
+      {o.surface==="desktop"&&<>
+       <button disabled={busy} onClick={()=>act({action:"propose_call",task_id:t.id,
+         observation_id:o.id,tool:"desktop.click",args:{x:640,y:360,button:"left"},
+         reason:"Guarded desktop click bound to observation"},
+         "Desktop click proposed")}><MousePointerClick size={14}/> Desktop click</button>
+       <button disabled={busy} onClick={()=>act({action:"propose_call",task_id:t.id,
+         observation_id:o.id,tool:"desktop.key",args:{key:"Escape"},
+         reason:"Guarded desktop key, bounded catalog"},
+         "Desktop key proposed")}><Keyboard size={14}/> Key</button></>}
+      {o.surface==="terminal"&&
+       <button disabled={busy} onClick={()=>act({action:"propose_call",task_id:t.id,
+         observation_id:o.id,tool:"terminal.run_profile",
+         args:{profile:"disk_usage"},
+         reason:"Fixed read-only diagnostic profile, no shell"},
+         "Terminal profile proposed")}><TerminalSquare size={14}/> Disk profile</button>}
       {(t.requirements||[]).map(r=><button key={r} disabled={busy}
         onClick={()=>act({action:"evidence",task_id:t.id,requirement:r,
          observation_id:o.id,verdict:"pass",note:"Assessor citation"},
@@ -135,13 +168,23 @@ export function ComputerAgent({api}){
       <strong>{c.tool}</strong> <span className="ca-tag">{c.status}</span>
       <small> exact {c.exact_hash.slice(0,12)}… · bound [O{c.observation_id}] ·
        expires {new Date(c.expires_at).toLocaleTimeString()} · {c.reason}
-       {c.outcome?` · ${c.outcome}`:""}</small>
+       {c.outcome?` · ${c.outcome}`:""}
+       {c.result?.output?` · ${c.result.output.slice(0,180)}`:""}
+       {c.bridge?.incident_id?` · incident #${c.bridge.incident_id}`:""}
+       {c.bridge?.finding_id?` · finding #${c.bridge.finding_id}`:""}</small>
       <div className="row wrap">
        {c.status==="proposed"&&<>
-        <button disabled={busy} onClick={()=>act({action:"approve_call",call_id:c.id},"Approved — not executed (foundation)")}><Check size={14}/> Approve exact call</button>
+        <button disabled={busy} onClick={()=>act({action:"approve_call",call_id:c.id},"Approved — dispatch to isolated executor when ready")}><Check size={14}/> Approve exact call</button>
         <button disabled={busy} onClick={()=>act({action:"reject_call",call_id:c.id,reason:"operator rejected"},"Call rejected")}><X size={14}/> Reject</button></>}
-       {["proposed","approved_not_executed"].includes(c.status)&&
+       {["proposed","approved","approved_not_executed"].includes(c.status)&&
         <button disabled={busy} onClick={()=>act({action:"mark_unknown",call_id:c.id},"Outcome unknown — reconcile, never replay")}><HelpCircle size={14}/> Mark unknown</button>}
+       {["approved","approved_not_executed"].includes(c.status)&&
+        <button disabled={busy} onClick={()=>act({action:"dispatch_call",call_id:c.id},
+         "Dispatched to isolated executor")}><Send size={14}/> Dispatch to executor</button>}
+       {["executed","reconciled"].includes(c.status)&&
+        <button disabled={busy} onClick={()=>act({action:"bridge_incident",call_id:c.id,
+         severity:"medium",reason:"Explicit operator bridge of computer evidence"},
+         "Evidence bridged to incident")}><Link2 size={14}/> Bridge to incident</button>}
        {c.status==="unknown"&&latestObs(t.id,"desktop")&&
         <button disabled={busy} onClick={()=>act({action:"reconcile",call_id:c.id,
           observation_id:latestObs(t.id,"desktop").id,
