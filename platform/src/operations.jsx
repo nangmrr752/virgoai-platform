@@ -23,6 +23,7 @@ import { Gitops } from "./gitops.jsx";
 import { WeeklyBrief } from "./weekly-brief.jsx";
 import { CloudAssets } from "./cloud-assets.jsx";
 import { ThreatIntel } from "./threat-intel.jsx";
+import { Connectors } from "./connectors.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -524,6 +525,7 @@ function ConnectionPicker({ list, kind, value, onChange, disabled }) {
 }
 
 const SECTIONS = {
+  Connect: { connectors: "Connectors" },
   Observe: {
     health: "Health",
     ai: "AI services",
@@ -533,6 +535,8 @@ const SECTIONS = {
     brief: "Weekly brief",
     search: "Log search",
     logs: "Log analysis",
+    capacity: "Capacity",
+    database: "Database",
   },
   Deliver: {
     ci: "Builds",
@@ -541,15 +545,10 @@ const SECTIONS = {
     iac: "IaC",
     flags: "Flags",
     gitops: "GitOps",
-  },
-  Resilience: {
-    capacity: "Capacity",
-    database: "Database",
-    certs: "Certs",
     dr: "DR",
     chaos: "Chaos",
   },
-  Governance: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel" },
+  Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs" },
 };
 function SectionNav({ tab, show }) {
   const group = Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
@@ -580,7 +579,7 @@ function SectionNav({ tab, show }) {
     </nav>
   );
 }
-export function Operations({ api, org, openIncident }) {
+export function Operations({ api, org, openIncident, tab = "health", onTabChange, workflow = "Observe" }) {
   const [list, setList] = useState(null),
     [error, warn] = useState("");
   useEffect(() => {
@@ -591,10 +590,11 @@ export function Operations({ api, org, openIncident }) {
   if (error) return <p role="alert">{error}</p>;
   if (!list) return <p>Loading connections…</p>;
   return (
-    <Dashboard openIncident={openIncident} api={api} org={org} list={list} />
+    <Dashboard openIncident={openIncident} api={api} org={org} list={list}
+      tab={tab} onTabChange={onTabChange} workflow={workflow} />
   );
 }
-function Dashboard({ api, org, list, openIncident }) {
+function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow }) {
   const [cluster, chooseCluster] = useState(
     list.find((x) => x.kind === "kubernetes")?.name || "",
   );
@@ -608,8 +608,8 @@ function Dashboard({ api, org, list, openIncident }) {
     [error, warn] = useState(""),
     [busy, lock] = useState(false),
     [pod, select] = useState(null),
-    [build, setBuild] = useState(null),
-    [tab, show] = useState("health");
+    [build, setBuild] = useState(null);
+  const show = (next) => onTabChange?.(next);
   async function refresh(name = cluster) {
     lock(true);
     warn("");
@@ -634,7 +634,7 @@ function Dashboard({ api, org, list, openIncident }) {
   return (
     <section className="ops stack">
       <div className="row wrap">
-        <h1>Operations</h1>
+        <h1>{workflow}</h1>
         {tab === "health" && (
           <button className="right" disabled={busy} onClick={() => refresh()}>
             <RefreshCw />
@@ -682,6 +682,7 @@ function Dashboard({ api, org, list, openIncident }) {
           {tab === "brief" && <WeeklyBrief api={api} />}
           {tab === "assets" && <CloudAssets api={api} />}
           {tab === "intel" && <ThreatIntel api={api} />}
+          {tab === "connectors" && <Connectors api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}

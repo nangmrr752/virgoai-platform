@@ -51,11 +51,14 @@ export function SecurityDashboard({
   assistant,
   initialIncident,
   target,
+  view: controlledView = "incidents",
+  onViewChange,
 }) {
   const [mine, showMine] = useState(false);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("triage");
-  const [view, setView] = useState("incidents");
+  const view = controlledView;
+  const setView = (next) => onViewChange?.(next);
   // Phones show one pane at a time: the assistant or the incident list.
   const [pane, setPane] = useState("assistant");
   const [dashboard, setDashboard] = useState(null);
@@ -273,7 +276,7 @@ export function SecurityDashboard({
     >
       <div className="page-head sc-head">
         <div className="sc-title">
-          <h1>Security</h1>
+          <h1>{view === "pentest" ? "Security · ARTEX" : "Incidents"}</h1>
           <div className="sc-stats" aria-label="Summary">
             <span>
               <Activity /> <strong>{dashboard ? openCount : "…"}</strong> active

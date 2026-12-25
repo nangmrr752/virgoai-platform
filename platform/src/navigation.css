@@ -1,0 +1,71 @@
+/* Workflow-first navigation: nine stable workflows, features as tabs/links. */
+.workflow-nav { gap: 4px; padding-bottom: 8px; }
+.workflow-group { border-radius: var(--radius); }
+.workflow-group.active {
+  background: rgb(255 255 255 / .045);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06);
+}
+aside .workflow-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.workflow-button > span { flex: 1; min-width: 0; }
+.workflow-chevron { width: 15px; height: 15px; opacity: .55; transition: transform var(--base) var(--ease-out); }
+.workflow-group.active .workflow-chevron { transform: rotate(90deg); opacity: .9; }
+.workflow-features, .nav-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 6px 8px 34px;
+}
+.nav-shortcuts {
+  padding-left: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgb(255 255 255 / .09);
+}
+.nav-shortcuts .side-label {
+  display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px;
+}
+.nav-shortcuts .side-label svg { width: 13px; height: 13px; }
+.nav-feature { display: flex; align-items: center; min-width: 0; }
+.nav-feature > button:first-child {
+  flex: 1; min-width: 0; min-height: 32px; padding: 5px 9px;
+  text-align: left; font-size: var(--fs-sm); color: #b9c7de;
+}
+.nav-feature > button:first-child span {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nav-feature > button[aria-current] {
+  background: rgb(255 255 255 / .11); color: #fff; font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+aside .nav-star {
+  flex: none; width: 30px; min-height: 30px; padding: 5px;
+  color: #7f91b2; background: transparent; opacity: .45;
+}
+aside .nav-star svg { width: 15px; height: 15px; }
+aside .nav-feature:hover .nav-star, aside .nav-star:focus-visible, aside .nav-star.active { opacity: 1; }
+aside .nav-star.active { color: var(--gold); }
+aside .nav-star.active svg { fill: currentColor; }
+
+/* Collapsed rail keeps workflow icons; feature links live in palette/drawer. */
+@media (min-width: 761px) {
+  .collapsed .workflow-features,
+  .collapsed .nav-shortcuts,
+  .collapsed .workflow-chevron { display: none; }
+  .collapsed .workflow-button { justify-content: center; }
+  .collapsed .workflow-button > span { display: none; }
+}
+@media (max-width: 760px) {
+  .workflow-features, .nav-shortcuts { padding-left: 22px; }
+  .nav-shortcuts { padding-left: 2px; }
+  .nav-feature > button:first-child { min-height: 40px; }
+  aside .nav-star { width: 40px; min-height: 40px; opacity: .8; }
+  .dock button { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workflow-chevron { transition: none; }
+}
