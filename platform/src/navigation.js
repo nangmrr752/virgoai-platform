@@ -62,9 +62,7 @@ export const FEATURES = [
   ops("Observe", "logs", "Log analysis", "pod build logs ai review"),
   ops("Observe", "capacity", "Capacity", "forecast exhaustion hpa vpa headroom"),
   ops("Observe", "database", "Database", "postgres slow query health index"),
-  // Alert-noise integration point: when feat/alert-noise lands, add
-  // ops("Observe", "noise", "Alert noise", "flapping dedupe grouping") here.
-  // It is intentionally absent from this branch rather than shown as a fake tab.
+  ops("Observe", "noise", "Alert noise", "flapping dedupe grouping inhibition silence alertmanager noise reducer"),
 
   { id: "incidents", workflow: "Respond", page: "Security", tab: "incidents", label: "Incidents", module: "Security", keywords: "commander root cause remediation postmortem on-call queue" },
   page("Respond", "Service Desk", "Service Desk", "tickets support requests"),

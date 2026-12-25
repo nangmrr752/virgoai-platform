@@ -24,6 +24,7 @@ import { WeeklyBrief } from "./weekly-brief.jsx";
 import { CloudAssets } from "./cloud-assets.jsx";
 import { ThreatIntel } from "./threat-intel.jsx";
 import { Connectors } from "./connectors.jsx";
+import { AlertNoise } from "./alert-noise.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -533,6 +534,7 @@ const SECTIONS = {
     uptime: "Uptime",
     journeys: "Journeys",
     brief: "Weekly brief",
+    noise: "Noise",
     search: "Log search",
     logs: "Log analysis",
     capacity: "Capacity",
@@ -683,6 +685,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "assets" && <CloudAssets api={api} />}
           {tab === "intel" && <ThreatIntel api={api} />}
           {tab === "connectors" && <Connectors api={api} />}
+          {tab === "noise" && <AlertNoise api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}
