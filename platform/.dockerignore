@@ -83,6 +83,7 @@
 !alert-noise.mjs
 !log-anomaly.mjs
 !ai-defense.mjs
+!prompt-firewall.mjs
 !computer-agent.mjs
 !dlp.mjs
 !ai-operations.mjs

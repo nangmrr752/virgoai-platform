@@ -34,6 +34,7 @@ import { installConnectorHub, installConnectorWebhook } from "./connector-hub.mj
 import { installAlertNoise } from "./alert-noise.mjs";
 import { installLogAnomaly } from "./log-anomaly.mjs";
 import { installAiDefense } from "./ai-defense.mjs";
+import { installPromptFirewall, installPromptFirewallEvaluate } from "./prompt-firewall.mjs";
 import { installComputerAgent } from "./computer-agent.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
@@ -300,6 +301,7 @@ installConnectorWebhook(app,{one,rows,check});
 installStatusPagePublic(app,{one,rows});
 installFlagEvaluate(app,{one,rows});
 installShieldEvaluate(app,{one,rows});
+installPromptFirewallEvaluate(app,{one,rows,event,notify:notifyIncident});
 app.use("/api", express.json({ limit: "256kb" }), async (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (req.method !== "GET")
@@ -693,6 +695,7 @@ installComputerAgent(app,{one,rows,allow,check,event});
 installAlertNoise(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installLogAnomaly(app,{one,rows,allow,check,event,notify:notifyIncident,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installAiDefense(app,{one,rows,allow,check,event,notify:notifyIncident});
+installPromptFirewall(app,{one,rows,allow,check,event,notify:notifyIncident});
 installWeeklyBrief(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});

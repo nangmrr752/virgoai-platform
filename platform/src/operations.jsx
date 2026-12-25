@@ -27,6 +27,7 @@ import { Connectors } from "./connectors.jsx";
 import { AlertNoise } from "./alert-noise.jsx";
 import { LogAnomaly } from "./log-anomaly.jsx";
 import { AiDefense } from "./ai-defense.jsx";
+import { PromptFirewall } from "./prompt-firewall.jsx";
 import { ComputerAgent } from "./computer-agent.jsx";
 import React, { useEffect, useState } from "react";
 import {
@@ -554,7 +555,7 @@ const SECTIONS = {
     dr: "DR",
     chaos: "Chaos",
   },
-  Security: { anomaly: "Attack correlation", "ai-defense": "AI defense" },
+  Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall" },
   Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs" },
 };
 function SectionNav({ tab, show }) {
@@ -693,6 +694,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "noise" && <AlertNoise api={api} />}
           {tab === "anomaly" && <LogAnomaly api={api} />}
           {tab === "ai-defense" && <AiDefense api={api} />}
+          {tab === "prompt-firewall" && <PromptFirewall api={api} />}
           {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (
             <Monitoring
