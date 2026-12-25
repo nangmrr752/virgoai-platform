@@ -18,15 +18,32 @@ with sync_playwright() as pw:
             page.fill(f'[name={name}]', value)
     page.click('form button.primary')
     page.wait_for_selector('header')
+    # Workflow-first navigation: module -> (workflow, feature, header label).
+    routes = {
+        'Overview': ('Overview', None, 'Overview'),
+        'Admin': ('Admin', 'People', 'People'),
+        'Chat': ('AI Workspace', 'Chat', 'Chat'),
+        'Coder': ('AI Workspace', 'Coder', 'Coder'),
+        'Security': ('Security', 'Pentest · ARTEX', 'Pentest · ARTEX'),
+        'Studio': ('AI Workspace', 'Studio', 'Studio'),
+        'Bots': ('AI Workspace', 'Bots', 'Bots'),
+        'Agents': ('AI Workspace', 'Agents', 'Agents'),
+        'Knowledge': ('AI Workspace', 'Knowledge', 'Knowledge'),
+    }
     for width in (320, 390, 768, 1440):
         page.set_viewport_size({"width": width, "height": 800})
-        for module in ('Overview', 'Admin', 'Chat', 'Coder', 'Security', 'Studio', 'Bots', 'Agents', 'Knowledge'):
+        for module, (workflow, feature, header) in routes.items():
             if width <= 760:
                 page.click('[aria-label="Open menu"]')
-            page.locator("aside").get_by_role("button", name=module, exact=True).click()
-            page.wait_for_selector('header strong:text-is("'+module+'")')
+            aside = page.locator("aside")
+            aside.get_by_role("button", name=workflow, exact=True).click()
+            if feature:
+                if width <= 760:
+                    page.click('[aria-label="Open menu"]')
+                aside.get_by_role("button", name=feature, exact=True).click()
+            page.wait_for_selector('header strong:text-is("'+header+'")')
             if module == "Admin":
-                page.get_by_role("button",name="People", exact=True).click()
+                page.locator("main").get_by_role("button",name="People", exact=True).click()
                 page.wait_for_selector('input[name=email]')
             page.wait_for_timeout(250)
             assert not page.locator('[role=alert]').count(), module
