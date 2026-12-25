@@ -60,8 +60,21 @@ import {
   Moon,
   History,
   Trash2,
+  Plug,
+  Activity,
+  Siren,
+  Rocket,
+  Scale,
+  Sparkles as SparklesIcon,
+  Star,
+  Clock3,
 } from "lucide-react";
 import { Palette } from "./palette.jsx";
+import {
+  WORKFLOWS, featureById, visibleFeatures, workflowFeatures,
+  defaultFeature, featureHash, featureForPage, resolveHash, featureForTab,
+  cleanNavIds,
+} from "./navigation.js";
 import { Notices } from "./notices.jsx";
 import { ThreadList, Conversations, Suggestions, Steps, Typing } from "./chatui.jsx";
 import { Library, Sheet, AUDIENCE_LABEL, describe } from "./build.jsx";
@@ -82,6 +95,7 @@ import "./review.css";
 import "./calm.css";
 import "./polish.css";
 import "./theme.css";
+import "./navigation.css";
 const icons = {
   Overview: LayoutDashboard,
   Operations: Server,
@@ -96,14 +110,17 @@ const icons = {
   Knowledge: BookOpen,
   Admin: Settings,
 };
-// Sidebar order: daily operations first, then the AI tools.
-const sections = {
-  Operate: ["Overview", "Operations", "Service Desk", "Security", "Approvals"],
-  Assist: ["Chat", "Coder", "Agents", "Bots", "Studio", "Knowledge"],
-  Manage: ["Admin"],
+const workflowIcons = {
+  Overview: LayoutDashboard,
+  Connect: Plug,
+  Observe: Activity,
+  Respond: Siren,
+  Deliver: Rocket,
+  Govern: Scale,
+  Security: ShieldCheck,
+  "AI Workspace": SparklesIcon,
+  Admin: Settings,
 };
-const sectionOf = (page) =>
-  Object.keys(sections).find((name) => sections[name].includes(page));
 const tips = {
   Chat: "Ask a question or bring a document",
   Coder: "Review code and plan tests",
@@ -112,9 +129,10 @@ const tips = {
   Bots: "Talk with a published assistant",
   Agents: "Run specialist agents with scoped tools and private memory",
   Knowledge: "Browse shared documents",
-  "Service Desk": "Request IT support and track tickets",
-  Operations: "Check health, changes, resilience and cost",
-  Approvals: "Decide requests waiting for review",
+};
+const storedNavIds = (key) => {
+  try { return JSON.parse(localStorage.getItem(key) || "[]"); }
+  catch { return []; }
 };
 async function api(path, data, signal) {
   const r = await fetch(
@@ -311,8 +329,8 @@ function Login({ setup, sso, reload }) {
     </main>
   );
 }
-function Admin({ user, org, reload, fail }) {
-  const [tab, switchTab] = useState("People");
+function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow = "Admin" }) {
+  const switchTab = (name) => onTabChange?.(name);
   const [data, set] = useState(),
     [models, list] = useState([]),
     [usage, setUsage] = useState(null),
@@ -339,7 +357,7 @@ function Admin({ user, org, reload, fail }) {
   return (
     <section className="admin-console">
       <div className="page-head">
-        <h1>Admin</h1>
+        <h1>{workflow}</h1>
         <p>Organization, AI, access and integrations.</p>
       </div>
       <div className="admin-body">
@@ -1931,18 +1949,13 @@ function Workspace({ page, user, org, fail, target: wanted }) {
     </section>
   );
 }
-function hashPage() {
-  try {
-    // "#Service Desk/12" opens a ticket; only the first part names the page.
-    return decodeURIComponent(location.hash.slice(1)).split("/")[0] || "Overview";
-  } catch {
-    return "Overview";
-  }
-}
 function App() {
   const [deskDraft, setDeskDraft] = useState(null);
   const [state, set] = useState(),
-    [page, route] = useState("Overview"),
+    [feature, setFeature] = useState(() => featureById("overview")),
+    [favorites, setFavorites] = useState(() => storedNavIds("virgo.nav.favorites")),
+    [recent, setRecent] = useState(() => storedNavIds("virgo.nav.recent")),
+    page = feature.page,
     [incidentId, selectIncident] = useState(null),
     [collapsed, compact] = useState(
       () => matchMedia("(max-width: 1100px)").matches,
@@ -1970,19 +1983,23 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    document.title = page === "Overview" ? "Virgo AI" : page + " · Virgo AI";
-  }, [page]);
+    document.title = feature.id === "overview"
+      ? "Virgo AI"
+      : `${feature.label} · ${feature.workflow} · Virgo AI`;
+  }, [feature]);
   const fail = (e) => warn(e.message);
   const reload = () => api("state").then(set);
   useEffect(() => {
     reload().catch(fail);
   }, []);
-  // Links such as /#Security (from notifications) open that page when allowed.
+  // Canonical workflow links (#Observe/uptime) and legacy page links
+  // (#Security, #Operations, #Service Desk/12) both resolve here.
   useEffect(() => {
     if (!state?.user) return;
     const follow = () => {
-      const k = hashPage();
-      if (k === "Overview" || state.user.modules.includes(k)) go(k);
+      const next = resolveHash(location.hash);
+      if (!next.module || state.user.modules.includes(next.module))
+        goFeature(next, { push: false });
     };
     follow();
     addEventListener("hashchange", follow);
@@ -2041,29 +2058,47 @@ function App() {
       opener?.focus?.();
     };
   }, [drawer]);
-  function go(k, draft = null) {
-    setDeskDraft(k === "Agents" ? draft : null);
+  function remember(id) {
+    setRecent((ids) => {
+      const next = [id, ...ids.filter((x) => x !== id)].slice(0, 8);
+      localStorage.setItem("virgo.nav.recent", JSON.stringify(next));
+      return next;
+    });
+  }
+  function toggleFavorite(id) {
+    setFavorites((ids) => {
+      const next = ids.includes(id) ? ids.filter((x) => x !== id) : [id, ...ids].slice(0, 8);
+      localStorage.setItem("virgo.nav.favorites", JSON.stringify(next));
+      return next;
+    });
+  }
+  function goFeature(next, { draft = null, push = true } = {}) {
+    if (!next) return;
+    setDeskDraft(next.page === "Agents" ? draft : null);
     selectIncident(null);
     setTarget(null);
     document.querySelector("main")?.scrollTo(0, 0);
-    route(k);
-    // Give each page a URL so refresh and the Back button keep the user's place.
-    if (hashPage() !== k)
-      history.pushState(null, "", "#" + encodeURIComponent(k));
+    setFeature(next);
+    remember(next.id);
+    const hash = featureHash(next);
+    if (push && location.hash !== hash) history.pushState(null, "", hash);
+    else if (!push && !location.hash.startsWith("#Service%20Desk/") && location.hash !== hash)
+      history.replaceState(null, "", hash);
     open(false);
     warn("");
   }
+  // Legacy callers still navigate by page name.
+  function go(k, draft = null) {
+    goFeature(featureForPage(k) || featureById("overview"), { draft });
+  }
   function openResult(r) {
     if (r.page === "Service Desk") {
-      // The page follows its own ticket links.
       const link = "#Service%20Desk/" + r.id;
-      // Already on this ticket: load it again to show what changed.
       if (location.hash === link) dispatchEvent(new HashChangeEvent("hashchange"));
       else location.hash = link;
       return;
     }
-    go(r.page);
-    // Approvals loads its list once, so opening it again needs a fresh page.
+    goFeature(r.type === "Incidents" ? featureById("incidents") : featureForPage(r.page));
     if (r.page === "Approvals") return setVisit((n) => n + 1);
     if (r.type === "Incidents") selectIncident({ id: r.id });
     else setTarget(r.thread ? { thread: r.thread } : { item: r.id });
@@ -2099,6 +2134,30 @@ function App() {
       </main>
     );
   const props = { ...state, page, go, reload, fail, target };
+  const modules = state.user.modules;
+  const favoriteFeatures = cleanNavIds(favorites, modules).map(featureById).filter(Boolean);
+  const recentFeatures = cleanNavIds(recent, modules)
+    .filter((id) => id !== feature.id && !favorites.includes(id))
+    .slice(0, 4).map(featureById).filter(Boolean);
+  const featureRow = (item, compactRow = false) => (
+    <div className="nav-feature" key={item.id}>
+      <button
+        title={`${item.workflow} · ${item.label}`}
+        aria-current={feature.id === item.id ? "page" : undefined}
+        onClick={() => goFeature(item)}
+      >
+        <span>{compactRow && item.workflow !== item.label ? `${item.workflow} · ${item.label}` : item.label}</span>
+      </button>
+      <button
+        className={"nav-star" + (favorites.includes(item.id) ? " active" : "")}
+        aria-label={(favorites.includes(item.id) ? "Remove favorite " : "Favorite ") + item.label}
+        aria-pressed={favorites.includes(item.id)}
+        onClick={() => toggleFavorite(item.id)}
+      >
+        <Star />
+      </button>
+    </div>
+  );
   return (
     <div className={collapsed ? "shell collapsed" : "shell"}>
       {drawer && (
@@ -2113,31 +2172,43 @@ function App() {
         <small>
           {state.org.name} · {state.user.team}
         </small>
-        <nav className="side-nav" aria-label="Pages">
-          {Object.entries(sections).map(([name, pages]) => {
-            const visible = pages.filter(
-              (k) => k === "Overview" || state.user.modules.includes(k),
-            );
-            if (!visible.length) return null;
+        <nav className="side-nav workflow-nav" aria-label="Workflows">
+          {(favoriteFeatures.length > 0 || recentFeatures.length > 0) && (
+            <div className="nav-shortcuts" role="group" aria-label="Favorites and recent">
+              {favoriteFeatures.length > 0 && <>
+                <span className="side-label"><Star /> Favorites</span>
+                {favoriteFeatures.map((item) => featureRow(item, true))}
+              </>}
+              {recentFeatures.length > 0 && <>
+                <span className="side-label"><Clock3 /> Recent</span>
+                {recentFeatures.map((item) => featureRow(item, true))}
+              </>}
+            </div>
+          )}
+          {WORKFLOWS.map(([name, description]) => {
+            const items = workflowFeatures(name, modules);
+            if (!items.length) return null;
+            const Icon = workflowIcons[name];
+            const active = feature.workflow === name;
             return (
-              <div key={name} role="group" aria-label={name}>
-                <span className="side-label" aria-hidden="true">
-                  {name}
-                </span>
-                {visible.map((k) => {
-                  const Icon = icons[k];
-                  return (
-                    <button
-                      key={k}
-                      title={k}
-                      aria-current={page === k ? "page" : undefined}
-                      onClick={() => go(k)}
-                    >
-                      <Icon />
-                      <span>{k}</span>
-                    </button>
-                  );
-                })}
+              <div key={name} className={"workflow-group" + (active ? " active" : "")}
+                role="group" aria-label={name}>
+                <button
+                  className="workflow-button"
+                  title={`${name} — ${description}`}
+                  aria-current={active ? "page" : undefined}
+                  aria-expanded={active}
+                  onClick={() => goFeature(active ? feature : defaultFeature(name, modules))}
+                >
+                  <Icon />
+                  <span>{name}</span>
+                  <ChevronRight className="workflow-chevron" />
+                </button>
+                {active && items.length > 1 && (
+                  <div className="workflow-features">
+                    {items.map((item) => featureRow(item))}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -2195,8 +2266,8 @@ function App() {
             <PanelLeft />
           </button>
           <span className="crumbs">
-            <span>{sectionOf(page)}</span>
-            <strong>{page}</strong>
+            <span>{feature.workflow}</span>
+            <strong>{feature.label}</strong>
           </span>
           <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label="Search or jump to">
             <Search /> <span>Search or jump to…</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
@@ -2221,11 +2292,13 @@ function App() {
         {page === "Overview" ? (
           <Overview {...props} api={api} icons={icons} openResult={openResult} />
         ) : page === "Admin" ? (
-          <Admin {...props} />
+          <Admin {...props} tab={feature.tab} workflow={feature.workflow}
+            onTabChange={(tab) => goFeature(featureForTab("Admin", tab, feature.workflow))} />
         ) : page === "Operations" ? (
-          <Operations api={api} org={state.org}
+          <Operations api={api} org={state.org} tab={feature.tab} workflow={feature.workflow}
+            onTabChange={(tab) => goFeature(featureForTab("Operations", tab))}
             openIncident={state.user.modules.includes("Security") ? (id) => {
-              go("Security");
+              goFeature(featureById("incidents"));
               selectIncident({ id });
             } : null}
           />
@@ -2239,6 +2312,8 @@ function App() {
           <SecurityDashboard
             initialIncident={incidentId}
             {...props}
+            view={feature.tab}
+            onViewChange={(view) => goFeature(featureForTab("Security", view))}
             api={api}
             assistant={<Workspace key={page} {...props} />}
           />
@@ -2252,27 +2327,29 @@ function App() {
             close={() => setPalette(false)}
             openResult={openResult}
             actions={[
-              ...Object.keys(icons)
-                .filter((k) => k === "Overview" || state.user.modules.includes(k))
-                .map((k) => ({ label: k, hint: tips[k] || "Open " + k, run: () => go(k) })),
+              ...visibleFeatures(modules).map((item) => ({
+                label: item.label,
+                hint: `${item.workflow} · ${item.keywords}`,
+                run: () => goFeature(item),
+              })),
               { label: dark ? "Switch to light theme" : "Switch to dark theme", hint: "Appearance", run: () => theme(!dark) },
               { label: "Account and two-step sign-in", hint: "Settings", run: () => setAccount(true) },
             ]}
           />
         )}
-        <nav className="dock">
-          {["Overview", "Chat", "Coder", "Bots", "Agents"]
-            .filter((k) => k === "Overview" || state.user.modules.includes(k))
-            .map((k) => {
-              const Icon = icons[k];
+        <nav className="dock" aria-label="Workflow shortcuts">
+          {["Overview", "Connect", "Respond", "Security", "AI Workspace"]
+            .filter((name) => workflowFeatures(name, modules).length)
+            .map((name) => {
+              const Icon = workflowIcons[name];
               return (
                 <button
-                  key={k}
-                  aria-current={page === k ? "page" : undefined}
-                  onClick={() => go(k)}
+                  key={name}
+                  aria-current={feature.workflow === name ? "page" : undefined}
+                  onClick={() => goFeature(feature.workflow === name ? feature : defaultFeature(name, modules))}
                 >
                   <Icon />
-                  {k === "Overview" ? "Home" : k}
+                  {name === "Overview" ? "Home" : name === "AI Workspace" ? "AI" : name}
                 </button>
               );
             })}

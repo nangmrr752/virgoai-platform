@@ -76,6 +76,7 @@
 !weekly-brief.mjs
 !cloud-assets.mjs
 !threat-intel.mjs
+!connector-hub.mjs
 !dlp.mjs
 !ai-operations.mjs
 !service-desk.mjs

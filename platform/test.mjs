@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0078_connector_hub"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7854,4 +7854,95 @@ test("threat intel: KEV/EPSS/NVD/CSV parse, SBOM match, priority, diff", async (
   assert.throws(() => parseThreatIntel("x".repeat(1000001)), /too large/);
   assert.throws(() => parseThreatIntel('{"entries":[{"cve":"not-a-cve"}]}'),
     /No CVE entries/);
+});
+
+
+test("connector hub: catalog, validation, normalization, syslog, SNMP, pinned REST", async () => {
+  const { CONNECTOR_CATALOG, CATEGORIES, SSH_PROFILES, validateConnector,
+    normalizePayload, parseSyslog, snmpGetPacket, parseSnmpResponse,
+    fetchPinned, sampleConnectorData } = await import("./connector-hub.mjs");
+  for (const c of CATEGORIES)
+    assert.ok(CONNECTOR_CATALOG.some(x => x.category === c), c);
+  assert.ok(CONNECTOR_CATALOG.some(x => x.key === "cisco" &&
+    x.maturity === "planned-generic-rest"));
+  assert.ok(CONNECTOR_CATALOG.every(x =>
+    x.capabilities.some(c => c.mode === "read")));
+  const rest = validateConnector({ catalog_key: "generic-rest", name: "app",
+    endpoint: "https://tool.example.com", asset_path: "data.items",
+    auth_type: "bearer", token: "secret-value" });
+  assert.equal(rest.detail.protocol, "rest");
+  assert.equal(rest.credentials.token, "secret-value");
+  assert.throws(() => validateConnector({ catalog_key: "generic-ssh",
+    name: "srv", host: "192.0.2.5", username: "ops",
+    command: "rm -rf /" }), /Arbitrary commands/);
+  const ssh = validateConnector({ catalog_key: "generic-ssh", name: "srv",
+    host: "192.0.2.5", username: "ops", profile: "linux-inventory" });
+  assert.deepEqual(ssh.detail.commands, SSH_PROFILES["linux-inventory"].commands);
+  assert.throws(() => validateConnector({ catalog_key: "generic-snmp",
+    name: "sw", host: "192.0.2.10", snmp_version: "v3",
+    community: "x" }), /SNMPv2c/);
+  const norm = normalizePayload({ data: { items: [
+    { id: "a1", name: "switch", ip: "192.0.2.10", status: "up" }],
+    events: [{ id: "e1", title: "Down", severity: "high" }] } },
+    { asset_path: "data.items", event_path: "data.events" });
+  assert.equal(norm.assets[0].address, "192.0.2.10");
+  assert.equal(norm.events[0].severity, "high");
+  const syslog = parseSyslog(
+    "<131>1 2026-12-25T10:00:00Z fw1 sshd 123 - - Failed password for admin");
+  assert.equal(syslog.severity, "high");
+  assert.equal(syslog.detail.host, "fw1");
+  // SNMP packet round-trip through a hand-built response shape.
+  const packet = snmpGetPacket("public", ["1.3.6.1.2.1.1.5.0"], 7);
+  assert.equal(packet[0], 0x30);
+  assert.ok(packet.includes(Buffer.from("public")));
+  // Build a minimal GetResponse by flipping request PDU tag and
+  // replacing the NULL value with an OCTET STRING.
+  const resp = Buffer.from(packet);
+  const pduAt = resp.indexOf(0xa0); resp[pduAt] = 0xa2;
+  const parsed = parseSnmpResponse(resp);
+  assert.equal(parsed[0].oid, "1.3.6.1.2.1.1.5.0");
+  const sample = sampleConnectorData();
+  assert.equal(new Set(sample.map(x => x.category)).size, 6);
+  await assert.rejects(() => fetchPinned(
+    { endpoint: "http://169.254.169.254", host: "169.254.169.254",
+      port: 80, path: "/", allow_private: true, auth_type: "none" }),
+    /always refused/);
+  await assert.rejects(() => fetchPinned(
+    { endpoint: "http://10.0.0.5", host: "10.0.0.5", port: 80, path: "/",
+      allow_private: false, auth_type: "none" }), /private-network opt-in/);
+});
+
+test("workflow navigation: registry, permissions, deep links, legacy hashes", async () => {
+  const { WORKFLOWS, FEATURES, visibleFeatures, workflowFeatures,
+    featureHash, resolveHash, featureForTab, cleanNavIds } =
+    await import("./src/navigation.js");
+  assert.deepEqual(WORKFLOWS.map(([name]) => name),
+    ["Overview", "Connect", "Observe", "Respond", "Deliver", "Govern",
+     "Security", "AI Workspace", "Admin"]);
+  assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
+  const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
+  assert.equal(opsTabs.length, 28);
+  assert.equal(new Set(opsTabs).size, 28);
+  assert.ok(!FEATURES.some((f) => f.tab === "noise"),
+    "alert-noise is held on another branch and must not be faked");
+  const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
+  assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
+  assert.equal(workflowFeatures("Connect", member).length, 0);
+  assert.equal(workflowFeatures("Security", member).length, 0);
+  const admin = [...member, "Coder", "Studio", "Security", "Operations", "Admin"];
+  for (const [name] of WORKFLOWS)
+    assert.ok(workflowFeatures(name, admin).length, name);
+  for (const feature of FEATURES)
+    assert.equal(resolveHash(featureHash(feature)).id, feature.id, featureHash(feature));
+  assert.equal(resolveHash("#Security").id, "incidents");
+  assert.equal(resolveHash("#Operations").id, "ops-health");
+  assert.equal(resolveHash("#Operations/uptime").id, "ops-uptime");
+  assert.equal(resolveHash("#Chat").id, "chat");
+  assert.equal(resolveHash("#Service%20Desk/12").id, "service-desk");
+  assert.equal(resolveHash("#Admin").id, "admin-people");
+  assert.equal(resolveHash("#nonsense").id, "overview");
+  assert.equal(featureForTab("Operations", "connectors").workflow, "Connect");
+  assert.equal(featureForTab("Security", "pentest").label, "Pentest · ARTEX");
+  assert.deepEqual(cleanNavIds(["ops-uptime", "ops-uptime", "pentest", "nope"], member), []);
+  assert.deepEqual(cleanNavIds(["chat", "pentest"], admin), ["chat", "pentest"]);
 });
