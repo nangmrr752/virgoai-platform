@@ -2,20 +2,116 @@
 // Virgo-native, own implementation inspired by NVIDIA NOCA's five
 // controls — separation of authority, observation-bound actions,
 // reconciliation instead of replay, exact-call approvals and
-// evidence-gated completion. Optional external executor contract only;
-// no NVIDIA code is embedded and NO desktop/browser/terminal action is
-// executed in this phase: observations are read-only (stub-proven) and
-// approved calls are recorded approved_not_executed. See
+// evidence-gated completion. Guarded actions dispatch ONLY to an
+// external isolated executor (COMPUTER_EXECUTOR_URL/TOKEN, bundled
+// computer-executor/ stub contract); the platform host never drives
+// desktop/browser/terminal itself. No NVIDIA code is embedded. See
 // docs/computer-agent.md.
 import { createHash } from "node:crypto";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 export const SURFACES=["desktop","browser","terminal"];
 export const TOOLS=["desktop.observe","browser.observe","terminal.observe",
-  "desktop.click","browser.navigate","terminal.run_profile"];
+  "browser.navigate","browser.click","browser.type",
+  "desktop.click","desktop.type","desktop.key","terminal.run_profile"];
+export const TERMINAL_PROFILES=["system_info","disk_usage","memory",
+  "network_interfaces","listening_ports","process_list","service_status"];
+export const DESKTOP_KEYS=["Enter","Tab","Escape","Space","Backspace",
+  "ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End",
+  "PageUp","PageDown","F1","F2","F3","F4","F5","F6","F7","F8","F9",
+  "F10","F11","F12"];
+const ARG_KEYS={
+ "desktop.observe":["surface","intent"],"browser.observe":["surface","intent"],
+ "terminal.observe":["surface","intent"],
+ "browser.navigate":["url"],"browser.click":["selector","element_id"],
+ "browser.type":["selector","element_id","text","submit"],
+ "desktop.click":["x","y","button"],"desktop.type":["text"],
+ "desktop.key":["key"],"terminal.run_profile":["profile","service"]};
+// Fixed catalog only: bounded args, no shell/argv/script fields, no
+// secrets, navigate host inside the target egress allowlist, terminal
+// read/diagnostic profiles only (never arbitrary shell).
+export function validateCallArgs(tool,args={},target={}){
+  if(!TOOLS.includes(tool))bad("Tool must be a fixed catalog profile");
+  if(!args||typeof args!=="object"||Array.isArray(args))
+    bad("Args must be an object");
+  for(const k of Object.keys(args)){
+    if(/shell|command|argv|script|exec|password|secret|token|api_?key/i.test(k))
+      bad(`Arg "${k}" is refused — no shell or credentials in calls`);
+    if(!ARG_KEYS[tool].includes(k))bad(`Arg "${k}" is not allowed for ${tool}`);
+  }
+  if(SECRET_RE.test(JSON.stringify(args)))
+    bad("Args look secret-bearing; credentials are host-mediated only");
+  const out={};
+  const text=(v,max,label)=>{const t=str(v,max);
+    if(String(v??"").length>max)bad(`${label} exceeds ${max} chars`);return t;};
+  if(tool.endsWith(".observe")){
+    out.surface=tool.split(".")[0];
+    if(args.intent)out.intent=text(args.intent,200,"Intent");
+  }else if(tool==="browser.navigate"){
+    let url;try{url=new URL(str(args.url,1000));}
+    catch{bad("Navigate URL is invalid");}
+    if(url.protocol!=="https:"||url.username||url.password)
+      bad("Navigate requires a credential-free https URL");
+    const egress=(target.egress_allowlist||[]).map(h=>String(h).toLowerCase());
+    if(egress.length&&!egress.includes(url.hostname.toLowerCase()))
+      bad("Navigate host is outside the target egress allowlist");
+    if(!egress.length)bad("Declare an egress allowlist before navigating");
+    out.url=url.toString();
+  }else if(tool==="browser.click"||tool==="browser.type"){
+    if(args.selector)out.selector=text(args.selector,200,"Selector");
+    if(args.element_id)out.element_id=text(args.element_id,120,"Element id");
+    if(!out.selector&&!out.element_id)
+      bad("Browser action needs a selector or element_id from the observation");
+    if(tool==="browser.type"){
+      out.text=text(args.text,500,"Typed text");
+      if(!out.text)bad("Typed text is required");
+      out.submit=Boolean(args.submit);
+    }
+  }else if(tool==="desktop.click"){
+    const x=Number(args.x),y=Number(args.y);
+    if(!Number.isInteger(x)||!Number.isInteger(y)||
+      x<0||y<0||x>10000||y>10000)
+      bad("Desktop click coordinates must be integers 0–10000");
+    out.x=x;out.y=y;
+    out.button=["left","right","middle"].includes(args.button)?
+      args.button:"left";
+  }else if(tool==="desktop.type"){
+    out.text=text(args.text,500,"Typed text");
+    if(!out.text)bad("Typed text is required");
+  }else if(tool==="desktop.key"){
+    if(!DESKTOP_KEYS.includes(args.key))
+      bad("Desktop key must be a bounded catalog key");
+    out.key=args.key;
+  }else if(tool==="terminal.run_profile"){
+    if(!TERMINAL_PROFILES.includes(args.profile))
+      bad("Terminal profile must be a fixed read/diagnostic profile; no arbitrary shell");
+    out.profile=args.profile;
+    if(args.profile==="service_status"){
+      out.service=text(args.service,80,"Service");
+      if(!/^[a-z0-9@_.-]+$/i.test(out.service))
+        bad("Service name is invalid");
+    }else if(args.service)bad("Service arg only applies to service_status");
+  }
+  return out;
+}
+export function dispatchPolicy(target){
+  const egress=(target.egress_allowlist||[]).map(h=>String(h).toLowerCase());
+  const endpoint=String(target.endpoint_host||"").toLowerCase();
+  if(target.status!=="active")return `Target is ${target.status}`;
+  if(endpoint&&egress.length&&!egress.includes(endpoint))
+    return "Single-target rule: endpoint outside egress allowlist";
+  if(target.executor_kind!=="stub"&&target.signature_status!=="verified")
+    return "External executor provenance is not signature-verified";
+  if(target.executor_kind!=="stub"&&!target.image_digest)
+    return "External executor needs a pinned image digest";
+  return null;
+}
+export const capOutput=(v,max=16384)=>{
+  const cap=Math.max(1024,Math.min(65536,Number(max)||16384));
+  return redactText(String(v??"").slice(0,cap),cap);};
 const SECRET_RE=/(sk-[a-z0-9]{16,}|ghp_[a-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN|eyJ[a-z0-9_-]{20,}\.[a-z0-9_-]{10,}|password\s*[:=]\s*\S+|api[_-]?key\s*[:=]\s*\S+)/i;
-export function redactText(v){
-  return str(v,1000).replace(SECRET_RE,"[redacted]")
+export function redactText(v,max=1000){
+  return str(v,max).replace(SECRET_RE,"[redacted]")
     .replace(/\b(token|secret|cookie|authorization)\s*[:=]\s*\S+/gi,"$1=[redacted]");
 }
 export function canonical(v){
@@ -111,7 +207,7 @@ export function stubObservation(target,surface,version){
 // may remain. Unknown outcomes must be reconciled, never replayed.
 export function assessCompletion({requirements=[],evidence=[],calls=[]}){
   const unresolved=calls.filter(c=>
-    ["proposed","approved_not_executed","unknown"].includes(c.status));
+    ["proposed","approved","approved_not_executed","dispatching","unknown"].includes(c.status));
   const byReq=new Map(evidence.map(e=>[e.requirement,e]));
   const missing=requirements.filter(r=>{
     const e=byReq.get(r);
@@ -147,8 +243,14 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
         completed:tasks.filter(t=>t.status==="completed").length,
         observations:observations.length,
         awaiting:calls.filter(c=>c.status==="proposed").length,
+        approved:calls.filter(c=>["approved","approved_not_executed"]
+          .includes(c.status)).length,
         unknown:calls.filter(c=>c.status==="unknown").length,
-        executed:0},
+        executed:calls.filter(c=>c.status==="executed").length},
+      executor_configured:Boolean(process.env.COMPUTER_EXECUTOR_URL&&
+        process.env.COMPUTER_EXECUTOR_TOKEN),
+      catalog:{tools:TOOLS,terminal_profiles:TERMINAL_PROFILES,
+        desktop_keys:DESKTOP_KEYS},
       controls:["separation of authority","observation-bound actions",
         "reconciliation instead of replay","exact-call approvals",
         "evidence-gated completion"]};
@@ -247,15 +349,16 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
           "Assessor checks evidence before completion"]});
       const obs=[];
       for(const s of SURFACES)obs.push(await observe(req,task,s));
-      const args={surface:"desktop",intent:"confirm idle session"};
+      const args=validateCallArgs("browser.navigate",
+        {url:"https://lab-vm-01.internal.example/"},target);
       const call=await one(`insert into computer_calls(team,task_id,
         observation_id,tool,args,args_hash,exact_hash,reason,requested_by,
-        expires_at) values($1,$2,$3,'desktop.observe',$4,$5,$6,$7,null,
-        now()+interval '30 minutes') returning *`,team,task.id,obs[0].id,
+        expires_at) values($1,$2,$3,'browser.navigate',$4,$5,$6,$7,null,
+        now()+interval '30 minutes') returning *`,team,task.id,obs[1].id,
         JSON.stringify(args),hashOf(args),
-        exactCallHash({target_id:target.id,tool:"desktop.observe",args,
-          observation_hash:obs[0].hash}),
-        "Sample exact-call approval (foundation: never executed)");
+        exactCallHash({target_id:target.id,tool:"browser.navigate",args,
+          observation_hash:obs[1].hash}),
+        "Sample guarded navigate — approve, then dispatch to isolated executor");
       await one("update computer_tasks set status='awaiting_approval',updated_at=now() where id=$1",task.id);
       return reply({created:1,task_id:Number(task.id),call_id:Number(call.id)});
     }
@@ -290,20 +393,25 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       let args=req.body?.args;
       if(typeof args==="string"){try{args=JSON.parse(args||"{}");}
         catch{bad("Args must be JSON");}}
-      args=args&&typeof args==="object"&&!Array.isArray(args)?args:{};
-      if(SECRET_RE.test(JSON.stringify(args)))
-        bad("Args look secret-bearing; credentials are host-mediated only");
+      args=validateCallArgs(tool,args,target);
+      check(!["killed","takeover","paused","completed"].includes(task.status),
+        `Task is ${task.status}; proposals blocked`,409);
       const reason=str(req.body?.reason,500);
       if(reason.length<8)bad("A written reason (8+ chars) is required");
       const mins=Math.max(5,Math.min(240,Number(req.body?.expiry_minutes)||30));
       const exact=exactCallHash({target_id:target.id,tool,args,
         observation_hash:obs.hash});
+      const timeout=Math.max(5,Math.min(120,
+        Number(req.body?.timeout_seconds)||30));
+      const cap=Math.max(1024,Math.min(65536,
+        Number(req.body?.max_output_bytes)||16384));
       const row=await one(`insert into computer_calls(team,task_id,
         observation_id,tool,args,args_hash,exact_hash,reason,requested_by,
-        expires_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,
-        now()+($10||' minutes')::interval) returning *`,team,task.id,obs.id,
+        expires_at,timeout_seconds,max_output_bytes)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,
+        now()+($10||' minutes')::interval,$11,$12) returning *`,team,task.id,obs.id,
         tool,JSON.stringify(canonical(args)),hashOf(args),exact,reason,
-        req.user.id,String(mins)).catch(e=>{
+        req.user.id,String(mins),timeout,cap).catch(e=>{
           if(String(e.message).includes("unique"))
             bad("That exact call already exists for this task");
           throw e;});
@@ -334,12 +442,14 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
           await one("update computer_calls set status='stale',updated_at=now() where id=$1",call.id);
           bad("Observation changed since proposal; approval invalidated (stale)");
         }
+        check(!["killed","takeover","paused","completed"].includes(task.status),
+          `Task is ${task.status}; approval blocked`,409);
         await one(`update computer_calls set
-          status='approved_not_executed',approved_by=$2,updated_at=now()
+          status='approved',approved_by=$2,updated_at=now()
           where id=$1`,call.id,req.user.id);
         await event(req,"Operations",
-          `Computer exact-call approved (not executed, foundation): `+
-          `${call.tool} task ${task.id}`);
+          `Computer exact-call approved for guarded dispatch: `+
+          `${call.tool} task ${task.id} (executor only, never platform host)`);
         return reply({approved:1,executed:0});}
       if(action==="reject_call"){
         check(call.status==="proposed","Call is not proposed",409);
@@ -348,7 +458,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
           redactText(req.body?.reason||"rejected"));
         return reply({rejected:1});}
       if(action==="mark_unknown"){
-        check(["proposed","approved_not_executed"].includes(call.status),
+        check(["proposed","approved","approved_not_executed","dispatching"].includes(call.status),
           "Only a proposed/approved call can become unknown",409);
         await one(`update computer_calls set status='unknown',
           outcome='outcome unknown — reconcile, never replay',updated_at=now()
@@ -375,6 +485,176 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       await event(req,"Operations",
         `Computer call reconciled without replay: ${call.tool} → ${outcome} [O${obs.id}]`);
       return reply({reconciled:outcome==="still_unknown"?0:1});}
+
+    if(action==="dispatch_call"){
+      const call=await one(`select * from computer_calls
+        where team=$1 and id=$2`,team,Number(req.body?.call_id))
+        .catch(()=>null);
+      check(call,"Call not found",404);
+      const task=await getTask(team,call.task_id);
+      const target=await getTarget(team,task.target_id);
+      check(["approved","approved_not_executed"].includes(call.status),
+        "Call must be approved before dispatch",409);
+      check(new Date(call.expires_at)>new Date(),"Approval expired",409);
+      check(!["killed","takeover","paused","completed"].includes(task.status),
+        `Task is ${task.status}; dispatch blocked`,409);
+      const policy=dispatchPolicy(target);
+      check(!policy,policy||"Dispatch blocked",409);
+      const obs=await one("select * from computer_observations where id=$1",
+        call.observation_id);
+      const latest=await one(`select max(version) v from
+        computer_observations where task_id=$1 and surface=$2`,
+        task.id,obs.surface);
+      if(Number(latest.v)!==obs.version){
+        await one("update computer_calls set status='stale',updated_at=now() where id=$1",call.id);
+        bad("Observation changed since approval; dispatch refused (stale)");
+      }
+      const args=validateCallArgs(call.tool,call.args,target);
+      check(exactCallHash({target_id:target.id,tool:call.tool,args,
+        observation_hash:obs.hash})===call.exact_hash,
+        "Exact-call hash mismatch; dispatch refused",409);
+      const url=process.env.COMPUTER_EXECUTOR_URL;
+      const token=process.env.COMPUTER_EXECUTOR_TOKEN;
+      if(!url||!token)
+        return reply({queued:1,executed:0,
+          summary:"Approved and queued — no computer executor configured; nothing ran on the platform host"});
+      const claimed=await one(`update computer_calls set
+        status='dispatching',dispatch=$2,updated_at=now()
+        where id=$1 and status in ('approved','approved_not_executed')
+        returning *`,call.id,JSON.stringify({executor:target.executor_kind,
+          endpoint_host:target.endpoint_host,exact_hash:call.exact_hash,
+          observation_id:Number(obs.id),dispatched_by:req.user.id,
+          dispatched_at:new Date().toISOString()}));
+      check(claimed,"Call already claimed for dispatch",409);
+      await one("update computer_tasks set status='executing',updated_at=now() where id=$1",task.id);
+      let payload;
+      try{
+        const response=await fetch(url.replace(/\/+$/,"")+"/v1/run",{
+          method:"POST",
+          headers:{"content-type":"application/json",
+            authorization:"Bearer "+token},
+          body:JSON.stringify({call_id:Number(call.id),tool:call.tool,args,
+            exact_hash:call.exact_hash,observation_hash:obs.hash,
+            timeout_seconds:call.timeout_seconds||30,
+            max_output_bytes:call.max_output_bytes||16384,
+            target:{name:target.name,kind:target.kind,
+              endpoint_host:target.endpoint_host,
+              egress_allowlist:target.egress_allowlist||[],
+              executor_kind:target.executor_kind,
+              image_digest:target.image_digest,
+              signature_status:target.signature_status}}),
+          signal:AbortSignal.timeout(((call.timeout_seconds||30)+5)*1000)});
+        payload=await response.json().catch(()=>({}));
+        if(!response.ok){
+          await one(`update computer_calls set status='failed',outcome=$2,
+            result=$3,updated_at=now() where id=$1`,call.id,
+            capOutput(payload.error||("executor refused "+response.status),500),
+            JSON.stringify({executor_refused:true,status:response.status}));
+          await one("update computer_tasks set status='observing',updated_at=now() where id=$1",task.id);
+          bad("Computer executor refused call: "+
+            capOutput(payload.error||response.status,300));
+        }
+      }catch(e){
+        if(e.status===400)throw e;
+        // Network/timeout: outcome unknown — reconcile, never replay.
+        await one(`update computer_calls set status='unknown',
+          outcome='dispatch outcome unknown — reconcile, never replay',
+          result=$2,updated_at=now() where id=$1`,call.id,
+          JSON.stringify({error:capOutput(e.message,500),replayed:false}));
+        await one("update computer_tasks set status='observing',updated_at=now() where id=$1",task.id);
+        return reply({unknown:1,executed:0});
+      }
+      check(payload.exact_hash===call.exact_hash,
+        "Executor response exact-hash mismatch; outcome unknown",502);
+      const surface=call.tool.split(".")[0];
+      const prev=await one(`select coalesce(max(version),0) v from
+        computer_observations where task_id=$1 and surface=$2`,
+        task.id,surface);
+      const version=Number(prev.v)+1;
+      const summary=capOutput(payload.observation?.summary||
+        `${surface} after ${call.tool} (external executor)`,500);
+      const newObs=await one(`insert into computer_observations(team,task_id,
+        target_id,surface,version,hash,summary,source,detail,created_by)
+        values($1,$2,$3,$4,$5,$6,$7,'external',$8,$9) returning *`,team,
+        task.id,target.id,surface,version,
+        hashOf({call:call.exact_hash,version,summary}),summary,
+        JSON.stringify({executed:true,stub:Boolean(payload.stub),
+          executor:target.executor_kind,call_id:Number(call.id)}),
+        req.user.id);
+      const result={executed:true,stub:Boolean(payload.stub),
+        output:capOutput(payload.output,call.max_output_bytes||16384),
+        duration_ms:payload.duration_ms??null,
+        observation_id:Number(newObs.id),citation:`[O${newObs.id}]`};
+      await one(`update computer_calls set status='executed',outcome=$2,
+        result=$3,executed_at=now(),updated_at=now() where id=$1`,call.id,
+        summary,JSON.stringify(result));
+      await one("update computer_tasks set status='observing',updated_at=now() where id=$1",task.id);
+      await event(req,"Operations",
+        `Computer guarded action executed via isolated executor: `+
+        `${call.tool} task ${task.id} → [O${newObs.id}]`+
+        (payload.stub?" (stub executor, simulated)":""));
+      return reply({executed:1,stub:Boolean(payload.stub),
+        observation:pubObs(newObs)});}
+    if(action==="bridge_incident"||action==="bridge_finding"){
+      const call=await one(`select * from computer_calls
+        where team=$1 and id=$2`,team,Number(req.body?.call_id))
+        .catch(()=>null);
+      check(call,"Call not found",404);
+      check(["executed","reconciled"].includes(call.status),
+        "Only executed/reconciled call evidence can be bridged",409);
+      const reason=str(req.body?.reason,500);
+      if(reason.length<8)bad("Explicit bridge reason (8+ chars) is required");
+      const task=await getTask(team,call.task_id);
+      const evidenceText=capOutput(
+        `${call.tool} task ${task.id}: ${call.outcome||""} `+
+        `${call.result?.output||""}`,1000);
+      if(action==="bridge_incident"){
+        const severity=["critical","high","medium","low"].includes(
+          req.body?.severity)?req.body.severity:"medium";
+        const ins=await one(`insert into security_incidents(team,group_key,
+          source,title,severity,summary,first_seen,last_seen,occurrence_count)
+          values($1,$2,'computer-agent',$3,$4,$5,now(),now(),1)
+          on conflict(team,group_key) where status in
+          ('open','triaged','awaiting_approval')
+          do update set last_seen=now(),
+          occurrence_count=security_incidents.occurrence_count+1
+          returning *`,team,`computer:${task.id}:${call.id}`,
+          `Computer task evidence: ${call.tool}`.slice(0,240),severity,
+          `${reason} — ${evidenceText}`.slice(0,1000));
+        await one("update computer_calls set bridge=$2,updated_at=now() where id=$1",
+          call.id,JSON.stringify({...(call.bridge||{}),
+            incident_id:Number(ins.id),reason,by:req.user.id}));
+        await event(req,"Operations",
+          `Computer evidence bridged to incident ${ins.id} (explicit): ${call.tool}`);
+        return reply({incident_id:Number(ins.id)});}
+      const engagement=await one(`select * from pentest_engagements
+        where team=$1 and id=$2`,team,Number(req.body?.engagement_id))
+        .catch(()=>null);
+      check(engagement,"Engagement not found",404);
+      const asset=await one(`select * from pentest_assets
+        where team=$1 and engagement_id=$2 and id=$3`,team,engagement.id,
+        Number(req.body?.asset_id)).catch(()=>null);
+      check(asset,"Asset not found in that engagement (scope unchanged)",404);
+      const severity=["critical","high","medium","low","info"].includes(
+        req.body?.severity)?req.body.severity:"medium";
+      const finding=await one(`insert into pentest_findings(engagement_id,
+        team,asset_id,title,severity,evidence,dedupe_key,evidence_quote)
+        values($1,$2,$3,$4,$5,$6,$7,$8)
+        on conflict(engagement_id,dedupe_key) do update set
+        evidence=excluded.evidence,last_seen=now(),updated_at=now()
+        returning *`,engagement.id,team,asset.id,
+        `Computer-agent evidence: ${call.tool}`.slice(0,240),severity,
+        JSON.stringify({source:"computer-agent",task_id:Number(task.id),
+          call_id:Number(call.id),exact_hash:call.exact_hash,
+          reason,output:evidenceText}),
+        `computer:${task.id}:${call.id}`,evidenceText.slice(0,500));
+      await one("update computer_calls set bridge=$2,updated_at=now() where id=$1",
+        call.id,JSON.stringify({...(call.bridge||{}),
+          finding_id:Number(finding.id),engagement_id:Number(engagement.id),
+          asset_id:Number(asset.id),reason,by:req.user.id}));
+      await event(req,"Security",
+        `Computer evidence bridged to finding ${finding.id} (explicit, scope unchanged)`);
+      return reply({finding_id:Number(finding.id)});}
     if(action==="evidence"||action==="complete"){
       const task=await getTask(team,req.body?.task_id);
       if(action==="evidence"){
