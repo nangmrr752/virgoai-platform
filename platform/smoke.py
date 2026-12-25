@@ -24,7 +24,9 @@ with sync_playwright() as pw:
         'Admin': ('Admin', 'People', 'People'),
         'Chat': ('AI Workspace', 'Chat', 'Chat'),
         'Coder': ('AI Workspace', 'Coder', 'Coder'),
-        'Security': ('Security', 'Pentest · ARTEX', 'Pentest · ARTEX'),
+        # Security has one feature, so the workflow button opens it directly
+        # and no feature row is rendered.
+        'Security': ('Security', None, 'Pentest · ARTEX'),
         'Studio': ('AI Workspace', 'Studio', 'Studio'),
         'Bots': ('AI Workspace', 'Bots', 'Bots'),
         'Agents': ('AI Workspace', 'Agents', 'Agents'),
@@ -32,6 +34,9 @@ with sync_playwright() as pw:
     }
     for width in (320, 390, 768, 1440):
         page.set_viewport_size({"width": width, "height": 800})
+        if width > 760 and page.locator('.shell.collapsed').count():
+            # Tablet starts icon-only; feature rows are hidden until expanded.
+            page.click('[aria-label="Toggle sidebar"]')
         for module, (workflow, feature, header) in routes.items():
             if width <= 760:
                 page.click('[aria-label="Open menu"]')
