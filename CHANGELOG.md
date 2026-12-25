@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- AI attacker detection (`docs/ai-defense.md`, Security → AI defense, `#Security/ai-defense`): scheduled auto-scan (5m–7d, atomic claim, run-now) over stored application/network/security logs plus Connector Hub events, detecting AI-agent attacker behaviour — machine speed/cadence, systematic path scanning, API and sequential-ID enumeration, prompt-injection and system-prompt/secret extraction probes, tool/function/MCP probing, reasoning/chain-of-thought probes, guardrail probing, credential testing bursts, bulk-harvest probes and agent-framework fingerprints. Actors are fingerprinted by IP/session/device/user/user-agent with confidence, classification (likely/possible AI agent, suspicious automation), evidence, timeline, MITRE ATT&CK and OWASP LLM Top 10 mapping; deduped incidents + notifications at the schedule threshold, secrets redacted, and no auto-block (verify authorization first). Migration `0086_ai_attacker_detection`.
+
 ## [0.8.0-alpha] - 2026-12-25
 
 ### Added

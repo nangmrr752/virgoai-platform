@@ -82,6 +82,7 @@
 !connector-devops-apps.mjs
 !alert-noise.mjs
 !log-anomaly.mjs
+!ai-defense.mjs
 !computer-agent.mjs
 !dlp.mjs
 !ai-operations.mjs
