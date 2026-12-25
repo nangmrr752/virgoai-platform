@@ -44,8 +44,8 @@ and AI shortcuts plus More for the full workflow drawer.
 
 ## Alert noise
 
-Alert-noise analysis is not part of this navigation branch. When it
-lands, it belongs in **Observe** as an “Alert noise” tab beside
-Monitoring/Uptime; the registry in `platform/src/navigation.js` marks
-the exact integration point. It is deliberately not shown until the
-feature itself ships.
+Alert-noise analysis lives in **Observe** as the “Alert noise” tab
+beside Monitoring/Uptime, with canonical deep link `#Observe/noise`.
+It is registered in `platform/src/navigation.js`, so the sidebar,
+Ctrl/⌘ K palette, favorites and recent list all reach it under the
+Operations permission. See [AI alert noise reducer](alert-noise.md).

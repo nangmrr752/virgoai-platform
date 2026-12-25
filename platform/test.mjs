@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0078_connector_hub"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7921,10 +7921,10 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 28);
-  assert.equal(new Set(opsTabs).size, 28);
-  assert.ok(!FEATURES.some((f) => f.tab === "noise"),
-    "alert-noise is held on another branch and must not be faked");
+  assert.equal(opsTabs.length, 29);
+  assert.equal(new Set(opsTabs).size, 29);
+  assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
+  assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
   assert.equal(workflowFeatures("Connect", member).length, 0);
@@ -7945,4 +7945,60 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(featureForTab("Security", "pentest").label, "Pentest · ARTEX");
   assert.deepEqual(cleanNavIds(["ops-uptime", "ops-uptime", "pentest", "nope"], member), []);
   assert.deepEqual(cleanNavIds(["chat", "pentest"], admin), ["chat", "pentest"]);
+});
+
+test("alert noise: Alertmanager/CSV parse, cluster, flap, dedupe, diff", async () => {
+  const { parseAlerts, analyzeNoise, diffNoise, alertTemplate,
+    templateSummary, parseAiSummary, sampleAlerts } =
+    await import("./alert-noise.mjs");
+  const sample = analyzeNoise(parseAlerts(sampleAlerts(
+    new Date("2026-12-25T00:00:00Z"))));
+  assert.equal(sample.format, "Alertmanager");
+  assert.equal(sample.summary.total, 50);
+  assert.ok(sample.summary.clusters >= 5);
+  assert.ok(sample.summary.flapping >= 1);
+  assert.ok(sample.summary.reduction_pct >= 30);
+  assert.ok(sample.summary.grouped_estimate < sample.summary.total);
+  const disk = sample.clusters.find(c => c.name === "DiskAlmostFull");
+  assert.equal(disk.count, 14);
+  assert.equal(disk.instance_count, 4);
+  assert.ok(disk.flaps >= 2);
+  assert.ok(disk.short_episodes >= 10);
+  assert.ok(disk.noise >= 35);
+  assert.ok(sample.suggestions.some(g => g.kind === "group" &&
+    g.ref === disk.ref));
+  assert.ok(sample.suggestions.some(g => g.kind === "flap-guard"));
+  assert.ok(sample.suggestions.some(g => g.kind === "inhibit" &&
+    g.title.includes("CheckoutLatencyHigh")));
+  assert.ok(sample.suggestions.some(g => g.kind === "silence-candidate"));
+  const db = sample.clusters.find(
+    c => c.name === "DatabasePrimaryUnreachable");
+  assert.equal(db.level, "signal");
+  // Near-duplicate templates collapse volatile parts.
+  assert.equal(alertTemplate("DiskFull /dev/sda1 92%"),
+    alertTemplate("DiskFull /dev/sdb2 97%"));
+  const csv = analyzeNoise(parseAlerts(
+    "alertname,severity,service,status,startsAt,endsAt\n" +
+    "HighCPU,warning,api,resolved,2026-12-24T10:00:00Z,2026-12-24T10:03:00Z\n" +
+    "HighCPU,warning,api,resolved,2026-12-24T10:20:00Z,2026-12-24T10:22:00Z\n"));
+  assert.equal(csv.format, "CSV");
+  assert.equal(csv.clusters[0].count, 2);
+  assert.equal(csv.clusters[0].flaps, 1);
+  // Template summary cites clusters; AI summary strips invented refs.
+  assert.ok(templateSummary(sample).includes("[N1]"));
+  assert.equal(parseAiSummary("Noise is high [N1] and [N99].",
+    sample.clusters), "Noise is high [N1] and .");
+  assert.equal(parseAiSummary("No citations here.", sample.clusters), null);
+  const quiet = analyzeNoise(parseAlerts(JSON.stringify({ alerts: [
+    { labels: { alertname: "DatabasePrimaryUnreachable",
+      severity: "critical", service: "database" }, status: "firing",
+      startsAt: "2026-12-24T20:00:00Z", fingerprint: "db" }] })));
+  const diff = diffNoise(sample, quiet);
+  assert.ok(diff.counts.gone >= 4);
+  assert.ok(diff.noise_after <= diff.noise_before);
+  assert.throws(() => parseAlerts(""), /Paste or upload/);
+  assert.throws(() => parseAlerts('{"nope":1}'), /Unrecognized JSON/);
+  assert.throws(() => parseAlerts("x".repeat(1000001)), /too large/);
+  assert.throws(() => parseAlerts('{"alerts":[{"labels":{}}]}'),
+    /No alerts/);
 });

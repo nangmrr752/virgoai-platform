@@ -1,0 +1,23 @@
+.an-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8a6d1d;background:rgba(201,162,39,.16);padding:3px 9px;border-radius:999px}
+.an-card{border-radius:18px;background:linear-gradient(160deg,rgba(201,162,39,.07),transparent 55%),var(--surface,#fff);box-shadow:0 10px 30px rgba(10,20,50,.07)}
+.an-pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(20,40,90,.08)}
+.an-ok{color:#17663a;background:rgba(46,160,90,.15)}
+.an-warn{color:#9a6206;background:rgba(245,176,65,.22)}
+.alert-noise .an-bad{color:#fff;background:#b3261e}
+.an-off{color:#666;background:rgba(120,120,120,.16)}
+.an-riskbar{height:10px;border-radius:999px;background:rgba(20,40,90,.1);overflow:hidden}
+.an-riskbar i{display:block;height:100%;border-radius:999px;background:#2ea05a}
+.an-riskbar i.an-warn{background:#e8a13a}
+.an-riskbar i.an-bad{background:#b3261e}
+.an-file{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;font-size:13px;padding:7px 12px;border-radius:10px;background:rgba(20,40,90,.08)}
+.an-diff{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(20,40,90,.05)}
+.an-assets{display:flex;flex-direction:column;gap:6px}
+.an-asset{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:12px;background:rgba(20,40,90,.05)}
+.an-ref{font-weight:800;color:#8a6d1d}
+.an-filter{align-items:center}
+@media(max-width:640px){.an-card input,.an-card select,.an-card textarea,.an-filter input,.an-filter select{min-width:0;width:100%}}
+.an-summary{padding:10px 12px;border-radius:12px;background:rgba(201,162,39,.1);line-height:1.55}
+.an-suggestions{display:flex;flex-direction:column;gap:6px}
+.an-suggestion{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:12px;background:rgba(20,40,90,.05)}
+.an-clusters{display:flex;flex-direction:column;gap:6px}
+.an-cluster{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:12px;background:rgba(20,40,90,.05)}
