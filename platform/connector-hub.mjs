@@ -26,8 +26,15 @@ import { isPrivateIp } from "./pentest.mjs";
 import { NETWORK_ADAPTERS, NETWORK_SSH_PROFILES, NETCONF_PROFILES,
  buildNetconfRpc, normalizeNetworkPayload, normalizeSnmpTables,
  sampleNetworkData, syncNetworkAdapter } from "./connector-network.mjs";
+import { SERVER_SECURITY_ADAPTERS, SERVER_SSH_PROFILES, WINRM_PROFILES,
+ normalizeServerSecurityPayload, sampleServerSecurityData,
+ syncServerSecurityAdapter } from "./connector-server-security.mjs";
 export { buildNetconfRpc, normalizeNetworkPayload, normalizeSnmpTables,
  sampleNetworkData, syncNetworkAdapter } from "./connector-network.mjs";
+export { SERVER_SECURITY_ADAPTERS, SERVER_SSH_PROFILES, WINRM_PROFILES,
+ normalizeServerSecurityPayload, sampleServerSecurityData,
+ syncServerSecurityAdapter } from "./connector-server-security.mjs";
+const ALL_ADAPTERS={...NETWORK_ADAPTERS,...SERVER_SECURITY_ADAPTERS};
 
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
@@ -75,6 +82,18 @@ export const CONNECTOR_CATALOG=[
     ["vlans","Read VLANs"],["arp","Read ARP/clients"],["routes","Read routes/gateways"],
     ["topology","Topology hints"]],
    [["action","Request an approved write action"]])),
+ // Phase 3 server + security vendor read adapters: stub-proven against
+ // local vendor-shaped servers, not claimed live yet. WinRM below is a
+ // fixed-profile stub like SSH.
+ ...Object.entries(SERVER_SECURITY_ADAPTERS).map(([key,a])=>entry(key,a.label,
+   a.category,"rest","vendor-read-stub-proven",a.description,
+   [["inventory","Read inventory"],["events","Read security/ops events"],
+    ["correlation","Feed log-anomaly correlation"]],
+   [["action","Request an approved write action"]])),
+ entry("windows-server","Windows Server (WinRM)","server","winrm","profile-stub",
+  "Fixed WinRM PowerShell read profiles only. Transport executor is not bundled yet; nothing executes.",
+  [["inventory","Read host inventory"],["security","Read security posture"]],
+  [["action","Request an approved change"]]),
  // Remaining vendor entries: catalogued for planning, usable today only
  // through the generic REST/webhook/syslog/SNMP protocols above.
  ...[["fortinet","Fortinet FortiGate","security"],
@@ -82,10 +101,7 @@ export const CONNECTOR_CATALOG=[
   ["printer-ups","Printer / UPS / PDU","device"],["ip-camera","IP camera / NVR","device"],
   ["crowdstrike","CrowdStrike Falcon","security"],["defender","Microsoft Defender","security"],
   ["nessus","Tenable / Nessus","security"],["openvas","OpenVAS / Greenbone","security"],
-  ["vault","HashiCorp Vault","security"],["wazuh","Wazuh SIEM/XDR","security"],
-  ["proxmox","Proxmox VE","server"],["vmware","VMware vSphere","server"],
-  ["redfish","Redfish / iDRAC / iLO","server"],["veeam","Veeam Backup","server"],
-  ["windows-server","Windows Server (WinRM)","server"],
+  ["veeam","Veeam Backup","server"],
   ["github-actions","GitHub Actions","devops"],["argocd","Argo CD live","devops"],
   ["flux","Flux live","devops"],["terraform-cloud","Terraform Cloud","devops"],
   ["ansible-awx","Ansible / AWX","devops"],["docker-registry","Docker / OCI registry","devops"],
@@ -101,7 +117,7 @@ export const SSH_PROFILES={
  "linux-inventory":{label:"Linux inventory",commands:["hostname","uname -a","uptime","df -h","free -m"]},
  "linux-services":{label:"Linux services",commands:["systemctl list-units --type=service --state=running --no-pager"]},
  "network-show":{label:"Network show commands",commands:["show version","show interfaces status","show ip route summary"]},
- ...NETWORK_SSH_PROFILES};
+ ...NETWORK_SSH_PROFILES,...SERVER_SSH_PROFILES};
 const catalogByKey=new Map(CONNECTOR_CATALOG.map(x=>[x.key,x]));
 const HOST_RE=/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 function cleanHost(v){
@@ -127,13 +143,15 @@ export function validateConnector(input={}){
     allow_private:input.allow_private===true,
     interval_minutes:Math.round(clamp(input.interval_minutes,5,1440,60)),
     auth_type:["none","bearer","api-key","basic"].includes(input.auth_type)?
-      input.auth_type:(NETWORK_ADAPTERS[spec.key]?.auth||"none"),
+      input.auth_type:(ALL_ADAPTERS[spec.key]?.auth||"none"),
     username:str(input.username,160),
-    adapter:NETWORK_ADAPTERS[spec.key]?spec.key:"",
+    adapter:ALL_ADAPTERS[spec.key]?spec.key:"",
     site:str(input.site,80)||"default",
     controller_type:["network-controller","unifi-os"].includes(input.controller_type)?
       input.controller_type:"network-controller",
-    allow_self_signed:input.allow_self_signed===true};
+    allow_self_signed:input.allow_self_signed===true,
+    zone_id:str(input.zone_id,80),
+    feed_path:""};
   if(spec.protocol==="rest"||spec.protocol==="openapi"){
     let u;try{u=new URL(str(input.endpoint,500));}catch{
       bad("Enter a valid endpoint URL, e.g. https://tool.example.com");}
@@ -141,6 +159,7 @@ export function validateConnector(input={}){
     if(u.username||u.password)bad("URLs with embedded credentials are not allowed");
     detail.endpoint=u.origin;detail.host=cleanHost(u.hostname);
     detail.port=u.port?Number(u.port):(u.protocol==="https:"?443:80);
+    if(input.feed_path)detail.feed_path=cleanPath(input.feed_path);
     detail.path=detail.adapter?"/":cleanPath(input.path||u.pathname+u.search,
       spec.protocol==="openapi"?"/openapi.json":"/");
     detail.asset_path=str(input.asset_path,120);
@@ -149,10 +168,11 @@ export function validateConnector(input={}){
       bad("Asset path: dotted JSON path only, e.g. data.items");
     if(detail.event_path&&!/^[a-z0-9_.-]+$/i.test(detail.event_path))
       bad("Event path: dotted JSON path only, e.g. data.events");
-  }else if(["snmp","ssh","netconf"].includes(spec.protocol)){
+  }else if(["snmp","ssh","netconf","winrm"].includes(spec.protocol)){
     detail.host=cleanHost(input.host||input.endpoint);
     detail.port=Math.round(clamp(input.port,1,65535,
-      spec.protocol==="snmp"?161:spec.protocol==="netconf"?830:22));
+      spec.protocol==="snmp"?161:spec.protocol==="netconf"?830:
+      spec.protocol==="winrm"?5986:22));
     if(spec.protocol==="snmp"){
       detail.snmp_version=str(input.snmp_version,10)||"v2c";
       if(detail.snmp_version!=="v2c")
@@ -165,6 +185,12 @@ export function validateConnector(input={}){
         bad("Choose a fixed NETCONF read profile: "+Object.keys(NETCONF_PROFILES).join(", "));
       if(!detail.username)bad("NETCONF username is required");
       detail.rpc=buildNetconfRpc(detail.profile);
+    }else if(spec.protocol==="winrm"){
+      detail.profile=str(input.profile,60)||"windows-inventory";
+      if(!WINRM_PROFILES[detail.profile])
+        bad("Choose a fixed WinRM read profile: "+Object.keys(WINRM_PROFILES).join(", "));
+      if(!detail.username)bad("WinRM username is required");
+      detail.commands=WINRM_PROFILES[detail.profile].commands;
     }else{
       detail.profile=str(input.profile,60)||"linux-inventory";
       if(!SSH_PROFILES[detail.profile])
@@ -179,7 +205,8 @@ export function validateConnector(input={}){
   }
   if(spec.protocol==="snmp"&&!credentials.community&&input.require_credential!==false)
     bad("SNMP community is required (stored sealed, never shown)");
-  if(detail.adapter&&input.require_credential!==false){
+  if(detail.adapter&&detail.auth_type!=="none"&&
+     input.require_credential!==false){
     if(detail.auth_type==="basic"&&!detail.username)
       bad(`${spec.label} username is required`);
     if(!credentials.password&&!credentials.token&&!credentials.api_key)
@@ -506,6 +533,9 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
       ssh_profiles:Object.entries(SSH_PROFILES).map(([id,v])=>({id,...v})),
       netconf_profiles:Object.entries(NETCONF_PROFILES).map(([id,v])=>({id,...v})),
       network_adapters:Object.entries(NETWORK_ADAPTERS).map(([id,v])=>({id,...v})),
+      server_security_adapters:Object.entries(SERVER_SECURITY_ADAPTERS)
+        .map(([id,v])=>({id,...v})),
+      winrm_profiles:Object.entries(WINRM_PROFILES).map(([id,v])=>({id,...v})),
       instances:list,assets:assets.map(a=>({...a,id:Number(a.id),
         instance_id:Number(a.instance_id)})),
       events:events.map(e=>({...e,id:Number(e.id),
@@ -519,6 +549,10 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
         assets:assets.length,events:events.length,
         pending_actions:actions.filter(a=>a.status==="pending").length,
         network:list.filter(x=>x.category==="network"&&x.status!=="archived").length,
+        server:list.filter(x=>x.category==="server"&&x.status!=="archived").length,
+        security:list.filter(x=>x.category==="security"&&x.status!=="archived").length,
+        security_events:events.filter(e=>
+          ["critical","high"].includes(e.severity)).length,
         topology_hints:assets.reduce((n,a)=>n+(a.detail?.network?.topology?.length||0),0),
         by_category:byCat}};
   }
@@ -528,8 +562,10 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
       if(detail.adapter){
         const creds=row.credential_sealed&&key?
           open(key,row.credential_sealed,aad(row.team,row.name)):{};
-        result=await syncNetworkAdapter(detail,creds,
-          (path,opts={})=>fetchPinnedRequest(detail,creds,{...opts,path}));
+        const request=(path,opts={})=>fetchPinnedRequest(detail,creds,{...opts,path});
+        result=NETWORK_ADAPTERS[detail.adapter]?
+          await syncNetworkAdapter(detail,creds,request):
+          await syncServerSecurityAdapter(detail,creds,request);
         proof="live-read";
       }else if(detail.protocol==="rest"){
         const creds=row.credential_sealed&&key?
@@ -579,6 +615,15 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
             summary:`Profile ${detail.profile} (${(detail.commands||[]).join("; ")}). `+
               "Transport executor not bundled in Phase 1 — nothing was executed.",
             detail:{}}],note:"SSH profile validated; transport not executed (stub)"};
+      }else if(detail.protocol==="winrm"){
+        proof="stub";
+        result={assets:[{external_id:detail.host,name:row.name,kind:"windows-server",
+          address:detail.host,status:"unknown",detail:{}}],
+          events:[{external_id:"winrm-profile-validated",severity:"info",
+            title:"WinRM fixed profile validated",
+            summary:`Profile ${detail.profile} (${(detail.commands||[]).join("; ")}). `+
+              "Transport executor not bundled yet — nothing was executed.",
+            detail:{}}],note:"WinRM profile validated; transport not executed (stub)"};
       }else if(detail.protocol==="webhook"){
         proof="waiting";
         result={assets:[],events:[],note:"Waiting for token-authenticated webhook deliveries"};
@@ -675,6 +720,25 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
         await storeNormalized(team,row,s);
       }
       await event(req,"Operations","Connector network sample loaded (stub data, six vendor adapters)");
+      return reply({created:samples.length},201);
+    }
+    if(action==="sample_server_security"){
+      admin();
+      const samples=sampleServerSecurityData();
+      for(const s of samples){
+        const spec=catalogByKey.get(s.catalog_key);
+        const row=await one(`insert into connector_instances(team,name,catalog_key,category,protocol,status,detail,last_status,last_sync_at,created_by)
+          values($1,$2,$3,$4,$5,'active',$6,'ok',now(),$7)
+          on conflict(team,name) do update set last_status='ok',last_sync_at=now(),
+          detail=excluded.detail returning *`,team,s.name,s.catalog_key,
+          s.category,spec.protocol,JSON.stringify({catalog_key:s.catalog_key,
+            category:s.category,protocol:spec.protocol,maturity:spec.maturity,
+            adapter:s.catalog_key,proof:"stub",host:s.host,allow_private:false,
+            interval_minutes:60,last_note:"Server/security sample data (stub, not a live system)"}),
+          req.user.id);
+        await storeNormalized(team,row,s);
+      }
+      await event(req,"Operations","Connector server/security sample loaded (stub data, fifteen adapters)");
       return reply({created:samples.length},201);
     }
     if(action==="create"){

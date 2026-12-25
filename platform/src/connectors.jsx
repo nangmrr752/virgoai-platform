@@ -16,6 +16,7 @@ export function Connectors({api}){
    auth_type:"bearer",token:"",community:"",password:"",
    owner:"",environment:"",allow_private:false,allow_self_signed:false,
    site:"default",controller_type:"network-controller",interval_minutes:60,
+   zone_id:"",feed_path:"",
    asset_path:"",event_path:""});
  async function load(){try{setData(await api("operations/connectors"));}
   catch(e){warn(e.message);setData({catalog:[],instances:[],assets:[],
@@ -39,14 +40,16 @@ export function Connectors({api}){
  return <section className="stack connectors">
   <div className="row wrap"><PlugZap/><h2>Connector Hub</h2>
    <span className="cn-badge">Device · Network · Security · Server · DevOps · Application</span></div>
-  <small>One registry for every tool. Phase 2 adds read-only network adapters
-   for MikroTik, UniFi, Cisco IOS-XE, Arista, pfSense and OPNsense, plus
-   SNMP interface/VLAN/ARP/route tables and topology hints. Vendor adapters
-   are stub-proven, not claimed live on a real device yet. NETCONF/SSH are
+  <small>One registry for every tool. Network adapters (MikroTik, UniFi,
+   Cisco, Arista, pfSense, OPNsense), server adapters (Proxmox, VMware,
+   TrueNAS, Redfish/iDRAC/iLO, Docker, Podman) and security adapters
+   (Wazuh, CrowdSec, Suricata, Zeek, Falco, Trivy, Grype, Vault metadata,
+   Cloudflare WAF) are read-only and stub-proven, not claimed live yet.
+   Security events feed log-anomaly correlation. NETCONF/SSH/WinRM are
    fixed read profiles with transport honestly labelled stub. Credentials
-   are sealed and never shown. Read-only by default; writes need a different
-   administrator and nothing executes writes. Security assets enter ARTEX
-   scope only by your explicit action.</small>
+   are sealed and never shown; writes need a different administrator and
+   nothing executes writes. Security assets enter ARTEX scope only by
+   your explicit action.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <div className="row wrap">
    <span className="cn-pill">{s.instances||0} connector(s)</span>
@@ -64,8 +67,16 @@ export function Connectors({api}){
    {data.admin&&<button disabled={busy}
     onClick={()=>act({action:"sample_network"},"Network sample loaded (stub data).")}>
     <Network size={15}/> Load network sample</button>}
+   {data.admin&&<button disabled={busy}
+    onClick={()=>act({action:"sample_server_security"},
+     "Server/security sample loaded (stub data).")}>
+    <Server size={15}/> Load server/security sample</button>}
    <span className="cn-pill">{s.network||0} network connector(s)</span>
+   <span className="cn-pill">{s.server||0} server connector(s)</span>
+   <span className="cn-pill">{s.security||0} security connector(s)</span>
    <span className="cn-pill">{s.topology_hints||0} topology hint(s)</span>
+   <span className={"cn-pill "+(s.security_events?"cn-warn":"cn-ok")}>
+    {s.security_events||0} critical/high security event(s)</span>
   </div>
   <div className="cn-grid">
    {(data.categories||[]).map(c=>{const Icon=icons[c]||PlugZap;
@@ -133,12 +144,18 @@ export function Connectors({api}){
     </select>
     <input type="password" value={form.token} placeholder="Token / API key (sealed)"
      aria-label="Token" onChange={e=>f("token",e.target.value)}/>
-    {spec?.category==="network"&&<>
-     <input value={form.username} placeholder="Device username"
+    {spec?.protocol==="rest"&&<>
+     <input value={form.username} placeholder="Username (basic-auth tools)"
       aria-label="Device username" onChange={e=>f("username",e.target.value)}/>
      <input type="password" value={form.password}
       placeholder="Device password / secret (sealed)" aria-label="Device password"
       onChange={e=>f("password",e.target.value)}/></>}
+    {form.catalog_key==="cloudflare-waf"&&
+     <input value={form.zone_id} placeholder="Cloudflare zone ID"
+      aria-label="Cloudflare zone ID" onChange={e=>f("zone_id",e.target.value)}/>}
+    {["suricata","zeek","falco","trivy","grype"].includes(form.catalog_key)&&
+     <input value={form.feed_path} placeholder="Feed/report path e.g. /eve.json"
+      aria-label="Feed path" onChange={e=>f("feed_path",e.target.value)}/>}
     {form.catalog_key==="unifi"&&<>
      <input value={form.site} placeholder="UniFi site" aria-label="UniFi site"
       onChange={e=>f("site",e.target.value)}/>
@@ -147,7 +164,7 @@ export function Connectors({api}){
       <option value="network-controller">Network controller</option>
       <option value="unifi-os">UniFi OS</option></select></>}
    </div>}
-   {(spec?.protocol==="snmp"||spec?.protocol==="ssh"||spec?.protocol==="netconf")&&<div className="row wrap">
+   {(spec?.protocol==="snmp"||spec?.protocol==="ssh"||spec?.protocol==="netconf"||spec?.protocol==="winrm")&&<div className="row wrap">
     <input value={form.host} placeholder="Host or IP" aria-label="Host"
      onChange={e=>f("host",e.target.value)}/>
     {spec.protocol==="snmp"
@@ -155,11 +172,12 @@ export function Connectors({api}){
        placeholder="SNMP community (sealed)" aria-label="SNMP community"
        onChange={e=>f("community",e.target.value)}/>
      :<><input value={form.username}
-       placeholder={spec.protocol==="netconf"?"NETCONF username":"SSH username"}
+       placeholder={spec.protocol==="netconf"?"NETCONF username":spec.protocol==="winrm"?"WinRM username":"SSH username"}
        aria-label="Device username" onChange={e=>f("username",e.target.value)}/>
       <select value={form.profile} aria-label="Fixed read profile"
        onChange={e=>f("profile",e.target.value)}>
        {(spec.protocol==="netconf"?(data.netconf_profiles||[]):
+        spec.protocol==="winrm"?(data.winrm_profiles||[]):
         (data.ssh_profiles||[])).map(p=><option key={p.id} value={p.id}>
         {p.label}{p.commands?`: ${p.commands.join("; ")}`:""}</option>)}
       </select></>}
@@ -257,6 +275,28 @@ export function Connectors({api}){
    </div>
    {!(data.assets||[]).some(a=>a.detail?.network)&&
     <small>No network inventory yet. Load network sample or sync a device.</small>}
+  </article>
+  <article className="card stack cn-card cn-network">
+   <div className="row wrap"><ShieldCheck size={18}/>
+    <strong>Server &amp; security inventory</strong>
+    <span className="cn-pill">hypervisors · storage · BMC · containers · SIEM · IDS · scanners</span></div>
+   <small>Read-only vendor inventory. Security events carry attacker IP,
+    user and asset into Observe → Log anomaly correlation and can be
+    imported to ARTEX findings only by your explicit action.</small>
+   <div className="cn-grid">
+    {(data.assets||[]).filter(a=>a.detail?.server||a.detail?.security)
+     .slice(0,12).map(a=>{
+      const g=a.detail.server||a.detail.security||{},c=g.counts||{};
+      return <div className="cn-row" key={"ss-"+a.id}>
+       <div className="row wrap"><strong>{a.name}</strong>
+        <span className="cn-pill">{a.detail.adapter||a.kind}</span>
+        <span className={"cn-pill "+(["up","running","protected"].includes(a.status)?"cn-ok":"cn-warn")}>{a.status}</span></div>
+       <small>{a.kind} · {a.address}
+        {Object.keys(c).length?` · ${Object.entries(c).map(([k,v])=>`${v} ${k}`).join(" · ")}`:""}</small>
+      </div>;})}
+   </div>
+   {!(data.assets||[]).some(a=>a.detail?.server||a.detail?.security)&&
+    <small>No server/security inventory yet. Load the sample or sync a tool.</small>}
   </article>
   <div className="cn-grid">
    <article className="card stack cn-card"><strong>Normalized assets</strong>

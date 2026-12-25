@@ -78,6 +78,7 @@
 !threat-intel.mjs
 !connector-hub.mjs
 !connector-network.mjs
+!connector-server-security.mjs
 !alert-noise.mjs
 !log-anomaly.mjs
 !computer-agent.mjs
