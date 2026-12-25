@@ -90,6 +90,7 @@ export const FEATURES = [
   ops("Govern", "certs", "Certs", "certificate domain expiry tls"),
 
   { id: "attack-correlation", workflow: "Security", page: "Operations", tab: "anomaly", label: "Attack correlation", module: "Operations", keywords: "log anomaly exploit attacker correlation mitre scheduled scan" },
+  { id: "ai-defense", workflow: "Security", page: "Operations", tab: "ai-defense", label: "AI defense", module: "Operations", keywords: "ai agent attacker detection prompt injection tool probing mcp api enumeration credential testing owasp llm mitre scheduled scan" },
   { id: "pentest", workflow: "Security", page: "Security", tab: "pentest", label: "Pentest · ARTEX", module: "Security", keywords: "artex engagements scope planner evidence tools proxy recurring attack chain findings sla" },
 
   page("AI Workspace", "Chat", "Chat", "ask documents voice tools"),
@@ -168,7 +169,7 @@ export function resolveHash(hash = "") {
   const workflow = head === "AI" ? "AI Workspace" : head;
   if (head === "Operations") return FEATURES.find((f) => f.page === "Operations" && f.tab === tail) || featureById("ops-health");
   if (head === "Admin") return FEATURES.find((f) => f.workflow === "Admin" && slug(f.tab) === tail) || featureById("admin-people");
-  if (head === "Security") return featureById(tail === "pentest" ? "pentest" : tail === "anomaly" || tail === "attack-correlation" ? "attack-correlation" : "incidents");
+  if (head === "Security") return featureById(tail === "pentest" ? "pentest" : tail === "ai-defense" ? "ai-defense" : tail === "anomaly" || tail === "attack-correlation" ? "attack-correlation" : "incidents");
   return FEATURES.find((f) =>
     f.workflow === workflow &&
     (f.tab === tail || slug(f.tab || "") === tail || slug(f.label.replace(" · ARTEX", "")) === tail || f.id === tail)
