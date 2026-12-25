@@ -79,6 +79,7 @@
 !connector-hub.mjs
 !connector-network.mjs
 !connector-server-security.mjs
+!connector-devops-apps.mjs
 !alert-noise.mjs
 !log-anomaly.mjs
 !computer-agent.mjs

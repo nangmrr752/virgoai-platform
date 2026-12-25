@@ -16,7 +16,7 @@ export function Connectors({api}){
    auth_type:"bearer",token:"",community:"",password:"",
    owner:"",environment:"",allow_private:false,allow_self_signed:false,
    site:"default",controller_type:"network-controller",interval_minutes:60,
-   zone_id:"",feed_path:"",
+   zone_id:"",feed_path:"",scope_ref:"",
    asset_path:"",event_path:""});
  async function load(){try{setData(await api("operations/connectors"));}
   catch(e){warn(e.message);setData({catalog:[],instances:[],assets:[],
@@ -44,8 +44,12 @@ export function Connectors({api}){
    Cisco, Arista, pfSense, OPNsense), server adapters (Proxmox, VMware,
    TrueNAS, Redfish/iDRAC/iLO, Docker, Podman) and security adapters
    (Wazuh, CrowdSec, Suricata, Zeek, Falco, Trivy, Grype, Vault metadata,
-   Cloudflare WAF) are read-only and stub-proven, not claimed live yet.
-   Security events feed log-anomaly correlation. NETCONF/SSH/WinRM are
+   Cloudflare WAF), DevOps adapters (GitHub Actions, GitLab, Jenkins,
+   Argo CD, Flux, Terraform Cloud, AWX, Harbor/OCI registry, SonarQube)
+   and application adapters (Teams, PagerDuty, Opsgenie, Statuspage,
+   PostgreSQL/MySQL/Redis/RabbitMQ/Kafka health metadata only — no
+   rows, keys or messages) are read-only and stub-proven, not claimed
+   live yet. Events feed log-anomaly correlation. NETCONF/SSH/WinRM are
    fixed read profiles with transport honestly labelled stub. Credentials
    are sealed and never shown; writes need a different administrator and
    nothing executes writes. Security assets enter ARTEX scope only by
@@ -71,9 +75,15 @@ export function Connectors({api}){
     onClick={()=>act({action:"sample_server_security"},
      "Server/security sample loaded (stub data).")}>
     <Server size={15}/> Load server/security sample</button>}
+   {data.admin&&<button disabled={busy}
+    onClick={()=>act({action:"sample_devops_apps"},
+     "DevOps/apps sample loaded (stub data).")}>
+    <Wrench size={15}/> Load DevOps/apps sample</button>}
    <span className="cn-pill">{s.network||0} network connector(s)</span>
    <span className="cn-pill">{s.server||0} server connector(s)</span>
    <span className="cn-pill">{s.security||0} security connector(s)</span>
+   <span className="cn-pill">{s.devops||0} DevOps connector(s)</span>
+   <span className="cn-pill">{s.application||0} application connector(s)</span>
    <span className="cn-pill">{s.topology_hints||0} topology hint(s)</span>
    <span className={"cn-pill "+(s.security_events?"cn-warn":"cn-ok")}>
     {s.security_events||0} critical/high security event(s)</span>
@@ -156,6 +166,16 @@ export function Connectors({api}){
     {["suricata","zeek","falco","trivy","grype"].includes(form.catalog_key)&&
      <input value={form.feed_path} placeholder="Feed/report path e.g. /eve.json"
       aria-label="Feed path" onChange={e=>f("feed_path",e.target.value)}/>}
+    {(data.devops_apps_adapters||[]).some(a=>a.id===form.catalog_key&&a.scope)&&
+     <input value={form.scope_ref}
+      placeholder={`Scope ref: ${(data.devops_apps_adapters||[])
+       .find(a=>a.id===form.catalog_key)?.scope}`}
+      aria-label="Scope ref" onChange={e=>f("scope_ref",e.target.value)}/>}
+    {["postgres-health","mysql-health","redis-health","kafka-health"]
+     .includes(form.catalog_key)&&
+     <input value={form.feed_path}
+      placeholder="Health metadata path e.g. /health"
+      aria-label="Health path" onChange={e=>f("feed_path",e.target.value)}/>}
     {form.catalog_key==="unifi"&&<>
      <input value={form.site} placeholder="UniFi site" aria-label="UniFi site"
       onChange={e=>f("site",e.target.value)}/>
@@ -297,6 +317,28 @@ export function Connectors({api}){
    </div>
    {!(data.assets||[]).some(a=>a.detail?.server||a.detail?.security)&&
     <small>No server/security inventory yet. Load the sample or sync a tool.</small>}
+  </article>
+  <article className="card stack cn-card cn-network">
+   <div className="row wrap"><Wrench size={18}/>
+    <strong>DevOps &amp; applications inventory</strong>
+    <span className="cn-pill">CI · GitOps · IaC · registry · quality · incidents · data health</span></div>
+   <small>Read-only pipelines, deployments, registries, incident tools
+    and database/queue health metadata. Virgo never deploys, syncs,
+    applies, acknowledges or reads data rows, keys or messages.</small>
+   <div className="cn-grid">
+    {(data.assets||[]).filter(a=>a.detail?.devops||a.detail?.application)
+     .slice(0,12).map(a=>{
+      const g=a.detail.devops||a.detail.application||{},c=g.counts||{};
+      return <div className="cn-row" key={"da-"+a.id}>
+       <div className="row wrap"><strong>{a.name}</strong>
+        <span className="cn-pill">{a.detail.adapter||a.kind}</span>
+        <span className={"cn-pill "+(["up","active","ready","running","operational"].includes(a.status)?"cn-ok":"cn-warn")}>{a.status}</span></div>
+       <small>{a.kind} · {a.address}
+        {Object.keys(c).length?` · ${Object.entries(c).map(([k,v])=>`${v} ${k}`).join(" · ")}`:""}</small>
+      </div>;})}
+   </div>
+   {!(data.assets||[]).some(a=>a.detail?.devops||a.detail?.application)&&
+    <small>No DevOps/application inventory yet. Load the sample or sync a tool.</small>}
   </article>
   <div className="cn-grid">
    <article className="card stack cn-card"><strong>Normalized assets</strong>
