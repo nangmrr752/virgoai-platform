@@ -4,7 +4,8 @@ import {PlugZap,RefreshCw,Play,Pause,Archive,RotateCcw,ShieldCheck,
 import "./connectors.css";
 const icons={device:MonitorSmartphone,network:Network,security:ShieldCheck,
  server:Server,devops:Wrench,application:AppWindow};
-const proofClass=p=>p==="live"?"cn-ok":p==="stub"?"cn-warn":"cn-off";
+const proofClass=p=>["live","live-read","generic-live","vendor-read-stub-proven"].includes(p)?"cn-ok":
+ ["stub","generic-stub","profile-stub"].includes(p)?"cn-warn":"cn-off";
 export function Connectors({api}){
  const [data,setData]=useState(null),[error,warn]=useState(""),
   [note,say]=useState(""),[busy,lock]=useState(false),
@@ -13,7 +14,8 @@ export function Connectors({api}){
   [form,setForm]=useState({catalog_key:"generic-rest",name:"",
    endpoint:"",host:"",username:"",profile:"linux-inventory",
    auth_type:"bearer",token:"",community:"",password:"",
-   owner:"",environment:"",allow_private:false,interval_minutes:60,
+   owner:"",environment:"",allow_private:false,allow_self_signed:false,
+   site:"default",controller_type:"network-controller",interval_minutes:60,
    asset_path:"",event_path:""});
  async function load(){try{setData(await api("operations/connectors"));}
   catch(e){warn(e.message);setData({catalog:[],instances:[],assets:[],
@@ -37,13 +39,14 @@ export function Connectors({api}){
  return <section className="stack connectors">
   <div className="row wrap"><PlugZap/><h2>Connector Hub</h2>
    <span className="cn-badge">Device · Network · Security · Server · DevOps · Application</span></div>
-  <small>One registry for every tool. Phase 1 proves generic REST/OpenAPI,
-   SNMPv2c read, SSH fixed read profiles, syslog and webhook-in, normalized
-   into assets and events. Vendor entries are catalogued honestly as
-   planned/generic-REST until native connectors are built and proven.
-   Credentials are sealed and never shown. Read-only by default; writes need
-   a different administrator and Phase 1 executes no writes. Security assets
-   enter ARTEX scope only by your explicit action.</small>
+  <small>One registry for every tool. Phase 2 adds read-only network adapters
+   for MikroTik, UniFi, Cisco IOS-XE, Arista, pfSense and OPNsense, plus
+   SNMP interface/VLAN/ARP/route tables and topology hints. Vendor adapters
+   are stub-proven, not claimed live on a real device yet. NETCONF/SSH are
+   fixed read profiles with transport honestly labelled stub. Credentials
+   are sealed and never shown. Read-only by default; writes need a different
+   administrator and nothing executes writes. Security assets enter ARTEX
+   scope only by your explicit action.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <div className="row wrap">
    <span className="cn-pill">{s.instances||0} connector(s)</span>
@@ -58,6 +61,11 @@ export function Connectors({api}){
    {data.admin&&<button disabled={busy}
     onClick={()=>act({action:"sample"},"Sample connectors loaded (stub data).")}>
     Load sample</button>}
+   {data.admin&&<button disabled={busy}
+    onClick={()=>act({action:"sample_network"},"Network sample loaded (stub data).")}>
+    <Network size={15}/> Load network sample</button>}
+   <span className="cn-pill">{s.network||0} network connector(s)</span>
+   <span className="cn-pill">{s.topology_hints||0} topology hint(s)</span>
   </div>
   <div className="cn-grid">
    {(data.categories||[]).map(c=>{const Icon=icons[c]||PlugZap;
@@ -82,12 +90,11 @@ export function Connectors({api}){
     </select>
    </div>
    <div className="cn-list">
-    {catalog.slice(0,24).map(x=><div className="cn-row" key={x.key}>
+    {catalog.slice(0,40).map(x=><div className="cn-row" key={x.key}>
      <div className="row wrap"><strong>{x.label}</strong>
       <span className="cn-pill">{x.category}</span>
       <span className="cn-pill">{x.protocol}</span>
-      <span className={"cn-pill "+(x.maturity==="generic-live"?"cn-ok":
-       x.maturity==="generic-stub"?"cn-warn":"cn-off")}>{x.maturity}</span>
+      <span className={"cn-pill "+proofClass(x.maturity)}>{x.maturity}</span>
       <button disabled={busy||!data.admin}
        onClick={()=>f("catalog_key",x.key)}>Use</button></div>
      <small>{x.description}</small>
@@ -126,26 +133,44 @@ export function Connectors({api}){
     </select>
     <input type="password" value={form.token} placeholder="Token / API key (sealed)"
      aria-label="Token" onChange={e=>f("token",e.target.value)}/>
+    {spec?.category==="network"&&<>
+     <input value={form.username} placeholder="Device username"
+      aria-label="Device username" onChange={e=>f("username",e.target.value)}/>
+     <input type="password" value={form.password}
+      placeholder="Device password / secret (sealed)" aria-label="Device password"
+      onChange={e=>f("password",e.target.value)}/></>}
+    {form.catalog_key==="unifi"&&<>
+     <input value={form.site} placeholder="UniFi site" aria-label="UniFi site"
+      onChange={e=>f("site",e.target.value)}/>
+     <select value={form.controller_type} aria-label="UniFi controller type"
+      onChange={e=>f("controller_type",e.target.value)}>
+      <option value="network-controller">Network controller</option>
+      <option value="unifi-os">UniFi OS</option></select></>}
    </div>}
-   {(spec?.protocol==="snmp"||spec?.protocol==="ssh")&&<div className="row wrap">
+   {(spec?.protocol==="snmp"||spec?.protocol==="ssh"||spec?.protocol==="netconf")&&<div className="row wrap">
     <input value={form.host} placeholder="Host or IP" aria-label="Host"
      onChange={e=>f("host",e.target.value)}/>
     {spec.protocol==="snmp"
      ?<input type="password" value={form.community}
        placeholder="SNMP community (sealed)" aria-label="SNMP community"
        onChange={e=>f("community",e.target.value)}/>
-     :<><input value={form.username} placeholder="SSH username"
-       aria-label="SSH username" onChange={e=>f("username",e.target.value)}/>
-      <select value={form.profile} aria-label="SSH read profile"
+     :<><input value={form.username}
+       placeholder={spec.protocol==="netconf"?"NETCONF username":"SSH username"}
+       aria-label="Device username" onChange={e=>f("username",e.target.value)}/>
+      <select value={form.profile} aria-label="Fixed read profile"
        onChange={e=>f("profile",e.target.value)}>
-       {(data.ssh_profiles||[]).map(p=><option key={p.id} value={p.id}>
-        {p.label}: {p.commands.join("; ")}</option>)}
+       {(spec.protocol==="netconf"?(data.netconf_profiles||[]):
+        (data.ssh_profiles||[])).map(p=><option key={p.id} value={p.id}>
+        {p.label}{p.commands?`: ${p.commands.join("; ")}`:""}</option>)}
       </select></>}
    </div>}
    <div className="row wrap">
     <label><input type="checkbox" checked={form.allow_private}
      onChange={e=>f("allow_private",e.target.checked)}/>
      Explicit private-network / LAN opt-in</label>
+    <label><input type="checkbox" checked={form.allow_self_signed}
+     onChange={e=>f("allow_self_signed",e.target.checked)}/>
+     Allow self-signed device TLS</label>
     <label>Sync every <input type="number" min="5" max="1440"
      value={form.interval_minutes} aria-label="Sync interval minutes"
      onChange={e=>f("interval_minutes",Number(e.target.value))}/> min</label>
@@ -156,8 +181,8 @@ export function Connectors({api}){
      <PlugZap size={15}/> Create connector</button>
    </div>
    <small>Private addresses are refused unless you opt in per connector.
-    Metadata/link-local addresses are always refused. SSH arbitrary shell
-    is never accepted.</small>
+    Metadata/link-local addresses are always refused. SSH/NETCONF arbitrary
+    commands are never accepted. Self-signed TLS is explicit per connector.</small>
   </article>}
   {!!(data.engagements||[]).length&&<div className="row wrap">
    <ShieldCheck size={15}/><span>ARTEX engagement:</span>
@@ -209,6 +234,29 @@ export function Connectors({api}){
       Propose write</button>
     </div>}
    </div>)}</div>
+  </article>
+  <article className="card stack cn-card cn-network">
+   <div className="row wrap"><Network size={18}/><strong>Network topology hints</strong>
+    <span className="cn-pill">interfaces · VLANs · ARP · routes</span></div>
+   <small>Hints are evidence from device tables, not proof of physical cabling.
+    Add a device asset to ARTEX only by explicit action and only inside scope.</small>
+   <div className="cn-grid">
+    {(data.assets||[]).filter(a=>a.detail?.network).slice(0,12).map(a=>{
+     const n=a.detail.network||{},c=n.counts||{};
+     return <div className="cn-row" key={"net-"+a.id}>
+      <div className="row wrap"><strong>{a.name}</strong>
+       <span className="cn-pill">{a.detail.adapter||a.kind}</span>
+       <span className={"cn-pill "+(a.status==="up"?"cn-ok":"cn-warn")}>{a.status}</span></div>
+      <small>{c.interfaces||0} interfaces · {c.vlans||0} VLANs · {c.arp||0} ARP · {c.routes||0} routes</small>
+      <div className="cn-topology">{(n.topology||[]).slice(0,6).map((h,i)=>
+       <span key={i} className="cn-link">{h.from} → {h.to}<em>{h.type}</em></span>)}
+       {!(n.topology||[]).length&&<small>No topology hints yet.</small>}</div>
+      {!!(n.interfaces||[]).length&&<small>Interfaces: {(n.interfaces||[])
+       .slice(0,8).map(i=>`${i.name} ${i.status}`).join(" · ")}</small>}
+     </div>;})}
+   </div>
+   {!(data.assets||[]).some(a=>a.detail?.network)&&
+    <small>No network inventory yet. Load network sample or sync a device.</small>}
   </article>
   <div className="cn-grid">
    <article className="card stack cn-card"><strong>Normalized assets</strong>

@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7864,7 +7864,7 @@ test("connector hub: catalog, validation, normalization, syslog, SNMP, pinned RE
   for (const c of CATEGORIES)
     assert.ok(CONNECTOR_CATALOG.some(x => x.category === c), c);
   assert.ok(CONNECTOR_CATALOG.some(x => x.key === "cisco" &&
-    x.maturity === "planned-generic-rest"));
+    x.maturity === "vendor-read-stub-proven"));
   assert.ok(CONNECTOR_CATALOG.every(x =>
     x.capabilities.some(c => c.mode === "read")));
   const rest = validateConnector({ catalog_key: "generic-rest", name: "app",
@@ -7910,6 +7910,128 @@ test("connector hub: catalog, validation, normalization, syslog, SNMP, pinned RE
   await assert.rejects(() => fetchPinned(
     { endpoint: "http://10.0.0.5", host: "10.0.0.5", port: 80, path: "/",
       allow_private: false, auth_type: "none" }), /private-network opt-in/);
+});
+
+test("connector network: vendor adapters, NETCONF profiles, SNMP tables, topology", async () => {
+  const { CONNECTOR_CATALOG, validateConnector, syncNetworkAdapter,
+    normalizeNetworkPayload, normalizeSnmpTables, sampleNetworkData,
+    buildNetconfRpc, snmpWalk, parseSnmpResponse } =
+    await import("./connector-hub.mjs");
+  for (const key of ["mikrotik","unifi","cisco","arista","pfsense","opnsense"])
+    assert.equal(CONNECTOR_CATALOG.find(x=>x.key===key)?.maturity,
+      "vendor-read-stub-proven",key);
+  const mt=validateConnector({catalog_key:"mikrotik",name:"mt",
+    endpoint:"https://192.0.2.1",username:"admin",password:"secret",
+    allow_private:true,allow_self_signed:true});
+  assert.equal(mt.detail.adapter,"mikrotik");
+  assert.equal(mt.detail.auth_type,"basic");
+  assert.equal(mt.detail.allow_self_signed,true);
+  assert.throws(()=>validateConnector({catalog_key:"unifi",name:"u",
+    endpoint:"https://192.0.2.2",username:"admin"}),/credential is required/);
+  const nc=validateConnector({catalog_key:"generic-netconf",name:"nc",
+    host:"192.0.2.9",username:"ops",profile:"ietf-routing"});
+  assert.match(nc.detail.rpc,/<get><filter type="subtree">/);
+  assert.throws(()=>validateConnector({catalog_key:"generic-netconf",name:"nc",
+    host:"192.0.2.9",username:"ops",command:"show run"}),/Arbitrary commands/);
+  assert.match(buildNetconfRpc("ietf-interfaces"),/ietf-interfaces/);
+
+  const detail=(adapter)=>({adapter,host:"192.0.2.10",name:adapter,
+    username:"admin",site:"default",controller_type:"network-controller"});
+  const stub=(routes)=>async(path,opts={})=>{
+    const key=`${opts.method||"GET"} ${path}`;
+    if(!(key in routes))throw Error("unexpected "+key);
+    const v=routes[key];
+    return typeof v==="function"?v(opts):{json:v,headers:{}};
+  };
+  const cases={
+   mikrotik:stub({
+    "GET /rest/system/resource":{identity:"mt1","board-name":"RB5009",version:"7.15"},
+    "GET /rest/interface":[{name:"ether1",running:true,mac_address:"00:11:22:33:44:01"}],
+    "GET /rest/ip/address":[{interface:"ether1",address:"192.0.2.10/24"}],
+    "GET /rest/interface/vlan":[{name:"staff","vlan-id":10}],
+    "GET /rest/ip/arp":[{address:"192.0.2.20","mac-address":"00:aa:bb:cc:dd:01",interface:"ether1"}],
+    "GET /rest/ip/route":[{"dst-address":"0.0.0.0/0",gateway:"192.0.2.254"}],
+    "GET /rest/ip/neighbor":[]}),
+   unifi:stub({
+    "POST /api/login":()=>({json:{},headers:{"set-cookie":["unifises=abc; Path=/"]}}),
+    "GET /api/s/default/stat/device":{data:[{name:"ap1",model:"U6",mac:"00:11:22:33:44:10",ip:"192.0.2.11",state:1,adopted:true,port_table:[{name:"eth0",up:true,speed:1000}]}]},
+    "GET /api/s/default/stat/sta":{data:[{hostname:"laptop",ip:"192.0.2.31",mac:"00:aa:bb:cc:dd:02",ap_mac:"00:11:22:33:44:10"}]},
+    "GET /api/s/default/rest/networkconf":{data:[{name:"Staff",vlan:10}]},
+    "GET /api/s/default/stat/health":{data:[{subsystem:"wlan",status:"ok"}]}}),
+   cisco:stub({
+    "GET /restconf/data/ietf-interfaces:interfaces":{"ietf-interfaces:interfaces":{interface:[{name:"Gi0/0",enabled:true,"oper-status":"up","phys-address":"00:11:22:33:44:20"}]}},
+    "GET /restconf/data/Cisco-IOS-XE-arp-oper:arp-data":{"Cisco-IOS-XE-arp-oper:arp-data":{"arp-vrf":[{"arp-oper":[{address:"192.0.2.40","hardware-address":"00:aa:bb:cc:dd:03",interface:"Gi0/0"}]}]}},
+    "GET /restconf/data/ietf-routing:routing":{"ietf-routing:routing":{"routing-instance":[{ribs:{rib:[{routes:{route:[{"destination-prefix":"0.0.0.0/0","next-hop":{"next-hop-address":"192.0.2.254","outgoing-interface":"Gi0/0"}}]}}]}}]}},
+    "GET /restconf/data/Cisco-IOS-XE-native:native/version":{"Cisco-IOS-XE-native:native":{version:"17.9"}}}),
+   arista:stub({"POST /command-api":(opts)=>{
+      assert.deepEqual(opts.body.params.cmds.slice(0,2),["show version","show interfaces"]);
+      return {json:{result:[{hostname:"eos1",modelName:"7050",version:"4.32"},
+       {interfaces:{Ethernet1:{interfaceStatus:"connected",physicalAddress:"00:11:22:33:44:30"}}},
+       {vlans:{10:{name:"staff",interfaces:{Ethernet1:{}}}}},
+       {ipV4Neighbors:[{address:"192.0.2.50",hwAddress:"00:aa:bb:cc:dd:04",interface:"Ethernet1"}]},
+       {vrfs:{default:{routes:{"0.0.0.0/0":{vias:[{nexthopAddr:"192.0.2.254",interface:"Ethernet1"}]}}}}},
+       {lldpNeighbors:[{port:"Ethernet1",neighborDevice:"core"}]}]},headers:{}};}}),
+   pfsense:stub({
+    "GET /api/v1/status/system":{data:{hostname:"pf1",version:"2.7"}},
+    "GET /api/v1/interface":{data:[{name:"wan",status:"up",ipaddr:"192.0.2.10"}]},
+    "GET /api/v1/status/gateway":{data:[{name:"WAN",gateway:"192.0.2.254",status:"online",interface:"wan"}]},
+    "GET /api/v1/diagnostics/arp_table":{data:[{ip:"192.0.2.60",mac:"00:aa:bb:cc:dd:05",interface:"wan"}]}}),
+   opnsense:stub({
+    "GET /api/core/system/status":{hostname:"opn1",product_version:"24.7"},
+    "GET /api/interfaces/overview/export":[{name:"wan",status:"up",ipv4:"192.0.2.10"}],
+    "GET /api/routes/gateway/status":[{name:"WAN",gateway:"192.0.2.254",status:"online",interface:"wan"}],
+    "GET /api/diagnostics/interface/getArp":[{ip:"192.0.2.70",mac:"00:aa:bb:cc:dd:06",interface:"wan"}],
+    "GET /api/routes/routes/search":[{destination:"0.0.0.0/0",gateway:"192.0.2.254",interface:"wan"}]})};
+  for(const [adapter,request] of Object.entries(cases)){
+    const r=await syncNetworkAdapter(detail(adapter),{password:"secret"},request);
+    assert.ok(r.assets.length>=1,adapter);
+    assert.ok(r.assets[0].detail.network.interfaces.length>=1,adapter+" interfaces");
+    assert.ok(r.assets[0].detail.network.topology.length>=1,adapter+" topology");
+    assert.ok(r.events.some(e=>e.title.includes("inventory read")),adapter+" event");
+  }
+  const sample=sampleNetworkData();
+  assert.equal(sample.length,6);
+  assert.ok(sample.every(x=>x.assets[0].detail.network.topology.length>=1));
+
+  // SNMP GETNEXT walk through injected transport (no UDP in sandbox).
+  const tlv=(tag,val)=>Buffer.concat([Buffer.from([tag,val.length]),val]);
+  const oidTlv=(oid)=>{const p=oid.split(".").map(Number);
+    return tlv(6,Buffer.from([p[0]*40+p[1],...p.slice(2)]));};
+  const rows={"1.3.6.1.2.1.2.2.1.2":["1.3.6.1.2.1.2.2.1.2.1","ether1"],
+    "1.3.6.1.2.1.2.2.1.2.1":["1.3.6.1.2.1.2.2.1.2.2","ether2"],
+    "1.3.6.1.2.1.2.2.1.2.2":["1.3.6.1.2.1.2.2.1.3.1","6"]};
+  const transport=async(packet)=>{
+    const req=parseSnmpResponse(packet);
+    const [oid,value]=rows[req[0].oid];
+    const vars=tlv(0x30,tlv(0x30,Buffer.concat([oidTlv(oid),
+      tlv(4,Buffer.from(value))])));
+    const pdu=tlv(0xa2,Buffer.concat([tlv(2,Buffer.from([1])),
+      tlv(2,Buffer.from([0])),tlv(2,Buffer.from([0])),vars]));
+    return tlv(0x30,Buffer.concat([tlv(2,Buffer.from([1])),
+      tlv(4,Buffer.from("public")),pdu]));
+  };
+  const walked=await snmpWalk({host:"192.0.2.10",allow_private:true},
+    {community:"public"},"1.3.6.1.2.1.2.2.1.2",{transport});
+  assert.deepEqual(walked.map(r=>r.value),["ether1","ether2"]);
+  const snmp=normalizeSnmpTables({host:"192.0.2.10"},
+    {sysName:"sw1",sysDescr:"Example OS"},{
+    ifDescr:[{index:"1",value:"ether1"}],ifOperStatus:[{index:"1",value:1}],
+    ifAdminStatus:[{index:"1",value:1}],
+    ifPhysAddress:[{index:"1",value:"00:11:22:33:44:01"}],
+    ipAdEntAddr:[{index:"192.0.2.10",value:"192.0.2.10"}],
+    ipAdEntIfIndex:[{index:"192.0.2.10",value:1}],
+    dot1qVlanStaticName:[{index:"10",value:"staff"}],
+    ipNetToMediaNetAddress:[{index:"1.192.0.2.20",value:"192.0.2.20"}],
+    ipNetToMediaPhysAddress:[{index:"1.192.0.2.20",value:"00:aa:bb:cc:dd:01"}],
+    ipNetToMediaIfIndex:[{index:"1.192.0.2.20",value:1}],
+    ipRouteDest:[{index:"0.0.0.0",value:"0.0.0.0"}],
+    ipRouteNextHop:[{index:"0.0.0.0",value:"192.0.2.254"}],
+    ipRouteIfIndex:[{index:"0.0.0.0",value:1}]});
+  assert.equal(snmp.assets[0].detail.network.vlans[0].id,10);
+  assert.equal(snmp.assets[0].detail.network.arp[0].interface,"ether1");
+  assert.ok(snmp.assets[0].detail.network.topology.length>=2);
+  assert.equal(normalizeNetworkPayload("mikrotik",{resource:{},
+    interfaces:[],arp:[],routes:[]},{host:"192.0.2.1"}).assets[0].status,"up");
 });
 
 test("workflow navigation: registry, permissions, deep links, legacy hashes", async () => {
