@@ -25,6 +25,7 @@ import { CloudAssets } from "./cloud-assets.jsx";
 import { ThreatIntel } from "./threat-intel.jsx";
 import { Connectors } from "./connectors.jsx";
 import { AlertNoise } from "./alert-noise.jsx";
+import { ComputerAgent } from "./computer-agent.jsx";
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -526,7 +527,7 @@ function ConnectionPicker({ list, kind, value, onChange, disabled }) {
 }
 
 const SECTIONS = {
-  Connect: { connectors: "Connectors" },
+  Connect: { connectors: "Connectors", computer: "Computer agents" },
   Observe: {
     health: "Health",
     ai: "AI services",
@@ -686,6 +687,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "intel" && <ThreatIntel api={api} />}
           {tab === "connectors" && <Connectors api={api} />}
           {tab === "noise" && <AlertNoise api={api} />}
+          {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (
             <Monitoring
               openIncident={openIncident}

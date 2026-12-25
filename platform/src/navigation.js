@@ -47,6 +47,7 @@ export function slug(value) {
 export const FEATURES = [
   page("Overview", "Overview", "Overview", "home health my work daily"),
   ops("Connect", "connectors", "Connectors", "device network security server devops application snmp ssh syslog rest webhook catalog"),
+  ops("Connect", "computer", "Computer agents", "noca computer use desktop browser terminal target observation exact call approval evidence ai workspace"),
   admin("Infrastructure", "Connect", "connect-infrastructure", "Infrastructure", "connections kubernetes prometheus grafana jenkins gitlab elasticsearch loki"),
   admin("Marketplace", "Connect", "connect-marketplace", "Marketplace", "integrations catalog install"),
   admin("MCP tools", "Connect", "connect-mcp", "MCP tools", "model context protocol tools gateway"),
