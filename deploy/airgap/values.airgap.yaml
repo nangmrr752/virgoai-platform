@@ -1,0 +1,18 @@
+# Offline values for platform/helm. Images must already exist on every
+# node (or in the site's private registry mirror) at the exact digest
+# from the signed bundle manifest; imagePullPolicy: Never stops the
+# kubelet reaching for a public registry.
+#
+#   helm upgrade --install virgo platform/helm \
+#     -f deploy/airgap/values.airgap.yaml
+image: virgo/platform@sha256:<digest-from-bundle-manifest>
+imagePullPolicy: Never
+imagePullSecrets: []
+backup:
+  image: postgres@sha256:<digest-from-bundle-manifest>
+  offsite:
+    # Offsite backup needs a network; keep disabled air-gapped and
+    # carry backup media out by hand instead.
+    enabled: false
+ingress:
+  enabled: false

@@ -1,0 +1,30 @@
+# Offline override for platform/compose.yaml. Use inside the air-gapped
+# site after loading the bundle images (docker load) and verifying the
+# signed manifest (scripts/airgap-bundle.mjs verify):
+#
+#   docker compose -f platform/compose.yaml \
+#     -f deploy/airgap/compose.airgap.yaml --profile ollama up -d
+#
+# Replace every <digest> with the digest from the signed bundle
+# manifest. pull_policy: never makes a missing image fail loudly
+# instead of reaching for a registry that is not there. No secrets in
+# this file: SETUP_KEY / DB password come from the site .env as usual.
+services:
+  db:
+    image: postgres@sha256:<digest-from-bundle-manifest>
+    pull_policy: never
+  app:
+    image: virgo/platform@sha256:<digest-from-bundle-manifest>
+    pull_policy: never
+    environment:
+      # Local model server only; no external model endpoints offline.
+      MODEL_URL: http://ollama:11434/v1
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MANAGE: "false"
+  ollama:
+    image: ollama/ollama@sha256:<digest-from-bundle-manifest>
+    pull_policy: never
+    volumes:
+      # Pre-loaded model files transferred with the bundle; see
+      # deploy/airgap/models/README.md. Nothing is pulled at runtime.
+      - ./models:/root/.ollama/models:ro

@@ -97,3 +97,4 @@
 !service-desk.mjs
 !executor-provenance.mjs
 !msp-console.mjs
+!airgap-bundle.mjs
