@@ -1,0 +1,1 @@
+{"engines":{"node":">=22"},"name":"virgo-relay-agent","private":true,"scripts":{"start":"node agent.js","test":"node --test test.mjs"},"type":"module","version":"0.1.0"}
