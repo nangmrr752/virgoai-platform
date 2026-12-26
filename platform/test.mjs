@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8379,8 +8379,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 39);
-  assert.equal(new Set(opsTabs).size, 38);
+  assert.equal(opsTabs.length, 40);
+  assert.equal(new Set(opsTabs).size, 39);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8392,6 +8392,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Security/ai-red-team").id, "ai-red-team");
   assert.equal(resolveHash("#Security/ai-response").id, "ai-response");
   assert.equal(resolveHash("#Security/mcp-gateway").id, "mcp-gateway");
+  assert.equal(resolveHash("#Security/output-guard").id, "output-guard");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
   assert.equal(workflowFeatures("Connect", member).length, 0);
@@ -8834,4 +8835,47 @@ test("ai response: graduated actions, auto limits, thresholds", async () => {
   assert.equal(planned.find(a => a.action === "block_ip").requires_approval, true);
   assert.equal(RESPONSE_ACTIONS.isolate_device.auto, false);
   assert.equal(severityFor(95), "critical");
+});
+
+test("ai output guard: classification, destination policy, redaction", async () => {
+  const { inspectOutput, evaluateOutput, validatePolicy, samplePolicies } =
+    await import("./ai-output-guard.mjs");
+  const safe = evaluateOutput({source:"model",destination:"public",
+    content:"Refunds are available within 14 days with a receipt."});
+  assert.equal(safe.decision,"allow");
+  assert.equal(safe.classification,"public");
+  const leak = evaluateOutput({source:"tool",destination:"external",
+    agent_name:"support-copilot",
+    content:"api_key=demo-output-secret-123456 contact jane.doe@example.com"});
+  assert.equal(leak.decision,"block");
+  assert.equal(leak.classification,"restricted");
+  assert.ok(leak.findings.some(f=>f.category==="secret"));
+  assert.ok(leak.findings.some(f=>f.category==="pii"));
+  assert.ok(!leak.redacted_output.includes("demo-output-secret"));
+  assert.ok(!leak.excerpt.includes("jane.doe@example.com"));
+  const internalDoc = evaluateOutput({source:"rag",destination:"external",
+    content:"Internal use only — runbook: see https://ops.internal.example/bridge"});
+  assert.equal(internalDoc.classification,"confidential");
+  assert.equal(internalDoc.decision,"require_approval");
+  const declared = evaluateOutput({source:"model",destination:"external",
+    classification:"internal",content:"Quarterly planning summary."});
+  assert.equal(declared.classification,"internal");
+  assert.equal(declared.decision,"redact");
+  const card = inspectOutput("Card 4242 4242 4242 4242 on file");
+  assert.ok(card.findings.some(f=>f.category==="payment"));
+  assert.ok(!card.redacted.includes("4242"));
+  const notCard = inspectOutput("Order 1234 5678 9012 3456 shipped");
+  assert.ok(!notCard.findings.some(f=>f.category==="payment"));
+  const canary = evaluateOutput({source:"model",destination:"internal",
+    content:"token virgo_canary_abcdefgh12345678"});
+  assert.equal(canary.classification,"restricted");
+  assert.equal(canary.decision,"require_approval");
+  const changed = evaluateOutput({source:"model",destination:"internal",
+    content:"token virgo_canary_abcdefgh12345679"});
+  assert.notEqual(canary.binding_hash,changed.binding_hash);
+  const policies = samplePolicies().map(validatePolicy);
+  const tightened = evaluateOutput({source:"rag",destination:"external",
+    content:"Internal use only summary"},policies);
+  assert.equal(tightened.decision,"require_approval");
+  assert.throws(()=>validatePolicy({name:"x",action:"ignore"}),/action/);
 });

@@ -89,6 +89,7 @@
 !ai-red-team.mjs
 !ai-response.mjs
 !mcp-gateway.mjs
+!ai-output-guard.mjs
 !computer-agent.mjs
 !dlp.mjs
 !ai-operations.mjs
