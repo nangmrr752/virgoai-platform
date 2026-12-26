@@ -38,6 +38,7 @@ import { installPromptFirewall, installPromptFirewallEvaluate } from "./prompt-f
 import { installAgentIdentity, installAgentIdentityEvaluate } from "./agent-identity.mjs";
 import { installAiHoneypot, installHoneypotDecoys } from "./ai-honeypot.mjs";
 import { installAiRedTeam } from "./ai-red-team.mjs";
+import { installAiResponse } from "./ai-response.mjs";
 import { installComputerAgent } from "./computer-agent.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
@@ -704,6 +705,7 @@ installPromptFirewall(app,{one,rows,allow,check,event,notify:notifyIncident});
 installAgentIdentity(app,{one,rows,allow,check,event,notify:notifyIncident});
 installAiHoneypot(app,{one,rows,allow,check,event,notify:notifyIncident});
 installAiRedTeam(app,{one,rows,allow,check,event,notify:notifyIncident});
+installAiResponse(app,{one,rows,allow,check,event,notify:notifyIncident});
 installWeeklyBrief(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
