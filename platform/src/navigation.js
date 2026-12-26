@@ -49,6 +49,7 @@ export const FEATURES = [
   ops("Connect", "connectors", "Connectors", "device network security server devops application snmp ssh syslog rest webhook catalog"),
   ops("Connect", "lan-relay", "LAN relay", "lan relay agent branch office outbound enrollment heartbeat job queue snmp https dns target cidr allowlist kill switch connector"),
   ops("Connect", "computer", "Computer agents", "noca computer use desktop browser terminal target observation exact call approval evidence ai workspace"),
+  ops("Connect", "plugins", "Plugin SDK", "plugin sdk marketplace signed manifest publisher permissions sandbox connector runbook widget install approve update revoke declarative external"),
   admin("Infrastructure", "Connect", "connect-infrastructure", "Infrastructure", "connections kubernetes prometheus grafana jenkins gitlab elasticsearch loki"),
   admin("Marketplace", "Connect", "connect-marketplace", "Marketplace", "integrations catalog install"),
   admin("MCP tools", "Connect", "connect-mcp", "MCP tools", "model context protocol tools gateway"),

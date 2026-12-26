@@ -1,0 +1,10 @@
+.plugin-market h3{margin:8px 0 0}
+.plugin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.plugin-grid span{display:flex;flex-direction:column;gap:3px;padding:10px;border:1px solid var(--border,#ddd);border-radius:12px}
+.plugin-tools{align-items:center}
+.plugin-search{display:inline-flex;align-items:center;gap:7px;flex:1 1 240px}
+.plugin-search input{flex:1;min-width:0}
+.plugin-form input{max-width:260px}
+.plugin-form textarea{flex:1 1 320px;min-height:74px}
+.plugin-json{width:100%;min-height:130px;font-family:ui-monospace,monospace}
+@media(max-width:640px){.plugin-form input{max-width:100%;flex:1 1 150px}.plugin-grid{grid-template-columns:1fr 1fr}}

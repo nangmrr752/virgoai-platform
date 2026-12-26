@@ -1,0 +1,47 @@
+{
+  "publisher_id": "example-publisher",
+  "issued_at": "2026-12-26T15:43:23.609Z",
+  "expires_at": "2027-03-26T15:43:23.625Z",
+  "license": "Apache-2.0",
+  "min_platform_version": "0.9.0-alpha",
+  "plugin_id": "incident-status-widget",
+  "type": "widget",
+  "name": "Incident Status Widget",
+  "version": "1.0.0",
+  "description": "Example declarative widget showing service status, open incidents and SLO budget.",
+  "permissions": [
+    "widgets.render",
+    "metrics.read",
+    "incidents.read"
+  ],
+  "contract": {
+    "surface": "overview",
+    "visualization": "status",
+    "data_permissions": [
+      "metrics.read",
+      "incidents.read"
+    ],
+    "fields": [
+      "service",
+      "status",
+      "open_incidents",
+      "slo_budget"
+    ]
+  },
+  "sandbox": {
+    "execution": "declarative",
+    "isolation": "none",
+    "network": "deny-by-default",
+    "egress_hosts": [],
+    "filesystem": "none",
+    "timeout_ms": 5000,
+    "cpu_ms": 1000,
+    "memory_mb": 64,
+    "max_payload_kb": 64,
+    "data_classes": [
+      "internal"
+    ]
+  },
+  "artifact_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "sbom_hash": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+}
