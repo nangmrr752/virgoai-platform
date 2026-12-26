@@ -101,3 +101,4 @@
 !enterprise-sso.mjs
 !retention.mjs
 !mobile-pwa.mjs
+!ha-workers.mjs

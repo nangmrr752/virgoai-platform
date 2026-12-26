@@ -94,6 +94,10 @@ services:
       REPO_FILE_URL: ${REPO_FILE_URL:-}
       REPO_FILE_TOKEN: ${REPO_FILE_TOKEN:-}
       OPS_TEAM: ${OPS_TEAM:-General}
+      HA_WORKER_ENABLED: ${HA_WORKER_ENABLED:-true}
+      HA_ROLE: ${HA_ROLE:-all}
+      HA_QUEUES: ${HA_QUEUES:-default}
+      HA_CAPACITY: ${HA_CAPACITY:-2}
       OPS_NAMESPACE: ${OPS_NAMESPACE:-}
       OPS_KUBE_URL: ${OPS_KUBE_URL:-}
       OPS_KUBE_TOKEN: ${OPS_KUBE_TOKEN:-}
@@ -104,6 +108,8 @@ services:
       KUBE_EVENTS_TOKEN: ${KUBE_EVENTS_TOKEN:-}
       ELASTIC_LOGS_URL: ${ELASTIC_LOGS_URL:-}
       ELASTIC_LOGS_TOKEN: ${ELASTIC_LOGS_TOKEN:-}
+    deploy:
+      replicas: ${VIRGO_REPLICAS:-1}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3080/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
