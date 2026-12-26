@@ -5,7 +5,7 @@ import "./connectors.css";
 const icons={device:MonitorSmartphone,network:Network,security:ShieldCheck,
  server:Server,devops:Wrench,application:AppWindow};
 const proofClass=p=>["live","live-read","generic-live","vendor-read-stub-proven"].includes(p)?"cn-ok":
- ["stub","generic-stub","profile-stub"].includes(p)?"cn-warn":"cn-off";
+ ["stub","generic-stub","profile-stub","executor-read"].includes(p)?"cn-warn":"cn-off";
 export function Connectors({api}){
  const [data,setData]=useState(null),[error,warn]=useState(""),
   [note,say]=useState(""),[busy,lock]=useState(false),
@@ -16,7 +16,8 @@ export function Connectors({api}){
    auth_type:"bearer",token:"",community:"",password:"",
    owner:"",environment:"",allow_private:false,allow_self_signed:false,
    site:"default",controller_type:"network-controller",interval_minutes:60,
-   zone_id:"",feed_path:"",scope_ref:"",
+   zone_id:"",feed_path:"",scope_ref:"",credential_ref:"",
+   host_key_fingerprint:"",winrm_auth:"ntlm",
    asset_path:"",event_path:""});
  async function load(){try{setData(await api("operations/connectors"));}
   catch(e){warn(e.message);setData({catalog:[],instances:[],assets:[],
@@ -49,8 +50,11 @@ export function Connectors({api}){
    and application adapters (Teams, PagerDuty, Opsgenie, Statuspage,
    PostgreSQL/MySQL/Redis/RabbitMQ/Kafka health metadata only — no
    rows, keys or messages) are read-only and stub-proven, not claimed
-   live yet. Events feed log-anomaly correlation. NETCONF/SSH/WinRM are
-   fixed read profiles with transport honestly labelled stub. Credentials
+   live yet. Events feed log-anomaly correlation. NETCONF is a fixed
+   read profile with transport honestly labelled stub. SSH/WinRM fixed
+   read profiles run only through the isolated SSH/WinRM executor
+   (host-key pinning, HTTPS WinRM, credential env refs) and stay
+   stub-labelled until it is configured. Credentials
    are sealed and never shown; writes need a different administrator and
    nothing executes writes. Security assets enter ARTEX scope only by
    your explicit action.</small>
@@ -64,6 +68,8 @@ export function Connectors({api}){
     {s.pending_actions||0} pending write approval(s)</span>
    <span className={"cn-pill "+(data.encryption_available?"cn-ok":"cn-bad")}>
     credential sealing {data.encryption_available?"on":"needs SETTINGS_KEY"}</span>
+   <span className={"cn-pill "+(data.ssh_winrm_executor_configured?"cn-ok":"cn-warn")}>
+    SSH/WinRM executor {data.ssh_winrm_executor_configured?"configured":"not configured (stub)"}</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
    {data.admin&&<button disabled={busy}
     onClick={()=>act({action:"sample"},"Sample connectors loaded (stub data).")}>
@@ -200,7 +206,23 @@ export function Connectors({api}){
         spec.protocol==="winrm"?(data.winrm_profiles||[]):
         (data.ssh_profiles||[])).map(p=><option key={p.id} value={p.id}>
         {p.label}{p.commands?`: ${p.commands.join("; ")}`:""}</option>)}
-      </select></>}
+      </select>
+      {(spec.protocol==="ssh"||spec.protocol==="winrm")&&<>
+       <input value={form.credential_ref}
+        placeholder="Executor credential env ref e.g. SSH_APP_SERVER_KEY"
+        aria-label="Executor credential env ref"
+        onChange={e=>f("credential_ref",e.target.value)}/>
+       {spec.protocol==="ssh"
+        ?<input value={form.host_key_fingerprint}
+          placeholder="SSH host key fingerprint SHA256:..."
+          aria-label="SSH host key fingerprint" style={{flex:1,minWidth:260}}
+          onChange={e=>f("host_key_fingerprint",e.target.value)}/>
+        :<select value={form.winrm_auth} aria-label="WinRM auth"
+          onChange={e=>f("winrm_auth",e.target.value)}>
+          <option value="ntlm">WinRM HTTPS · NTLM</option>
+          <option value="basic">WinRM HTTPS · Basic</option>
+         </select>}
+      </>}</>}
    </div>}
    <div className="row wrap">
     <label><input type="checkbox" checked={form.allow_private}
@@ -219,8 +241,10 @@ export function Connectors({api}){
      <PlugZap size={15}/> Create connector</button>
    </div>
    <small>Private addresses are refused unless you opt in per connector.
-    Metadata/link-local addresses are always refused. SSH/NETCONF arbitrary
-    commands are never accepted. Self-signed TLS is explicit per connector.</small>
+    Metadata/link-local addresses are always refused. SSH/WinRM/NETCONF
+    arbitrary commands are never accepted; SSH/WinRM credentials live only
+    in the isolated executor environment (credential_ref). Self-signed TLS
+    is explicit per connector.</small>
   </article>}
   {!!(data.engagements||[]).length&&<div className="row wrap">
    <ShieldCheck size={15}/><span>ARTEX engagement:</span>

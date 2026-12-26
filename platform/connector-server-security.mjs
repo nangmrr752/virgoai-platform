@@ -1,8 +1,8 @@
 // Connector Hub Phase 3: read-only server + security adapters.
 // Vendor REST adapters are proven against local stub servers in tests
-// and preview E2E; no live vendor system is claimed. WinRM and SSH are
-// fixed read profiles only — transport executors are not bundled, so
-// those syncs are honestly labelled stub and execute nothing. Vault
+// and preview E2E; no live vendor system is claimed. WinRM and SSH
+// fixed read profiles run through the isolated ssh-winrm-executor
+// when configured, otherwise they stay honestly labelled stub. Vault
 // reads metadata only (health/mounts/auth methods); secret values are
 // never requested, returned or stored. Normalized security events
 // carry ip/user/asset/service so the log-anomaly correlation scan can

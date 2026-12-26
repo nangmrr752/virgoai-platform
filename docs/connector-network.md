@@ -15,7 +15,7 @@ network-device adapters on top of the Connector Hub foundation.
 | OPNsense API | system status, interfaces, gateways, ARP, routes | vendor-read-stub-proven |
 | Generic SNMPv2c | system GET plus bounded GETNEXT walks: interfaces, IP addresses, VLAN names, ARP, routes | generic-live code; live device depends on deployment network |
 | Generic NETCONF | fixed subtree `<get>` RPC profiles (IETF/OpenConfig/Cisco) | profile-stub |
-| Generic SSH | fixed vendor show/read profiles | generic-stub |
+| Generic SSH | fixed vendor show/read profiles via isolated executor | executor-read |
 
 “Stub-proven” means each adapter was exercised against a local
 vendor-shaped stub server in preview E2E and unit tests. It does not
@@ -23,9 +23,12 @@ mean a real MikroTik/UniFi/Cisco/Arista/pfSense/OPNsense device has
 been connected yet. A successful sync against an operator's real
 endpoint is labelled `live-read` for that instance.
 
-NETCONF and SSH transport executors are not bundled yet. Virgo
-validates and records the exact fixed profile/RPC and executes
-nothing; arbitrary shell, argv and RPC filters are rejected.
+NETCONF transport is not bundled yet: Virgo validates and records
+the exact fixed RPC and executes nothing. SSH fixed show/read
+profiles execute only through the isolated SSH/WinRM executor with
+host-key pinning and credential env refs (see
+`docs/ssh-winrm-executor.md`); arbitrary shell, argv and RPC
+filters are rejected.
 
 ## Normalized network inventory
 
