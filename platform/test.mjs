@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8421,8 +8421,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 41);
-  assert.equal(new Set(opsTabs).size, 40);
+  assert.equal(opsTabs.length, 42);
+  assert.equal(new Set(opsTabs).size, 41);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8435,6 +8435,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Security/ai-response").id, "ai-response");
   assert.equal(resolveHash("#Security/mcp-gateway").id, "mcp-gateway");
   assert.equal(resolveHash("#Security/output-guard").id, "output-guard");
+  assert.equal(resolveHash("#Security/provenance").id, "provenance");
   assert.equal(resolveHash("#Connect/lan-relay").id, "ops-lan-relay");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
@@ -8921,6 +8922,70 @@ test("ai output guard: classification, destination policy, redaction", async () 
     content:"Internal use only summary"},policies);
   assert.equal(tightened.decision,"require_approval");
   assert.throws(()=>validatePolicy({name:"x",action:"ignore"}),/action/);
+});
+
+test("executor provenance: sign, verify, tamper, revoke, expiry, chain", async () => {
+  const { generateSignerKeyPair, signManifest, validateManifest,
+    verifyManifestSignature, evaluateProvenance, sampleManifests,
+    transparencyHash, verifyTransparencyChain, publicKeyFingerprint } =
+    await import("./executor-provenance.mjs");
+  const keys = generateSignerKeyPair();
+  assert.match(keys.fingerprint, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(publicKeyFingerprint(keys.public_key_pem), keys.fingerprint);
+  const manifest = validateManifest(sampleManifests("release-signer")[0]);
+  const signature = signManifest(manifest, keys.private_key_pem);
+  assert.equal(verifyManifestSignature(manifest, signature,
+    keys.public_key_pem), true);
+  // Tampering with digest/version/capabilities invalidates the signature.
+  for (const tampered of [
+    {...manifest, image_digest:"sha256:"+"e".repeat(64)},
+    {...manifest, version:"9.9.9"},
+    {...manifest, capabilities:[...manifest.capabilities,"shell"]}])
+    assert.equal(verifyManifestSignature(tampered, signature,
+      keys.public_key_pem), false);
+  const signer = {signer_id:"release-signer", status:"active",
+    public_key_pem:keys.public_key_pem, expires_at:null};
+  const row = {...manifest, signature, status:"active"};
+  assert.equal(evaluateProvenance({kind:"pentest", manifest:row, signer}).status,
+    "verified");
+  assert.equal(evaluateProvenance({kind:"computer", manifest:row, signer}).allowed,
+    false);
+  assert.equal(evaluateProvenance({kind:"pentest",
+    manifest:{...row, status:"revoked"}, signer}).status, "revoked");
+  assert.equal(evaluateProvenance({kind:"pentest", manifest:row,
+    signer:{...signer, status:"revoked"}}).status, "signer_revoked");
+  assert.equal(evaluateProvenance({kind:"pentest",
+    manifest:{...row, expires_at:"2020-01-01T00:00:00Z"}, signer}).status,
+    "expired");
+  assert.equal(evaluateProvenance({kind:"pentest", manifest:row,
+    signer:null}).status, "unknown_signer");
+  assert.equal(evaluateProvenance({kind:"pentest",
+    manifest:{...row, signature:Buffer.alloc(64).toString("base64")},
+    signer}).status, "bad_signature");
+  assert.equal(evaluateProvenance({kind:"pentest", manifest:row, signer,
+    capability:"shell"}).status, "capability_missing");
+  // No manifest: allowed unless policy requires one.
+  assert.equal(evaluateProvenance({kind:"pentest"}).allowed, true);
+  assert.equal(evaluateProvenance({kind:"pentest", required:true}).allowed,
+    false);
+  assert.throws(() => validateManifest({...manifest, image_digest:"latest"}),
+    /image_digest/);
+  assert.throws(() => validateManifest({...manifest, executor_kind:"coder"}),
+    /executor_kind/);
+  // Transparency hash chain detects tampering.
+  const entries = []; let prev = "genesis";
+  for (const [i, action] of ["signer_registered","manifest_imported",
+      "dispatch_verified"].entries()) {
+    const core = {team:"t", action, subject:"pentest:x",
+      detail:{i}, created_at:"2026-12-26T00:00:00.000Z"};
+    const entry_hash = transparencyHash(prev, core);
+    entries.push({id:i+1, ...core, prev_hash:prev, entry_hash});
+    prev = entry_hash;
+  }
+  assert.equal(verifyTransparencyChain(entries).ok, true);
+  const forged = entries.map(e => ({...e}));
+  forged[1].detail = {i:99};
+  assert.equal(verifyTransparencyChain(forged).ok, false);
 });
 
 test("lan relay: allowlist, cidr, fixed profiles, result redaction", async () => {

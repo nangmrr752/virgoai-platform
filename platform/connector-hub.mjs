@@ -24,6 +24,7 @@ import { lookup } from "node:dns/promises";
 import { isIP, isIPv4 } from "node:net";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { loadKey, seal, open } from "./settings.mjs";
+import { verifyDispatchProvenance } from "./executor-provenance.mjs";
 import { isPrivateIp } from "./pentest.mjs";
 import { NETWORK_ADAPTERS, NETWORK_SSH_PROFILES, NETCONF_PROFILES,
  buildNetconfRpc, normalizeNetworkPayload, normalizeSnmpTables,
@@ -734,6 +735,8 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
               detail:{proof:"stub"}}],
             note:`${label} profile validated; not executed (stub): ${missing}`};
         }else{
+          const prov=await verifyDispatchProvenance({one,rows},row.team,"ssh_winrm",{via:"connector-sync"});
+          if(!prov.allowed)bad("Executor provenance blocked dispatch: "+prov.reason);
           result=await dispatchSshWinrm({...detail,name:row.name});
           proof="live-read";
         }
