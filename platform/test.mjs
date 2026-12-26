@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8421,8 +8421,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 47);
-  assert.equal(new Set(opsTabs).size, 46);
+  assert.equal(opsTabs.length, 48);
+  assert.equal(new Set(opsTabs).size, 47);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8442,6 +8442,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Admin/airgap").id, "ops-airgap");
   assert.equal(resolveHash("#Admin/sso").id, "ops-sso");
   assert.equal(resolveHash("#Respond/mobile").id, "ops-mobile");
+  assert.equal(resolveHash("#Admin/ha").id, "ops-ha");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
   assert.equal(workflowFeatures("Connect", member).length, 0);
@@ -9422,4 +9423,81 @@ test("mobile pwa: push crypto, vapid, webauthn step-up verify", async () => {
     clientDataJSON: clientData("webauthn.get"), signature: badSig,
     publicJwk: registered.publicJwk, challenge, origin, rpId }),
     /signature invalid/);
+});
+
+test("ha workers: queue validation, backoff, scaling, fencing", async () => {
+  const { JOB_KINDS, validateJob, validatePolicy, backoffSeconds,
+    workerState, scalingSignal, executeJob, CLAIM_SQL,
+    completeJob, failJob } = await import("./ha-workers.mjs");
+  assert.deepEqual(Object.keys(JOB_KINDS),
+    ["echo", "digest", "delay", "flaky", "fail"]);
+  const job = validateJob({ kind: "digest", queue: "Default",
+    payload: { text: "hello" }, idempotency_key: "k1" });
+  assert.equal(job.queue, "default");
+  assert.equal(job.max_attempts, 3);
+  assert.throws(() => validateJob({ kind: "shell" }), /fixed catalog/);
+  assert.throws(() => validateJob({ kind: "echo",
+    payload: { api_key: "x" } }), /credentials/);
+  assert.throws(() => validateJob({ kind: "delay",
+    payload: { ms: 99999 } }), /0-5000/);
+  assert.throws(() => validateJob({ queue: "Bad Queue!" }), /queue must/);
+  assert.equal(backoffSeconds(1), 5);
+  assert.equal(backoffSeconds(2), 10);
+  assert.equal(backoffSeconds(20), 3600);
+  const now = new Date("2026-12-26T12:00:00Z");
+  assert.equal(workerState({ status: "online",
+    heartbeat_at: "2026-12-26T11:59:50Z" }, now), "online");
+  assert.equal(workerState({ status: "online",
+    heartbeat_at: "2026-12-26T11:58:00Z" }, now), "stale");
+  assert.equal(workerState({ status: "draining",
+    heartbeat_at: "2026-12-26T12:00:00Z" }, now), "draining");
+  const policy = validatePolicy({ min_replicas: 2, max_replicas: 6,
+    target_queue_per_worker: 10, target_oldest_seconds: 30 });
+  assert.throws(() => validatePolicy({ min_replicas: 5,
+    max_replicas: 2 }), /max_replicas/);
+  assert.equal(scalingSignal({ depth: 0, active: 3, policy })
+    .desired_replicas, 2);
+  const up = scalingSignal({ depth: 45, oldest_seconds: 10,
+    active: 2, policy });
+  assert.equal(up.desired_replicas, 5);
+  assert.equal(up.action, "scale_up");
+  const aged = scalingSignal({ depth: 3, oldest_seconds: 300,
+    active: 2, policy });
+  assert.equal(aged.desired_replicas, 3);
+  assert.match(aged.reason, /oldest job/);
+  assert.equal(scalingSignal({ depth: 500, active: 2, policy })
+    .desired_replicas, 6);
+  // Fixed catalog execution: digest, flaky retry, fail.
+  const digest = await executeJob({ kind: "digest",
+    payload: { text: "virgo" }, attempts: 1 });
+  assert.match(digest.sha256, /^[a-f0-9]{64}$/);
+  await assert.rejects(() => executeJob({ kind: "flaky",
+    payload: { succeed_on_attempt: 2 }, attempts: 1 }), /flaky/);
+  assert.equal((await executeJob({ kind: "flaky",
+    payload: { succeed_on_attempt: 2 }, attempts: 2 }))
+    .succeeded_on_attempt, 2);
+  // Claim is atomic and lease-aware; completion is fenced.
+  assert.match(CLAIM_SQL, /for update skip locked/);
+  assert.match(CLAIM_SQL, /lease_expires_at<now\(\)/);
+  assert.match(CLAIM_SQL, /fencing_token=fencing_token\+1/);
+  const calls = [];
+  const fakeDb = { one: async (sql, ...params) => {
+    calls.push({ sql, params });
+    return sql.includes("update ha_jobs set status='succeeded'")
+      ? { id: 7, status: "succeeded" } : { id: 1 }; } };
+  const claimed = { id: 7, team: "General", lease_owner: "w1",
+    fencing_token: 3, attempts: 1, max_attempts: 3 };
+  assert.equal((await completeJob(fakeDb, claimed, { ok: true }))
+    .status, "succeeded");
+  assert.match(calls[0].sql, /lease_owner=\$3 and fencing_token=\$5/);
+  // Exhausted attempts dead-letter instead of requeueing.
+  const deadCalls = [];
+  const deadDb = { one: async (sql, ...params) => {
+    deadCalls.push({ sql, params }); return { id: 7, status: params[3] }; } };
+  const dead = await failJob(deadDb,
+    { ...claimed, attempts: 3 }, Error("boom"));
+  assert.equal(dead.status, "dead");
+  const retry = await failJob(deadDb,
+    { ...claimed, attempts: 1 }, Error("boom"));
+  assert.equal(retry.status, "queued");
 });

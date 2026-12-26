@@ -13,6 +13,20 @@ resources:
 # connection limit. Allow for surge and draining pods. AGENT_WORKERS is per replica.
 replicas: 1
 
+# HA scale-out workers: every replica heartbeats, one holds the
+# scheduler leader lease, jobs are claimed with SKIP LOCKED.
+# Set replicas >= 2 for HA; autoscaling signal is in Admin -> HA workers.
+ha:
+  workerEnabled: true
+  role: all
+  queues: default
+  capacity: 2
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
 podDisruptionBudget:
   enabled: true
   minAvailable: 1

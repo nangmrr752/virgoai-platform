@@ -1,0 +1,4 @@
+.ha h3{margin:8px 0 0}
+.ha-form input,.ha-form select{max-width:220px}
+.ha-form label{display:flex;flex-direction:column;gap:4px;font-size:12px}
+@media(max-width:640px){.ha-form input,.ha-form select{max-width:100%;flex:1 1 140px}}
