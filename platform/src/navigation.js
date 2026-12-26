@@ -132,6 +132,7 @@ export const FEATURES = [
   admin("MCP tools", "Admin", "admin-mcp-tools", "MCP tools", "gateway tools"),
   ops("Admin", "airgap", "Air-gap bundle", "air gap offline bundle signed manifest image digest checksum compose helm model placeholder update import export readiness disconnected"),
   ops("Admin", "ha", "HA workers", "ha high availability scale out workers replicas leader election lease fencing job queue retries dead letter heartbeat autoscaling hpa drain"),
+  ops("Admin", "backup", "Backup & DR", "backup restore disaster recovery dr encrypted export import s3 pitr wal rpo rto schedule dry run isolated verify passphrase"),
   ops("Admin", "sso", "Enterprise SSO", "enterprise sso oidc saml scim entra okta google workspace identity provider provisioning deprovision group role mapping break glass jit pkce jwks"),
 ];
 

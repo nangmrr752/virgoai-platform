@@ -42,6 +42,7 @@ import { EnterpriseSso } from "./enterprise-sso.jsx";
 import { Retention } from "./retention.jsx";
 import { MobilePwa } from "./mobile-pwa.jsx";
 import { HaWorkers } from "./ha-workers.jsx";
+import { BackupDr } from "./backup-dr.jsx";
 import { ComputerAgent } from "./computer-agent.jsx";
 import React, { useEffect, useState } from "react";
 import {
@@ -572,7 +573,7 @@ const SECTIONS = {
   Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall", "agent-identity": "Agent identity", "ai-honeypot": "AI honeypot", "ai-red-team": "AI red team", "ai-response": "AI response", "mcp-gateway": "MCP gateway", "output-guard": "Output guard", provenance: "Provenance" },
   Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs", retention: "Retention", msp: "MSP console" },
   Respond: { mobile: "Mobile approvals" },
-  Admin: { airgap: "Air-gap bundle", sso: "Enterprise SSO", ha: "HA workers" },
+  Admin: { airgap: "Air-gap bundle", sso: "Enterprise SSO", ha: "HA workers", backup: "Backup & DR" },
 };
 function SectionNav({ tab, show }) {
   const group = Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
@@ -724,6 +725,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "airgap" && <AirgapBundle api={api} />}
           {tab === "sso" && <EnterpriseSso api={api} />}
           {tab === "ha" && <HaWorkers api={api} />}
+          {tab === "backup" && <BackupDr api={api} />}
           {tab === "lan-relay" && <LanRelay api={api} />}
           {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (

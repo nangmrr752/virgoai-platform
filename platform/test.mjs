@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8421,8 +8421,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 48);
-  assert.equal(new Set(opsTabs).size, 47);
+  assert.equal(opsTabs.length, 49);
+  assert.equal(new Set(opsTabs).size, 48);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8443,6 +8443,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Admin/sso").id, "ops-sso");
   assert.equal(resolveHash("#Respond/mobile").id, "ops-mobile");
   assert.equal(resolveHash("#Admin/ha").id, "ops-ha");
+  assert.equal(resolveHash("#Admin/backup").id, "ops-backup");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
   assert.equal(workflowFeatures("Connect", member).length, 0);
@@ -8534,16 +8535,16 @@ test("computer agent: target validation, exact-call, evidence gate", async () =>
     signature_status: "unverified" });
   assert.equal(t.credential_mode, "host_mediated");
   assert.equal(t.single_target, true);
-  assert.throws(() => validateTarget({ name: "x", password: "hunter2" }),
+  assert.throws(() => validateTarget({ name: "xx", password: "hunter2" }),
     /credential/);
-  assert.throws(() => validateTarget({ name: "x",
+  assert.throws(() => validateTarget({ name: "xx",
     egress_allowlist: ["*.example.com"] }), /wildcards/);
-  assert.throws(() => validateTarget({ name: "x",
+  assert.throws(() => validateTarget({ name: "xx",
     endpoint_host: "other.example.com",
     egress_allowlist: ["lab.example.com"] }), /Single-target/);
-  assert.throws(() => validateTarget({ name: "x",
+  assert.throws(() => validateTarget({ name: "xx",
     signature_status: "verified" }), /digest/);
-  assert.ok(validateTarget({ name: "x", account_privilege: "admin" })
+  assert.ok(validateTarget({ name: "xx", account_privilege: "admin" })
     .warnings.some(w => w.includes("inherits")));
   assert.deepEqual(validateRequirements("A\nB\nA"), ["A", "B"]);
   const obs = stubObservation(t, "desktop", 1);
@@ -9500,4 +9501,86 @@ test("ha workers: queue validation, backoff, scaling, fencing", async () => {
   const retry = await failJob(deadDb,
     { ...claimed, attempts: 1 }, Error("boom"));
   assert.equal(retry.status, "queued");
+});
+
+test("backup DR: envelope, target/policy validation, SigV4, RPO/RTO", async () => {
+  const { encryptBundle, decryptBundle, parseEnvelope, validateTarget,
+    validatePolicy, rpoRto, signS3, stripSensitive,
+    evidenceMarkdown } = await import("./backup-dr.mjs");
+  const snapshot = { manifest: { team: "General",
+      captured_at: "2026-12-26T12:00:00.000Z", table_count: 1,
+      row_count: 2, pitr: { recovery_target_time:
+        "2026-12-26T12:00:00.000Z", wal_lsn: "0/16B3748" } },
+    schema: { teams: [{ name: "name", type: "text" }] },
+    tables: { teams: [{ name: "General" }], people: [
+      { id: 1, email: "a@example.org" }] } };
+  const sealed = encryptBundle(snapshot, "correct horse battery");
+  assert.equal(sealed.envelope.format, "virgo-backup-v1");
+  assert.ok(!sealed.text.includes("a@example.org"));
+  assert.ok(!sealed.text.includes("correct horse"));
+  const opened = decryptBundle(sealed.text, "correct horse battery");
+  assert.equal(opened.snapshot.tables.people[0].email, "a@example.org");
+  assert.equal(opened.plaintext_sha256, sealed.plaintext_sha256);
+  assert.throws(() => decryptBundle(sealed.text, "wrong passphrase!!"),
+    /wrong passphrase or tampered/);
+  const tampered = JSON.parse(sealed.text);
+  tampered.ciphertext = Buffer.from("tampered-bytes-here").toString("base64");
+  assert.throws(() => decryptBundle(tampered, "correct horse battery"),
+    /wrong passphrase or tampered/);
+  assert.throws(() => encryptBundle(snapshot, "short"), /12-256/);
+  assert.throws(() => parseEnvelope({ format: "nope" }), /virgo-backup-v1/);
+  assert.deepEqual(stripSensitive({ id: 1, hash: "x", api_key: "y",
+    input_tokens: 42, totp_secret: "z", name: "ok" }),
+    { id: 1, input_tokens: 42, name: "ok" });
+  const target = validateTarget({ name: "offsite",
+    endpoint: "https://s3.example.com", bucket: "virgo-backups",
+    prefix: "/virgo/prod/", credential_ref: "env:BACKUP_S3_MAIN" });
+  assert.equal(target.prefix, "virgo/prod");
+  assert.throws(() => validateTarget({ name: "xx",
+    endpoint: "http://s3.example.com", bucket: "virgo-backups",
+    credential_ref: "env:BACKUP_S3_MAIN" }), /https/);
+  assert.throws(() => validateTarget({ name: "xx",
+    endpoint: "https://user:pass@s3.example.com",
+    bucket: "virgo-backups", credential_ref: "env:BACKUP_S3_MAIN" }),
+    /credentials/);
+  assert.throws(() => validateTarget({ name: "xx",
+    endpoint: "https://s3.example.com", bucket: "virgo-backups",
+    credential_ref: "AKIAEXAMPLE" }), /credential_ref/);
+  const policy = validatePolicy({ enabled: true, cadence_hours: 6,
+    keep_count: 30, rpo_minutes: 360, rto_minutes: 120,
+    passphrase_ref: "env:BACKUP_PASSPHRASE", target_id: 3 });
+  assert.equal(policy.cadence_hours, 6);
+  assert.throws(() => validatePolicy({ cadence_hours: 9999 }),
+    /cadence_hours/);
+  assert.throws(() => validatePolicy(
+    { passphrase_ref: "hunter2hunter2" }), /passphrase_ref/);
+  const measured = rpoRto({
+    latest_captured_at: "2026-12-26T11:00:00Z",
+    latest_restore_ms: 90 * 60000,
+    policy: { rpo_minutes: 120, rto_minutes: 60 },
+    now: new Date("2026-12-26T12:00:00Z") });
+  assert.equal(measured.rpo_age_minutes, 60);
+  assert.equal(measured.within_rpo, true);
+  assert.equal(measured.rto_measured_minutes, 90);
+  assert.equal(measured.within_rto, false);
+  const headers = signS3({ method: "PUT",
+    url: "https://s3.example.com/virgo-backups/virgo/prod/a.json",
+    region: "us-east-1", accessKey: "AKIAEXAMPLE",
+    secretKey: "example-secret",
+    payloadHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    date: new Date("2026-12-26T12:00:00Z") });
+  assert.match(headers.authorization,
+    /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE\/20261226\/us-east-1\/s3\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[a-f0-9]{64}$/);
+  assert.equal(headers["x-amz-date"], "20261226T120000Z");
+  const evidence = evidenceMarkdown({ team: "General", policy,
+    artifacts: [{ id: 1, name: "a.json", status: "succeeded",
+      source: "manual", table_count: 2, row_count: 3,
+      plaintext_sha256: "a".repeat(64),
+      captured_at: "2026-12-26T11:00:00Z", object_key: "k" }],
+    runs: [{ id: 1, artifact_id: 1, status: "passed",
+      duration_ms: 1000, table_count: 2, row_count: 3,
+      within_rpo: true, within_rto: true }],
+    summary: measured });
+  assert.match(evidence, /Backup & DR evidence/);
+  assert.match(evidence, /rolled-back transaction/);
 });
