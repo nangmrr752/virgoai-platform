@@ -3,14 +3,44 @@
 Approval-bound exact calls from Virgo dispatch **only** here — the
 platform host never drives a desktop, browser or terminal itself.
 
-This bundled implementation is a **stub**: it validates the fixed tool
-catalog, exact-call/observation hashes, egress + single-target rules,
-timeout/output caps and secret refusal, then simulates the action and
-returns a fresh observation. It controls no real desktop. Operators
-replace `simulate()` with a real isolated controller adapter (for
-example their own NOCA/OpenShell deployment) behind the same contract:
-`POST /v1/run` with `Authorization: Bearer $COMPUTER_EXECUTOR_TOKEN`,
-`COMPUTER_ACTIONS_ENABLED=1`, optional `COMPUTER_ALLOWED_HOSTS`.
+Default mode is **real for browser tools**: an isolated Chromium driven
+over CDP (`browser.js`, no dependencies) executes the fixed catalog
+`browser.observe` / `browser.navigate` / `browser.click` /
+`browser.type` and returns a fresh observation with title, URL, redacted
+text/elements, blocked-egress count and a screenshot SHA-256 hash
+(proof `live-browser`). One browser/page per executor process, jobs
+serialized, idle browser closed after `COMPUTER_BROWSER_IDLE_MS`
+(default 5 min).
 
-Run isolated from the platform and database, least-privilege target
-account, egress allowlist only. See `../docs/computer-agent.md`.
+Safety:
+
+- Egress is enforced per request via CDP Fetch interception: only
+  credential-free **https** hosts on the job's egress allowlist
+  (intersected with `COMPUTER_ALLOWED_HOSTS` when set) may load —
+  pages, subresources and redirects alike. Everything else is failed
+  in the browser and counted as blocked egress.
+- Click/type resolve a bounded selector/element id from the approved
+  exact call; typed text ≤500 chars; **password fields are refused** —
+  credentials stay host-side and never enter the browser.
+- No shell strings, argv, script or arbitrary commands are accepted;
+  secret-bearing args are refused; output is capped and redacted.
+- Desktop/terminal tools return `501` in real mode — they need an
+  external controller (e.g. operator-installed NOCA/OpenShell).
+- Simulation happens only with explicit
+  `COMPUTER_EXECUTOR_MODE=stub` and is labelled `stub` /
+  proof `simulated` in every result.
+- `COMPUTER_ALLOW_LOOPBACK_HTTP=1` is a test-only escape hatch allowing
+  http to `127.0.0.1`/`localhost` (still allowlist-bound).
+  `COMPUTER_CHROMIUM_HOST_RESOLVER_RULES` /
+  `COMPUTER_CHROMIUM_IGNORE_CERT_ERRORS=1` are lab/test-only operator
+  env flags for local https fixtures. Never enable any of these in
+  production.
+
+Run: `POST /v1/run` with `Authorization: Bearer $COMPUTER_EXECUTOR_TOKEN`,
+`COMPUTER_ACTIONS_ENABLED=1`, optional `COMPUTER_ALLOWED_HOSTS`,
+`CHROMIUM_PATH` if Chromium is not in a standard location. The Docker
+image installs Chromium; its sandbox is disabled inside the container
+(unprivileged user namespaces are usually unavailable), so the
+container + egress firewall are the isolation boundary — run it
+isolated from the platform/database with a least-privilege target
+account. See `../docs/computer-agent.md`.

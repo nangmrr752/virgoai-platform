@@ -34,8 +34,10 @@ export function ComputerAgent({api}){
    outcomes are reconciled, never replayed. Guarded browser/desktop/
    terminal actions dispatch <strong>only to an external isolated
    executor</strong> — the platform host never drives the target itself.
-   Bundled computer-executor is a stub contract (simulated, labelled);
-   external NOCA/OpenShell is an optional operator-installed executor;
+   Bundled computer-executor runs a real isolated Chromium for browser
+   tools (proof: live-browser; stub mode is explicit and labelled
+   simulated); desktop/terminal need an external executor such as
+   operator-installed NOCA/OpenShell;
    no NVIDIA code is embedded.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <div className="row wrap">
@@ -45,6 +47,8 @@ export function ComputerAgent({api}){
    <span className={"ca-pill "+(s.awaiting?"ca-warn":"ca-ok")}>{s.awaiting||0} awaiting approval</span>
    <span className={"ca-pill "+(s.unknown?"ca-bad":"ca-ok")}>{s.unknown||0} unknown outcome</span>
    <span className="ca-pill ca-ok">{s.executed||0} actions executed</span>
+   <span className="ca-pill ca-ok">{s.live_browser||0} live-browser proof</span>
+   <span className="ca-pill">{s.simulated||0} simulated</span>
    <span className={"ca-pill "+(data.executor_configured?"ca-ok":"ca-warn")}>
     executor {data.executor_configured?"configured":"not configured — approved calls queue"}</span>
    <button disabled={busy} onClick={()=>act({action:"sample"},"Sample target, task, observations and guarded navigate loaded")}>
@@ -86,7 +90,8 @@ export function ComputerAgent({api}){
      <label>Account<select value={target.account_privilege} onChange={e=>tf("account_privilege",e.target.value)}>
       {["least","standard","admin"].map(k=><option key={k}>{k}</option>)}</select></label>
      <label>Executor<select value={target.executor_kind} onChange={e=>tf("executor_kind",e.target.value)}>
-      <option value="stub">stub (read-only)</option>
+      <option value="stub">stub (simulated, explicit)</option>
+      <option value="bundled_browser">bundled browser (real Chromium)</option>
       <option value="external_noca">external NOCA (optional)</option>
       <option value="custom">custom external</option></select></label>
      <label>Endpoint host<input value={target.endpoint_host} onChange={e=>tf("endpoint_host",e.target.value)} placeholder="lab-vm-02.internal.example"/></label>

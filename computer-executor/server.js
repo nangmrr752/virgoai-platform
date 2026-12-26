@@ -1,18 +1,22 @@
-// Virgo computer executor (isolated sidecar, stub contract implementation).
+// Virgo computer executor (isolated sidecar).
 // The platform NEVER drives desktop/browser/terminal itself; it dispatches
-// one approval-bound exact call here. This bundled sidecar is a STUB: it
-// validates the fixed catalog, egress/single-target and caps, then
-// simulates the action and returns a fresh observation — it does not
-// control a real desktop. Operators replace it with a real isolated
-// controller (e.g. their own NOCA/OpenShell deployment) behind the same
-// contract. No shell strings, argv or arbitrary commands are accepted.
+// one approval-bound exact call here. Default mode is REAL for browser
+// tools: an isolated Chromium driven over CDP (browser.js) with per-request
+// egress-allowlist interception, bounded click/type, screenshot-hashed
+// observations and proof "live-browser". Desktop/terminal tools are
+// refused (501) in real mode — they need an external controller.
+// Simulation happens only with explicit COMPUTER_EXECUTOR_MODE=stub and is
+// labelled stub/simulated. No shell strings, argv, arbitrary commands or
+// credentials are accepted.
 import http from "node:http";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { runBrowserJob, browserAvailable, urlAllowed, effectiveAllowlist, closeBrowser } from "./browser.js";
 
 const PORT = Number(process.env.PORT || 8792);
 const TOKEN = process.env.COMPUTER_EXECUTOR_TOKEN || "";
 const ENABLED = process.env.COMPUTER_ACTIONS_ENABLED === "1";
+export const MODE = process.env.COMPUTER_EXECUTOR_MODE === "stub" ? "stub" : "real";
 const ALLOW_HOSTS = (process.env.COMPUTER_ALLOWED_HOSTS || "")
   .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 export const TOOLS = ["desktop.observe", "browser.observe", "terminal.observe",
@@ -52,10 +56,10 @@ export function assertJob(body) {
     throw Error("Single-target rule: endpoint outside egress allowlist");
   if (tool === "browser.navigate") {
     let url; try { url = new URL(args.url); } catch { throw Error("Invalid navigate URL"); }
-    if (url.protocol !== "https:" || url.username || url.password)
-      throw Error("Navigate requires a credential-free https URL");
-    if (egress.length && !egress.includes(url.hostname.toLowerCase()))
-      throw Error("Navigate host is outside the egress allowlist");
+    if (url.username || url.password)
+      throw Error("Navigate requires a credential-free URL");
+    if (!urlAllowed(args.url, effectiveAllowlist(body)))
+      throw Error("Navigate requires https inside the egress allowlist");
   }
   if (tool === "terminal.run_profile" &&
       !TERMINAL_PROFILES.includes(args.profile))
@@ -67,6 +71,15 @@ export function assertJob(body) {
   if ((tool === "browser.type" || tool === "desktop.type") &&
       String(args.text || "").length > 500)
     throw Error("Typed text exceeds 500 chars");
+  if (tool === "browser.click" || tool === "browser.type") {
+    if (!args.selector && !args.element_id)
+      throw Error("Browser action needs a selector or element_id");
+    if (String(args.selector || "").length > 200 ||
+        String(args.element_id || "").length > 120)
+      throw Error("Selector/element_id exceeds bounds");
+    if (tool === "browser.type" && !String(args.text || ""))
+      throw Error("Typed text is required");
+  }
   return true;
 }
 export function simulate(body) {
@@ -78,7 +91,7 @@ export function simulate(body) {
     `${body.target?.name || "target"}; no real desktop/browser/terminal ` +
     `was controlled. args=${JSON.stringify(body.args)}`,
     body.max_output_bytes);
-  return { ok: true, executed: true, stub: true, exact_hash: body.exact_hash,
+  return { ok: true, executed: true, stub: true, proof: "simulated", exact_hash: body.exact_hash,
     tool: body.tool, output, duration_ms: 1,
     observation: { surface,
       summary: `${surface} after ${label} (stub executor, simulated)` } };
@@ -104,7 +117,8 @@ async function readBody(req) {
 export const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && req.url === "/health")
-      return send(res, 200, { ok: true, enabled: ENABLED, stub: true,
+      return send(res, 200, { ok: true, enabled: ENABLED, mode: MODE,
+        stub: MODE === "stub", browser_available: browserAvailable(),
         tools: TOOLS, allowlist_hosts: ALLOW_HOSTS.length });
     if (req.method !== "POST" || req.url !== "/v1/run")
       return send(res, 404, { error: "not found" });
@@ -113,11 +127,20 @@ export const server = http.createServer(async (req, res) => {
     if (!ENABLED)
       return send(res, 503, { error: "COMPUTER_ACTIONS_ENABLED is not 1" });
     const body = await readBody(req);
-    return send(res, 200, simulate(body));
+    assertJob(body);
+    if (MODE === "stub") return send(res, 200, simulate(body));
+    if (!body.tool.startsWith("browser."))
+      return send(res, 501, { error: `${body.tool} is not implemented in ` +
+        "the bundled browser executor; use an external desktop/terminal " +
+        "executor or explicit stub mode" });
+    return send(res, 200, await runBrowserJob(body));
   } catch (e) {
     return send(res, e.status || 400, { error: redact(e.message, 300) });
   }
 });
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  for (const sig of ["SIGTERM", "SIGINT"])
+    process.on(sig, async () => { await closeBrowser(); process.exit(0); });
   server.listen(PORT, "127.0.0.1", () =>
-    console.log(`computer-executor stub on 127.0.0.1:${PORT} enabled=${ENABLED}`));
+    console.log(`computer-executor mode=${MODE} on 127.0.0.1:${PORT} enabled=${ENABLED}`));
+}

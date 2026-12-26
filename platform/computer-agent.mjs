@@ -3,8 +3,9 @@
 // controls — separation of authority, observation-bound actions,
 // reconciliation instead of replay, exact-call approvals and
 // evidence-gated completion. Guarded actions dispatch ONLY to an
-// external isolated executor (COMPUTER_EXECUTOR_URL/TOKEN, bundled
-// computer-executor/ stub contract); the platform host never drives
+// external isolated executor (COMPUTER_EXECUTOR_URL/TOKEN; bundled
+// computer-executor/ runs a real Chromium for browser tools, explicit
+// stub mode simulates); the platform host never drives
 // desktop/browser/terminal itself. No NVIDIA code is embedded. See
 // docs/computer-agent.md.
 import { createHash } from "node:crypto";
@@ -100,9 +101,9 @@ export function dispatchPolicy(target){
   if(target.status!=="active")return `Target is ${target.status}`;
   if(endpoint&&egress.length&&!egress.includes(endpoint))
     return "Single-target rule: endpoint outside egress allowlist";
-  if(target.executor_kind!=="stub"&&target.signature_status!=="verified")
+  if(!["stub","bundled_browser"].includes(target.executor_kind)&&target.signature_status!=="verified")
     return "External executor provenance is not signature-verified";
-  if(target.executor_kind!=="stub"&&!target.image_digest)
+  if(!["stub","bundled_browser"].includes(target.executor_kind)&&!target.image_digest)
     return "External executor needs a pinned image digest";
   return null;
 }
@@ -138,8 +139,8 @@ export function validateTarget(input={}){
   if(!["vm","cloud_vm","physical","browser","terminal"].includes(kind))
     bad("Target kind must be vm, cloud_vm, physical, browser or terminal");
   const executor_kind=str(input.executor_kind,30)||"stub";
-  if(!["stub","external_noca","custom"].includes(executor_kind))
-    bad("Executor must be stub, external_noca or custom");
+  if(!["stub","bundled_browser","external_noca","custom"].includes(executor_kind))
+    bad("Executor must be stub, bundled_browser, external_noca or custom");
   const account_privilege=str(input.account_privilege,30)||"least";
   if(!["least","standard","admin"].includes(account_privilege))
     bad("Account privilege must be least, standard or admin");
@@ -173,7 +174,7 @@ export function validateTarget(input={}){
   const warnings=[];
   if(account_privilege==="admin")
     warnings.push("Admin target account: the agent inherits its full permissions — use an isolated VM and least-privilege account");
-  if(executor_kind!=="stub"&&signature_status!=="verified")
+  if(!["stub","bundled_browser"].includes(executor_kind)&&signature_status!=="verified")
     warnings.push("External executor image is not signature-verified");
   if(!egress.length)
     warnings.push("No egress allowlist declared yet");
@@ -246,7 +247,9 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
         approved:calls.filter(c=>["approved","approved_not_executed"]
           .includes(c.status)).length,
         unknown:calls.filter(c=>c.status==="unknown").length,
-        executed:calls.filter(c=>c.status==="executed").length},
+        executed:calls.filter(c=>c.status==="executed").length,
+        live_browser:calls.filter(c=>c.result?.proof==="live-browser").length,
+        simulated:calls.filter(c=>c.result?.proof==="simulated"||c.result?.stub).length},
       executor_configured:Boolean(process.env.COMPUTER_EXECUTOR_URL&&
         process.env.COMPUTER_EXECUTOR_TOKEN),
       catalog:{tools:TOOLS,terminal_profiles:TERMINAL_PROFILES,
@@ -335,7 +338,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
         team,"lab-vm-01").catch(()=>null);
       if(!target)target=await createTarget(req,{name:"lab-vm-01",kind:"vm",
         os:"Ubuntu 24.04 (isolated)",environment:"lab",owner:"it-team",
-        account_privilege:"least",executor_kind:"stub",
+        account_privilege:"least",executor_kind:"bundled_browser",
         endpoint_host:"lab-vm-01.internal.example",
         egress_allowlist:["lab-vm-01.internal.example","models.internal.example"],
         credential_ref:"vault:computer/lab-vm-01",
@@ -571,6 +574,9 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
         computer_observations where task_id=$1 and surface=$2`,
         task.id,surface);
       const version=Number(prev.v)+1;
+      const proof=payload.stub?"simulated":
+        (["live-browser","live-read","external-executor"].includes(payload.proof)?
+          payload.proof:"external-executor");
       const summary=capOutput(payload.observation?.summary||
         `${surface} after ${call.tool} (external executor)`,500);
       const newObs=await one(`insert into computer_observations(team,task_id,
@@ -578,10 +584,16 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
         values($1,$2,$3,$4,$5,$6,$7,'external',$8,$9) returning *`,team,
         task.id,target.id,surface,version,
         hashOf({call:call.exact_hash,version,summary}),summary,
-        JSON.stringify({executed:true,stub:Boolean(payload.stub),
+        JSON.stringify({executed:true,stub:Boolean(payload.stub),proof,
+          screenshot_sha256:/^[0-9a-f]{64}$/.test(payload.observation?.screenshot_sha256||"")?
+            payload.observation.screenshot_sha256:null,
+          screenshot_bytes:Number(payload.observation?.screenshot_bytes)||0,
+          blocked_egress:Number(payload.observation?.blocked_egress)||0,
           executor:target.executor_kind,call_id:Number(call.id)}),
         req.user.id);
-      const result={executed:true,stub:Boolean(payload.stub),
+      const result={executed:true,stub:Boolean(payload.stub),proof,
+        screenshot_sha256:/^[0-9a-f]{64}$/.test(payload.observation?.screenshot_sha256||"")?
+          payload.observation.screenshot_sha256:null,
         output:capOutput(payload.output,call.max_output_bytes||16384),
         duration_ms:payload.duration_ms??null,
         observation_id:Number(newObs.id),citation:`[O${newObs.id}]`};
@@ -592,8 +604,8 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       await event(req,"Operations",
         `Computer guarded action executed via isolated executor: `+
         `${call.tool} task ${task.id} → [O${newObs.id}]`+
-        (payload.stub?" (stub executor, simulated)":""));
-      return reply({executed:1,stub:Boolean(payload.stub),
+        (payload.stub?" (stub executor, simulated)":` (proof: ${proof})`));
+      return reply({executed:1,stub:Boolean(payload.stub),proof,
         observation:pubObs(newObs)});}
     if(action==="bridge_incident"||action==="bridge_finding"){
       const call=await one(`select * from computer_calls

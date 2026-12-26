@@ -37,7 +37,7 @@ drives a desktop, browser or terminal itself.
 - **Targets**: isolated VM / cloud VM / physical / browser / terminal,
   OS, environment, owner, account privilege (`least` recommended;
   `admin` warns that the agent inherits full account permissions),
-  executor kind (`stub`, `external_noca`, `custom`), endpoint host,
+  executor kind (`stub`, `bundled_browser`, `external_noca`, `custom`), endpoint host,
   egress allowlist (hostnames only, no wildcards; endpoint must be in
   the allowlist — single-target rule), signed-provenance fields
   (image digest `sha256:…`, signature status, signer).
@@ -76,16 +76,29 @@ output caps (1–64 KiB, redacted):
   to a pentest finding on an explicitly chosen engagement + asset
   (scope is never widened).
 
-The bundled `computer-executor/` sidecar is a **stub contract
-implementation**: it validates catalog/egress/caps/secrets and
-simulates actions, labelled `stub` in results. Operators replace it
-with a real isolated controller (e.g. their own NOCA/OpenShell)
-behind `POST /v1/run`.
+The bundled `computer-executor/` sidecar runs a **real isolated
+Chromium** for browser tools (CDP, no dependencies): navigate/click/
+type/observe against the fixed catalog, per-request egress-allowlist
+interception (pages, subresources and redirects; only credential-free
+https hosts on the allowlist load), bounded selector/element-id
+actions, password fields refused, screenshot SHA-256 + dimensions in
+every observation, and proof `live-browser` stored on the call and
+observation (UI pills count live-browser vs simulated). Desktop and
+terminal tools return `501` from the bundled executor and still need
+an external controller (e.g. operator-installed NOCA/OpenShell).
+Simulation happens only with explicit `COMPUTER_EXECUTOR_MODE=stub`,
+labelled `stub` / proof `simulated`. Targets registered as
+`bundled_browser` need no image digest/signature (bundled code);
+external executors still do.
 
 ## Honest limits
 
-- Bundled executor is stub-proven only: no real desktop, browser,
-  terminal, NOCA or OpenShell target was controlled for this phase.
+- Bundled browser executor is proven against a local fixture page
+  (navigate/click/type/screenshot/egress-block, executor tests 2/2);
+  no live customer site, real desktop/terminal, NOCA or OpenShell
+  target is claimed. One browser/page per executor process (jobs
+  serialized); Chromium sandbox is disabled inside the Docker image,
+  so container isolation + egress firewall are the boundary.
 - Provenance signature status is operator-declared; Virgo checks the
   declared status + digest at dispatch but does not verify signatures
   itself yet.
@@ -95,4 +108,5 @@ behind `POST /v1/run`.
   clipboard) can bypass single-interface restrictions; approvals and
   egress mitigate, not eliminate, prompt-injection risk.
 
-Migrations `0081_noca_foundation`, `0082_noca_guarded_actions`.
+Migrations `0081_noca_foundation`, `0082_noca_guarded_actions`,
+`0095_bundled_browser_executor`.
