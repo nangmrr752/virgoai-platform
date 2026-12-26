@@ -1,8 +1,8 @@
 // Connector Hub Phase 2: read-only network-device adapters.
 // Vendor REST adapters are proven against local stub servers in tests
-// and preview E2E; no live vendor device is claimed. NETCONF/SSH are
-// fixed read profiles only — transport executors are not bundled, so
-// those syncs are honestly labelled stub and execute nothing.
+// and preview E2E; no live vendor device is claimed. NETCONF is a
+// fixed read profile with stub transport; SSH fixed profiles run
+// through the isolated ssh-winrm-executor when configured.
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const arr=v=>Array.isArray(v)?v:v&&typeof v==="object"?Object.values(v):[];
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null;};

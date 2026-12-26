@@ -8079,7 +8079,8 @@ test("connector network: vendor adapters, NETCONF profiles, SNMP tables, topolog
 test("connector server/security: vendor adapters, WinRM/SSH profiles, correlation fields", async () => {
   const { CONNECTOR_CATALOG, validateConnector, syncServerSecurityAdapter,
     normalizeServerSecurityPayload, sampleServerSecurityData,
-    WINRM_PROFILES, SSH_PROFILES } = await import("./connector-hub.mjs");
+    WINRM_PROFILES, SSH_PROFILES, dispatchSshWinrm,
+    normalizeSshWinrmResult } = await import("./connector-hub.mjs");
   const keys=["proxmox","vmware","truenas","redfish","docker","podman",
     "wazuh","crowdsec","suricata","zeek","falco","trivy","grype","vault",
     "cloudflare-waf"];
@@ -8087,7 +8088,9 @@ test("connector server/security: vendor adapters, WinRM/SSH profiles, correlatio
     assert.equal(CONNECTOR_CATALOG.find(x=>x.key===key)?.maturity,
       "vendor-read-stub-proven",key);
   assert.equal(CONNECTOR_CATALOG.find(x=>x.key==="windows-server")?.maturity,
-    "profile-stub");
+    "executor-read");
+  assert.equal(CONNECTOR_CATALOG.find(x=>x.key==="generic-ssh")?.maturity,
+    "executor-read");
   const px=validateConnector({catalog_key:"proxmox",name:"pve",
     endpoint:"https://192.0.2.101:8006",username:"root@pam!virgo",
     token:"secret",allow_private:true,allow_self_signed:true});
@@ -8098,15 +8101,54 @@ test("connector server/security: vendor adapters, WinRM/SSH profiles, correlatio
     endpoint:"http://192.0.2.105:2375",allow_private:true});
   assert.equal(docker.detail.auth_type,"none");
   const winrm=validateConnector({catalog_key:"windows-server",name:"win",
-    host:"192.0.2.120",username:"ops",profile:"windows-security"});
+    host:"192.0.2.120",username:"EXAMPLE\\ops",profile:"windows-security",
+    credential_ref:"WINRM_APP_PASSWORD",winrm_auth:"ntlm"});
   assert.equal(winrm.detail.protocol,"winrm");
   assert.equal(winrm.detail.port,5986);
+  assert.equal(winrm.detail.credential_ref,"WINRM_APP_PASSWORD");
+  assert.equal(winrm.detail.winrm_auth,"ntlm");
   assert.deepEqual(winrm.detail.commands,
     WINRM_PROFILES["windows-security"].commands);
   assert.throws(()=>validateConnector({catalog_key:"windows-server",name:"win",
     host:"192.0.2.120",username:"ops",command:"Restart-Computer"}),
     /Arbitrary commands/);
+  assert.throws(()=>validateConnector({catalog_key:"windows-server",name:"win",
+    host:"192.0.2.120",username:"ops",password:"secret"}),
+    /credential values are never accepted/);
+  assert.throws(()=>validateConnector({catalog_key:"windows-server",name:"win",
+    host:"192.0.2.120",port:5985,username:"ops"}),/HTTPS/);
   assert.ok(SSH_PROFILES["linux-security"].commands.includes("ss -tulpn"));
+  const ssh=validateConnector({catalog_key:"generic-ssh",name:"app",
+    host:"192.0.2.30",username:"ops",profile:"linux-security",allow_private:true,
+    credential_ref:"SSH_APP_SERVER_KEY",
+    host_key_fingerprint:"SHA256:"+"A".repeat(43)});
+  assert.equal(ssh.detail.credential_ref,"SSH_APP_SERVER_KEY");
+  assert.throws(()=>validateConnector({catalog_key:"generic-ssh",name:"app",
+    host:"192.0.2.30",username:"ops",host_key_fingerprint:"not-a-pin"}),
+    /fingerprint/);
+  let dispatched=null;
+  const live=await dispatchSshWinrm({...ssh.detail,name:"app"},{
+    url:"http://127.0.0.1:8793",token:"executor-token",
+    fetch:async(url,opts)=>{dispatched={url:String(url),opts,
+      body:JSON.parse(opts.body)};
+      return {ok:true,status:200,json:async()=>({ok:true,executed:true,
+        proof:"live-read",auth:"publickey",
+        host_key_fingerprint:ssh.detail.host_key_fingerprint,
+        commands:[{command:"hostname",exit_code:0,stdout:"app-01\n",stderr:""}],
+        output:"$ hostname\napp-01"})};}});
+  assert.equal(dispatched.url,"http://127.0.0.1:8793/v1/run");
+  assert.equal(dispatched.body.profile,"linux-security");
+  assert.equal(dispatched.body.credential_ref,"SSH_APP_SERVER_KEY");
+  assert.equal(dispatched.body.resolved_ip,"192.0.2.30");
+  assert.ok(!("commands" in dispatched.body));
+  assert.ok(!JSON.stringify(dispatched.body).includes("executor-token"));
+  assert.equal(live.assets[0].detail.proof,"live-read");
+  assert.equal(live.assets[0].status,"up");
+  assert.match(live.note,/live-read via isolated executor/);
+  assert.equal(normalizeSshWinrmResult({...winrm.detail,name:"win"},
+    {auth:"ntlm",commands:[{command:"Get-Service",exit_code:1,
+      stdout:"",stderr:"denied"}],output:"denied"})
+    .assets[0].status,"degraded");
   const cf=validateConnector({catalog_key:"cloudflare-waf",name:"cf",
     endpoint:"https://api.cloudflare.com",token:"secret",zone_id:"zone1"});
   assert.equal(cf.detail.zone_id,"zone1");

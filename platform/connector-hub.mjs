@@ -2,8 +2,10 @@
 // device, network, security, server, DevOps and application tools.
 // Phase 1 proves the framework with generic protocols — REST/OpenAPI
 // (SSRF-checked, connection pinned to a validated IP), SNMPv2c read,
-// SSH fixed read-profile validation (no arbitrary shell, transport
-// honestly labelled not bundled), syslog parsing/receiver and generic
+// SSH/WinRM fixed read profiles dispatched only to the isolated
+// ssh-winrm-executor sidecar (no arbitrary shell/PowerShell, credential
+// env refs only; honestly labelled stub when no executor is configured),
+// syslog parsing/receiver and generic
 // webhook-in — normalizing everything into assets + events. Vendor
 // catalog entries are labelled planned/generic-REST until a vendor
 // connector is built and proven; nothing here claims live vendor
@@ -74,11 +76,11 @@ export const CONNECTOR_CATALOG=[
    ["vlans","Read VLANs"],["arp","Read ARP table"],["routes","Read routes"],
    ["topology","Topology hints"]]),
  entry("generic-netconf","Generic NETCONF device","network","netconf","profile-stub",
-  "Fixed NETCONF get RPC profiles only. SSH transport executor is not bundled yet.",
+  "Fixed NETCONF get RPC profiles only. NETCONF transport executor is not bundled yet.",
   [["interfaces","Read interfaces"],["vlans","Read VLANs"],
    ["routes","Read routes"],["topology","Topology hints"]]),
- entry("generic-ssh","Generic SSH host/device","server","ssh","generic-stub",
-  "Fixed read-only command profiles only. Transport executor is not bundled in Phase 1.",
+ entry("generic-ssh","Generic SSH host/device","server","ssh","executor-read",
+  "Fixed read-only profiles via the isolated SSH/WinRM executor: host-key fingerprint pinning, credential env refs only. Stub-labelled until the executor is configured.",
   [["inventory","Read host inventory"],["services","Read service status"]],
   [["action","Request an approved change"]]),
  // Phase 2 network vendor read adapters: stub-proven against local
@@ -90,8 +92,8 @@ export const CONNECTOR_CATALOG=[
     ["topology","Topology hints"]],
    [["action","Request an approved write action"]])),
  // Phase 3 server + security vendor read adapters: stub-proven against
- // local vendor-shaped servers, not claimed live yet. WinRM below is a
- // fixed-profile stub like SSH.
+ // local vendor-shaped servers, not claimed live yet. WinRM below runs
+ // fixed profiles through the isolated SSH/WinRM executor when configured.
  ...Object.entries(SERVER_SECURITY_ADAPTERS).map(([key,a])=>entry(key,a.label,
    a.category,"rest","vendor-read-stub-proven",a.description,
    [["inventory","Read inventory"],["events","Read security/ops events"],
@@ -104,8 +106,8 @@ export const CONNECTOR_CATALOG=[
    [["inventory","Read inventory"],["events","Read ops/incident events"],
     ["correlation","Feed log-anomaly correlation"]],
    [["action","Request an approved write action"]])),
- entry("windows-server","Windows Server (WinRM)","server","winrm","profile-stub",
-  "Fixed WinRM PowerShell read profiles only. Transport executor is not bundled yet; nothing executes.",
+ entry("windows-server","Windows Server (WinRM)","server","winrm","executor-read",
+  "Fixed WinRM PowerShell read profiles via the isolated SSH/WinRM executor: HTTPS only, explicit NTLM/Basic, credential env refs only. Stub-labelled until the executor is configured.",
   [["inventory","Read host inventory"],["security","Read security posture"]],
   [["action","Request an approved change"]]),
  // Remaining vendor entries: catalogued for planning, usable today only
@@ -198,18 +200,33 @@ export function validateConnector(input={}){
         bad("Choose a fixed NETCONF read profile: "+Object.keys(NETCONF_PROFILES).join(", "));
       if(!detail.username)bad("NETCONF username is required");
       detail.rpc=buildNetconfRpc(detail.profile);
-    }else if(spec.protocol==="winrm"){
-      detail.profile=str(input.profile,60)||"windows-inventory";
-      if(!WINRM_PROFILES[detail.profile])
-        bad("Choose a fixed WinRM read profile: "+Object.keys(WINRM_PROFILES).join(", "));
-      if(!detail.username)bad("WinRM username is required");
-      detail.commands=WINRM_PROFILES[detail.profile].commands;
-    }else{
-      detail.profile=str(input.profile,60)||"linux-inventory";
-      if(!SSH_PROFILES[detail.profile])
-        bad("Choose a fixed SSH read profile: "+Object.keys(SSH_PROFILES).join(", "));
-      if(!detail.username)bad("SSH username is required");
-      detail.commands=SSH_PROFILES[detail.profile].commands;
+    }else if(spec.protocol==="winrm"||spec.protocol==="ssh"){
+      const profiles=spec.protocol==="winrm"?WINRM_PROFILES:SSH_PROFILES;
+      detail.profile=str(input.profile,60)||
+        (spec.protocol==="winrm"?"windows-inventory":"linux-inventory");
+      if(!profiles[detail.profile])
+        bad(`Choose a fixed ${spec.protocol==="winrm"?"WinRM":"SSH"} read profile: `+
+          Object.keys(profiles).join(", "));
+      if(!detail.username)
+        bad(`${spec.protocol==="winrm"?"WinRM":"SSH"} username is required`);
+      detail.commands=profiles[detail.profile].commands;
+      if(input.password||input.token||input.api_key||input.community)
+        bad("SSH/WinRM credential values are never accepted by Virgo — set credential_ref to an executor environment variable name");
+      detail.credential_ref=str(input.credential_ref,128);
+      if(detail.credential_ref&&!/^[A-Z][A-Z0-9_]{2,127}$/.test(detail.credential_ref))
+        bad("credential_ref must name an executor environment variable, e.g. SSH_APP_SERVER_KEY");
+      if(spec.protocol==="ssh"){
+        detail.host_key_fingerprint=str(input.host_key_fingerprint,100);
+        if(detail.host_key_fingerprint&&
+           !/^SHA256:[A-Za-z0-9+/]{43}=?$/.test(detail.host_key_fingerprint))
+          bad("SSH host key fingerprint must look like SHA256:<43 base64 chars>");
+      }else{
+        if(detail.port===5985)
+          bad("WinRM HTTP (5985) is refused; use HTTPS (5986)");
+        detail.winrm_auth=str(input.winrm_auth||"ntlm",20).toLowerCase();
+        if(!["ntlm","basic"].includes(detail.winrm_auth))
+          bad("WinRM auth must be explicitly ntlm or basic");
+      }
     }
   }
   const credentials={};
@@ -503,6 +520,75 @@ export function sampleConnectorData(){
       address:"192.0.2.40",status:"on-line",detail:{}}],events:[]}];
 }
 const hashToken=v=>createHash("sha256").update(v).digest("hex");
+export function sshWinrmExecutorConfigured(env=process.env){
+  return Boolean(env.SSH_WINRM_EXECUTOR_URL&&env.SSH_WINRM_EXECUTOR_TOKEN);
+}
+export function normalizeSshWinrmResult(detail,result={}){
+  const commands=Array.isArray(result.commands)?result.commands.slice(0,20):[];
+  const failed=commands.filter(c=>c.exit_code!==0&&c.exit_code!=null).length;
+  const output=str(result.output||commands.map(c=>
+    `${c.command}\n${c.stdout||""}${c.stderr?`\n[stderr] ${c.stderr}`:""}`)
+    .join("\n"),8000);
+  const label=detail.protocol==="winrm"?"WinRM":"SSH";
+  return {assets:[{external_id:detail.host,name:detail.name||detail.host,
+    kind:detail.protocol==="winrm"?"windows-server":"host",
+    address:detail.host,status:failed?"degraded":"up",
+    detail:{adapter:detail.protocol==="winrm"?"windows-server":"generic-ssh",
+      proof:"live-read",
+      server:{profile:detail.profile,executor:"ssh-winrm-executor",
+        auth:str(result.auth,40),commands:commands.length,failed,
+        host_key_fingerprint:str(result.host_key_fingerprint,100),
+        output_excerpt:output.slice(0,4000),
+        counts:{commands:commands.length,failed}}}}],
+   events:[{external_id:`${detail.protocol}-read:${detail.profile}`,
+     severity:failed?"medium":"info",
+     title:`${label} ${detail.profile} read ${failed?"degraded":"complete"}`,
+     summary:str(`${commands.length} fixed read command(s) via isolated executor, `+
+       `${failed} non-zero exit(s). ${output.split("\n").filter(Boolean)[1]||""}`,1000),
+     detail:{asset:detail.host,service:detail.protocol,
+       profile:detail.profile,proof:"live-read"}}],
+   note:`${label} live-read via isolated executor: profile ${detail.profile}, `+
+     `${commands.length} command(s), ${failed} failed`};
+}
+export async function dispatchSshWinrm(detail,opts={}){
+  const env=opts.env||process.env;
+  const urlText=opts.url||env.SSH_WINRM_EXECUTOR_URL;
+  const token=opts.token||env.SSH_WINRM_EXECUTOR_TOKEN;
+  if(!urlText||!token)
+    bad("SSH/WinRM executor is not configured (SSH_WINRM_EXECUTOR_URL/TOKEN)");
+  let url;try{url=new URL(urlText);}catch{
+    bad("SSH_WINRM_EXECUTOR_URL is not a valid URL");}
+  if(!["http:","https:"].includes(url.protocol)||url.username||url.password)
+    bad("SSH_WINRM_EXECUTOR_URL must be credential-free http(s)");
+  const resolvedIp=await resolveChecked(detail.host,detail.allow_private,
+    opts.resolve);
+  const job={protocol:detail.protocol,profile:detail.profile,
+    host:detail.host,port:detail.port,username:detail.username,
+    credential_ref:detail.credential_ref,resolved_ip:resolvedIp,
+    allow_private:detail.allow_private===true,
+    allow_self_signed:detail.allow_self_signed===true,
+    timeout_seconds:60,max_output_bytes:16384,
+    ...(detail.protocol==="ssh"?
+      {host_key_fingerprint:detail.host_key_fingerprint}:
+      {winrm_auth:detail.winrm_auth||"ntlm"})};
+  const fetchImpl=opts.fetch||fetch;
+  const resp=await fetchImpl(new URL("/v1/run",url),{method:"POST",
+    headers:{"content-type":"application/json",
+      authorization:`Bearer ${token}`},
+    body:JSON.stringify(job),
+    signal:AbortSignal.timeout(75000)}).catch(e=>{
+      throw Object.assign(
+        Error(`SSH/WinRM executor unreachable: ${e.cause?.code||e.message}`),
+        {status:502,public:true});});
+  const data=await resp.json().catch(()=>({}));
+  if(!resp.ok)throw Object.assign(
+    Error(`SSH/WinRM executor refused: ${str(data.error||resp.status,500)}`),
+    {status:502,public:true});
+  if(data.proof!=="live-read"||data.executed!==true)
+    throw Object.assign(Error("SSH/WinRM executor returned no live-read proof"),
+      {status:502,public:true});
+  return normalizeSshWinrmResult(detail,data);
+}
 export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
   const base="/api/operations/connectors";
   const key=loadKey(process.env.SETTINGS_KEY);
@@ -558,7 +644,9 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
       actions:actions.map(a=>({...a,id:Number(a.id),
         instance_id:Number(a.instance_id)})),
       engagements:engagements.map(e=>({id:Number(e.id),name:e.name,status:e.status})),
-      encryption_available:!!key,admin:false,origin,
+      encryption_available:!!key,
+      ssh_winrm_executor_configured:sshWinrmExecutorConfigured(),
+      admin:false,origin,
       summary:{instances:list.filter(x=>x.status!=="archived").length,
         healthy:list.filter(x=>x.last_status==="ok").length,
         assets:assets.length,events:events.length,
@@ -625,24 +713,30 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
             summary:`Profile ${detail.profile}. Transport executor not bundled yet — no RPC was sent.`,
             detail:{rpc:detail.rpc||buildNetconfRpc(detail.profile)}}],
           note:"NETCONF profile validated; transport not executed (stub)"};
-      }else if(detail.protocol==="ssh"){
-        proof="stub";
-        result={assets:[{external_id:detail.host,name:row.name,kind:"host",
-          address:detail.host,status:"unknown",detail:{}}],
-          events:[{external_id:"ssh-profile-validated",severity:"info",
-            title:"SSH fixed profile validated",
-            summary:`Profile ${detail.profile} (${(detail.commands||[]).join("; ")}). `+
-              "Transport executor not bundled in Phase 1 — nothing was executed.",
-            detail:{}}],note:"SSH profile validated; transport not executed (stub)"};
-      }else if(detail.protocol==="winrm"){
-        proof="stub";
-        result={assets:[{external_id:detail.host,name:row.name,kind:"windows-server",
-          address:detail.host,status:"unknown",detail:{}}],
-          events:[{external_id:"winrm-profile-validated",severity:"info",
-            title:"WinRM fixed profile validated",
-            summary:`Profile ${detail.profile} (${(detail.commands||[]).join("; ")}). `+
-              "Transport executor not bundled yet — nothing was executed.",
-            detail:{}}],note:"WinRM profile validated; transport not executed (stub)"};
+      }else if(detail.protocol==="ssh"||detail.protocol==="winrm"){
+        const label=detail.protocol==="winrm"?"WinRM":"SSH";
+        const missing=!sshWinrmExecutorConfigured()?
+          "isolated SSH/WinRM executor is not configured (SSH_WINRM_EXECUTOR_URL/TOKEN)":
+          !detail.credential_ref?
+          "credential_ref is not set on this connector":
+          detail.protocol==="ssh"&&!detail.host_key_fingerprint?
+          "SSH host key fingerprint is not pinned on this connector":"";
+        if(missing){
+          proof="stub";
+          result={assets:[{external_id:detail.host,name:row.name,
+            kind:detail.protocol==="winrm"?"windows-server":"host",
+            address:detail.host,status:"unknown",
+            detail:{proof:"stub",server:{profile:detail.profile}}}],
+            events:[{external_id:`${detail.protocol}-profile-validated`,
+              severity:"info",title:`${label} fixed profile validated`,
+              summary:`Profile ${detail.profile} (${(detail.commands||[]).join("; ")}). `+
+                `Nothing was executed: ${missing}.`,
+              detail:{proof:"stub"}}],
+            note:`${label} profile validated; not executed (stub): ${missing}`};
+        }else{
+          result=await dispatchSshWinrm({...detail,name:row.name});
+          proof="live-read";
+        }
       }else if(detail.protocol==="webhook"){
         proof="waiting";
         result={assets:[],events:[],note:"Waiting for token-authenticated webhook deliveries"};
@@ -669,10 +763,12 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
   // Background scheduler: atomic claim by advancing next_sync_at.
   let timer=null;
   async function tick(){
+    const protocols=sshWinrmExecutorConfigured()?
+      "'rest','openapi','snmp','ssh','winrm'":"'rest','openapi','snmp'";
     const due=await rows(`update connector_instances
       set next_sync_at=now()+(coalesce((detail->>'interval_minutes')::int,60)||' minutes')::interval
       where id in (select id from connector_instances
-        where status='active' and protocol in ('rest','openapi','snmp')
+        where status='active' and protocol in (${protocols})
         and coalesce(next_sync_at,now())<=now() order by next_sync_at limit 10
         for update skip locked) returning *`).catch(()=>[]);
     for(const row of due)await syncInstance(row).catch(()=>{});

@@ -51,16 +51,20 @@ Wazuh/CrowdSec/Suricata/Zeek/Falco/Cloudflare event with application
 and network logs from the same attacker IP, user or asset. Virgo
 never auto-blocks; response actions stay approval-only there.
 
-## Fixed profiles (stub transport)
+## Fixed profiles (isolated executor)
 
 - **Windows Server (WinRM)** — fixed PowerShell read profiles
-  (inventory, security posture, network). Arbitrary commands are
-  rejected and the transport executor is not bundled yet, so syncs
-  are labelled stub and execute nothing. Migration
-  `0084_connector_server_security` allows the `winrm` protocol.
-- **Linux SSH** — new fixed profiles `linux-security`,
-  `linux-network` and `docker-host` join the existing SSH catalog;
-  same stub-transport honesty as Phase 1.
+  (inventory, security posture, network) over HTTPS with explicit
+  NTLM/Basic auth, executed only by the isolated
+  `ssh-winrm-executor/` sidecar. Arbitrary commands and credential
+  values are rejected; credentials come from executor env refs.
+  Migration `0084_connector_server_security` allows the `winrm`
+  protocol. See `docs/ssh-winrm-executor.md`.
+- **Linux SSH** — fixed profiles `linux-security`, `linux-network`
+  and `docker-host` join the existing SSH catalog, executed by the
+  same sidecar with host-key fingerprint pinning.
+- Without the executor configured, both stay labelled `stub` and
+  execute nothing; successful reads carry `proof: live-read`.
 
 ## ARTEX tie-in
 
@@ -80,4 +84,6 @@ findings SLA against a scoped asset, also explicitly.
   TLS or a socket proxy and keep the LAN opt-in deliberate.
 - Wazuh alerts depend on what the manager API exposes; indexer-backed
   alert search is not claimed.
-- WinRM/SSH transports are not executed.
+- SSH/WinRM are fixture-proven (OpenSSH-binary fixtures + local
+  HTTPS WS-Man stub), not live-host proven; see
+  `docs/ssh-winrm-executor.md` for the exact limits.
