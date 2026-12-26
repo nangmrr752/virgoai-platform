@@ -23,9 +23,20 @@ results.
 4. **The agent polls**: `POST /api/relay/heartbeat`,
    `POST /api/relay/jobs/claim` (oldest queued job, atomic claim), then
    `POST /api/relay/jobs/:id/result` with the job nonce.
-5. **Results are normalized** into Connector Hub assets/events under a
-   `relay:<name>` connector instance, with secret-shaped text redacted
-   and caps of 100 assets / 100 events per job.
+5. **The bundled agent executes real bounded reads**: SNMPv2c GET
+   (system) and GETNEXT walks (interfaces, capped), HTTPS health on a
+   pinned IP with TLS SNI/Host (redirects reported, not followed), TCP
+   banner (sends nothing), DNS records (wire client to the site
+   resolver when `RELAY_DNS_SERVER` is set, TCP retry on truncation),
+   and a device-inventory composite. Hostnames are resolved once,
+   pinned, and — when a CIDR is allowlisted — every resolved address
+   must sit inside it, so DNS rebinding cannot escape the allowlist.
+   Per-read and whole-job timeouts cap every profile.
+6. **Results are normalized** into Connector Hub assets/events under a
+   `relay:<name>` connector instance, with secret-shaped text redacted,
+   caps of 100 assets / 100 events per job, and a proof label:
+   `live-read` for real executor results, `simulated` only for the
+   explicit stub.
 
 ## Safety controls
 
@@ -39,8 +50,16 @@ results.
   relay and cancels its queued/claimed jobs. Releasing it resumes normal
   polling; token rotation/revocation is separate.
 - **Least privilege**: the agent can only run the profiles and ports the
-  operator allowlisted for that relay's targets. It holds no device
-  credentials in Virgo and accepts no inbound connections.
+  operator allowlisted for that relay's targets. Device credentials
+  live only in the agent's environment (`RELAY_SNMP_COMMUNITY` or the
+  env var named by `RELAY_SNMP_COMMUNITY_REF`, optional
+  `RELAY_HTTPS_CA_FILE`); a job payload carrying a credential-shaped
+  field is refused in Virgo, in the agent and in result ingest. The
+  agent accepts no inbound connections.
+- **Stub is explicit only**: simulated results happen only when the
+  operator sets `RELAY_EXECUTOR=stub` on the agent (or clicks
+  **Simulate agent run** in the UI); the default executor performs
+  real reads and every result is labelled `live-read` or `simulated`.
 - Every enrollment, target, job, kill, rotation and completion is
   audit-logged.
 
@@ -51,17 +70,22 @@ Node install steps.
 
 ## Honest limits
 
-- The bundled `relay-agent/` executor is **stub/simulated**: it proves
-  the enrollment, heartbeat, claim, nonce and ingest pipeline and
-  returns labelled synthetic results, but it does not contact a real
-  SNMP/HTTPS/DNS device yet. The **Simulate agent run** button does the
-  same from the UI. Real device reads replace `simulateProfile()`
-  behind the same contract.
+- The bundled `relay-agent/` executor performs real fixed-profile
+  reads, proven in tests against local SNMP/HTTPS/TCP/DNS fixtures; a
+  live customer device has not been claimed. SNMP is v2c only (no
+  v3 auth/privacy yet) and the community defaults to the well-known
+  read-only `public` unless the operator sets it in the agent
+  environment. HTTPS health checks one fixed path
+  (`RELAY_HTTPS_HEALTH_PATH`, default `/`) and self-signed certificates
+  are refused unless `RELAY_HTTPS_ALLOW_SELF_SIGNED=1` or a CA file is
+  provided. The **Simulate agent run** button and
+  `RELAY_EXECUTOR=stub` remain labelled simulation for pipeline checks.
 - Polling means job latency up to the poll interval (default 30s);
   there is no push channel.
 - One enrollment token per relay; a stolen token can claim that relay's
   jobs until it expires or is revoked — keep the kill switch and
   rotation in your incident runbook.
-- Hostname targets are checked by name and port allowlist; CIDR checks
-  apply to IP targets (DNS rebinding defence belongs in the real
-  executor's resolver checks).
+- Hostname targets are resolved by the agent, pinned to one validated
+  address, and refused when any resolved IPv4 address falls outside
+  the allowlisted CIDR; IPv6 targets skip CIDR checks (IPv4 CIDRs
+  only).

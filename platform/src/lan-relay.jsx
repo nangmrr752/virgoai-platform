@@ -18,14 +18,19 @@ export function LanRelay({api}){
  const s=data.summary||{};
  return <section className="stack alert-noise log-anomaly ai-defense lan-relay">
   <div className="row wrap"><Radio/><h2>LAN connector relay agent</h2>
-   <span className="an-badge">outbound-only</span></div>
+   <span className="an-badge">outbound-only</span>
+   <span className="an-badge">real executor · live read</span></div>
   <small>For branch and office LANs Virgo cannot reach directly: a small
    relay agent inside the site polls Virgo over outbound HTTPS, heartbeats,
    claims queued jobs and posts results — no inbound ports, no VPN. Jobs are
    fixed connector read profiles (SNMP, HTTPS health, banner, DNS, inventory)
    against operator-allowlisted CIDR / host / port targets only. Arbitrary
-   shell, commands and proxying are refused. Results land in Connector Hub
-   as normalized assets and events.</small>
+   shell, commands and proxying are refused. The bundled agent executes
+   real bounded reads (SNMPv2c GET/walk, pinned-IP HTTPS health, TCP
+   banner, DNS) with credentials from its own environment only;
+   simulated results happen only with RELAY_EXECUTOR=stub explicitly set
+   and are labelled simulated. Results land in Connector Hub as
+   normalized assets and events with a live-read / simulated proof label.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   {token&&<p role="status">Enrollment token shown once: <code>{token}</code><br/>
    <small>Set RELAY_TOKEN on the relay agent. Stored hashed; rotate or revoke any time.</small></p>}
@@ -82,7 +87,8 @@ export function LanRelay({api}){
     <span className={"an-pill "+(j.status==="completed"?"an-ok":
      j.status==="failed"||j.status==="expired"?"an-bad":"an-warn")}>{j.status}</span>
     <span className="an-pill">{j.relay_name}</span>
-    {j.simulated&&<span className="an-pill">simulated</span>}
+    {j.simulated?<span className="an-pill an-warn">simulated</span>:
+     j.proof==="live-read"&&<span className="an-pill an-ok">live read</span>}
     <small>{new Date(j.created_at).toLocaleString()}</small></div>
    <small>{j.summary||j.error||
     `${j.assets_count} asset(s), ${j.events_count} event(s) ingested into Connector Hub`}</small>

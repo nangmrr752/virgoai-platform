@@ -6,11 +6,11 @@ HTTPS, heartbeats, claims queued jobs and posts results. It listens on
 no port, needs no inbound firewall rule or VPN, never runs a shell and
 never proxies arbitrary traffic.
 
-> **Honest limit:** the bundled executor is a **stub/simulated**
-> implementation. It validates the job contract and returns clearly
-> labelled synthetic results; it does not contact a real device yet.
-> Replace `simulateProfile()` in `agent.js` with real read-only
-> SNMP/HTTPS/DNS reads behind the same contract for production use.
+> The bundled executor performs **real bounded read-only reads**:
+> SNMPv2c GET/walk, pinned-IP HTTPS health, TCP banner, DNS records
+> and a device-inventory composite, proven in tests against local
+> fixtures. Simulated results happen **only** when you explicitly set
+> `RELAY_EXECUTOR=stub`, and are labelled simulated end to end.
 
 ## Install
 
@@ -35,7 +35,18 @@ VIRGO_URL=https://your-virgo.example.org RELAY_TOKEN=virgo_relay_… \
   node relay-agent/agent.js          # add --once for a single poll
 ```
 
-Optional: `RELAY_POLL_SECONDS` (5–300, default 30).
+Optional environment (credentials live here, never in job payloads):
+
+- `RELAY_SNMP_COMMUNITY` — SNMPv2c read community (default `public`);
+  or `RELAY_SNMP_COMMUNITY_REF=MY_VAR` to read it from another env var.
+- `RELAY_HTTPS_HEALTH_PATH` — fixed health path (default `/`).
+- `RELAY_HTTPS_CA_FILE` — CA bundle for internal PKI;
+  `RELAY_HTTPS_ALLOW_SELF_SIGNED=1` explicitly accepts self-signed.
+- `RELAY_DNS_SERVER` — site resolver `host[:port]` for DNS profiles.
+- `RELAY_JOB_TIMEOUT_MS` (1000–60000, default 15000),
+  `RELAY_MAX_INTERFACES` (1–128, default 64),
+  `RELAY_POLL_SECONDS` (5–300, default 30).
+- `RELAY_EXECUTOR=stub` — explicit simulation only; default is real.
 
 ## Contract
 

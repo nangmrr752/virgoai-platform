@@ -8922,5 +8922,19 @@ test("lan relay: allowlist, cidr, fixed profiles, result redaction", async () =>
   assert.equal(result.events[0].severity, "info");
   assert.ok(!JSON.stringify(result).includes("demo-relay-secret"));
   assert.ok(!JSON.stringify(result).includes("ops@example.com"));
+  assert.equal(result.proof, "simulated");
+  assert.equal(result.executor, "stub");
+  const live = normalizeRelayResult({ simulated: false, executor: "real",
+    proof: "live-read", summary: "SNMP system read",
+    assets: [{ external_id: "192.168.10.2", name: "core-switch",
+      kind: "network-device", address: "192.168.10.2", status: "up",
+      note: "sysDescr: FixtureSwitch" }],
+    events: [{ external_id: "e2", severity: "info", title: "live" }] },
+    { profile: "snmp-system" });
+  assert.equal(live.proof, "live-read");
+  assert.equal(live.executor, "real");
+  assert.equal(live.assets[0].detail.proof, "live-read");
   assert.throws(() => normalizeRelayResult({ shell: "id" }), /fixed read profiles/);
+  assert.throws(() => normalizeRelayResult({ community: "private" }),
+    /fixed read profiles/);
 });
