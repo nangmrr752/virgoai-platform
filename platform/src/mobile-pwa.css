@@ -1,0 +1,22 @@
+.mobile-pwa h3{margin:4px 0}
+.mpwa-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.mpwa-card{border:1px solid var(--border,rgba(120,140,180,.35));border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--surface,#fff) 88%,transparent)}
+.mpwa-card h3{display:flex;align-items:center;gap:8px}
+.mpwa-card p{margin:0;opacity:.85}
+.mpwa-card label{display:flex;gap:8px;align-items:center}
+.mpwa-list{display:flex;flex-direction:column;gap:12px}
+.mpwa-item{border:1px solid var(--border,rgba(120,140,180,.35));border-left:5px solid #2ea05a;border-radius:16px;padding:14px;background:color-mix(in srgb,var(--surface,#fff) 88%,transparent)}
+.mpwa-item.high{border-left-color:#e8a13a}
+.mpwa-item.critical{border-left-color:#b3261e}
+.mpwa-item p{margin:4px 0;opacity:.88;overflow-wrap:anywhere}
+.mpwa-blocked{color:#b3261e}
+.mpwa-actions button{min-height:44px;padding:10px 18px;border-radius:12px;font-weight:600}
+.mpwa-approve{background:#2ea05a;color:#fff;border:0}
+.mpwa-reject{background:transparent;color:#b3261e;border:1px solid #b3261e}
+.mpwa-actions button:disabled{opacity:.45}
+.mpwa-empty{display:flex;gap:8px;align-items:center;opacity:.85}
+@media(max-width:640px){
+ .mpwa-cards{grid-template-columns:1fr}
+ .mpwa-actions button{flex:1 1 40%}
+ .mobile-pwa .row.wrap button{min-height:40px}
+}
