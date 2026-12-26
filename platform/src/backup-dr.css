@@ -1,0 +1,5 @@
+.backup-dr h3{margin:8px 0 0}
+.backup-form input,.backup-form select{max-width:240px}
+.backup-import{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.backup-import input{max-width:180px}
+@media(max-width:640px){.backup-form input,.backup-form select{max-width:100%;flex:1 1 140px}}

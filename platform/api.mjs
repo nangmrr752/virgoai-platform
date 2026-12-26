@@ -49,6 +49,7 @@ import { installEnterpriseSso, installEnterpriseSsoPublic } from "./enterprise-s
 import { installRetention } from "./retention.mjs";
 import { installMobilePwa } from "./mobile-pwa.mjs";
 import { installHaWorkers } from "./ha-workers.mjs";
+import { installBackupDr } from "./backup-dr.mjs";
 import { installComputerAgent } from "./computer-agent.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
@@ -322,7 +323,11 @@ installMcpGatewayEvaluate(app,{one,rows,event,notify:notifyIncident});
 installAiOutputGuardEvaluate(app,{one,rows,event,notify:notifyIncident});
 installLanRelayAgent(app,{one,rows,event});
 installEnterpriseSsoPublic(app,{one,rows,session,origin:ORIGIN});
-app.use("/api", express.json({ limit: "256kb" }), async (req, res, next) => {
+const jsonBody = express.json({ limit: "256kb" });
+const backupJsonBody = express.json({ limit: "12mb" });
+app.use("/api", (req, res, next) =>
+  (req.path === "/operations/backup" ? backupJsonBody : jsonBody)(req, res, next),
+  async (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (req.method !== "GET")
     check(
@@ -740,6 +745,7 @@ installEnterpriseSso(app,{one,rows,allow,check,event,origin:ORIGIN});
 installRetention(app,{one,rows,allow,check,event});
 installMobilePwa(app,{one,rows,allow,check,event,origin:ORIGIN,confirm:(req,summary)=>duo.confirm(req.user,summary)});
 installHaWorkers(app,{one,rows,allow,check,event});
+installBackupDr(app,{one,rows,pool,allow,check,event});
 installWeeklyBrief(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
