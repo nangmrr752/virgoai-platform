@@ -128,6 +128,7 @@ export const FEATURES = [
   admin("Infrastructure", "Admin", "admin-infrastructure", "Infrastructure", "connections clusters"),
   admin("Connectors", "Admin", "admin-connectors", "Connectors", "knowledge telemetry sources"),
   admin("MCP tools", "Admin", "admin-mcp-tools", "MCP tools", "gateway tools"),
+  ops("Admin", "airgap", "Air-gap bundle", "air gap offline bundle signed manifest image digest checksum compose helm model placeholder update import export readiness disconnected"),
 ];
 
 export const featureById = (id) => FEATURES.find((f) => f.id === id) || null;

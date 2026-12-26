@@ -44,6 +44,7 @@ import { installAiOutputGuard, installAiOutputGuardEvaluate } from "./ai-output-
 import { installLanRelay, installLanRelayAgent } from "./lan-relay.mjs";
 import { installExecutorProvenance } from "./executor-provenance.mjs";
 import { installMspConsole } from "./msp-console.mjs";
+import { installAirgapBundle } from "./airgap-bundle.mjs";
 import { installComputerAgent } from "./computer-agent.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
@@ -719,6 +720,7 @@ installAiOutputGuard(app,{one,rows,allow,check,event,notify:notifyIncident});
 installLanRelay(app,{one,rows,allow,check,event});
 installExecutorProvenance(app,{one,rows,allow,check,event});
 installMspConsole(app,{one,rows,allow,check,event});
+installAirgapBundle(app,{one,rows,allow,check,event});
 installWeeklyBrief(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
