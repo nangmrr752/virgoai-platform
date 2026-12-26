@@ -21,8 +21,10 @@ export const RELAY_PROFILES={
  "dns-records":{label:"DNS records",default_port:53,
   description:"Resolve A/AAAA/CNAME records via the site resolver"},
  "device-inventory":{label:"Device inventory",default_port:443,
-  description:"Vendor read-only inventory profile (model, firmware, health)"}};
-const FORBIDDEN=["command","shell","argv","script","url","proxy","exec","cmd"];
+  description:"Composite live read: SNMP system+interfaces, HTTPS health or TCP banner, plus DNS"}};
+const FORBIDDEN=["command","shell","argv","script","url","proxy","exec","cmd",
+ "community","password","passwd","secret","credential","credentials",
+ "authorization","api_key"];
 function refuseForbidden(input={}){
  for(const k of FORBIDDEN)
   if(input[k]!==undefined&&String(input[k]).trim()!=="")
@@ -103,13 +105,20 @@ export function redactRelayText(v,max=500){
  return str(v,max).replace(SECRET_RE,"[redacted]");}
 export function normalizeRelayResult(input={},job={}){
  refuseForbidden(input);
+ // Proof label: only an explicit stub executor may claim "simulated";
+ // a real executor result is a live read of the allowlisted target.
+ const simulated=!!input.simulated;
+ const proof=simulated?"simulated":
+  (input.proof==="live-read"?"live-read":"relay-result");
+ const executor=simulated?"stub":
+  (input.executor==="real"?"real":"unknown");
  const assets=(Array.isArray(input.assets)?input.assets:[]).slice(0,100)
   .map((a,i)=>({external_id:str(a.external_id||`relay-asset-${i+1}`,200),
    name:redactRelayText(a.name||a.external_id||`asset-${i+1}`,240),
    kind:str(a.kind||"device",60)||"device",
    address:str(a.address,255),status:str(a.status||"unknown",60),
    detail:{relay:true,profile:job.profile||"",
-    simulated:!!input.simulated,
+    simulated,proof,executor,
     note:redactRelayText(a.note||a.detail?.note||"",300)}}));
  const severities=["critical","high","medium","low","info"];
  const events=(Array.isArray(input.events)?input.events:[]).slice(0,100)
@@ -118,8 +127,8 @@ export function normalizeRelayResult(input={},job={}){
    title:redactRelayText(e.title||"Relay event",240),
    summary:redactRelayText(e.summary||"",500),
    detail:{relay:true,profile:job.profile||"",
-    simulated:!!input.simulated}}));
- return {assets,events,simulated:!!input.simulated,
+    simulated,proof,executor}}));
+ return {assets,events,simulated,proof,executor,
   summary:redactRelayText(input.summary||"",500)};}
 export function sampleRelayData(){
  return {relay:{name:"branch-relay-1",site:"Branch office LAN",token_days:90},
@@ -338,7 +347,7 @@ export function installLanRelay(app,{one,rows,allow,check,event}){
     assets_count=$1,events_count=$2,completed_at=now(),
     detail=$3,updated_at=now() where id=$4 returning id`,
     stored.assets,stored.events,
-    JSON.stringify({simulated:true,summary:result.summary}),job.id);
+    JSON.stringify({simulated:true,proof:"simulated",executor:"stub",summary:result.summary}),job.id);
    await event(req,"Connect",
     `LAN relay "${relay.name}" simulated job #${job.id} completed`);
    return reply({simulated:true,claimed:true,job_id:Number(job.id),...stored});}
@@ -419,7 +428,7 @@ export function installLanRelayAgent(app,{one,rows,event}){
     events_count=$3,error=$4,detail=$5,completed_at=now(),updated_at=now()
     where id=$6 returning id`,failed?"failed":"completed",stored.assets,
     stored.events,redactRelayText(req.body?.error||"",300),
-    JSON.stringify({simulated:result.simulated,summary:result.summary}),
+    JSON.stringify({simulated:result.simulated,proof:result.proof,executor:result.executor,summary:result.summary}),
     job.id);
    const fakeReq={user:{id:null,team:relay.team,role:"admin"}};
    await event(fakeReq,"Connect",
