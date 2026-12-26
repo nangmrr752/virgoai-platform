@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8421,8 +8421,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 44);
-  assert.equal(new Set(opsTabs).size, 43);
+  assert.equal(opsTabs.length, 45);
+  assert.equal(new Set(opsTabs).size, 44);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8439,6 +8439,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Connect/lan-relay").id, "ops-lan-relay");
   assert.equal(resolveHash("#Govern/msp").id, "ops-msp");
   assert.equal(resolveHash("#Admin/airgap").id, "ops-airgap");
+  assert.equal(resolveHash("#Admin/sso").id, "ops-sso");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
   assert.equal(workflowFeatures("Connect", member).length, 0);
@@ -9084,6 +9085,125 @@ test("airgap bundle: signed manifest, checksums, readiness, update plan", async 
   assert.deepEqual(plan.changed_images, ["virgo/platform"]);
   assert.match(plan.summary, /0\.9\.0-alpha → 0\.9\.1-alpha/);
   assert.equal(updatePlan(null, manifest).from, null);
+});
+
+test("enterprise sso: oidc discovery/pkce/jwks, saml signed assertion, scim shapes", async () => {
+  const { validateProvider, validateDiscovery, authorizationUrl,
+    verifyIdToken, pkcePair, parseSamlMetadata, verifySamlAssertion,
+    samlCanonicalize, roleForGroups, validateMapping, parseScimUser,
+    parseScimGroup, scimUserResource, sampleSsoData } =
+    await import("./enterprise-sso.mjs");
+  const { generateKeyPairSync, createSign, createHash } =
+    await import("node:crypto");
+  const sample = sampleSsoData();
+  assert.equal(validateProvider(sample.provider).slug, "sample-idp");
+  assert.throws(()=>validateProvider({...sample.provider,
+    issuer:"http://idp.example.com"}), /must be https/);
+  assert.throws(()=>validateProvider({...sample.provider,
+    secret_ref:"hunter2"}), /env:/);
+  const discovery = validateDiscovery({
+    issuer:"https://idp.example.com",
+    authorization_endpoint:"https://idp.example.com/authorize",
+    token_endpoint:"https://idp.example.com/token",
+    jwks_uri:"https://idp.example.com/jwks",
+    grant_types_supported:["authorization_code"],
+    code_challenge_methods_supported:["S256"]},
+    "https://idp.example.com");
+  assert.throws(()=>validateDiscovery({issuer:"https://evil.example.com"},
+    "https://idp.example.com"), /does not match/);
+  const { verifier, challenge } = pkcePair();
+  assert.ok(verifier.length >= 43 && challenge.length >= 43);
+  const url = new URL(authorizationUrl(discovery,{clientId:"virgo",
+    redirectUri:"https://virgo.example.com/api/sso/x/callback",
+    state:"st",nonce:"nn",challenge}));
+  assert.equal(url.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(url.searchParams.get("response_type"), "code");
+  // Local IdP fixture: RSA key, JWKS served by stub fetch, signed JWT.
+  const { publicKey, privateKey } = generateKeyPairSync("rsa",
+    { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format:"jwk" }), kid:"k1" };
+  const b64 = v => Buffer.from(JSON.stringify(v)).toString("base64url");
+  const now = Math.floor(Date.now()/1000);
+  const head = b64({ alg:"RS256", kid:"k1", typ:"JWT" });
+  const body = b64({ iss:"https://idp.example.com", aud:"virgo",
+    sub:"u1", email:"ada@example.com", email_verified:true,
+    groups:["virgo-developers"], nonce:"nn", iat:now, exp:now+600 });
+  const sig = createSign("RSA-SHA256").update(head+"."+body)
+    .sign(privateKey).toString("base64url");
+  const fetchStub = async () => ({ ok:true,
+    json: async () => ({ keys:[jwk] }) });
+  const claims = await verifyIdToken(head+"."+body+"."+sig,
+    { discovery, clientId:"virgo", nonce:"nn", fetchImpl:fetchStub });
+  assert.equal(claims.email, "ada@example.com");
+  await assert.rejects(()=>verifyIdToken(head+"."+body+"."+sig,
+    { discovery, clientId:"virgo", nonce:"wrong", fetchImpl:fetchStub }),
+    /nonce/);
+  await assert.rejects(()=>verifyIdToken(head+"."+b64({iss:"x"})+"."+sig,
+    { discovery, clientId:"virgo", nonce:"nn", fetchImpl:fetchStub }),
+    /signature|issuer/);
+  // SAML metadata + signed assertion fixture.
+  const certPem = publicKey.export({ type:"spki", format:"pem" });
+  const meta = parseSamlMetadata(
+    `<md:EntityDescriptor xmlns:md="urn:x" entityID="https://idp.example.com/saml">`+
+    `<md:IDPSSODescriptor><md:SingleSignOnService `+
+    `Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" `+
+    `Location="https://idp.example.com/sso"/></md:IDPSSODescriptor>`+
+    `</md:EntityDescriptor>`);
+  assert.equal(meta.saml_sso_url, "https://idp.example.com/sso");
+  const assertionCore =
+    `<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_a1" Version="2.0">`+
+    `<saml:Issuer>https://idp.example.com/saml</saml:Issuer>`+
+    `<saml:Subject><saml:NameID>ada@example.com</saml:NameID>`+
+    `<saml:SubjectConfirmation><saml:SubjectConfirmationData Recipient="https://virgo.example.com/api/sso/x/acs"/></saml:SubjectConfirmation></saml:Subject>`+
+    `<saml:Conditions NotBefore="2020-01-01T00:00:00Z" NotOnOrAfter="2999-01-01T00:00:00Z">`+
+    `<saml:AudienceRestriction><saml:Audience>https://virgo.example.com</saml:Audience></saml:AudienceRestriction></saml:Conditions>`+
+    `<saml:AttributeStatement><saml:Attribute Name="groups">`+
+    `<saml:AttributeValue>virgo-ops</saml:AttributeValue></saml:Attribute></saml:AttributeStatement>`+
+    `</saml:Assertion>`;
+  const digest = createHash("sha256")
+    .update(samlCanonicalize(assertionCore)).digest("base64");
+  const signedInfo =
+    `<ds:SignedInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#">`+
+    `<ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>`+
+    `<ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>`+
+    `<ds:Reference URI="#_a1"><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>`+
+    `<ds:DigestValue>${digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>`;
+  const signature = createSign("RSA-SHA256")
+    .update(samlCanonicalize(signedInfo)).sign(privateKey)
+    .toString("base64");
+  const signed = assertionCore.replace("</saml:Assertion>",
+    `<ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">${signedInfo}`+
+    `<ds:SignatureValue>${signature}</ds:SignatureValue></ds:Signature></saml:Assertion>`);
+  const parsed = verifySamlAssertion(
+    `<samlp:Response>${signed}</samlp:Response>`,
+    { entityId:"https://idp.example.com/saml", certPem,
+      audience:"https://virgo.example.com",
+      recipient:"https://virgo.example.com/api/sso/x/acs" });
+  assert.equal(parsed.email, "ada@example.com");
+  assert.deepEqual(parsed.groups, ["virgo-ops"]);
+  assert.throws(()=>verifySamlAssertion(assertionCore,
+    { entityId:"https://idp.example.com/saml", certPem }),
+    /Unsigned/);
+  assert.throws(()=>verifySamlAssertion(
+    signed.replace("ada@example.com","eve@example.com"),
+    { entityId:"https://idp.example.com/saml", certPem }),
+    /digest/);
+  // Mapping + SCIM shapes.
+  assert.equal(roleForGroups(["everyone","virgo-ops"], sample.mappings),
+    "analyst");
+  assert.equal(roleForGroups(["nope"], sample.mappings), null);
+  assert.equal(validateMapping({group_name:"g",role:"admin"}).role,
+    "admin");
+  assert.throws(()=>validateMapping({group_name:"g",role:"root"}),
+    /role must be/);
+  const scim = parseScimUser({userName:"Ada@Example.com",
+    externalId:"ext-1",active:false});
+  assert.equal(scim.email, "ada@example.com");
+  assert.equal(scim.active, false);
+  assert.equal(parseScimGroup({displayName:"virgo-ops",
+    members:[{value:"3"}]}).members[0], "3");
+  assert.equal(scimUserResource({id:3,external_id:"ext-1",
+    email:"ada@example.com",active:false,role:"disabled"}).active, false);
 });
 
 test("lan relay: allowlist, cidr, fixed profiles, result redaction", async () => {

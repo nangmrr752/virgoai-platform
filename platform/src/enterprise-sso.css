@@ -1,0 +1,3 @@
+.sso .sso-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.sso label{display:flex;flex-direction:column;gap:4px;font-size:.9em}
+.sso textarea{width:100%;font-family:ui-monospace,monospace;font-size:.8em}

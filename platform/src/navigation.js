@@ -129,6 +129,7 @@ export const FEATURES = [
   admin("Connectors", "Admin", "admin-connectors", "Connectors", "knowledge telemetry sources"),
   admin("MCP tools", "Admin", "admin-mcp-tools", "MCP tools", "gateway tools"),
   ops("Admin", "airgap", "Air-gap bundle", "air gap offline bundle signed manifest image digest checksum compose helm model placeholder update import export readiness disconnected"),
+  ops("Admin", "sso", "Enterprise SSO", "enterprise sso oidc saml scim entra okta google workspace identity provider provisioning deprovision group role mapping break glass jit pkce jwks"),
 ];
 
 export const featureById = (id) => FEATURES.find((f) => f.id === id) || null;

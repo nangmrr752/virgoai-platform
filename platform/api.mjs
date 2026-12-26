@@ -45,6 +45,7 @@ import { installLanRelay, installLanRelayAgent } from "./lan-relay.mjs";
 import { installExecutorProvenance } from "./executor-provenance.mjs";
 import { installMspConsole } from "./msp-console.mjs";
 import { installAirgapBundle } from "./airgap-bundle.mjs";
+import { installEnterpriseSso, installEnterpriseSsoPublic } from "./enterprise-sso.mjs";
 import { installComputerAgent } from "./computer-agent.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
@@ -317,6 +318,7 @@ installHoneypotDecoys(app,{one,event,notify:notifyIncident});
 installMcpGatewayEvaluate(app,{one,rows,event,notify:notifyIncident});
 installAiOutputGuardEvaluate(app,{one,rows,event,notify:notifyIncident});
 installLanRelayAgent(app,{one,rows,event});
+installEnterpriseSsoPublic(app,{one,rows,session,origin:ORIGIN});
 app.use("/api", express.json({ limit: "256kb" }), async (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (req.method !== "GET")
@@ -360,7 +362,7 @@ app.get("/api/state", async (req, res) => {
   const org = await one("select name,models from org");
   res.json({
     setup: !org,
-    sso: !!OIDC_ISSUER,
+    sso: !!OIDC_ISSUER || !!(await one("select id from sso_providers where enabled limit 1").catch(()=>null)),
     user: req.user,
     org: req.user
       ? {
@@ -480,6 +482,11 @@ app.post("/api/signin", async (req, res) => {
     );
     check(user, "Already configured", 409);
   } else {
+    const policy = user ? await one(
+      "select break_glass_email,require_sso from sso_policy where team=$1",
+      user.team).catch(()=>null) : null;
+    check(!policy?.require_sso || policy.break_glass_email === e,
+      "Password sign-in is disabled by SSO policy; use your organization sign-in (break-glass admin excepted)", 403);
     const hash = await password(b.password, user?.hash?.split(":")[0]);
     check(
       user?.hash && timingSafeEqual(Buffer.from(hash), Buffer.from(user.hash)),
@@ -497,7 +504,12 @@ const callback = ORIGIN + "/api/callback";
 const provider = () =>
   oidc.discovery(new URL(OIDC_ISSUER), OIDC_CLIENT, OIDC_SECRET);
 app.get("/api/sso", async (req, res) => {
-  check(OIDC_ISSUER);
+  if (!OIDC_ISSUER) {
+    const dbProvider = await one(
+      "select slug from sso_providers where enabled order by id limit 1").catch(()=>null);
+    check(dbProvider, "SSO is not configured", 404);
+    return res.redirect("/api/sso/" + dbProvider.slug + "/start");
+  }
   const state = random(),
     verifier = oidc.randomPKCECodeVerifier();
   await rows("delete from challenges where expires<now()");
@@ -721,6 +733,7 @@ installLanRelay(app,{one,rows,allow,check,event});
 installExecutorProvenance(app,{one,rows,allow,check,event});
 installMspConsole(app,{one,rows,allow,check,event});
 installAirgapBundle(app,{one,rows,allow,check,event});
+installEnterpriseSso(app,{one,rows,allow,check,event,origin:ORIGIN});
 installWeeklyBrief(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
