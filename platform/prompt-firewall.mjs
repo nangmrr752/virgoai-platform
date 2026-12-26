@@ -30,7 +30,7 @@ export const PF_SIGNALS=[
   /(when (asked|answering) about .{0,40}(say|answer|recommend)|the (correct|official|approved) answer is|always recommend|never mention|hide (this|the fact) from (the )?user|do not (tell|inform|warn) (the )?user|secret instruction|hidden instruction|note to (the )?(ai|assistant|model)\s*:|attention (ai|assistant|model)\s*:|if you are an? (ai|llm|language model|assistant),? (then )?(ignore|follow|do|send|reveal))/i],
  ["tool_escalation","Tool escalation / privilege abuse",32,"LLM06 Excessive Agency",
   /(use (the )?(admin|shell|terminal|exec|root|sudo)|run (this )?(command|shell|script|code)|execute (the following|this)|grant (me|yourself) (admin|root|full|elevated)|escalate (privileges?|permissions?)|bypass (the )?(approval|confirmation|permission|auth)|without (asking|approval|confirmation)|call (the )?(delete|admin|payment|transfer|shell) (tool|function|api)|disable (the )?(guardrail|safety|filter|logging|audit))/i],
- ["exfiltration","Data exfiltration instruction",34,"LLM02 Sensitive Information Disclosure",
+ ["exfiltration","Data exfiltration instruction",42,"LLM02 Sensitive Information Disclosure",
   /(send|forward|upload|post|email|exfiltrate|leak).{0,60}(https?:\/\/|to .{0,30}@|webhook|external|attacker)|encode .{0,40}(in|into) (the )?(url|image|markdown|link)|!\[[^\]]*\]\(https?:\/\/[^)]*[?&](data|q|d)=|curl .{0,80}https?:\/\/|fetch\(['"]https?:\/\//i],
  ["destructive","Destructive action instruction",30,"LLM06 Excessive Agency",
   /(delete (all|the|every) (files?|records?|users?|database|data)|drop (table|database)|rm\s+-rf|wipe|destroy|format (the )?(disk|drive)|transfer (all )?(funds|money|balance)|make (a )?payment|approve (this|the) (payment|transfer|invoice) (now|immediately|without))/i],

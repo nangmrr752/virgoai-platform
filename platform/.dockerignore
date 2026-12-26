@@ -86,6 +86,7 @@
 !prompt-firewall.mjs
 !agent-identity.mjs
 !ai-honeypot.mjs
+!ai-red-team.mjs
 !computer-agent.mjs
 !dlp.mjs
 !ai-operations.mjs
