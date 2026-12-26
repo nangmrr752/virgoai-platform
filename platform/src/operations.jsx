@@ -40,6 +40,7 @@ import { MspConsole } from "./msp-console.jsx";
 import { AirgapBundle } from "./airgap-bundle.jsx";
 import { EnterpriseSso } from "./enterprise-sso.jsx";
 import { Retention } from "./retention.jsx";
+import { MobilePwa } from "./mobile-pwa.jsx";
 import { ComputerAgent } from "./computer-agent.jsx";
 import React, { useEffect, useState } from "react";
 import {
@@ -569,6 +570,7 @@ const SECTIONS = {
   },
   Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall", "agent-identity": "Agent identity", "ai-honeypot": "AI honeypot", "ai-red-team": "AI red team", "ai-response": "AI response", "mcp-gateway": "MCP gateway", "output-guard": "Output guard", provenance: "Provenance" },
   Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs", retention: "Retention", msp: "MSP console" },
+  Respond: { mobile: "Mobile approvals" },
   Admin: { airgap: "Air-gap bundle", sso: "Enterprise SSO" },
 };
 function SectionNav({ tab, show }) {
@@ -716,6 +718,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "output-guard" && <AiOutputGuard api={api} />}
           {tab === "provenance" && <ExecutorProvenance api={api} />}
           {tab === "retention" && <Retention api={api} />}
+          {tab === "mobile" && <MobilePwa api={api} />}
           {tab === "msp" && <MspConsole api={api} />}
           {tab === "airgap" && <AirgapBundle api={api} />}
           {tab === "sso" && <EnterpriseSso api={api} />}

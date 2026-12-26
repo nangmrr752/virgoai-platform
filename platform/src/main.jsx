@@ -2363,3 +2363,7 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
+// Installable PWA: offline shell + Web Push (see docs/mobile-approval-pwa.md).
+if ("serviceWorker" in navigator)
+  window.addEventListener("load", () =>
+    navigator.serviceWorker.register("/sw.js").catch(() => {}));

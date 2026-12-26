@@ -70,6 +70,7 @@ export const FEATURES = [
   { id: "incidents", workflow: "Respond", page: "Security", tab: "incidents", label: "Incidents", module: "Security", keywords: "commander root cause remediation postmortem on-call queue" },
   page("Respond", "Service Desk", "Service Desk", "tickets support requests"),
   page("Respond", "Approvals", "Approvals", "review decisions waiting"),
+  ops("Respond", "mobile", "Mobile approvals", "mobile pwa install push notifications vapid passkey webauthn biometric step up approval inbox incidents remediation pentest computer retention phone"),
 
   ops("Deliver", "ci", "Builds", "jenkins pipelines"),
   ops("Deliver", "gitlab", "GitLab", "pipelines merge requests ci"),
