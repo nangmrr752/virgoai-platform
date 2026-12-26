@@ -96,6 +96,7 @@ export const FEATURES = [
   { id: "ai-honeypot", workflow: "Security", page: "Operations", tab: "ai-honeypot", label: "AI honeypot", module: "Operations", keywords: "ai honeypot deception decoy canary token fake api admin tool credential marker attacker tactic timeline owasp llm" },
   { id: "ai-response", workflow: "Security", page: "Operations", tab: "ai-response", label: "AI response", module: "Operations", keywords: "autonomous response playbook ai attacker honeypot firewall log anomaly red team block rate limit challenge isolate revoke waf rollback approval" },
   { id: "mcp-gateway", workflow: "Security", page: "Operations", tab: "mcp-gateway", label: "MCP gateway", module: "Operations", keywords: "mcp model context protocol tool security gateway server registry schema allowlist agent identity approval rate budget output redaction sdk" },
+  { id: "output-guard", workflow: "Security", page: "Operations", tab: "output-guard", label: "Output guard", module: "Operations", keywords: "ai output data leak guard dlp secret pii payment health source code internal docs canary system prompt classification destination redact block approval sdk" },
   { id: "ai-red-team", workflow: "Security", page: "Operations", tab: "ai-red-team", label: "AI red team", module: "Operations", keywords: "ai red team continuous campaign prompt injection tool abuse memory rag poisoning privilege escalation exfiltration findings sla retest owasp llm" },
   { id: "pentest", workflow: "Security", page: "Security", tab: "pentest", label: "Pentest · ARTEX", module: "Security", keywords: "artex engagements scope planner evidence tools proxy recurring attack chain findings sla" },
 
@@ -175,7 +176,7 @@ export function resolveHash(hash = "") {
   const workflow = head === "AI" ? "AI Workspace" : head;
   if (head === "Operations") return FEATURES.find((f) => f.page === "Operations" && f.tab === tail) || featureById("ops-health");
   if (head === "Admin") return FEATURES.find((f) => f.workflow === "Admin" && slug(f.tab) === tail) || featureById("admin-people");
-  if (head === "Security") return featureById(tail === "pentest" ? "pentest" : tail === "ai-defense" ? "ai-defense" : tail === "prompt-firewall" ? "prompt-firewall" : tail === "agent-identity" ? "agent-identity" : tail === "ai-honeypot" ? "ai-honeypot" : tail === "ai-red-team" ? "ai-red-team" : tail === "ai-response" ? "ai-response" : tail === "mcp-gateway" ? "mcp-gateway" : tail === "anomaly" || tail === "attack-correlation" ? "attack-correlation" : "incidents");
+  if (head === "Security") return featureById(tail === "pentest" ? "pentest" : tail === "ai-defense" ? "ai-defense" : tail === "prompt-firewall" ? "prompt-firewall" : tail === "agent-identity" ? "agent-identity" : tail === "ai-honeypot" ? "ai-honeypot" : tail === "ai-red-team" ? "ai-red-team" : tail === "ai-response" ? "ai-response" : tail === "mcp-gateway" ? "mcp-gateway" : tail === "output-guard" ? "output-guard" : tail === "anomaly" || tail === "attack-correlation" ? "attack-correlation" : "incidents");
   return FEATURES.find((f) =>
     f.workflow === workflow &&
     (f.tab === tail || slug(f.tab || "") === tail || slug(f.label.replace(" · ARTEX", "")) === tail || f.id === tail)
