@@ -41,6 +41,7 @@ import { installAiRedTeam } from "./ai-red-team.mjs";
 import { installAiResponse } from "./ai-response.mjs";
 import { installMcpGateway, installMcpGatewayEvaluate } from "./mcp-gateway.mjs";
 import { installAiOutputGuard, installAiOutputGuardEvaluate } from "./ai-output-guard.mjs";
+import { installLanRelay, installLanRelayAgent } from "./lan-relay.mjs";
 import { installComputerAgent } from "./computer-agent.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
@@ -312,6 +313,7 @@ installAgentIdentityEvaluate(app,{one,rows,event,notify:notifyIncident});
 installHoneypotDecoys(app,{one,event,notify:notifyIncident});
 installMcpGatewayEvaluate(app,{one,rows,event,notify:notifyIncident});
 installAiOutputGuardEvaluate(app,{one,rows,event,notify:notifyIncident});
+installLanRelayAgent(app,{one,rows,event});
 app.use("/api", express.json({ limit: "256kb" }), async (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (req.method !== "GET")
@@ -712,6 +714,7 @@ installAiRedTeam(app,{one,rows,allow,check,event,notify:notifyIncident});
 installAiResponse(app,{one,rows,allow,check,event,notify:notifyIncident});
 installMcpGateway(app,{one,rows,allow,check,event,notify:notifyIncident});
 installAiOutputGuard(app,{one,rows,allow,check,event,notify:notifyIncident});
+installLanRelay(app,{one,rows,allow,check,event});
 installWeeklyBrief(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});

@@ -90,6 +90,7 @@
 !ai-response.mjs
 !mcp-gateway.mjs
 !ai-output-guard.mjs
+!lan-relay.mjs
 !computer-agent.mjs
 !dlp.mjs
 !ai-operations.mjs

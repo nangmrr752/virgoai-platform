@@ -34,6 +34,7 @@ import { AiRedTeam } from "./ai-red-team.jsx";
 import { AiResponse } from "./ai-response.jsx";
 import { McpGateway } from "./mcp-gateway.jsx";
 import { AiOutputGuard } from "./ai-output-guard.jsx";
+import { LanRelay } from "./lan-relay.jsx";
 import { ComputerAgent } from "./computer-agent.jsx";
 import React, { useEffect, useState } from "react";
 import {
@@ -536,7 +537,7 @@ function ConnectionPicker({ list, kind, value, onChange, disabled }) {
 }
 
 const SECTIONS = {
-  Connect: { connectors: "Connectors", computer: "Computer agents" },
+  Connect: { connectors: "Connectors", "lan-relay": "LAN relay", computer: "Computer agents" },
   Observe: {
     health: "Health",
     ai: "AI services",
@@ -707,6 +708,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "ai-response" && <AiResponse api={api} />}
           {tab === "mcp-gateway" && <McpGateway api={api} />}
           {tab === "output-guard" && <AiOutputGuard api={api} />}
+          {tab === "lan-relay" && <LanRelay api={api} />}
           {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (
             <Monitoring
