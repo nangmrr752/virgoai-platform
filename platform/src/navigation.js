@@ -89,6 +89,7 @@ export const FEATURES = [
   ops("Govern", "assets", "Assets", "cloud inventory exposure owner"),
   ops("Govern", "intel", "Intel", "threat cve kev epss patch"),
   ops("Govern", "certs", "Certs", "certificate domain expiry tls"),
+  ops("Govern", "retention", "Retention & legal hold", "retention legal hold purge deletion dry run evidence gdpr data class keep days schedule approval custodian matter"),
   ops("Govern", "msp", "MSP console", "msp multi tenant client workspace delegated access sla report health incidents findings slo connectors"),
 
   { id: "attack-correlation", workflow: "Security", page: "Operations", tab: "anomaly", label: "Attack correlation", module: "Operations", keywords: "log anomaly exploit attacker correlation mitre scheduled scan" },
