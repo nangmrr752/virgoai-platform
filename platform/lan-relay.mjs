@@ -6,6 +6,7 @@
 // normalized into Connector Hub assets/events. See docs/lan-relay-agent.md.
 import {createHash,randomBytes} from "node:crypto";
 import express from "express";
+import {verifyDispatchProvenance} from "./executor-provenance.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
 const hash=v=>createHash("sha256").update(v).digest("hex");
@@ -385,6 +386,8 @@ export function installLanRelayAgent(app,{one,rows,event}){
   await one(`update lan_relay_jobs set status='expired',updated_at=now()
    where relay_id=$1 and status='queued' and expires_at<=now() returning id`,
    relay.id).catch(()=>null);
+  const prov=await verifyDispatchProvenance({one,rows},relay.team,"lan_relay",{via:"relay-claim"});
+  if(!prov.allowed)return res.status(403).json({error:"Executor provenance blocked dispatch: "+prov.reason});
   const job=await one(`update lan_relay_jobs set status='claimed',
    claimed_at=now(),updated_at=now() where id=(
     select id from lan_relay_jobs where relay_id=$1 and status='queued'

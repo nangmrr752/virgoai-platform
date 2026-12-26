@@ -9,6 +9,7 @@
 // desktop/browser/terminal itself. No NVIDIA code is embedded. See
 // docs/computer-agent.md.
 import { createHash } from "node:crypto";
+import {verifyDispatchProvenance} from "./executor-provenance.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 export const SURFACES=["desktop","browser","terminal"];
@@ -516,6 +517,8 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       check(exactCallHash({target_id:target.id,tool:call.tool,args,
         observation_hash:obs.hash})===call.exact_hash,
         "Exact-call hash mismatch; dispatch refused",409);
+      const prov=await verifyDispatchProvenance({one,rows},team,"computer",{via:"computer-dispatch"});
+      check(prov.allowed,"Executor provenance blocked dispatch: "+prov.reason,409);
       const url=process.env.COMPUTER_EXECUTOR_URL;
       const token=process.env.COMPUTER_EXECUTOR_TOKEN;
       if(!url||!token)
