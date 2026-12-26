@@ -32,6 +32,7 @@ import { AgentIdentity } from "./agent-identity.jsx";
 import { AiHoneypot } from "./ai-honeypot.jsx";
 import { AiRedTeam } from "./ai-red-team.jsx";
 import { AiResponse } from "./ai-response.jsx";
+import { McpGateway } from "./mcp-gateway.jsx";
 import { ComputerAgent } from "./computer-agent.jsx";
 import React, { useEffect, useState } from "react";
 import {
@@ -559,7 +560,7 @@ const SECTIONS = {
     dr: "DR",
     chaos: "Chaos",
   },
-  Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall", "agent-identity": "Agent identity", "ai-honeypot": "AI honeypot", "ai-red-team": "AI red team", "ai-response": "AI response" },
+  Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall", "agent-identity": "Agent identity", "ai-honeypot": "AI honeypot", "ai-red-team": "AI red team", "ai-response": "AI response", "mcp-gateway": "MCP gateway" },
   Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs" },
 };
 function SectionNav({ tab, show }) {
@@ -703,6 +704,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "ai-honeypot" && <AiHoneypot api={api} />}
           {tab === "ai-red-team" && <AiRedTeam api={api} />}
           {tab === "ai-response" && <AiResponse api={api} />}
+          {tab === "mcp-gateway" && <McpGateway api={api} />}
           {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (
             <Monitoring
