@@ -87,6 +87,7 @@
 !agent-identity.mjs
 !ai-honeypot.mjs
 !ai-red-team.mjs
+!ai-response.mjs
 !computer-agent.mjs
 !dlp.mjs
 !ai-operations.mjs
