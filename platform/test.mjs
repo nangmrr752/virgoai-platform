@@ -10134,8 +10134,9 @@ test("accessibility: skip link, landmarks, focus, contrast, motion guards", asyn
     assert.ok(guide.includes(needle), needle);
 });
 
-test("khmer docs bodies: core coverage, fallback, search, anchors", async () => {
-  const { collectDocs, CORE_KM_SLUGS, slugify } =
+test("khmer docs bodies: core + more coverage, fallback, search, anchors", async () => {
+  const { collectDocs, CORE_KM_SLUGS, MORE_KM_SLUGS,
+    TRANSLATED_KM_SLUGS, slugify } =
     await import("../docs-site/build.mjs");
   const { docs, broken, coverage } = await collectDocs();
   assert.deepEqual(broken, []);
@@ -10146,11 +10147,14 @@ test("khmer docs bodies: core coverage, fallback, search, anchors", async () => 
   assert.equal(coverage.coreTotal, 9);
   assert.equal(coverage.coreTranslated, 9);
   assert.deepEqual(coverage.missingCore, []);
-  assert.equal(coverage.translated, 9);
+  assert.equal(MORE_KM_SLUGS.length, 15);
+  assert.equal(TRANSLATED_KM_SLUGS.length, 24);
+  assert.equal(coverage.translated, 24);
+  assert.deepEqual(coverage.missingTranslated, []);
   assert.ok(coverage.total >= 85);
-  for (const slug of CORE_KM_SLUGS) {
+  for (const slug of TRANSLATED_KM_SLUGS) {
     const doc = docs.find((d) => d.slug === slug);
-    assert.ok(doc?.core, slug);
+    assert.equal(doc?.core, CORE_KM_SLUGS.includes(slug), slug);
     assert.ok(doc.km?.title && doc.km.html.includes("<h"), slug);
     assert.ok(/[ក-៿]/.test(doc.km.text), `${slug} Khmer text`);
     assert.equal(doc.km.source, `docs/km/${slug}.md`);
@@ -10174,7 +10178,8 @@ test("khmer docs bodies: core coverage, fallback, search, anchors", async () => 
     assert.ok(app.includes(needle), needle);
   const guide = await read(new URL("../docs/public-docs-site.md",
     import.meta.url), "utf8");
-  assert.ok(guide.includes("Khmer guide bodies for the nine core guides"));
+  assert.ok(guide.includes("24 guides"));
+  assert.ok(guide.includes("nine core guides plus the next 15"));
   assert.ok(guide.includes("coverage indicator"));
 });
 
