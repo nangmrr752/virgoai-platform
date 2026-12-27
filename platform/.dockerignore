@@ -111,5 +111,6 @@
 !load-test.mjs
 !pentest-mission.mjs
 !pentest-planner.mjs
+!pentest-evidence.mjs
 !rate-limit.mjs
 !account-locale.mjs

@@ -1,6 +1,6 @@
 {
  "generatedBy": "docs-site/api-reference.mjs",
- "count": 356,
+ "count": 362,
  "routes": [
   {
    "method": "GET",
@@ -4599,6 +4599,58 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements/:id/evidence",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · evidence",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/evidence/bundles",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · evidence · bundles",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "finding_id"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements/:id/evidence/report",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · evidence · report",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "locale"
+   ],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
    "method": "POST",
    "path": "/api/security/pentest/engagements/:id/har",
    "auth": "session",
@@ -5000,6 +5052,26 @@
   },
   {
    "method": "POST",
+   "path": "/api/security/pentest/findings/:id/lifecycle",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · findings · lifecycle",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "note",
+    "owner",
+    "sla_days",
+    "to"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
    "path": "/api/security/pentest/findings/:id/owner",
    "auth": "session",
    "module": null,
@@ -5027,6 +5099,26 @@
     "id"
    ],
    "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/findings/:id/retest-request",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · findings · retest request",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "note"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
     409
    ]
   },
@@ -5151,6 +5243,24 @@
    ],
    "statuses": [
     404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/retests/:id/run",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · retests · run",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404,
+    409
    ]
   },
   {

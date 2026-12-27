@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner","0116_pentest_evidence_retest"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -10566,5 +10566,178 @@ test("pentest AI planner: structured plan, citation filter, worker queue policy"
   const guide = await read("../docs/pentest-ai-planner.md");
   for (const needle of ["Hypothesis", "citation", "Worker roles",
     "Honest limits", "សង្ខេបជាខ្មែរ", "never approves"])
+    assert.ok(guide.includes(needle), needle);
+});
+
+
+test("pentest evidence + retest: bundle hash, lifecycle, approval-gated retest", async () => {
+  const {
+    LIFECYCLE_KEYS, buildEvidenceBundle, buildEvidenceReportMarkdown,
+    evidenceSummary, lifecycleOf, redactEvidenceValue, retestGateDecision,
+    retestOutcomeDecision, validateLifecycleTransition,
+  } = await import("./pentest-evidence.mjs");
+  assert.deepEqual(LIFECYCLE_KEYS, ["open", "fixing", "ready_for_retest",
+    "verified_fixed", "reopened"]);
+  // Redaction: secret keys/values never survive into a bundle.
+  const redacted = redactEvidenceValue({
+    authorization: "Bearer abcdefghijklmnop",
+    nested: { api_key: "sk-1234567890abcdef", note: "token=supersecretvalue ok" },
+    url: "https://example.com/app?token=abc123&next=/home",
+    jwt: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart",
+  });
+  const flat = JSON.stringify(redacted);
+  for (const secret of ["abcdefghijklmnop", "sk-1234567890abcdef",
+    "supersecretvalue", "abc123", "eyJhbGciOiJIUzI1NiJ9"])
+    assert.ok(!flat.includes(secret), secret);
+  assert.ok(flat.includes("<redacted>"));
+
+  const engagement = { id: 7, name: "Evidence proof", status: "active",
+    attested_at: "2026-12-28", active_enabled: false };
+  const finding = { id: 11, engagement_id: 7, asset_id: 3,
+    asset_value: "example.com", intent_id: 21,
+    title: "Missing security headers", severity: "medium", status: "open",
+    lifecycle_status: "ready_for_retest", owner: "Web team",
+    cwe: "CWE-693", owasp: "A05:2021 Security Misconfiguration",
+    verification_status: "verified",
+    evidence_quote: "GET / -> 200 (authorization: Bearer abcdefghijklmnop)",
+    evidence: { request: { url: "https://example.com/?token=abc123" },
+      response: { status: 200, headers: { "set-cookie": "session=xyz" } } },
+    first_seen: "2026-12-20T00:00:00Z", last_seen: "2026-12-20T00:00:00Z",
+    sla: { due_at: "2027-03-20T00:00:00Z", state: "on_track" } };
+  const bundle = buildEvidenceBundle({ engagement, finding,
+    facts: [{ id: 31, intent_id: 21, asset_id: 3, summary: "Headers observed" }],
+    traffic: [{ id: 41, host: "example.com", method: "GET",
+      url: "https://example.com/?token=abc123", status: 200 }],
+    intents: [{ id: 21, kind: "http_headers",
+      target: "https://example.com", status: "done" }],
+    scanRuns: [{ id: 51, status: "done" }] });
+  assert.match(bundle.hash, /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(bundle).includes("abc123"));
+  assert.ok(!JSON.stringify(bundle).includes("abcdefghijklmnop"));
+  assert.equal(bundle.confidence.level, "high");
+  assert.ok(bundle.confidence.score >= 75 && bundle.confidence.reasons.length >= 3);
+  assert.deepEqual(bundle.sources.map((s) => s.type),
+    ["intent", "fact", "traffic", "scan_run"]);
+  // Hash is stable for identical redacted evidence, changes with evidence.
+  const again = buildEvidenceBundle({ engagement,
+    finding: { ...finding, evidence: { response: { status: 200,
+      headers: { "set-cookie": "session=other" } },
+      request: { url: "https://example.com/?token=different" } } },
+    facts: [{ id: 31, intent_id: 21, asset_id: 3, summary: "Headers observed" }],
+    traffic: [{ id: 41, host: "example.com", method: "GET",
+      url: "https://example.com/?token=abc123", status: 200 }],
+    intents: [{ id: 21, kind: "http_headers",
+      target: "https://example.com", status: "done" }],
+    scanRuns: [{ id: 51, status: "done" }] });
+  assert.equal(again.hash, bundle.hash);
+  const changed = buildEvidenceBundle({ engagement,
+    finding: { ...finding, title: "Different finding",
+      verification_status: "unverified", evidence_quote: null },
+    facts: [], traffic: [], intents: [], scanRuns: [] });
+  assert.notEqual(changed.hash, bundle.hash);
+  assert.equal(changed.confidence.level, "low");
+
+  // Lifecycle: sequence enforced, verified only via retest.
+  assert.equal(lifecycleOf({ status: "fixed" }), "ready_for_retest");
+  assert.equal(lifecycleOf({ status: "fixed",
+    verification_status: "verified" }), "verified_fixed");
+  validateLifecycleTransition("open", "fixing");
+  validateLifecycleTransition("fixing", "ready_for_retest");
+  validateLifecycleTransition("ready_for_retest", "verified_fixed",
+    { via: "retest" });
+  validateLifecycleTransition("verified_fixed", "reopened");
+  assert.throws(() => validateLifecycleTransition("open", "ready_for_retest"),
+    /Invalid lifecycle transition/);
+  assert.throws(() => validateLifecycleTransition("ready_for_retest",
+    "verified_fixed"), /passing retest/);
+  assert.throws(() => validateLifecycleTransition("open", "verified_fixed",
+    { via: "manual" }), /passing retest/);
+  assert.throws(() => validateLifecycleTransition("fixing", "fixing"),
+    /already/);
+  assert.throws(() => validateLifecycleTransition("open", "exploited"),
+    /lifecycle state must be/);
+
+  // Retest queue gate: queued item cannot run until its intent is approved;
+  // pause/kill switch and active attestation/expiry still win.
+  const retest = { id: 61, status: "queued", finding_id: 11,
+    original_intent_id: 21, retest_intent_id: 22,
+    kind: "http_headers", target: "https://example.com" };
+  const planned = { id: 22, kind: "http_headers", status: "planned" };
+  assert.equal(retestGateDecision({ retest, intent: planned,
+    engagement }).allowed, false);
+  assert.equal(retestGateDecision({ retest, intent: planned,
+    engagement }).needs_approval, true);
+  assert.equal(retestGateDecision({ retest,
+    intent: { ...planned, status: "approved" }, engagement }).allowed, true);
+  assert.match(retestGateDecision({ retest,
+    intent: { ...planned, status: "approved" },
+    engagement: { ...engagement, status: "paused" } }).reason, /kill switch/);
+  assert.equal(retestGateDecision({ retest,
+    intent: { id: 23, kind: "cors_check", status: "approved",
+      approval_expires_at: "2026-12-27T00:00:00Z" },
+    engagement: { ...engagement, active_enabled: true,
+      active_attested_at: "2026-12-28" },
+    activeKind: true, now: new Date("2026-12-28T00:00:00Z") }).allowed, false);
+  assert.equal(retestGateDecision({ retest: { ...retest, status: "passed" },
+    intent: { ...planned, status: "approved" }, engagement }).allowed, false);
+
+  // Outcomes: pass closes, fail reopens as regression, blocked is neutral.
+  assert.deepEqual(retestOutcomeDecision({ intentStatus: "done" }),
+    { result: "passed", lifecycle: "verified_fixed",
+      note: "Retest of the original check did not reproduce the finding" });
+  const failed = retestOutcomeDecision({ intentStatus: "done",
+    reproduced: true });
+  assert.equal(failed.result, "failed");
+  assert.equal(failed.lifecycle, "reopened");
+  assert.match(failed.note, /Regression/);
+  assert.equal(retestOutcomeDecision({ intentStatus: "blocked",
+    error: "outside scope" }).lifecycle, null);
+  assert.equal(retestOutcomeDecision({ intentStatus: "planned",
+    approvalExpired: true }).result, "queued");
+
+  const summary = evidenceSummary({ bundles: [bundle],
+    findings: [finding], retests: [{ ...retest, status: "passed" }] });
+  assert.equal(summary.ready_for_retest, 1);
+  assert.equal(summary.retests.passed, 1);
+  const reportEn = buildEvidenceReportMarkdown({ engagement,
+    bundles: [bundle], findings: [finding],
+    retests: [{ ...retest, status: "passed", note: failed.note }],
+    events: [{ finding_id: 11, from_state: "fixing",
+      to_state: "ready_for_retest", note: "fix deployed",
+      created_at: "2026-12-28" }], locale: "en" });
+  for (const needle of [bundle.hash, "ready_for_retest", "Web team",
+    "Honest limits", "fixed catalog", "original intent #21"])
+    assert.ok(reportEn.includes(needle), needle);
+  assert.ok(!reportEn.includes("abc123"));
+  const reportKm = buildEvidenceReportMarkdown({ engagement,
+    bundles: [bundle], findings: [finding], retests: [], locale: "km" });
+  for (const needle of ["របាយការណ៍ភស្តុតាង", "ដែនកំណត់ដោយស្មោះ", bundle.hash])
+    assert.ok(reportKm.includes(needle), needle);
+
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const ui = await read("./src/pentest.jsx");
+  for (const needle of ["EvidencePanel", "Evidence + retest loop",
+    "Request retest", "Approve retest", "Run retest", "retest-request",
+    "evidence/report?locale=", "aria-label=\"Pentest evidence bundles"])
+    assert.ok(ui.includes(needle), needle);
+  const i18n = await read("./src/i18n.js");
+  assert.ok(i18n.includes('"Evidence + retest loop"'));
+  const server = await read("./pentest.mjs");
+  for (const needle of ["/evidence/bundles", "/findings/:id/lifecycle",
+    "/findings/:id/retest-request", "/retests/:id/run", "settleRetest",
+    "needs_approval: true"])
+    assert.ok(server.includes(needle), needle);
+  const docker = await read("./Dockerfile");
+  assert.ok(docker.includes("pentest-evidence.mjs"));
+  const ignore = await read("./.dockerignore");
+  assert.ok(ignore.includes("!pentest-evidence.mjs"));
+  const migration = await read("./migrations/0116_pentest_evidence_retest.sql");
+  for (const needle of ["pentest_evidence_bundles", "pentest_retests",
+    "pentest_finding_lifecycle_events", "ready_for_retest",
+    "verified_fixed", "reopened"])
+    assert.ok(migration.includes(needle), needle);
+  const guide = await read("../docs/pentest-evidence-retest.md");
+  for (const needle of ["SHA-256", "ready_for_retest", "Honest limits",
+    "សង្ខេបជាខ្មែរ", "never approves"])
     assert.ok(guide.includes(needle), needle);
 });
