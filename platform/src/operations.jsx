@@ -44,6 +44,7 @@ import { MobilePwa } from "./mobile-pwa.jsx";
 import { HaWorkers } from "./ha-workers.jsx";
 import { BackupDr } from "./backup-dr.jsx";
 import { PluginMarketplace } from "./plugin-marketplace.jsx";
+import { VendorValidation } from "./vendor-validation.jsx";
 import { ComputerAgent } from "./computer-agent.jsx";
 import React, { useEffect, useState } from "react";
 import {
@@ -546,7 +547,7 @@ function ConnectionPicker({ list, kind, value, onChange, disabled }) {
 }
 
 const SECTIONS = {
-  Connect: { connectors: "Connectors", "lan-relay": "LAN relay", computer: "Computer agents", plugins: "Plugin SDK" },
+  Connect: { connectors: "Connectors", "lan-relay": "LAN relay", computer: "Computer agents", plugins: "Plugin SDK", "vendor-validation": "Vendor validation" },
   Observe: {
     health: "Health",
     ai: "AI services",
@@ -728,6 +729,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "ha" && <HaWorkers api={api} />}
           {tab === "backup" && <BackupDr api={api} />}
           {tab === "plugins" && <PluginMarketplace api={api} />}
+          {tab === "vendor-validation" && <VendorValidation api={api} />}
           {tab === "lan-relay" && <LanRelay api={api} />}
           {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (

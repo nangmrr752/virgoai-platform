@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8421,8 +8421,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 50);
-  assert.equal(new Set(opsTabs).size, 49);
+  assert.equal(opsTabs.length, 51);
+  assert.equal(new Set(opsTabs).size, 50);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8445,6 +8445,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Admin/ha").id, "ops-ha");
   assert.equal(resolveHash("#Admin/backup").id, "ops-backup");
   assert.equal(resolveHash("#Connect/plugins").id, "ops-plugins");
+  assert.equal(resolveHash("#Connect/vendor-validation").id, "ops-vendor-validation");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
   assert.equal(workflowFeatures("Connect", member).length, 0);
@@ -9659,4 +9660,62 @@ test("plugin SDK: signed manifests, permissions, sandbox, no code", async () => 
     publisher: { status: "active", public_key_pem: keys.public_key_pem },
     permission: "connectors.read", operation: "list-devices" });
   assert.equal(deniedPermission.status, "permission_denied");
+});
+
+
+test("vendor validation: credential refs, proof labels, expiry, redaction", async () => {
+  const { validateVendorTarget, classifyProof, proofState,
+    redactEvidence, runVendorProbe, VENDOR_PROBES } =
+    await import("./vendor-validation.mjs");
+  assert.ok(VENDOR_PROBES.slack && VENDOR_PROBES.jira &&
+    VENDOR_PROBES.servicenow && VENDOR_PROBES.splunk &&
+    VENDOR_PROBES.crowdstrike && VENDOR_PROBES.fortinet);
+  const target = validateVendorTarget({ vendor_key: "slack",
+    name: "Slack prod", credential_ref: "SLACK_BOT_TOKEN" });
+  assert.equal(target.endpoint, "https://slack.com/api");
+  assert.equal(target.category, "application");
+  assert.throws(() => validateVendorTarget({ vendor_key: "slack",
+    name: "Slack prod", token: "xoxb-secret" }), /never accepted/);
+  assert.throws(() => validateVendorTarget({ vendor_key: "slack",
+    name: "Slack prod", credential_ref: "not a ref" }),
+    /environment variable/);
+  assert.throws(() => validateVendorTarget({ vendor_key: "jira",
+    name: "Jira", endpoint: "https://127.0.0.1",
+    credential_ref: "JIRA_API_CREDENTIAL" }), /public hostname/);
+  assert.throws(() => validateVendorTarget({ vendor_key: "nope",
+    name: "Nope", credential_ref: "X_TOKEN" }), /Unknown vendor_key/);
+  assert.equal(classifyProof({ status: 200,
+    bodyText: '{"ok":true,"team":"Acme"}', expectKeys: ["ok", "team"] }),
+    "live-verified");
+  assert.equal(classifyProof({ status: 200, bodyText: '{"hello":1}',
+    expectKeys: ["ok"] }), "live-reachable");
+  assert.equal(classifyProof({ status: 401, bodyText: "{}",
+    expectKeys: [] }), "auth-failed");
+  assert.equal(classifyProof({ status: 500, bodyText: "{}",
+    expectKeys: [] }), "failed");
+  assert.equal(proofState({ proof: "live-verified",
+    proof_expires_at: "2020-01-01T00:00:00Z" }), "expired");
+  assert.equal(proofState({ proof: "simulated",
+    proof_expires_at: null }), "simulated");
+  assert.ok(!redactEvidence("token xoxb-123-abc secret=hunter2",
+    "hunter2").includes("hunter2"));
+  // Stub fetch: credential comes from env ref, never leaks into evidence.
+  const seen = [];
+  const result = await runVendorProbe(
+    { vendor_key: "slack", endpoint: "https://slack.com/api",
+      credential_ref: "SLACK_BOT_TOKEN", auth_type: "bearer", detail: {} },
+    { env: { SLACK_BOT_TOKEN: "xoxb-test-secret" },
+      fetchImpl: async (url, opts) => { seen.push([url, opts]);
+        return { status: 200,
+          text: async () => '{"ok":true,"team":"Acme"}' }; } });
+  assert.equal(result.proof, "live-verified");
+  assert.equal(seen[0][1].headers.authorization,
+    "Bearer xoxb-test-secret");
+  assert.ok(!JSON.stringify(result.evidence).includes("xoxb-test-secret"));
+  const missing = await runVendorProbe(
+    { vendor_key: "slack", endpoint: "https://slack.com/api",
+      credential_ref: "SLACK_BOT_TOKEN", auth_type: "bearer", detail: {} },
+    { env: {}, fetchImpl: async () => { throw Error("must not fetch"); } });
+  assert.equal(missing.proof, "failed");
+  assert.match(missing.evidence.reason, /not set/);
 });

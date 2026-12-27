@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- Live vendor validation pack (`docs/vendor-validation.md`, Connect → Vendor validation, `#Connect/vendor-validation`): credential-ref live read probes for Slack, Jira, ServiceNow, Splunk, AWS/Azure/GCP cloud, Fortinet/Palo Alto network and CrowdStrike/Defender/Tenable security vendors (plus generic vendor HTTPS). Credential values are never accepted or stored — targets name a server environment variable read only at probe time and sent only to the declared public https endpoint; evidence excerpts are redacted and SHA-256 digested. Honest proof labels (live-verified = 2xx + expected vendor shape, live-reachable, auth-failed, failed, simulated, expired) with per-target revalidate window (default 30d), due list, bulk revalidate-due and Markdown evidence export. Sample/simulated evidence never counts as live proof and no vendor is claimed live without its real endpoint answering. Migration `0105_vendor_validation`.
+
 ## [0.9.0-alpha] - 2026-12-26
 
 ### Added
