@@ -37,7 +37,7 @@ drives a desktop, browser or terminal itself.
 - **Targets**: isolated VM / cloud VM / physical / browser / terminal,
   OS, environment, owner, account privilege (`least` recommended;
   `admin` warns that the agent inherits full account permissions),
-  executor kind (`stub`, `bundled_browser`, `external_noca`, `custom`), endpoint host,
+  executor kind (`stub`, `bundled_browser`, `bundled_desktop`, `external_noca`, `custom`), endpoint host,
   egress allowlist (hostnames only, no wildcards; endpoint must be in
   the allowlist — single-target rule), signed-provenance fields
   (image digest `sha256:…`, signature status, signer).
@@ -83,22 +83,26 @@ interception (pages, subresources and redirects; only credential-free
 https hosts on the allowlist load), bounded selector/element-id
 actions, password fields refused, screenshot SHA-256 + dimensions in
 every observation, and proof `live-browser` stored on the call and
-observation (UI pills count live-browser vs simulated). Desktop and
-terminal tools return `501` from the bundled executor and still need
-an external controller (e.g. operator-installed NOCA/OpenShell).
-Simulation happens only with explicit `COMPUTER_EXECUTOR_MODE=stub`,
-labelled `stub` / proof `simulated`. Targets registered as
-`bundled_browser` need no image digest/signature (bundled code);
-external executors still do.
+observation (UI pills count live-browser/live-desktop/live-terminal vs
+simulated). Desktop tools run on an isolated Xvnc desktop over RFB
+(`desktop.js`: localhost-only VNC, screenshot hash, bounded
+click/type/key, proof `live-desktop`; or point `COMPUTER_VNC_HOST/PORT`
+at an already-isolated desktop) and terminal tools run fixed
+read/diagnostic argv profiles with no shell (`terminal.js`, proof
+`live-terminal`). Simulation happens only with explicit
+`COMPUTER_EXECUTOR_MODE=stub`, labelled `stub` / proof `simulated`.
+Targets registered as `bundled_browser`/`bundled_desktop` need no image
+digest/signature (bundled code); external executors still do.
 
 ## Honest limits
 
-- Bundled browser executor is proven against a local fixture page
-  (navigate/click/type/screenshot/egress-block, executor tests 2/2);
-  no live customer site, real desktop/terminal, NOCA or OpenShell
-  target is claimed. One browser/page per executor process (jobs
-  serialized); Chromium sandbox is disabled inside the Docker image,
-  so container isolation + egress firewall are the boundary.
+- Bundled executors are proven locally (browser fixture page; Xvnc
+  desktop observe/click/type/key; terminal profiles on the sidecar
+  host); no live customer site/desktop, NOCA or OpenShell target is
+  claimed. One browser/page and one desktop per executor process (jobs
+  serialized); Chromium sandbox is disabled inside the Docker image and
+  the RFB port has no authentication, so container isolation, localhost
+  binding and egress firewall are the boundary — never expose VNC.
 - Provenance signature status is operator-declared; Virgo checks the
   declared status + digest at dispatch but does not verify signatures
   itself yet.
@@ -109,4 +113,4 @@ external executors still do.
   egress mitigate, not eliminate, prompt-injection risk.
 
 Migrations `0081_noca_foundation`, `0082_noca_guarded_actions`,
-`0095_bundled_browser_executor`.
+`0095_bundled_browser_executor`, `0106_bundled_desktop_executor`.

@@ -4,8 +4,9 @@
 // reconciliation instead of replay, exact-call approvals and
 // evidence-gated completion. Guarded actions dispatch ONLY to an
 // external isolated executor (COMPUTER_EXECUTOR_URL/TOKEN; bundled
-// computer-executor/ runs a real Chromium for browser tools, explicit
-// stub mode simulates); the platform host never drives
+// computer-executor/ runs a real Chromium for browser tools, an isolated
+// Xvnc desktop and fixed terminal profiles; explicit stub mode
+// simulates); the platform host never drives
 // desktop/browser/terminal itself. No NVIDIA code is embedded. See
 // docs/computer-agent.md.
 import { createHash } from "node:crypto";
@@ -102,9 +103,9 @@ export function dispatchPolicy(target){
   if(target.status!=="active")return `Target is ${target.status}`;
   if(endpoint&&egress.length&&!egress.includes(endpoint))
     return "Single-target rule: endpoint outside egress allowlist";
-  if(!["stub","bundled_browser"].includes(target.executor_kind)&&target.signature_status!=="verified")
+  if(!["stub","bundled_browser","bundled_desktop"].includes(target.executor_kind)&&target.signature_status!=="verified")
     return "External executor provenance is not signature-verified";
-  if(!["stub","bundled_browser"].includes(target.executor_kind)&&!target.image_digest)
+  if(!["stub","bundled_browser","bundled_desktop"].includes(target.executor_kind)&&!target.image_digest)
     return "External executor needs a pinned image digest";
   return null;
 }
@@ -140,8 +141,8 @@ export function validateTarget(input={}){
   if(!["vm","cloud_vm","physical","browser","terminal"].includes(kind))
     bad("Target kind must be vm, cloud_vm, physical, browser or terminal");
   const executor_kind=str(input.executor_kind,30)||"stub";
-  if(!["stub","bundled_browser","external_noca","custom"].includes(executor_kind))
-    bad("Executor must be stub, bundled_browser, external_noca or custom");
+  if(!["stub","bundled_browser","bundled_desktop","external_noca","custom"].includes(executor_kind))
+    bad("Executor must be stub, bundled_browser, bundled_desktop, external_noca or custom");
   const account_privilege=str(input.account_privilege,30)||"least";
   if(!["least","standard","admin"].includes(account_privilege))
     bad("Account privilege must be least, standard or admin");
@@ -175,7 +176,7 @@ export function validateTarget(input={}){
   const warnings=[];
   if(account_privilege==="admin")
     warnings.push("Admin target account: the agent inherits its full permissions — use an isolated VM and least-privilege account");
-  if(!["stub","bundled_browser"].includes(executor_kind)&&signature_status!=="verified")
+  if(!["stub","bundled_browser","bundled_desktop"].includes(executor_kind)&&signature_status!=="verified")
     warnings.push("External executor image is not signature-verified");
   if(!egress.length)
     warnings.push("No egress allowlist declared yet");
@@ -250,6 +251,8 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
         unknown:calls.filter(c=>c.status==="unknown").length,
         executed:calls.filter(c=>c.status==="executed").length,
         live_browser:calls.filter(c=>c.result?.proof==="live-browser").length,
+        live_desktop:calls.filter(c=>c.result?.proof==="live-desktop").length,
+        live_terminal:calls.filter(c=>c.result?.proof==="live-terminal").length,
         simulated:calls.filter(c=>c.result?.proof==="simulated"||c.result?.stub).length},
       executor_configured:Boolean(process.env.COMPUTER_EXECUTOR_URL&&
         process.env.COMPUTER_EXECUTOR_TOKEN),
@@ -578,7 +581,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
         task.id,surface);
       const version=Number(prev.v)+1;
       const proof=payload.stub?"simulated":
-        (["live-browser","live-read","external-executor"].includes(payload.proof)?
+        (["live-browser","live-desktop","live-terminal","live-read","external-executor"].includes(payload.proof)?
           payload.proof:"external-executor");
       const summary=capOutput(payload.observation?.summary||
         `${surface} after ${call.tool} (external executor)`,500);

@@ -4,6 +4,8 @@ import http from "node:http";
 import { assertJob, simulate } from "./server.js";
 import { runBrowserJob, closeBrowser, findChromium, urlAllowed }
   from "./browser.js";
+import { runDesktopJob, closeDesktop, desktopAvailable } from "./desktop.js";
+import { runTerminalJob } from "./terminal.js";
 const base = { tool: "browser.navigate",
   args: { url: "https://lab.example.com/" },
   exact_hash: "a".repeat(64), observation_hash: "b".repeat(64),
@@ -79,10 +81,51 @@ test("real Chromium navigate/click/type/screenshot on local fixture",
       await assert.rejects(runBrowserJob(job("browser.navigate",
         { url: "https://evil.example.com/" })), /egress/);
       await assert.rejects(runBrowserJob(job("desktop.click",
-        { x: 1, y: 1 })), /not implemented/);
+        { x: 1, y: 1 })), /not implemented|not a browser/);
     } finally {
       await closeBrowser();
       fixture.close();
       delete process.env.COMPUTER_ALLOW_LOOPBACK_HTTP;
     }
   });
+
+test("real terminal fixed profiles, no shell", async () => {
+  const job = (tool, args) => ({ tool, args,
+    exact_hash: "e".repeat(64), observation_hash: "f".repeat(64),
+    target: { name: "fixture" }, timeout_seconds: 30,
+    max_output_bytes: 16384 });
+  const disk = await runTerminalJob(job("terminal.run_profile",
+    { profile: "disk_usage" }));
+  assert.equal(disk.proof, "live-terminal");
+  assert.match(disk.output, /Filesystem|df/);
+  const info = await runTerminalJob(job("terminal.observe", {}));
+  assert.equal(info.proof, "live-terminal");
+  await assert.rejects(runTerminalJob(job("terminal.run_profile",
+    { profile: "rm_rf" })), /allowlisted/);
+  await assert.rejects(runTerminalJob(job("terminal.run_profile",
+    { profile: "service_status", service: "x;id" })), /invalid/);
+});
+
+test("real Xvnc desktop observe/click/type/key screenshot", async (t) => {
+  if (!desktopAvailable()) return t.skip("no Xvnc binary available");
+  const job = (tool, args) => ({ tool, args,
+    exact_hash: "1".repeat(64), observation_hash: "2".repeat(64),
+    target: { name: "fixture" }, timeout_seconds: 30,
+    max_output_bytes: 16384 });
+  try {
+    const obs = await runDesktopJob(job("desktop.observe", {}));
+    assert.equal(obs.proof, "live-desktop");
+    assert.match(obs.observation.screenshot_sha256, /^[0-9a-f]{64}$/);
+    assert.ok(obs.observation.screenshot_bytes > 100000);
+    const click = await runDesktopJob(job("desktop.click",
+      { x: 200, y: 150, button: "left" }));
+    assert.equal(click.proof, "live-desktop");
+    const typed = await runDesktopJob(job("desktop.type",
+      { text: "Virgo!" }));
+    assert.match(typed.output, /typed 6 chars/);
+    const key = await runDesktopJob(job("desktop.key", { key: "Escape" }));
+    assert.equal(key.proof, "live-desktop");
+    await assert.rejects(runDesktopJob(job("desktop.key",
+      { key: "Super_L" })), /catalog/);
+  } finally { await closeDesktop(); }
+});
