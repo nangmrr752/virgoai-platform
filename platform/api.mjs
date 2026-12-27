@@ -1816,6 +1816,7 @@ async function runChat(req, res) {
   return answer;
 }
 app.use((err, req, res, next) => {
+  if (!err.public) console.error("Request failed:", req.method, req.path, err.code || err.name || "", String(err.message || err).slice(0, 300));
   // PostgreSQL rejects malformed or out-of-range ids; that is the caller's input.
   const badInput = !err.public && ["22P02", "22003"].includes(err.code);
   const error = badInput
