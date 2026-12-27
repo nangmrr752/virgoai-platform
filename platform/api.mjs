@@ -51,6 +51,7 @@ import { installMobilePwa } from "./mobile-pwa.mjs";
 import { installHaWorkers } from "./ha-workers.mjs";
 import { installBackupDr } from "./backup-dr.mjs";
 import { installPluginMarketplace } from "./plugin-marketplace.mjs";
+import { installVendorValidation } from "./vendor-validation.mjs";
 import { installComputerAgent } from "./computer-agent.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
@@ -748,6 +749,7 @@ installMobilePwa(app,{one,rows,allow,check,event,origin:ORIGIN,confirm:(req,summ
 installHaWorkers(app,{one,rows,allow,check,event});
 installBackupDr(app,{one,rows,pool,allow,check,event});
 installPluginMarketplace(app,{one,rows,allow,check,event});
+installVendorValidation(app,{one,rows,allow,check,event});
 installWeeklyBrief(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});

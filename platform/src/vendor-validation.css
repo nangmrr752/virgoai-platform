@@ -1,0 +1,7 @@
+.vendor-validation .vendor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.vendor-validation .vendor-grid span{display:flex;flex-direction:column;gap:2px;padding:10px;border:1px solid var(--border,#ddd);border-radius:12px}
+.vendor-validation .vendor-form label{display:flex;flex-direction:column;gap:4px;min-width:170px;flex:1}
+.vendor-validation .vendor-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.vendor-validation .vendor-search{display:flex;align-items:center;gap:6px;flex:1;min-width:200px}
+.vendor-validation .vendor-search input{flex:1}
+@media(max-width:640px){.vendor-validation .vendor-list{grid-template-columns:1fr}}
