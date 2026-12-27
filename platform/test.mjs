@@ -8470,7 +8470,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
 
 test("khmer localization: catalog, fallback, labels, dates and numbers", async () => {
   const { SUPPORTED_LOCALES, MESSAGES, normalizeLocale, detectLocale, translate,
-    workflowLabel, workflowDescription, featureLabel, FEATURE_LABELS_KM } =
+    workflowLabel, workflowDescription, featureLabel, FEATURE_LABELS_KM,
+    FEATURE_DESCRIPTIONS, featureDescription, PHRASES_KM, translatePhrase } =
     await import("./src/i18n.js");
   const { WORKFLOWS, FEATURES } = await import("./src/navigation.js");
   const { setFormatLocale, fmtDate, fmtDay, fmtNumber, fmtPercent, plural } =
@@ -8503,6 +8504,27 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
     assert.ok(featureLabel("km", feature), feature.id);
   assert.equal(featureLabel("km", FEATURES.find((f) => f.id === "chat")), "ជជែក");
   assert.equal(featureLabel("en", FEATURES.find((f) => f.id === "chat")), "Chat");
+  // Deep pass: every feature in every workflow has EN + KM descriptions.
+  assert.equal(Object.keys(FEATURE_DESCRIPTIONS).length, FEATURES.length);
+  for (const feature of FEATURES) {
+    assert.ok(featureDescription("en", feature), feature.id);
+    assert.ok(featureDescription("km", feature), feature.id);
+    assert.notEqual(featureDescription("km", feature), featureDescription("en", feature), feature.id);
+  }
+  assert.equal(featureDescription("km", null), "");
+  assert.equal(featureDescription("km", { id: "future-feature" }), ""); // fallback, no crash
+  // Shared feature-page phrases: headings/actions/forms/status/empty/errors.
+  assert.ok(Object.keys(PHRASES_KM).length >= 600);
+  assert.equal(translatePhrase("km", "Refresh"), "ផ្ទុកឡើងវិញ");
+  assert.equal(translatePhrase("km", "Owner"), "ម្ចាស់");
+  assert.equal(translatePhrase("km", "AI attacker detection"), "ការរកឃើញអ្នកវាយប្រហារ AI");
+  assert.equal(translatePhrase("km", "Search incidents"), "ស្វែងរកឧប្បត្តិហេតុ");
+  assert.equal(translatePhrase("km", "No runs yet."), "មិនទាន់មានការរត់នៅឡើយ។");
+  assert.equal(translatePhrase("km", "Loading connections…"), "កំពុងផ្ទុកការភ្ជាប់…");
+  assert.equal(translatePhrase("km", "  Refresh  "), "  ផ្ទុកឡើងវិញ  "); // whitespace kept
+  assert.equal(translatePhrase("en", "Refresh"), "Refresh");
+  assert.equal(translatePhrase("km", "Some untranslated sentence"), "Some untranslated sentence"); // English fallback
+  assert.equal(translatePhrase("km", "123"), "123");
   // Dates/numbers follow the shell locale; Khmer numerals localize.
   setFormatLocale("en");
   assert.match(fmtDay("2026-12-27"), /Dec 27, 2026/);

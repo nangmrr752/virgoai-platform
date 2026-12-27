@@ -93,3 +93,43 @@ header .crumbs strong {
     display: none;
   }
 }
+
+/* Localized feature intro: workflow, feature name and description in the
+   chosen language above each feature page (chat/coder keep full height). */
+main > .feature-intro {
+  flex: none;
+  width: auto;
+  margin: var(--page-pad) var(--page-pad) calc(-0.45 * var(--page-pad));
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-radius: calc(var(--radius) + 4px);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
+    var(--surface);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgb(16 36 71 / .08));
+}
+.feature-intro small {
+  display: block;
+  color: var(--accent);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+html[lang="km"] .feature-intro small { letter-spacing: 0; text-transform: none; }
+.feature-intro strong { display: block; font-size: var(--fs-lg); margin-top: 2px; }
+.feature-intro p { margin: 3px 0 0; color: var(--muted); max-width: 72ch; }
+.feature-intro > span {
+  flex: 0 1 340px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  text-align: end;
+}
+@media (max-width: 760px) {
+  main > .feature-intro { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .feature-intro > span { flex: none; text-align: start; }
+}
