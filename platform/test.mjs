@@ -9982,6 +9982,32 @@ test("github pages deploy pack: owner workflow, validator, no auto-deploy", asyn
   }
 });
 
+test("owner workflow pack: prepared workflows, validator, none enabled", async () => {
+  const { readFile: read } = await import("node:fs/promises");
+  const { existsSync } = await import("node:fs");
+  const { PACK, validatePack } =
+    await import("../owner-workflows/validate.mjs");
+  assert.deepEqual(PACK.map((e) => e.file),
+    ["executors.yml", "pages.yml", "codeql.yml", "release.yml"]);
+  // Prepared outside .github/workflows: enabling is an owner web-UI step.
+  for (const entry of PACK)
+    assert.equal(existsSync(new URL(
+      `../.github/workflows/${entry.file}`, import.meta.url)), false,
+      entry.file);
+  const result = await validatePack();
+  assert.equal(result.ok, true,
+    result.checks.filter((c) => !c.ok).map((c) => c.name).join(","));
+  const release = await read(new URL("../owner-workflows/release.yml",
+    import.meta.url), "utf8");
+  assert.ok(release.includes("--draft"));
+  assert.ok(!release.includes("gh release create \"v$VERSION\" \"${args[@]}\" --latest"));
+  const guide = await read(new URL("../docs/owner-workflow-pack.md",
+    import.meta.url), "utf8");
+  for (const needle of ["Validation checklist", "Rollback",
+    "Disable workflow", "សង្ខេបជាភាសាខ្មែរ", "draft"])
+    assert.ok(guide.includes(needle), needle);
+});
+
 test("api reference: extraction, openapi, snapshot drift, explorer data", async () => {
   const { extractRoutes, openApiDocument, curlExample } =
     await import("../docs-site/api-reference.mjs");

@@ -113,6 +113,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 - [Accessibility](docs/accessibility.md) — WCAG 2.2 AA audit: keyboard, landmarks, contrast, target size, motion (EN/KM)
 - [API reference](docs/api-reference.md) — every platform route generated from source: explorer, OpenAPI 3.1, auth/error conventions
 - [GitHub Pages deploy pack](docs/github-pages-deploy.md) — owner workflow, artifact validation, custom domain and rollback for publishing the docs site (prepared, not deployed)
+- [Owner workflow pack](docs/owner-workflow-pack.md) — prepared executor/Pages/CodeQL/draft-release workflows outside `.github/workflows/`, validation checklist and rollback (EN/KM, none enabled)
 - [Installation, configuration, testing and feature limits](platform/README.md)
 - [Alertmanager webhook: alerts open incidents and notify your team](docs/alertmanager.md)
 - [SLOs and error budgets from Prometheus](docs/slo.md)

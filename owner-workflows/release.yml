@@ -1,0 +1,94 @@
+# OWNER STEP — this file is prepared OUTSIDE .github/workflows on purpose.
+# The repository owner adds it through the GitHub web UI: Add file ->
+# Create new file, path .github/workflows/release.yml, paste this content,
+# commit to main. Even after that, this workflow only ever creates a
+# DRAFT release: publishing stays a human click on the draft. It never
+# tags, pushes or publishes by itself. See docs/owner-workflow-pack.md.
+name: Draft release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 0.10.0-alpha (no leading v)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark the draft as a pre-release"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: draft-release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Validate and draft v${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: platform/package-lock.json
+      - name: Validate version and changelog section
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in
+            [0-9]*.[0-9]*.[0-9]*|[0-9]*.[0-9]*.[0-9]*-*) ;;
+            *) echo "Version '$VERSION' is not semver-shaped" >&2; exit 1 ;;
+          esac
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            echo "Tag v$VERSION already exists; never re-tag a release" >&2
+            exit 1
+          fi
+          grep -q "^## \[$VERSION\]" CHANGELOG.md || {
+            echo "CHANGELOG.md has no '## [$VERSION]' section yet" >&2
+            exit 1
+          }
+      - name: Install platform dependencies
+        working-directory: platform
+        run: npm ci
+      - name: Build frontend
+        working-directory: platform
+        run: npm run build
+      - name: Run platform tests
+        working-directory: platform
+        run: npm test
+      - name: Build and validate docs site
+        run: |
+          node docs-site/build.mjs
+          node docs-site/pages/validate.mjs docs-site/dist
+      - name: Extract release notes from the changelog
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { capture = 1; next }
+            capture && /^## \[/ { exit }
+            capture { print }
+          ' CHANGELOG.md > /tmp/release-notes.md
+          test -s /tmp/release-notes.md
+      # Draft only. The owner reviews the draft, attaches screenshots,
+      # then clicks Publish release. Nothing here publishes.
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          args=(--draft --title "v$VERSION" --notes-file /tmp/release-notes.md
+                --target "$GITHUB_SHA")
+          if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+          gh release create "v$VERSION" "${args[@]}"
+          echo "Draft created for v$VERSION — review and publish it by hand."
