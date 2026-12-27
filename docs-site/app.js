@@ -1,5 +1,6 @@
-// Virgo public docs — static client. Content comes from data.json, which
-// build.mjs generates from docs/ and the platform feature registry.
+// Virgo public docs — static client. The slim index comes from
+// data.json; page bodies (pages/<slug>.json) and the API catalog
+// (api.json) load lazily on first visit. See docs/performance.md.
 const STRINGS = {
   en: {
     docs: "Documentation", skip: "Skip to main content", features: "Features", install: "Install",
@@ -60,6 +61,17 @@ const STRINGS = {
 };
 
 let data = null;
+const pageCache = new Map();
+let apiCatalog = null;
+async function loadPage(slug) {
+  if (!pageCache.has(slug))
+    pageCache.set(slug, fetch(`pages/${slug}.json`).then((r) => r.json()));
+  return pageCache.get(slug);
+}
+async function loadApi() {
+  if (!apiCatalog) apiCatalog = await (await fetch("api.json")).json();
+  return apiCatalog;
+}
 let locale = (() => {
   const stored = localStorage.getItem("virgo.locale");
   if (stored === "km" || stored === "en") return stored;
@@ -175,7 +187,7 @@ function featuresPage() {
   return `<h1>${esc(t("featureCatalog"))}</h1><p class="muted">${esc(t("catalogNote"))}</p>${sections}`;
 }
 
-function docPage(slug, anchor) {
+function docPage(slug, anchor, body) {
   const doc = data.docs.find((d) => d.slug === slug);
   if (!doc) return notFound();
   const translated = locale === "km" && doc.km;
@@ -187,12 +199,12 @@ function docPage(slug, anchor) {
   return `${note}<p class="eyebrow">${esc(categoryName(doc.category))} ·
     ${esc(t("source"))}: <code>${esc(translated ? doc.km.source : doc.source)}</code>
     ${coveragePill(doc)}</p>
-    <article class="doc" lang="${translated ? "km" : "en"}">${translated ? doc.km.html : doc.html}</article>`;
+    <article class="doc" lang="${translated ? "km" : "en"}">${translated ? body.kmHtml : body.html}</article>`;
 }
 
 const apiState = { q: "", method: "", auth: "" };
 function apiPage() {
-  const ref = data.apiReference || { routes: [], groups: [] };
+  const ref = apiCatalog || { routes: [], groups: [] };
   const q = apiState.q.trim().toLowerCase();
   const matches = ref.routes.filter((r) =>
     (!apiState.method || r.method === apiState.method)
@@ -260,31 +272,37 @@ function bindApiFilters() {
   });
 }
 
-function releasePage() {
+function releasePage(body) {
   const changelog = data.docs.find((d) => d.slug === "changelog");
   return `<h1>${esc(t("releaseTitle"))}</h1>
     ${locale === "km" ? `<p class="lang-note">${esc(t("bodyNote"))}</p>` : ""}
     ${data.latestRelease ? `<p class="muted">Latest: <a href="https://github.com/nangmrr752/virgoai-platform/releases/tag/v${esc(data.latestRelease)}" target="_blank" rel="noopener">v${esc(data.latestRelease)}</a></p>` : ""}
-    <article class="doc">${(changelog?.html || "").replace(/<h1(\s|>)/, "<h2$1").replace("</h1>", "</h2>")}</article>`;
+    <article class="doc">${(body?.html || "").replace(/<h1(\s|>)/, "<h2$1").replace("</h1>", "</h2>")}</article>`;
 }
 
 function notFound() {
   return `<h1>${esc(t("notFound"))}</h1><p><a href="#/">${esc(t("backHome"))}</a></p>`;
 }
 
-function route() {
+let routeToken = 0;
+async function route() {
   if (!data) return;
+  const token = ++routeToken;
   const raw = location.hash.replace(/^#\/?/, "");
   const [pathPart, query] = raw.split("?");
   const anchor = new URLSearchParams(query || "").get("a");
   const parts = pathPart.split("/").filter(Boolean);
   let html;
-  if (!parts.length) html = homePage();
-  else if (parts[0] === "features") html = featuresPage();
-  else if (parts[0] === "api") html = apiPage();
-  else if (parts[0] === "release") html = releasePage();
-  else if (parts[0] === "doc") html = docPage(parts[1], anchor);
-  else html = notFound();
+  try {
+    if (!parts.length) html = homePage();
+    else if (parts[0] === "features") html = featuresPage();
+    else if (parts[0] === "api") { await loadApi(); html = apiPage(); }
+    else if (parts[0] === "release") html = releasePage(await loadPage("changelog"));
+    else if (parts[0] === "doc" && data.docs.some((d) => d.slug === parts[1]))
+      html = docPage(parts[1], anchor, await loadPage(parts[1]));
+    else html = notFound();
+  } catch { html = notFound(); }
+  if (token !== routeToken) return;
   $("#content").innerHTML = html;
   bindApiFilters();
   if (!anchor) window.scrollTo(0, 0);
@@ -308,7 +326,7 @@ function search(query) {
     .slice(0, 6)
     .map((f) => `<a role="option" href="#/features"><strong>${esc(locale === "km" ? f.km : f.label)}</strong>
       <span>${esc(locale === "km" ? f.kmDescription : f.description)}</span></a>`);
-  const routeHits = (data.apiReference?.routes ?? [])
+  const routeHits = (apiCatalog?.routes ?? [])
     .filter((r) => `${r.method} ${r.path} ${r.group}`.toLowerCase().includes(q))
     .slice(0, 4)
     .map((r) => `<a role="option" href="#/api"><strong>${esc(r.method)} ${esc(r.path)}</strong>

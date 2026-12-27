@@ -58,7 +58,7 @@ const CATEGORIES = [
   ["AI Workspace", "កន្លែងការងារ AI", ["ai-operations", "knowledge",
     "agent-templates", "studio-reviews", "model-routing"]],
   ["Admin & scale", "អ្នកគ្រប់គ្រង និងការពង្រីក", ["airgap-bundle",
-    "ha-scale-workers", "ui-placement-audit", "accessibility"]],
+    "ha-scale-workers", "ui-placement-audit", "accessibility", "performance"]],
   ["API & release", "API និងការចេញផ្សាយ", ["api", "api-reference", "release",
     "changelog", "roadmap", "contributing"]],
 ];
@@ -287,16 +287,23 @@ export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
   const { routes, unresolved } = await extractRoutes(ROOT);
   if (unresolved.length)
     throw new Error(`Unresolved API routes:\n${unresolved.join("\n")}`);
+  // Slim index: metadata + search text only. Page bodies and the API
+  // route catalog load lazily (pages/<slug>.json, api.json) so the
+  // first docs visit does not download every guide. See
+  // docs/performance.md.
   const data = {
     generatedFrom: "docs/",
     latestRelease: latest,
     categories: CATEGORIES.map(([en, km]) => ({ en, km }))
       .concat([{ en: "Guides", km: "មគ្គុទ្ទេសក៍" }]),
-    docs, coverage, api: apiIndex(docs), catalog: featureCatalog(),
+    docs: docs.map(({ html, km, ...meta }) => ({
+      ...meta,
+      km: km ? { title: km.title, source: km.source, text: km.text } : null,
+    })),
+    coverage, api: apiIndex(docs), catalog: featureCatalog(),
     apiReference: {
       count: routes.length,
       groups: [...new Set(routes.map((r) => r.group))].sort(),
-      routes: routes.map((r) => ({ ...r, curl: curlExample(r) })),
     },
   };
   await rm(outDir, { recursive: true, force: true });
@@ -307,6 +314,16 @@ export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
   await cp(path.join(here, "index.html"), path.join(outDir, "404.html"));
   await writeFile(path.join(outDir, ".nojekyll"), "");
   await writeFile(path.join(outDir, "data.json"), JSON.stringify(data));
+  await mkdir(path.join(outDir, "pages"), { recursive: true });
+  for (const doc of docs)
+    await writeFile(path.join(outDir, "pages", `${doc.slug}.json`),
+      JSON.stringify({ slug: doc.slug, html: doc.html,
+        kmHtml: doc.km?.html || null }));
+  await writeFile(path.join(outDir, "api.json"), JSON.stringify({
+    count: routes.length,
+    groups: data.apiReference.groups,
+    routes: routes.map((r) => ({ ...r, curl: curlExample(r) })),
+  }));
   await writeFile(path.join(outDir, "openapi.json"),
     JSON.stringify(openApiDocument(routes, latest || undefined), null, 1));
   for (const asset of ["logo.svg", "angkor.svg", "noto-sans-khmer.woff2",

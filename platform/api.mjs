@@ -90,6 +90,7 @@ import * as oidc from "openid-client";
 import { hostname } from "node:os";
 import { randomUUID, randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { migrate } from "./migrate.mjs";
 
 const {
@@ -311,7 +312,60 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(express.static("dist"));
+// Gzip text responses (static assets and JSON) when the client accepts
+// it. Streaming chat (ndjson / event-stream), range requests and small
+// bodies pass through untouched. See docs/performance.md.
+app.use((req, res, next) => {
+  if (req.method === "HEAD" || req.headers.range
+    || !/\bgzip\b/.test(req.headers["accept-encoding"] || ""))
+    return next();
+  const write = res.write.bind(res), end = res.end.bind(res);
+  let chunks = [], buffering = true;
+  const compressible = () => {
+    const type = res.get("Content-Type") || "";
+    // Streams must flush as they are written, never buffer to end.
+    if (/event-stream|x-ndjson/.test(type)) return false;
+    return /^(text\/|application\/(json|javascript|xml)|image\/svg)/.test(type)
+      && !res.get("Content-Encoding");
+  };
+  res.write = (chunk, ...rest) => {
+    if (!buffering) return write(chunk, ...rest);
+    if (!compressible()) { buffering = false; for (const c of chunks) write(c); chunks = []; return write(chunk, ...rest); }
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof rest[0] === "string" ? rest[0] : undefined));
+    if (typeof rest.at(-1) === "function") rest.at(-1)();
+    return true;
+  };
+  res.end = (chunk, ...rest) => {
+    // Pass-through mode: forward the final chunk untouched.
+    if (!buffering) return end(chunk, ...rest);
+    if (chunk && typeof chunk !== "function") chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof rest[0] === "string" ? rest[0] : undefined));
+    const done = typeof chunk === "function" ? chunk : rest.find((x) => typeof x === "function");
+    const body = Buffer.concat(chunks); chunks = [];
+    if (body.length < 1024 || !compressible()) return end(body, done);
+    gzip(body, { level: 6 }, (error, zipped) => {
+      if (error || res.headersSent) return end(body, done);
+      res.set("Content-Encoding", "gzip");
+      res.set("Vary", "Accept-Encoding");
+      res.removeHeader("Content-Length");
+      const etag = res.get("ETag");
+      if (etag) res.set("ETag", etag.replace(/"$/, '-gzip"'));
+      end(zipped, done);
+    });
+  };
+  next();
+});
+// Hashed build assets are immutable; the shell and service worker must
+// revalidate so a new deploy is picked up immediately.
+app.use(express.static("dist", {
+  setHeaders(res, file) {
+    if (/\/assets\//.test(file))
+      res.set("Cache-Control", "public, max-age=31536000, immutable");
+    else if (/\.(woff2|svg|png|webp)$/.test(file))
+      res.set("Cache-Control", "public, max-age=604800");
+    else
+      res.set("Cache-Control", "no-cache");
+  },
+}));
 installWebhook(app,{one,check,field});
 let incidentNotifier=null;
 const slackJira=createSlackJira({pool,one,rows,origin:ORIGIN});
@@ -797,7 +851,7 @@ installSecurityRoutes({
 });
 app.get("/api/admin", async (req, res) =>
   res.json({
-    people: await rows("select id,email,role,team,totp_enabled_at is not null mfa from people order by id"),
+    people: await rows("select id,email,role,team,totp_enabled_at is not null mfa from people order by id limit 1000"),
     approvedModels: [...approvedModels],
     roles: Object.keys(roles),
     teams: (await rows("select name from teams order by name")).map(

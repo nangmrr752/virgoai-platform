@@ -24,7 +24,8 @@ import {
   Workflow,
 } from "lucide-react";
 import "./graph.css";
-export const graphPrefix = "virgo-flow:2\n";
+import { graphPrefix } from "./graph-prefix.js";
+export { graphPrefix };
 const types = {
   start: ["Input", Play],
   model: ["Model", Sparkles],

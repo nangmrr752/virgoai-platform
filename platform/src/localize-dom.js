@@ -97,11 +97,28 @@ export function localizeDom(root, locale) {
       });
     }
   };
+  // Batch: one disconnect/reconnect per mutation batch, not per node.
+  // In English there is nothing to translate and nothing this layer
+  // changed in this mount, so mutations are ignored entirely.
   observer = new MutationObserver((mutations) => {
+    if (active !== "km") return;
+    const targets = new Set();
     for (const mutation of mutations) {
-      if (mutation.type === "characterData") apply(mutation.target);
-      else if (mutation.type === "attributes") apply(mutation.target);
-      else for (const node of mutation.addedNodes) apply(node);
+      if (mutation.type === "childList")
+        for (const node of mutation.addedNodes) targets.add(node);
+      else targets.add(mutation.target);
+    }
+    observer.disconnect();
+    try {
+      for (const target of targets) walk(target, active);
+    } finally {
+      observer.observe(root, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ATTRS,
+      });
     }
   });
   apply(root);
