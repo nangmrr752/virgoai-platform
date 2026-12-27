@@ -16,7 +16,7 @@ export async function validateDist(dir) {
   const checks = [];
   const add = (name, ok, detail = "") => checks.push({ name, ok, detail });
   const required = ["index.html", "404.html", "app.js", "styles.css",
-    "data.json", ".nojekyll"];
+    "data.json", "openapi.json", ".nojekyll"];
   for (const file of required)
     add(`exists ${file}`, existsSync(path.join(dir, file)));
   if (checks.some((c) => !c.ok)) return { ok: false, checks };
@@ -45,6 +45,17 @@ export async function validateDist(dir) {
       (data.catalog?.features ?? []).every((f) => f.km && f.kmDescription));
     add("API index present", (data.api?.length ?? 0) > 0,
       `${data.api?.length ?? 0} endpoints`);
+    add("API route catalog present",
+      (data.apiReference?.routes?.length ?? 0) >= 300,
+      `${data.apiReference?.routes?.length ?? 0} routes`);
+    let openapi = null;
+    try {
+      openapi = JSON.parse(await readFile(path.join(dir, "openapi.json"), "utf8"));
+    } catch { /* reported below */ }
+    add("openapi.json is OpenAPI 3.1 with paths",
+      openapi?.openapi === "3.1.0"
+        && Object.keys(openapi.paths ?? {}).length >= 200,
+      `${Object.keys(openapi?.paths ?? {}).length} paths`);
     add("latest release recorded", /^\d+\.\d+\.\d+/.test(data.latestRelease ?? ""),
       data.latestRelease ?? "");
     const slugs = new Set((data.docs ?? []).map((d) => d.slug));

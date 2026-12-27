@@ -1,0 +1,5894 @@
+{
+ "generatedBy": "docs-site/api-reference.mjs",
+ "count": 347,
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/api/account/locale",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · locale",
+   "source": "platform/account-locale.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/account/locale",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · locale",
+   "source": "platform/account-locale.mjs",
+   "bodyFields": [
+    "locale"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/account/mfa",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · mfa",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/account/mfa/disable",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · mfa · disable",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/account/mfa/enable",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · mfa · enable",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [
+    "code"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/account/mfa/recovery",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · mfa · recovery",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/account/mfa/setup",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · mfa · setup",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/account/sessions",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · sessions",
+   "source": "platform/access.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/account/sessions/revoke",
+   "auth": "session",
+   "module": null,
+   "group": "account",
+   "summary": "account · sessions · revoke",
+   "source": "platform/access.mjs",
+   "bodyFields": [
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/activity",
+   "auth": "session",
+   "module": null,
+   "group": "activity",
+   "summary": "activity",
+   "source": "platform/features.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "days"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin",
+   "auth": "session",
+   "module": null,
+   "group": "Admin",
+   "summary": "admin",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/access",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · access",
+   "source": "platform/access.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "team"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/access",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · access",
+   "source": "platform/access.mjs",
+   "bodyFields": [
+    "groups",
+    "independent",
+    "roles",
+    "team"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/audit",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · audit",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "limit"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/audit.csv",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · audit csv",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/budget",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · budget",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "monthly_tokens",
+    "team"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/governance",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · governance",
+   "source": "platform/governance.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "team"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/governance",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · governance",
+   "source": "platform/governance.mjs",
+   "bodyFields": [
+    "dlp_mode",
+    "spend_alert",
+    "team"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/governance/access",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · governance · access",
+   "source": "platform/governance.mjs",
+   "bodyFields": [
+    "team"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/governance/access/:id",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · governance · access",
+   "source": "platform/governance.mjs",
+   "bodyFields": [
+    "team"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/governance/agents/:id/review",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · governance · agents · review",
+   "source": "platform/governance.mjs",
+   "bodyFields": [
+    "revision",
+    "team"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/governance/budget",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · governance · budget",
+   "source": "platform/governance.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/governance/report",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · governance · report",
+   "source": "platform/governance.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "days",
+    "team"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/knowledge-sources",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · knowledge sources",
+   "source": "platform/knowledge.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/knowledge-sources",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · knowledge sources",
+   "source": "platform/knowledge.mjs",
+   "bodyFields": [
+    "name"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/mcp",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · mcp",
+   "source": "platform/mcp.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/mcp/servers",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · mcp · servers",
+   "source": "platform/mcp.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/mcp/servers/:id/delete",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · mcp · servers · delete",
+   "source": "platform/mcp.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/mcp/servers/:id/discover",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · mcp · servers · discover",
+   "source": "platform/mcp.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/mcp/tools/:id",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · mcp · tools",
+   "source": "platform/mcp.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/mcp/tools/:id/test",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · mcp · tools · test",
+   "source": "platform/mcp.mjs",
+   "bodyFields": [
+    "arguments"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/model-inventory",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · model inventory",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "name"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    502
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/models",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · models",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/models",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · models",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "Chat",
+    "choices"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/notifications",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · notifications",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/probe",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · probe",
+   "source": "platform/features.mjs",
+   "bodyFields": [
+    "model"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/routing",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · routing",
+   "source": "platform/routing.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "team"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/routing",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · routing",
+   "source": "platform/routing.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/runtime",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · runtime",
+   "source": "platform/integrations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/runtime",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · runtime",
+   "source": "platform/integrations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/runtime/benchmark",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · runtime · benchmark",
+   "source": "platform/integrations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/runtime/library",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · runtime · library",
+   "source": "platform/integrations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/sessions",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · sessions",
+   "source": "platform/access.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/sessions/revoke",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · sessions · revoke",
+   "source": "platform/access.mjs",
+   "bodyFields": [
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/settings",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · settings",
+   "source": "platform/settings.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/settings",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · settings",
+   "source": "platform/settings.mjs",
+   "bodyFields": [
+    "clear",
+    "config",
+    "enabled",
+    "secrets"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/settings/delete",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · settings · delete",
+   "source": "platform/settings.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/settings/test",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · settings · test",
+   "source": "platform/settings.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    404,
+    409,
+    502
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/team",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · team",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "name"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/usage",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · usage",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/user",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · user",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "email",
+    "team"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/user/mfa-reset",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · user · mfa reset",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401,
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/agent-identity/evaluate",
+   "auth": "token",
+   "module": null,
+   "group": "agent identity",
+   "summary": "agent identity · evaluate",
+   "source": "platform/agent-identity.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401,
+    429
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/agents",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/agents",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/agents/:id/archive",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · archive",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/agents/:id/memory",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · memory",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/agents/:id/memory/clear",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · memory · clear",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/agents/:id/run",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · run",
+   "source": "platform/agents.mjs",
+   "bodyFields": [
+    "board_title",
+    "prompt"
+   ],
+   "queryFields": [
+    "wait"
+   ],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    202,
+    429
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/agents/:id/runs",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · runs",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/agents/:id/update",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · update",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/agents/approvals",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · approvals",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/agents/approvals/:approvalId",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · approvals",
+   "source": "platform/agents.mjs",
+   "bodyFields": [
+    "decision",
+    "note"
+   ],
+   "queryFields": [],
+   "params": [
+    "approvalId"
+   ],
+   "statuses": [
+    400,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/agents/board",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · board",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/agents/runs/:runId",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · runs",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "runId"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/agents/runs/:runId/cancel",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · runs · cancel",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "runId"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/agents/skills",
+   "auth": "session",
+   "module": null,
+   "group": "agents",
+   "summary": "agents · skills",
+   "source": "platform/agents.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/approvals",
+   "auth": "session",
+   "module": "Approvals",
+   "group": "approvals",
+   "summary": "approvals",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/approvals/history",
+   "auth": "session",
+   "module": "Approvals",
+   "group": "approvals",
+   "summary": "approvals · history",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/callback",
+   "auth": "public",
+   "module": null,
+   "group": "callback",
+   "summary": "callback",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "state"
+   ],
+   "params": [],
+   "statuses": [
+    401
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/chat-tools",
+   "auth": "session",
+   "module": "Chat",
+   "group": "chat tools",
+   "summary": "chat tools",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    429
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/chat/:mod",
+   "auth": "session",
+   "module": null,
+   "group": "chat",
+   "summary": "chat",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "thread"
+   ],
+   "params": [
+    "mod"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/chat/:mod",
+   "auth": "session",
+   "module": null,
+   "group": "chat",
+   "summary": "chat",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "incident",
+    "mode",
+    "model",
+    "prompt",
+    "tools"
+   ],
+   "queryFields": [],
+   "params": [
+    "mod"
+   ],
+   "statuses": [
+    400,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/chat/:mod/clear",
+   "auth": "session",
+   "module": null,
+   "group": "chat",
+   "summary": "chat · clear",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "thread"
+   ],
+   "queryFields": [],
+   "params": [
+    "mod"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/chat/:mod/folders",
+   "auth": "session",
+   "module": null,
+   "group": "chat",
+   "summary": "chat · folders",
+   "source": "platform/features.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "mod"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/chat/:mod/folders",
+   "auth": "session",
+   "module": null,
+   "group": "chat",
+   "summary": "chat · folders",
+   "source": "platform/features.mjs",
+   "bodyFields": [
+    "name"
+   ],
+   "queryFields": [],
+   "params": [
+    "mod"
+   ],
+   "statuses": [
+    201,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/chat/:mod/move",
+   "auth": "session",
+   "module": null,
+   "group": "chat",
+   "summary": "chat · move",
+   "source": "platform/features.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "mod"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/chat/:mod/organize",
+   "auth": "session",
+   "module": null,
+   "group": "chat",
+   "summary": "chat · organize",
+   "source": "platform/features.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "mod"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/connectors/webhook/:id",
+   "auth": "token",
+   "module": null,
+   "group": "connectors",
+   "summary": "connectors · webhook",
+   "source": "platform/connector-hub.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    401
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/desk",
+   "auth": "session",
+   "module": null,
+   "group": "desk",
+   "summary": "desk",
+   "source": "platform/service-desk.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/desk",
+   "auth": "session",
+   "module": null,
+   "group": "desk",
+   "summary": "desk",
+   "source": "platform/service-desk.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/desk/:id",
+   "auth": "session",
+   "module": null,
+   "group": "desk",
+   "summary": "desk",
+   "source": "platform/service-desk.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/desk/:id",
+   "auth": "session",
+   "module": null,
+   "group": "desk",
+   "summary": "desk",
+   "source": "platform/service-desk.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/desk/:id/triage",
+   "auth": "session",
+   "module": null,
+   "group": "desk",
+   "summary": "desk · triage",
+   "source": "platform/service-desk.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/desk/import",
+   "auth": "session",
+   "module": "Operations",
+   "group": "desk",
+   "summary": "desk · import",
+   "source": "platform/service-desk.mjs",
+   "bodyFields": [
+    "key",
+    "name"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    502
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/executions",
+   "auth": "session",
+   "module": "Studio",
+   "group": "executions",
+   "summary": "executions",
+   "source": "platform/execution.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "book"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/executions",
+   "auth": "session",
+   "module": "Studio",
+   "group": "executions",
+   "summary": "executions",
+   "source": "platform/execution.mjs",
+   "bodyFields": [
+    "connector",
+    "incident"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/executions/:id",
+   "auth": "session",
+   "module": "Studio",
+   "group": "executions",
+   "summary": "executions",
+   "source": "platform/execution.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/feed/:name",
+   "auth": "session",
+   "module": null,
+   "group": "feed",
+   "summary": "feed",
+   "source": "platform/features.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "name"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/flags/evaluate",
+   "auth": "token",
+   "module": null,
+   "group": "flags",
+   "summary": "flags · evaluate",
+   "source": "platform/feature-flags.mjs",
+   "bodyFields": [
+    "environment",
+    "keys"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401,
+    429
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/knowledge/answers",
+   "auth": "session",
+   "module": "Knowledge",
+   "group": "knowledge",
+   "summary": "knowledge · answers",
+   "source": "platform/knowledge.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/knowledge/answers/:id",
+   "auth": "session",
+   "module": "Knowledge",
+   "group": "knowledge",
+   "summary": "knowledge · answers",
+   "source": "platform/knowledge.mjs",
+   "bodyFields": [
+    "useful"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/knowledge/reviews",
+   "auth": "session",
+   "module": null,
+   "group": "knowledge",
+   "summary": "knowledge · reviews",
+   "source": "platform/knowledge.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/knowledge/reviews/:id",
+   "auth": "session",
+   "module": null,
+   "group": "knowledge",
+   "summary": "knowledge · reviews",
+   "source": "platform/knowledge.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/knowledge/search",
+   "auth": "session",
+   "module": "Knowledge",
+   "group": "knowledge",
+   "summary": "knowledge · search",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "query",
+    "semantic"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/library",
+   "auth": "session",
+   "module": null,
+   "group": "library",
+   "summary": "library",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/library",
+   "auth": "session",
+   "module": null,
+   "group": "library",
+   "summary": "library",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "collection",
+    "expires_on"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/library/:id/revise",
+   "auth": "session",
+   "module": null,
+   "group": "library",
+   "summary": "library · revise",
+   "source": "platform/knowledge.mjs",
+   "bodyFields": [
+    "body",
+    "collection",
+    "expires_on",
+    "review",
+    "title"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/library/:id/versions",
+   "auth": "session",
+   "module": null,
+   "group": "library",
+   "summary": "library · versions",
+   "source": "platform/knowledge.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/library/index",
+   "auth": "session",
+   "module": "Studio",
+   "group": "library",
+   "summary": "library · index",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/logout",
+   "auth": "session",
+   "module": null,
+   "group": "logout",
+   "summary": "logout",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/mcp-gateway/evaluate",
+   "auth": "token",
+   "module": null,
+   "group": "mcp gateway",
+   "summary": "mcp gateway · evaluate",
+   "source": "platform/mcp-gateway.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/metrics",
+   "auth": "session",
+   "module": null,
+   "group": "metrics",
+   "summary": "metrics",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/my-work",
+   "auth": "session",
+   "module": null,
+   "group": "my work",
+   "summary": "my work",
+   "source": "platform/my-work.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/notices",
+   "auth": "session",
+   "module": null,
+   "group": "notices",
+   "summary": "notices",
+   "source": "platform/notices.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/notices/seen",
+   "auth": "session",
+   "module": null,
+   "group": "notices",
+   "summary": "notices · seen",
+   "source": "platform/notices.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/onboarding",
+   "auth": "session",
+   "module": null,
+   "group": "onboarding",
+   "summary": "onboarding",
+   "source": "platform/onboarding.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/onboarding",
+   "auth": "session",
+   "module": null,
+   "group": "onboarding",
+   "summary": "onboarding",
+   "source": "platform/onboarding.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations",
+   "auth": "session",
+   "module": "Operations",
+   "group": "operations",
+   "summary": "operations",
+   "source": "platform/retention.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations",
+   "auth": "session",
+   "module": "Operations",
+   "group": "operations",
+   "summary": "operations",
+   "source": "platform/retention.mjs",
+   "bodyFields": [
+    "action",
+    "hold_id",
+    "reason",
+    "run_id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/agent-identity",
+   "auth": "session",
+   "module": "Operations",
+   "group": "agent identity",
+   "summary": "operations · agent identity",
+   "source": "platform/agent-identity.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/agent-identity",
+   "auth": "session",
+   "module": "Operations",
+   "group": "agent identity",
+   "summary": "operations · agent identity",
+   "source": "platform/agent-identity.mjs",
+   "bodyFields": [
+    "action",
+    "id",
+    "label",
+    "rotate",
+    "ttl_minutes"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/ai",
+   "auth": "session",
+   "module": null,
+   "group": "ai",
+   "summary": "operations · ai",
+   "source": "platform/ai-operations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/ai-defense",
+   "auth": "session",
+   "module": "Operations",
+   "group": "ai defense",
+   "summary": "operations · ai defense",
+   "source": "platform/ai-defense.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/ai-defense",
+   "auth": "session",
+   "module": "Operations",
+   "group": "ai defense",
+   "summary": "operations · ai defense",
+   "source": "platform/ai-defense.mjs",
+   "bodyFields": [
+    "action",
+    "cadence_minutes",
+    "create_incidents",
+    "enabled",
+    "id",
+    "min_confidence",
+    "name",
+    "status",
+    "window_hours"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/ai-honeypot",
+   "auth": "session",
+   "module": "Operations",
+   "group": "ai honeypot",
+   "summary": "operations · ai honeypot",
+   "source": "platform/ai-honeypot.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/ai-honeypot",
+   "auth": "session",
+   "module": "Operations",
+   "group": "ai honeypot",
+   "summary": "operations · ai honeypot",
+   "source": "platform/ai-honeypot.mjs",
+   "bodyFields": [
+    "action",
+    "actor",
+    "body",
+    "id",
+    "method",
+    "subpath"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/ai-red-team",
+   "auth": "session",
+   "module": "Operations",
+   "group": "ai red team",
+   "summary": "operations · ai red team",
+   "source": "platform/ai-red-team.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/ai-red-team",
+   "auth": "session",
+   "module": "Operations",
+   "group": "ai red team",
+   "summary": "operations · ai red team",
+   "source": "platform/ai-red-team.mjs",
+   "bodyFields": [
+    "action",
+    "hours",
+    "id",
+    "owner",
+    "status"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/ai-response",
+   "auth": "session",
+   "module": "Operations",
+   "group": "ai response",
+   "summary": "operations · ai response",
+   "source": "platform/ai-response.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/ai-response",
+   "auth": "session",
+   "module": "Operations",
+   "group": "ai response",
+   "summary": "operations · ai response",
+   "source": "platform/ai-response.mjs",
+   "bodyFields": [
+    "action",
+    "actor",
+    "agent_name",
+    "id",
+    "reason",
+    "score",
+    "source",
+    "title",
+    "trigger_ref"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/ai/incident",
+   "auth": "session",
+   "module": "Security",
+   "group": "ai",
+   "summary": "operations · ai · incident",
+   "source": "platform/ai-operations.mjs",
+   "bodyFields": [
+    "name"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/alert-noise",
+   "auth": "session",
+   "module": "Operations",
+   "group": "alert noise",
+   "summary": "operations · alert noise",
+   "source": "platform/alert-noise.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/alert-noise",
+   "auth": "session",
+   "module": "Operations",
+   "group": "alert noise",
+   "summary": "operations · alert noise",
+   "source": "platform/alert-noise.mjs",
+   "bodyFields": [
+    "action",
+    "id",
+    "name",
+    "owner",
+    "use_ai"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/alertmanager",
+   "auth": "session",
+   "module": "Operations",
+   "group": "alertmanager",
+   "summary": "operations · alertmanager",
+   "source": "platform/alertmanager.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/alertmanager",
+   "auth": "session",
+   "module": "Operations",
+   "group": "alertmanager",
+   "summary": "operations · alertmanager",
+   "source": "platform/alertmanager.mjs",
+   "bodyFields": [
+    "action"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/analyze",
+   "auth": "session",
+   "module": null,
+   "group": "analyze",
+   "summary": "operations · analyze",
+   "source": "platform/operations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/capacity",
+   "auth": "session",
+   "module": "Operations",
+   "group": "capacity",
+   "summary": "operations · capacity",
+   "source": "platform/capacity.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/capacity",
+   "auth": "session",
+   "module": "Operations",
+   "group": "capacity",
+   "summary": "operations · capacity",
+   "source": "platform/capacity.mjs",
+   "bodyFields": [
+    "action",
+    "capacity",
+    "input",
+    "name",
+    "replicas",
+    "source",
+    "target_percent"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/certs",
+   "auth": "session",
+   "module": "Operations",
+   "group": "certs",
+   "summary": "operations · certs",
+   "source": "platform/cert-watch.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/certs",
+   "auth": "session",
+   "module": "Operations",
+   "group": "certs",
+   "summary": "operations · certs",
+   "source": "platform/cert-watch.mjs",
+   "bodyFields": [
+    "action",
+    "domain_record",
+    "id",
+    "issuer",
+    "step",
+    "valid_to"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/changes",
+   "auth": "session",
+   "module": "Operations",
+   "group": "changes",
+   "summary": "operations · changes",
+   "source": "platform/change-intelligence.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/changes",
+   "auth": "session",
+   "module": "Operations",
+   "group": "changes",
+   "summary": "operations · changes",
+   "source": "platform/change-intelligence.mjs",
+   "bodyFields": [
+    "action",
+    "id",
+    "reason"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/chaos",
+   "auth": "session",
+   "module": "Operations",
+   "group": "chaos",
+   "summary": "operations · chaos",
+   "source": "platform/chaos.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/chaos",
+   "auth": "session",
+   "module": "Operations",
+   "group": "chaos",
+   "summary": "operations · chaos",
+   "source": "platform/chaos.mjs",
+   "bodyFields": [
+    "action",
+    "done",
+    "evidence",
+    "id",
+    "index",
+    "observations",
+    "plan",
+    "reason",
+    "scheduled_at"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/cloud-assets",
+   "auth": "session",
+   "module": "Operations",
+   "group": "cloud assets",
+   "summary": "operations · cloud assets",
+   "source": "platform/cloud-assets.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/cloud-assets",
+   "auth": "session",
+   "module": "Operations",
+   "group": "cloud assets",
+   "summary": "operations · cloud assets",
+   "source": "platform/cloud-assets.mjs",
+   "bodyFields": [
+    "action",
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/clusters",
+   "auth": "session",
+   "module": null,
+   "group": "clusters",
+   "summary": "operations · clusters",
+   "source": "platform/operations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/compliance",
+   "auth": "session",
+   "module": "Operations",
+   "group": "compliance",
+   "summary": "operations · compliance",
+   "source": "platform/compliance.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "format"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/compliance",
+   "auth": "session",
+   "module": "Operations",
+   "group": "compliance",
+   "summary": "operations · compliance",
+   "source": "platform/compliance.mjs",
+   "bodyFields": [
+    "action",
+    "control_id",
+    "note"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/computer-agent",
+   "auth": "session",
+   "module": "Operations",
+   "group": "computer agent",
+   "summary": "operations · computer agent",
+   "source": "platform/computer-agent.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/computer-agent",
+   "auth": "session",
+   "module": "Operations",
+   "group": "computer agent",
+   "summary": "operations · computer agent",
+   "source": "platform/computer-agent.mjs",
+   "bodyFields": [
+    "action",
+    "args",
+    "call_id",
+    "expiry_minutes",
+    "max_output_bytes",
+    "observation_id",
+    "reason",
+    "surface",
+    "task_id",
+    "timeout_seconds",
+    "tool"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/connections",
+   "auth": "session",
+   "module": null,
+   "group": "connections",
+   "summary": "operations · connections",
+   "source": "platform/operations.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "connection",
+    "hours"
+   ],
+   "params": [],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/connectors",
+   "auth": "session",
+   "module": "Operations",
+   "group": "connectors",
+   "summary": "operations · connectors",
+   "source": "platform/connector-hub.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/connectors",
+   "auth": "session",
+   "module": "Operations",
+   "group": "connectors",
+   "summary": "operations · connectors",
+   "source": "platform/connector-hub.mjs",
+   "bodyFields": [
+    "action"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/cost",
+   "auth": "session",
+   "module": "Operations",
+   "group": "cost",
+   "summary": "operations · cost",
+   "source": "platform/cloud-cost.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/cost",
+   "auth": "session",
+   "module": "Operations",
+   "group": "cost",
+   "summary": "operations · cost",
+   "source": "platform/cloud-cost.mjs",
+   "bodyFields": [
+    "action",
+    "content",
+    "id",
+    "monthly_limit",
+    "name",
+    "period_days",
+    "provider",
+    "service",
+    "threshold_pct"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403,
+    404,
+    502
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/database",
+   "auth": "session",
+   "module": "Operations",
+   "group": "database",
+   "summary": "operations · database",
+   "source": "platform/db-health.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/database",
+   "auth": "session",
+   "module": "Operations",
+   "group": "database",
+   "summary": "operations · database",
+   "source": "platform/db-health.mjs",
+   "bodyFields": [
+    "action",
+    "content",
+    "id",
+    "name"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404,
+    502
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/demo-studio",
+   "auth": "session",
+   "module": "Operations",
+   "group": "demo studio",
+   "summary": "operations · demo studio",
+   "source": "platform/demo-studio.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/demo-studio",
+   "auth": "session",
+   "module": "Operations",
+   "group": "demo studio",
+   "summary": "operations · demo studio",
+   "source": "platform/demo-studio.mjs",
+   "bodyFields": [
+    "action",
+    "scenario"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/dr",
+   "auth": "session",
+   "module": "Operations",
+   "group": "dr",
+   "summary": "operations · dr",
+   "source": "platform/dr-drills.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/dr",
+   "auth": "session",
+   "module": "Operations",
+   "group": "dr",
+   "summary": "operations · dr",
+   "source": "platform/dr-drills.mjs",
+   "bodyFields": [
+    "action",
+    "backup_location",
+    "environment",
+    "evidence",
+    "index",
+    "kind",
+    "last_backup_at",
+    "name",
+    "notes",
+    "owner",
+    "rpo_minutes",
+    "rto_minutes",
+    "schedule_days",
+    "service"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/flags",
+   "auth": "session",
+   "module": "Operations",
+   "group": "flags",
+   "summary": "operations · flags",
+   "source": "platform/feature-flags.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/flags",
+   "auth": "session",
+   "module": "Operations",
+   "group": "flags",
+   "summary": "operations · flags",
+   "source": "platform/feature-flags.mjs",
+   "bodyFields": [
+    "action",
+    "flag",
+    "id",
+    "keys",
+    "note"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/gitlab",
+   "auth": "session",
+   "module": null,
+   "group": "gitlab",
+   "summary": "operations · gitlab",
+   "source": "platform/gitlab-ci.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/gitlab/jobs",
+   "auth": "session",
+   "module": null,
+   "group": "gitlab",
+   "summary": "operations · gitlab · jobs",
+   "source": "platform/gitlab-ci.mjs",
+   "bodyFields": [
+    "number"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/gitlab/retry",
+   "auth": "session",
+   "module": null,
+   "group": "gitlab",
+   "summary": "operations · gitlab · retry",
+   "source": "platform/gitlab-ci.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "connection"
+   ],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/gitlab/trace",
+   "auth": "session",
+   "module": null,
+   "group": "gitlab",
+   "summary": "operations · gitlab · trace",
+   "source": "platform/gitlab-ci.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "connection"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/gitops",
+   "auth": "session",
+   "module": "Operations",
+   "group": "gitops",
+   "summary": "operations · gitops",
+   "source": "platform/gitops.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/gitops",
+   "auth": "session",
+   "module": "Operations",
+   "group": "gitops",
+   "summary": "operations · gitops",
+   "source": "platform/gitops.mjs",
+   "bodyFields": [
+    "action",
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/iac",
+   "auth": "session",
+   "module": "Operations",
+   "group": "iac",
+   "summary": "operations · iac",
+   "source": "platform/iac.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/iac",
+   "auth": "session",
+   "module": "Operations",
+   "group": "iac",
+   "summary": "operations · iac",
+   "source": "platform/iac.mjs",
+   "bodyFields": [
+    "action",
+    "content",
+    "environment",
+    "kind",
+    "link_change",
+    "name",
+    "reason",
+    "service"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/integrations",
+   "auth": "session",
+   "module": "Operations",
+   "group": "integrations",
+   "summary": "operations · integrations",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/integrations/jira",
+   "auth": "session",
+   "module": "Operations",
+   "group": "integrations",
+   "summary": "operations · integrations · jira",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/integrations/jira/test",
+   "auth": "session",
+   "module": "Operations",
+   "group": "integrations",
+   "summary": "operations · integrations · jira · test",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/integrations/slack",
+   "auth": "session",
+   "module": "Operations",
+   "group": "integrations",
+   "summary": "operations · integrations · slack",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/integrations/slack/test",
+   "auth": "session",
+   "module": "Operations",
+   "group": "integrations",
+   "summary": "operations · integrations · slack · test",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/jenkins",
+   "auth": "session",
+   "module": null,
+   "group": "jenkins",
+   "summary": "operations · jenkins",
+   "source": "platform/operations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/jenkins/console",
+   "auth": "session",
+   "module": null,
+   "group": "jenkins",
+   "summary": "operations · jenkins · console",
+   "source": "platform/operations.mjs",
+   "bodyFields": [
+    "number"
+   ],
+   "queryFields": [
+    "connection"
+   ],
+   "params": [],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/journeys",
+   "auth": "session",
+   "module": "Operations",
+   "group": "journeys",
+   "summary": "operations · journeys",
+   "source": "platform/journeys.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/journeys",
+   "auth": "session",
+   "module": "Operations",
+   "group": "journeys",
+   "summary": "operations · journeys",
+   "source": "platform/journeys.mjs",
+   "bodyFields": [
+    "action",
+    "id",
+    "journey"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/lan-relay",
+   "auth": "session",
+   "module": "Operations",
+   "group": "lan relay",
+   "summary": "operations · lan relay",
+   "source": "platform/lan-relay.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/lan-relay",
+   "auth": "session",
+   "module": "Operations",
+   "group": "lan relay",
+   "summary": "operations · lan relay",
+   "source": "platform/lan-relay.mjs",
+   "bodyFields": [
+    "action",
+    "id",
+    "relay_id",
+    "target_id",
+    "token_days"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/log-anomaly",
+   "auth": "session",
+   "module": "Operations",
+   "group": "log anomaly",
+   "summary": "operations · log anomaly",
+   "source": "platform/log-anomaly.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/log-anomaly",
+   "auth": "session",
+   "module": "Operations",
+   "group": "log anomaly",
+   "summary": "operations · log anomaly",
+   "source": "platform/log-anomaly.mjs",
+   "bodyFields": [
+    "action",
+    "approve",
+    "cadence_minutes",
+    "chain_id",
+    "content",
+    "correlation_minutes",
+    "create_incidents",
+    "enabled",
+    "id",
+    "kind",
+    "min_confidence",
+    "name",
+    "reason",
+    "response_action",
+    "retention_days",
+    "status",
+    "target",
+    "use_ai",
+    "window_hours"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/log-search",
+   "auth": "session",
+   "module": null,
+   "group": "log search",
+   "summary": "operations · log search",
+   "source": "platform/log-search.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "connection"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/log-search/incident",
+   "auth": "session",
+   "module": "Security",
+   "group": "log search",
+   "summary": "operations · log search · incident",
+   "source": "platform/log-search.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "connection"
+   ],
+   "params": [],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/logs",
+   "auth": "session",
+   "module": null,
+   "group": "logs",
+   "summary": "operations · logs",
+   "source": "platform/operations.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "connection"
+   ],
+   "params": [],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/mcp-gateway",
+   "auth": "session",
+   "module": "Operations",
+   "group": "mcp gateway",
+   "summary": "operations · mcp gateway",
+   "source": "platform/mcp-gateway.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/mcp-gateway",
+   "auth": "session",
+   "module": "Operations",
+   "group": "mcp gateway",
+   "summary": "operations · mcp gateway",
+   "source": "platform/mcp-gateway.mjs",
+   "bodyFields": [
+    "action",
+    "id",
+    "server_id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/notifications",
+   "auth": "session",
+   "module": "Operations",
+   "group": "notifications",
+   "summary": "operations · notifications",
+   "source": "platform/incident-notify.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/notifications",
+   "auth": "session",
+   "module": "Operations",
+   "group": "notifications",
+   "summary": "operations · notifications",
+   "source": "platform/incident-notify.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/notifications/test",
+   "auth": "session",
+   "module": "Operations",
+   "group": "notifications",
+   "summary": "operations · notifications · test",
+   "source": "platform/incident-notify.mjs",
+   "bodyFields": [
+    "channel"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/oncall",
+   "auth": "session",
+   "module": "Operations",
+   "group": "oncall",
+   "summary": "operations · oncall",
+   "source": "platform/incident-notify.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/oncall",
+   "auth": "session",
+   "module": "Operations",
+   "group": "oncall",
+   "summary": "operations · oncall",
+   "source": "platform/incident-notify.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/output-guard",
+   "auth": "session",
+   "module": "Operations",
+   "group": "output guard",
+   "summary": "operations · output guard",
+   "source": "platform/ai-output-guard.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/output-guard",
+   "auth": "session",
+   "module": "Operations",
+   "group": "output guard",
+   "summary": "operations · output guard",
+   "source": "platform/ai-output-guard.mjs",
+   "bodyFields": [
+    "action",
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/plugins",
+   "auth": "session",
+   "module": "Operations",
+   "group": "plugins",
+   "summary": "operations · plugins",
+   "source": "platform/plugin-marketplace.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/plugins",
+   "auth": "session",
+   "module": "Operations",
+   "group": "plugins",
+   "summary": "operations · plugins",
+   "source": "platform/plugin-marketplace.mjs",
+   "bodyFields": [
+    "action",
+    "expires_at",
+    "manifest",
+    "name",
+    "public_key_pem",
+    "publisher_id",
+    "signature"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/prometheus/incident",
+   "auth": "session",
+   "module": "Security",
+   "group": "prometheus",
+   "summary": "operations · prometheus · incident",
+   "source": "platform/operations.mjs",
+   "bodyFields": [
+    "key"
+   ],
+   "queryFields": [
+    "connection"
+   ],
+   "params": [],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/prompt-firewall",
+   "auth": "session",
+   "module": "Operations",
+   "group": "prompt firewall",
+   "summary": "operations · prompt firewall",
+   "source": "platform/prompt-firewall.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/prompt-firewall",
+   "auth": "session",
+   "module": "Operations",
+   "group": "prompt firewall",
+   "summary": "operations · prompt firewall",
+   "source": "platform/prompt-firewall.mjs",
+   "bodyFields": [
+    "action",
+    "decision",
+    "enabled",
+    "id",
+    "min_score",
+    "name",
+    "source",
+    "tool_pattern"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/provenance",
+   "auth": "session",
+   "module": "Operations",
+   "group": "provenance",
+   "summary": "operations · provenance",
+   "source": "platform/executor-provenance.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/provenance",
+   "auth": "session",
+   "module": "Operations",
+   "group": "provenance",
+   "summary": "operations · provenance",
+   "source": "platform/executor-provenance.mjs",
+   "bodyFields": [
+    "action",
+    "expires_at",
+    "id",
+    "manifest",
+    "name",
+    "public_key_pem",
+    "reason",
+    "signature",
+    "signer_id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/release-automation",
+   "auth": "session",
+   "module": "Operations",
+   "group": "release automation",
+   "summary": "operations · release automation",
+   "source": "platform/release-automation.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/release-automation",
+   "auth": "session",
+   "module": "Operations",
+   "group": "release automation",
+   "summary": "operations · release automation",
+   "source": "platform/release-automation.mjs",
+   "bodyFields": [
+    "action",
+    "done",
+    "id",
+    "key",
+    "publish",
+    "tag_now"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/sbom",
+   "auth": "session",
+   "module": "Operations",
+   "group": "sbom",
+   "summary": "operations · sbom",
+   "source": "platform/sbom.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/sbom",
+   "auth": "session",
+   "module": "Operations",
+   "group": "sbom",
+   "summary": "operations · sbom",
+   "source": "platform/sbom.mjs",
+   "bodyFields": [
+    "action",
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/secrets",
+   "auth": "session",
+   "module": "Operations",
+   "group": "secrets",
+   "summary": "operations · secrets",
+   "source": "platform/secrets-rotation.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/secrets",
+   "auth": "session",
+   "module": "Operations",
+   "group": "secrets",
+   "summary": "operations · secrets",
+   "source": "platform/secrets-rotation.mjs",
+   "bodyFields": [
+    "action",
+    "evidence",
+    "id",
+    "last_rotated",
+    "note",
+    "secret",
+    "step"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/shield",
+   "auth": "session",
+   "module": "Operations",
+   "group": "shield",
+   "summary": "operations · shield",
+   "source": "platform/api-shield.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/shield",
+   "auth": "session",
+   "module": "Operations",
+   "group": "shield",
+   "summary": "operations · shield",
+   "source": "platform/api-shield.mjs",
+   "bodyFields": [
+    "action",
+    "block",
+    "decision",
+    "id",
+    "note",
+    "policy"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/slos",
+   "auth": "session",
+   "module": "Operations",
+   "group": "slos",
+   "summary": "operations · slos",
+   "source": "platform/slo.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "refresh"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/slos",
+   "auth": "session",
+   "module": "Operations",
+   "group": "slos",
+   "summary": "operations · slos",
+   "source": "platform/slo.mjs",
+   "bodyFields": [
+    "action",
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/status-page",
+   "auth": "session",
+   "module": "Operations",
+   "group": "status page",
+   "summary": "operations · status page",
+   "source": "platform/status-page.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/status-page",
+   "auth": "session",
+   "module": "Operations",
+   "group": "status page",
+   "summary": "operations · status page",
+   "source": "platform/status-page.mjs",
+   "bodyFields": [
+    "action",
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/threat-intel",
+   "auth": "session",
+   "module": "Operations",
+   "group": "threat intel",
+   "summary": "operations · threat intel",
+   "source": "platform/threat-intel.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/threat-intel",
+   "auth": "session",
+   "module": "Operations",
+   "group": "threat intel",
+   "summary": "operations · threat intel",
+   "source": "platform/threat-intel.mjs",
+   "bodyFields": [
+    "action",
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/uptime",
+   "auth": "session",
+   "module": "Operations",
+   "group": "uptime",
+   "summary": "operations · uptime",
+   "source": "platform/uptime.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/uptime",
+   "auth": "session",
+   "module": "Operations",
+   "group": "uptime",
+   "summary": "operations · uptime",
+   "source": "platform/uptime.mjs",
+   "bodyFields": [
+    "action",
+    "id",
+    "latency_ms",
+    "monitor",
+    "note",
+    "status"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/vendor-validation",
+   "auth": "session",
+   "module": "Operations",
+   "group": "vendor validation",
+   "summary": "operations · vendor validation",
+   "source": "platform/vendor-validation.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/vendor-validation",
+   "auth": "session",
+   "module": "Operations",
+   "group": "vendor validation",
+   "summary": "operations · vendor validation",
+   "source": "platform/vendor-validation.mjs",
+   "bodyFields": [
+    "action",
+    "target_id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/vendors",
+   "auth": "session",
+   "module": "Operations",
+   "group": "vendors",
+   "summary": "operations · vendors",
+   "source": "platform/vendor-risk.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "period"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/vendors",
+   "auth": "session",
+   "module": "Operations",
+   "group": "vendors",
+   "summary": "operations · vendors",
+   "source": "platform/vendor-risk.mjs",
+   "bodyFields": [
+    "action",
+    "id",
+    "outage",
+    "period",
+    "vendor"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/weekly-brief",
+   "auth": "session",
+   "module": "Operations",
+   "group": "weekly brief",
+   "summary": "operations · weekly brief",
+   "source": "platform/weekly-brief.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "format",
+    "id"
+   ],
+   "params": [],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/weekly-brief",
+   "auth": "session",
+   "module": "Operations",
+   "group": "weekly brief",
+   "summary": "operations · weekly brief",
+   "source": "platform/weekly-brief.mjs",
+   "bodyFields": [
+    "action",
+    "enabled",
+    "hour_utc",
+    "id",
+    "use_ai",
+    "weekday",
+    "window_days"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/output-guard/evaluate",
+   "auth": "token",
+   "module": null,
+   "group": "output guard",
+   "summary": "output guard · evaluate",
+   "source": "platform/ai-output-guard.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/project/:action",
+   "auth": "session",
+   "module": null,
+   "group": "project",
+   "summary": "project",
+   "source": "platform/integrations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "action"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/prompt-firewall/evaluate",
+   "auth": "token",
+   "module": null,
+   "group": "prompt firewall",
+   "summary": "prompt firewall · evaluate",
+   "source": "platform/prompt-firewall.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401,
+    429
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/relay/heartbeat",
+   "auth": "token",
+   "module": null,
+   "group": "relay",
+   "summary": "relay · heartbeat",
+   "source": "platform/lan-relay.mjs",
+   "bodyFields": [
+    "agent_version"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/relay/jobs/:id/result",
+   "auth": "token",
+   "module": null,
+   "group": "relay",
+   "summary": "relay · jobs · result",
+   "source": "platform/lan-relay.mjs",
+   "bodyFields": [
+    "error",
+    "nonce",
+    "status"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/relay/jobs/claim",
+   "auth": "token",
+   "module": null,
+   "group": "relay",
+   "summary": "relay · jobs · claim",
+   "source": "platform/lan-relay.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/runbooks",
+   "auth": "session",
+   "module": "Knowledge",
+   "group": "runbooks",
+   "summary": "runbooks",
+   "source": "platform/runbooks.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "q"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/runbooks/draft",
+   "auth": "session",
+   "module": "Security",
+   "group": "runbooks",
+   "summary": "runbooks · draft",
+   "source": "platform/operations.mjs",
+   "bodyFields": [
+    "context",
+    "text"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/runbooks/incident/:id",
+   "auth": "session",
+   "module": null,
+   "group": "runbooks",
+   "summary": "runbooks · incident",
+   "source": "platform/runbooks.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "q"
+   ],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/runbooks/incident/:id",
+   "auth": "session",
+   "module": null,
+   "group": "runbooks",
+   "summary": "runbooks · incident",
+   "source": "platform/runbooks.mjs",
+   "bodyFields": [
+    "body",
+    "title"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/runbooks/review/:id",
+   "auth": "session",
+   "module": null,
+   "group": "runbooks",
+   "summary": "runbooks · review",
+   "source": "platform/runbooks.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    403,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/search",
+   "auth": "session",
+   "module": null,
+   "group": "search",
+   "summary": "search",
+   "source": "platform/search.mjs",
+   "bodyFields": [
+    "q"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/dashboard",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · dashboard",
+   "source": "platform/security.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/events",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · events",
+   "source": "platform/security.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "limit"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/incidents",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents",
+   "source": "platform/security.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "status"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/incidents/:id",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents",
+   "source": "platform/security.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/incidents/:id/commander",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · commander",
+   "source": "platform/commander.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/commander/action",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · commander · action",
+   "source": "platform/commander.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/commander/checklist",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · commander · checklist",
+   "source": "platform/commander.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/commander/generate",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · commander · generate",
+   "source": "platform/commander.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/decision",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · decision",
+   "source": "platform/incident-response.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    403,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/incidents/:id/integrations",
+   "auth": "session",
+   "module": "Security",
+   "group": "security",
+   "summary": "security · incidents · integrations",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/integrations/jira/create",
+   "auth": "session",
+   "module": "Security",
+   "group": "security",
+   "summary": "security · incidents · integrations · jira · create",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/integrations/jira/sync",
+   "auth": "session",
+   "module": "Security",
+   "group": "security",
+   "summary": "security · incidents · integrations · jira · sync",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/postmortem",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · postmortem",
+   "source": "platform/postmortem.mjs",
+   "bodyFields": [
+    "body",
+    "status"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/postmortem/actions",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · postmortem · actions",
+   "source": "platform/postmortem.mjs",
+   "bodyFields": [
+    "due_at",
+    "owner_email",
+    "title"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/postmortem/actions/:actionId/toggle",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · postmortem · actions · toggle",
+   "source": "platform/postmortem.mjs",
+   "bodyFields": [
+    "done"
+   ],
+   "queryFields": [],
+   "params": [
+    "id",
+    "actionId"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/postmortem/generate",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · postmortem · generate",
+   "source": "platform/postmortem.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    502
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/postmortem/publish",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · postmortem · publish",
+   "source": "platform/postmortem.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/incidents/:id/remediation",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · remediation",
+   "source": "platform/remediation.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/remediation/:planId/cancel",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · remediation · cancel",
+   "source": "platform/remediation.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id",
+    "planId"
+   ],
+   "statuses": [
+    403,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/remediation/:planId/decision",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · remediation · decision",
+   "source": "platform/remediation.mjs",
+   "bodyFields": [
+    "decision",
+    "expiresMinutes",
+    "note"
+   ],
+   "queryFields": [],
+   "params": [
+    "id",
+    "planId"
+   ],
+   "statuses": [
+    403,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/remediation/:planId/execute",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · remediation · execute",
+   "source": "platform/remediation.mjs",
+   "bodyFields": [
+    "dryRun"
+   ],
+   "queryFields": [],
+   "params": [
+    "id",
+    "planId"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/remediation/manual",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · remediation · manual",
+   "source": "platform/remediation.mjs",
+   "bodyFields": [
+    "steps",
+    "summary",
+    "template",
+    "title"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/remediation/propose",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · remediation · propose",
+   "source": "platform/remediation.mjs",
+   "bodyFields": [
+    "mode"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    502
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/remediation/templates",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · remediation · templates",
+   "source": "platform/remediation.mjs",
+   "bodyFields": [
+    "description",
+    "name",
+    "steps"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    400,
+    403,
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/response",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · response",
+   "source": "platform/incident-response.mjs",
+   "bodyFields": [
+    "task"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    403,
+    404,
+    409,
+    502
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/incidents/:id/root-cause",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · root cause",
+   "source": "platform/root-cause.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/root-cause/:analysisId/feedback",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · root cause · feedback",
+   "source": "platform/root-cause.mjs",
+   "bodyFields": [
+    "feedback"
+   ],
+   "queryFields": [],
+   "params": [
+    "id",
+    "analysisId"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/root-cause/generate",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · root cause · generate",
+   "source": "platform/root-cause.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    409,
+    502
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/status",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · status",
+   "source": "platform/incident-response.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/incidents/:id/triage",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · incidents · triage",
+   "source": "platform/security.mjs",
+   "bodyFields": [
+    "model"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    400,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/ingest",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · ingest",
+   "source": "platform/security.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/capture/:id/har",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · capture · har",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/capture/:id/stop",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · capture · stop",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "active_attest",
+    "active_enabled",
+    "allow",
+    "allowed_ports",
+    "attest",
+    "deny",
+    "goal",
+    "max_active_checks",
+    "max_checks",
+    "max_duration_minutes",
+    "name"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201,
+    400,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements/:id",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/active",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · active",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "active_attest",
+    "allowed_ports",
+    "enabled",
+    "max_active_checks"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/assets",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · assets",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "kind",
+    "model",
+    "parent_id",
+    "value"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404,
+    409,
+    502
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/capture/start",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · capture · start",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "minutes"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/discover",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · discover",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "ct"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    409,
+    502
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/har",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · har",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "har"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/hints",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · hints",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/intents",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · intents",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "asset_id",
+    "kind",
+    "rationale",
+    "target",
+    "title"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    400,
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/interception-rules",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · interception rules",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/loop",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · loop",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "approval_mode",
+    "enabled",
+    "noise_interval_seconds",
+    "token_budget",
+    "turn_budget",
+    "worker_concurrency",
+    "wrapup_reserve_turns"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/loop/step",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · loop · step",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/plan",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · plan",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "ai"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/replan/ai",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · replan · ai",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "ai_token_budget_per_run"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements/:id/report",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · report",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "format"
+   ],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/role-compare",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · role compare",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "session_ids",
+    "url"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/schedules",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · schedules",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "name"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/sessions",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · sessions",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "headers",
+    "name",
+    "role_label"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    400,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/status",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · status",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "status"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/tool-jobs",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · tool jobs",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "asset_id",
+    "reason"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements/:id/traces",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · traces",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "q"
+   ],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/wrap-up",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · wrap up",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/findings/:id/incident",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · findings · incident",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    500
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/findings/:id/owner",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · findings · owner",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/findings/:id/retest",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · findings · retest",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/findings/:id/status",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · findings · status",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "status"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/hints/:id/status",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · hints · status",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "status"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/intents/:id/approve",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · intents · approve",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "approval_minutes"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/intents/:id/dismiss",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · intents · dismiss",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/intents/:id/run",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · intents · run",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/security/pentest/interception-rules/:id",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · interception rules",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/interception-rules/:id/toggle",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · interception rules · toggle",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/schedules/:id/run",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · schedules · run",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/schedules/:id/toggle",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · schedules · toggle",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "enabled"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/tool-jobs/:id/action",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · tool jobs · action",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "action"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/traffic/:id/replay",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · traffic · replay",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "action",
+    "reason"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/triage/:id/decision",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · triage · decision",
+   "source": "platform/security.mjs",
+   "bodyFields": [
+    "decision",
+    "note"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    403,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/setup/models",
+   "auth": "public",
+   "module": null,
+   "group": "setup",
+   "summary": "setup · models",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "key"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/shield/evaluate",
+   "auth": "token",
+   "module": null,
+   "group": "shield",
+   "summary": "shield · evaluate",
+   "source": "platform/api-shield.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401,
+    429
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/signin",
+   "auth": "public",
+   "module": null,
+   "group": "signin",
+   "summary": "signin",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/signin/duo",
+   "auth": "public",
+   "module": null,
+   "group": "signin",
+   "summary": "signin · duo",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [
+    "ticket"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401,
+    503
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/signin/duo/callback",
+   "auth": "public",
+   "module": null,
+   "group": "signin",
+   "summary": "signin · duo · callback",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "duo_code",
+    "state"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/signin/mfa",
+   "auth": "public",
+   "module": null,
+   "group": "signin",
+   "summary": "signin · mfa",
+   "source": "platform/mfa.mjs",
+   "bodyFields": [
+    "code",
+    "recovery",
+    "ticket"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    401,
+    429
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/sso",
+   "auth": "public",
+   "module": null,
+   "group": "sso",
+   "summary": "sso",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/sso/:slug/acs",
+   "auth": "token",
+   "module": null,
+   "group": "sso",
+   "summary": "sso · acs",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [
+    "RelayState",
+    "SAMLResponse"
+   ],
+   "queryFields": [],
+   "params": [
+    "slug"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/sso/:slug/callback",
+   "auth": "token",
+   "module": null,
+   "group": "sso",
+   "summary": "sso · callback",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "code",
+    "state"
+   ],
+   "params": [
+    "slug"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/sso/:slug/metadata",
+   "auth": "token",
+   "module": null,
+   "group": "sso",
+   "summary": "sso · metadata",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "slug"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/sso/:slug/start",
+   "auth": "token",
+   "module": null,
+   "group": "sso",
+   "summary": "sso · start",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "slug"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/state",
+   "auth": "public",
+   "module": null,
+   "group": "state",
+   "summary": "state",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    429
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/studio-automation",
+   "auth": "session",
+   "module": null,
+   "group": "studio automation",
+   "summary": "studio automation",
+   "source": "platform/automations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/studio-automation",
+   "auth": "session",
+   "module": null,
+   "group": "studio automation",
+   "summary": "studio automation",
+   "source": "platform/automations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/studio-automation/:id",
+   "auth": "session",
+   "module": null,
+   "group": "studio automation",
+   "summary": "studio automation",
+   "source": "platform/automations.mjs",
+   "bodyFields": [
+    "note"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    400,
+    404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/studio-automation/runs",
+   "auth": "session",
+   "module": null,
+   "group": "studio automation",
+   "summary": "studio automation · runs",
+   "source": "platform/automations.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "before",
+    "limit",
+    "workflow"
+   ],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/studio-automation/runs/:id",
+   "auth": "session",
+   "module": null,
+   "group": "studio automation",
+   "summary": "studio automation · runs",
+   "source": "platform/automations.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/studio-hook",
+   "auth": "token",
+   "module": null,
+   "group": "studio hook",
+   "summary": "studio hook",
+   "source": "platform/automations.mjs",
+   "bodyFields": [
+    "input"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    202,
+    401,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/studio/:id/history",
+   "auth": "session",
+   "module": "Studio",
+   "group": "studio",
+   "summary": "studio · history",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/studio/:id/save",
+   "auth": "session",
+   "module": "Studio",
+   "group": "studio",
+   "summary": "studio · save",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "body",
+    "revision",
+    "title"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/studio/sources",
+   "auth": "session",
+   "module": "Studio",
+   "group": "studio",
+   "summary": "studio · sources",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/voice/speech",
+   "auth": "session",
+   "module": "Chat",
+   "group": "voice",
+   "summary": "voice · speech",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "language",
+    "text"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/voice/transcribe",
+   "auth": "session",
+   "module": "Chat",
+   "group": "voice",
+   "summary": "voice · transcribe",
+   "source": "platform/api.mjs",
+   "bodyFields": [
+    "length"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/webhooks/alertmanager",
+   "auth": "token",
+   "module": null,
+   "group": "webhooks",
+   "summary": "webhooks · alertmanager",
+   "source": "platform/alertmanager.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    120,
+    400,
+    401
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/webhooks/jira",
+   "auth": "token",
+   "module": null,
+   "group": "webhooks",
+   "summary": "webhooks · jira",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "secret",
+    "team"
+   ],
+   "params": [],
+   "statuses": [
+    240,
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/webhooks/slack/commands",
+   "auth": "token",
+   "module": null,
+   "group": "webhooks",
+   "summary": "webhooks · slack · commands",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [
+    "team_id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/webhooks/slack/interactions",
+   "auth": "token",
+   "module": null,
+   "group": "webhooks",
+   "summary": "webhooks · slack · interactions",
+   "source": "platform/slack-jira.mjs",
+   "bodyFields": [
+    "payload"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    200,
+    400
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/workspace/commit",
+   "auth": "session",
+   "module": null,
+   "group": "workspace",
+   "summary": "workspace · commit",
+   "source": "platform/workspace.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/workspace/list",
+   "auth": "session",
+   "module": null,
+   "group": "workspace",
+   "summary": "workspace · list",
+   "source": "platform/workspace.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/workspace/read",
+   "auth": "session",
+   "module": null,
+   "group": "workspace",
+   "summary": "workspace · read",
+   "source": "platform/workspace.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/workspace/sources",
+   "auth": "session",
+   "module": null,
+   "group": "workspace",
+   "summary": "workspace · sources",
+   "source": "platform/workspace.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/health/live",
+   "auth": "public",
+   "module": null,
+   "group": "Health",
+   "summary": "health live",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/health/ready",
+   "auth": "public",
+   "module": null,
+   "group": "Health",
+   "summary": "health ready",
+   "source": "platform/api.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    503
+   ]
+  },
+  {
+   "method": "ALL",
+   "path": "/honeypot/:token",
+   "auth": "token",
+   "module": null,
+   "group": ":token",
+   "summary": "honeypot",
+   "source": "platform/ai-honeypot.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "token"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "ALL",
+   "path": "/honeypot/:token/*splat",
+   "auth": "token",
+   "module": null,
+   "group": ":token",
+   "summary": "honeypot · *splat",
+   "source": "platform/ai-honeypot.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "token"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/scim/v2/Groups",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Groups",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/scim/v2/Groups",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Groups",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/scim/v2/Groups/:id",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Groups",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    204
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/scim/v2/Groups/:id",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Groups",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/scim/v2/ServiceProviderConfig",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · ServiceProviderConfig",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/scim/v2/Users",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Users",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/scim/v2/Users",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Users",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    201
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/scim/v2/Users/:id",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Users",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    204
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/scim/v2/Users/:id",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Users",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "PATCH",
+   "path": "/scim/v2/Users/:id",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Users",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "PUT",
+   "path": "/scim/v2/Users/:id",
+   "auth": "token",
+   "module": null,
+   "group": "v2",
+   "summary": "scim · v2 · Users",
+   "source": "platform/enterprise-sso.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/status/:slug",
+   "auth": "token",
+   "module": null,
+   "group": ":slug",
+   "summary": "status",
+   "source": "platform/status-page.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "format"
+   ],
+   "params": [
+    "slug"
+   ],
+   "statuses": [
+    429
+   ]
+  }
+ ]
+}

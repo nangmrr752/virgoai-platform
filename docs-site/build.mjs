@@ -11,6 +11,8 @@ import { FEATURES, WORKFLOWS, featureHash } from "../platform/src/navigation.js"
 import {
   FEATURE_DESCRIPTIONS, FEATURE_LABELS_KM, workflowDescription, workflowLabel,
 } from "../platform/src/i18n.js";
+import { curlExample, extractRoutes, openApiDocument }
+  from "./api-reference.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const GITHUB = "https://github.com/nangmrr752/virgoai-platform";
@@ -50,8 +52,8 @@ const CATEGORIES = [
     "agent-templates", "studio-reviews", "model-routing"]],
   ["Admin & scale", "អ្នកគ្រប់គ្រង និងការពង្រីក", ["airgap-bundle",
     "ha-scale-workers", "ui-placement-audit"]],
-  ["API & release", "API និងការចេញផ្សាយ", ["api", "release", "changelog",
-    "roadmap", "contributing"]],
+  ["API & release", "API និងការចេញផ្សាយ", ["api", "api-reference", "release",
+    "changelog", "roadmap", "contributing"]],
 ];
 export const categoryFor = (slug) =>
   CATEGORIES.find(([, , slugs]) => slugs.includes(slug))?.[0] || "Guides";
@@ -209,8 +211,8 @@ export async function collectDocs() {
 }
 
 // Documented Virgo endpoints mentioned in the guides, with their source
-// page. Deliberately not a complete API reference — each entry links to
-// the guide that documents its contract.
+// page. The complete route catalog comes from api-reference.mjs; this
+// index links the subset the guides discuss to their contract page.
 const API_PREFIXES = ["/api/webhooks/", "/api/prompt-firewall/", "/api/output-guard/",
   "/api/mcp-gateway/", "/api/agent-identity/", "/api/shield/", "/api/flags/",
   "/api/account/", "/api/relay/", "/api/state", "/api/studio-hook"];
@@ -249,12 +251,20 @@ export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
     throw new Error(`Broken internal links:\n${broken.join("\n")}`);
   const changelogMd = await readFile(path.join(ROOT, "CHANGELOG.md"), "utf8");
   const latest = changelogMd.match(/^## \[(\d+\.\d+\.\d+-alpha)\]/m)?.[1] || null;
+  const { routes, unresolved } = await extractRoutes(ROOT);
+  if (unresolved.length)
+    throw new Error(`Unresolved API routes:\n${unresolved.join("\n")}`);
   const data = {
     generatedFrom: "docs/",
     latestRelease: latest,
     categories: CATEGORIES.map(([en, km]) => ({ en, km }))
       .concat([{ en: "Guides", km: "មគ្គុទ្ទេសក៍" }]),
     docs, api: apiIndex(docs), catalog: featureCatalog(),
+    apiReference: {
+      count: routes.length,
+      groups: [...new Set(routes.map((r) => r.group))].sort(),
+      routes: routes.map((r) => ({ ...r, curl: curlExample(r) })),
+    },
   };
   await rm(outDir, { recursive: true, force: true });
   await mkdir(path.join(outDir, "assets"), { recursive: true });
@@ -264,6 +274,8 @@ export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
   await cp(path.join(here, "index.html"), path.join(outDir, "404.html"));
   await writeFile(path.join(outDir, ".nojekyll"), "");
   await writeFile(path.join(outDir, "data.json"), JSON.stringify(data));
+  await writeFile(path.join(outDir, "openapi.json"),
+    JSON.stringify(openApiDocument(routes, latest || undefined), null, 1));
   for (const asset of ["logo.svg", "angkor.svg", "noto-sans-khmer.woff2",
     "OFL-NotoSansKhmer.txt"])
     await cp(path.join(ROOT, "platform/public", asset),
@@ -272,7 +284,7 @@ export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
     if (/\.(png|jpe?g|svg|webp|gif)$/i.test(name))
       await cp(path.join(ROOT, "docs", name), path.join(outDir, "assets", name));
   return { docs: docs.length, features: data.catalog.features.length,
-    api: data.api.length, latestRelease: latest, outDir };
+    api: routes.length, latestRelease: latest, outDir };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

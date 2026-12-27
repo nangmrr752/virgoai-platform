@@ -11,8 +11,15 @@ const STRINGS = {
     workflows: "Nine workflows", guides: "Guides",
     featureCatalog: "Feature catalog",
     catalogNote: "Every registered feature, grouped by workflow. Deep links open the exact tab in a running Virgo workspace.",
-    apiTitle: "Documented API endpoints",
-    apiNote: "Endpoints documented in the guides, each linked to its contract. This index is generated from the guides and is not a complete API reference.",
+    apiTitle: "API reference",
+    apiNote: "Every route registered in the platform source, generated statically with its auth class, module permission, request fields and error statuses. Schemas are inferred from handler fields — see the API reference guide for conventions and limits.",
+    apiSearch: "Search routes, groups, fields…", apiAllMethods: "All methods",
+    apiAllAuth: "All auth", apiSession: "Session", apiToken: "Token / webhook",
+    apiPublic: "Public", apiRoutes: "routes", apiBody: "Body fields",
+    apiQuery: "Query fields", apiParams: "Path parameters",
+    apiErrors: "Error statuses", apiSource: "Source", apiExample: "Example",
+    apiOpenApi: "Download openapi.json", apiGuide: "Auth, errors and examples guide",
+    apiNoMatch: "No routes match.",
     releaseTitle: "Releases",
     bodyNote: "",
     notFound: "Page not found", backHome: "Back to documentation home",
@@ -30,8 +37,15 @@ const STRINGS = {
     workflows: "លំហូរការងារទាំងប្រាំបួន", guides: "មគ្គុទ្ទេសក៍",
     featureCatalog: "បញ្ជីមុខងារ",
     catalogNote: "មុខងារដែលបានចុះឈ្មោះទាំងអស់ ដាក់ជាក្រុមតាមលំហូរការងារ។ តំណផ្ទាល់បើកផ្ទាំងជាក់លាក់ក្នុង Virgo។",
-    apiTitle: "ចំណុច API ដែលមានឯកសារ",
-    apiNote: "ចំណុចដែលមានក្នុងមគ្គុទ្ទេសក៍ នីមួយៗភ្ជាប់ទៅកិច្ចសន្យារបស់វា។ បញ្ជីនេះបង្កើតពីមគ្គុទ្ទេសក៍ និងមិនមែនជាឯកសារ API ពេញលេញទេ។",
+    apiTitle: "ឯកសារយោង API",
+    apiNote: "គ្រប់ route ដែលបានចុះឈ្មោះក្នុងប្រភព platform បង្កើតដោយស្វ័យប្រវត្តិ ជាមួយប្រភេទការផ្ទៀងផ្ទាត់ សិទ្ធិម៉ូឌុល វាលសំណើ និងស្ថានភាពកំហុស។ Schema ត្រូវបានសន្និដ្ឋានពីវាលដែល handler អាន — សូមមើលមគ្គុទ្ទេសក៍ API សម្រាប់អនុសញ្ញា និងដែនកំណត់។",
+    apiSearch: "ស្វែងរក route ក្រុម វាល…", apiAllMethods: "គ្រប់ method",
+    apiAllAuth: "គ្រប់ការផ្ទៀងផ្ទាត់", apiSession: "Session", apiToken: "Token / webhook",
+    apiPublic: "សាធារណៈ", apiRoutes: "routes", apiBody: "វាល body",
+    apiQuery: "វាល query", apiParams: "ប៉ារ៉ាម៉ែត្រ path",
+    apiErrors: "ស្ថានភាពកំហុស", apiSource: "ប្រភព", apiExample: "ឧទាហរណ៍",
+    apiOpenApi: "ទាញយក openapi.json", apiGuide: "មគ្គុទ្ទេសក៍ការផ្ទៀងផ្ទាត់ កំហុស និងឧទាហរណ៍",
+    apiNoMatch: "គ្មាន route ត្រូវគ្នាទេ។",
     releaseTitle: "ការចេញផ្សាយ",
     bodyNote: "អត្ថបទមគ្គុទ្ទេសក៍នៅជាភាសាអង់គ្លេស។ ចំណងជើង បញ្ជីមុខងារ និងការរុករកជាភាសាខ្មែរ។",
     notFound: "រកមិនឃើញទំព័រ", backHome: "ត្រឡប់ទៅទំព័រដើមឯកសារ",
@@ -87,7 +101,8 @@ function renderSidebar() {
   }).join("");
   $("#sidebar").innerHTML =
     `<a class="side-home" href="#/">${esc(t("docs"))}</a>
-     <a class="side-home" href="#/features">${esc(t("featureCatalog"))}</a>` + groups;
+     <a class="side-home" href="#/features">${esc(t("featureCatalog"))}</a>
+     <a class="side-home" href="#/api">${esc(t("apiTitle"))}</a>` + groups;
 }
 
 function homePage() {
@@ -155,15 +170,74 @@ function docPage(slug, anchor) {
     <article class="doc">${doc.html}</article>`;
 }
 
+const apiState = { q: "", method: "", auth: "" };
 function apiPage() {
-  const rows = data.api.map((entry) => {
-    const doc = data.docs.find((d) => d.slug === entry.slug);
-    return `<tr><td><code>${esc(entry.endpoint)}</code></td>
-      <td><a href="#/doc/${entry.slug}">${esc(doc?.title || entry.slug)}</a></td></tr>`;
-  }).join("");
+  const ref = data.apiReference || { routes: [], groups: [] };
+  const q = apiState.q.trim().toLowerCase();
+  const matches = ref.routes.filter((r) =>
+    (!apiState.method || r.method === apiState.method)
+    && (!apiState.auth || r.auth === apiState.auth)
+    && (!q || `${r.method} ${r.path} ${r.group} ${r.summary} ${r.module || ""} ${r.bodyFields.join(" ")} ${r.queryFields.join(" ")}`
+      .toLowerCase().includes(q)));
+  const authLabel = { session: t("apiSession"), token: t("apiToken"),
+    public: t("apiPublic") };
+  const fieldRow = (label, fields) => fields.length
+    ? `<p><strong>${esc(label)}:</strong> ${fields.map((f) =>
+      `<code>${esc(f)}</code>`).join(" ")}</p>` : "";
+  const cards = matches.slice(0, 200).map((r) => `
+    <details class="api-route">
+      <summary><span class="method m-${esc(r.method.toLowerCase())}">${esc(r.method)}</span>
+        <code>${esc(r.path)}</code>
+        <span class="pill">${esc(authLabel[r.auth] || r.auth)}</span>
+        ${r.module ? `<span class="pill">${esc(r.module)}</span>` : ""}
+        <span class="muted">${esc(r.group)}</span></summary>
+      <div class="api-detail">
+        ${fieldRow(t("apiParams"), r.params)}
+        ${fieldRow(t("apiBody"), r.bodyFields)}
+        ${fieldRow(t("apiQuery"), r.queryFields)}
+        ${fieldRow(t("apiErrors"), r.statuses.map(String))}
+        <p><strong>${esc(t("apiSource"))}:</strong> <code>${esc(r.source)}</code></p>
+        <p><strong>${esc(t("apiExample"))}</strong></p>
+        <pre><code>${esc(r.curl)}</code></pre>
+      </div>
+    </details>`).join("");
+  const methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "ALL"];
   return `<h1>${esc(t("apiTitle"))}</h1><p class="muted">${esc(t("apiNote"))}</p>
-    <div class="table-wrap"><table><thead><tr><th>Endpoint</th><th>${esc(t("guides"))}</th></tr></thead>
-    <tbody>${rows}</tbody></table></div>`;
+    <p><a href="openapi.json" download>${esc(t("apiOpenApi"))}</a> ·
+       <a href="#/doc/api-reference">${esc(t("apiGuide"))}</a></p>
+    <div class="api-filters">
+      <input id="apiSearch" type="search" value="${esc(apiState.q)}"
+        placeholder="${esc(t("apiSearch"))}" aria-label="${esc(t("apiSearch"))}">
+      <select id="apiMethod" aria-label="${esc(t("apiAllMethods"))}">
+        <option value="">${esc(t("apiAllMethods"))}</option>
+        ${methods.map((m) => `<option ${apiState.method === m ? "selected" : ""}>${m}</option>`).join("")}
+      </select>
+      <select id="apiAuth" aria-label="${esc(t("apiAllAuth"))}">
+        <option value="">${esc(t("apiAllAuth"))}</option>
+        ${["session", "token", "public"].map((a) =>
+          `<option value="${a}" ${apiState.auth === a ? "selected" : ""}>${esc(authLabel[a])}</option>`).join("")}
+      </select>
+      <span class="pill">${matches.length} / ${ref.routes.length} ${esc(t("apiRoutes"))}</span>
+    </div>
+    ${cards || `<p class="muted">${esc(t("apiNoMatch"))}</p>`}`;
+}
+function bindApiFilters() {
+  const search = $("#apiSearch");
+  if (!search) return;
+  search.addEventListener("input", (e) => {
+    apiState.q = e.target.value;
+    const pos = e.target.selectionStart;
+    route();
+    const next = $("#apiSearch");
+    next.focus();
+    next.setSelectionRange(pos, pos);
+  });
+  $("#apiMethod").addEventListener("change", (e) => {
+    apiState.method = e.target.value; route();
+  });
+  $("#apiAuth").addEventListener("change", (e) => {
+    apiState.auth = e.target.value; route();
+  });
 }
 
 function releasePage() {
@@ -191,6 +265,7 @@ function route() {
   else if (parts[0] === "doc") html = docPage(parts[1], anchor);
   else html = notFound();
   $("#content").innerHTML = html;
+  bindApiFilters();
   if (!anchor) window.scrollTo(0, 0);
   renderSidebar();
   $("#sidebar").classList.remove("open");
@@ -211,7 +286,12 @@ function search(query) {
     .slice(0, 6)
     .map((f) => `<a href="#/features"><strong>${esc(locale === "km" ? f.km : f.label)}</strong>
       <span>${esc(locale === "km" ? f.kmDescription : f.description)}</span></a>`);
-  box.innerHTML = [...docHits, ...featureHits].join("") ||
+  const routeHits = (data.apiReference?.routes ?? [])
+    .filter((r) => `${r.method} ${r.path} ${r.group}`.toLowerCase().includes(q))
+    .slice(0, 4)
+    .map((r) => `<a href="#/api"><strong>${esc(r.method)} ${esc(r.path)}</strong>
+      <span>${esc(t("apiTitle"))} · ${esc(r.group)}</span></a>`);
+  box.innerHTML = [...docHits, ...featureHits, ...routeHits].join("") ||
     `<p class="no-hit">${esc(t("notFound"))}</p>`;
   box.hidden = false;
 }

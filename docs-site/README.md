@@ -10,7 +10,11 @@ python3 -m http.server 4173 --directory docs-site/dist
 ```
 
 - `build.mjs` — generator: Markdown subset renderer, internal link check
-  (build fails on broken doc links), feature catalog, API index.
+  (build fails on broken doc links), feature catalog, API explorer data
+  and `openapi.json`.
+- `api-reference.mjs` — static route extractor + OpenAPI generator;
+  `node docs-site/api-reference.mjs --write-snapshot` refreshes the
+  committed `docs/api-routes.json` drift snapshot.
 - `index.html`, `app.js`, `styles.css` — the static client (EN/KM, search,
   dark/light, mobile nav). Copied into `dist/` by the build.
 - `pages/` — GitHub Pages deploy pack: owner workflow prepared outside

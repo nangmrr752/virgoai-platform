@@ -3030,16 +3030,19 @@ test("Two-step sign-in with authenticator codes, recovery codes and policy", { s
   assert.equal(mfa, true);
   assert.equal(cookieOf(first), undefined);
   assert.equal((await call("signin/mfa", { ticket, code: "123456" })).status, 401);
-  assert.equal((await call("signin/mfa", { ticket: "f".repeat(64), code: code(setup.secret, 1) })).status, 401);
+  // Capture the next step's code once: recomputing it after a 30-second
+  // boundary would produce a fresh, unused code instead of a replay.
+  const nextCode = code(setup.secret, 1);
+  assert.equal((await call("signin/mfa", { ticket: "f".repeat(64), code: nextCode })).status, 401);
   // The enrolment code's step is used, so the next step's code signs in.
-  const ok = await call("signin/mfa", { ticket, code: code(setup.secret, 1) });
+  const ok = await call("signin/mfa", { ticket, code: nextCode });
   assert.equal(ok.status, 200);
   const owner2 = cookieOf(ok);
   assert.equal((await (await call("state", undefined, owner2)).json()).user.mfa, true);
   // The same code cannot be used again, and a used ticket is gone.
-  assert.equal((await call("signin/mfa", { ticket, code: code(setup.secret, 1) })).status, 401);
+  assert.equal((await call("signin/mfa", { ticket, code: nextCode })).status, 401);
   const again = (await (await call("signin", { email: "owner@example.org", password: "owner-password-1" })).json()).ticket;
-  assert.equal((await call("signin/mfa", { ticket: again, code: code(setup.secret, 1) })).status, 401, "replayed code");
+  assert.equal((await call("signin/mfa", { ticket: again, code: nextCode })).status, 401, "replayed code");
   // Recovery codes work once, in any format.
   assert.equal((await call("signin/mfa", { ticket: again, recovery: enabled.codes[0].toUpperCase().replace("-", " ") })).status, 200);
   const third = (await (await call("signin", { email: "owner@example.org", password: "owner-password-1" })).json()).ticket;
@@ -9977,6 +9980,43 @@ test("github pages deploy pack: owner workflow, validator, no auto-deploy", asyn
   } finally {
     await rm(out, { recursive: true, force: true });
   }
+});
+
+test("api reference: extraction, openapi, snapshot drift, explorer data", async () => {
+  const { extractRoutes, openApiDocument, curlExample } =
+    await import("../docs-site/api-reference.mjs");
+  const { routes, unresolved } = await extractRoutes();
+  assert.deepEqual(unresolved, []);
+  assert.ok(routes.length >= 300, `routes ${routes.length}`);
+  const byKey = new Map(routes.map((r) => [`${r.method} ${r.path}`, r]));
+  assert.equal(byKey.get("GET /health/live").auth, "public");
+  assert.equal(byKey.get("POST /api/signin").auth, "public");
+  assert.equal(byKey.get("POST /api/flags/evaluate").auth, "token");
+  assert.equal(byKey.get("POST /api/webhooks/alertmanager").auth, "token");
+  assert.equal(byKey.get("GET /scim/v2/Users").auth, "token");
+  assert.equal(byKey.get("POST /api/account/locale").auth, "session");
+  assert.deepEqual(byKey.get("POST /api/account/locale").bodyFields, ["locale"]);
+  assert.ok(routes.every((r) => r.group && r.source.startsWith("platform/")));
+  assert.ok(routes.some((r) => r.module === "Admin"));
+  assert.match(curlExample(byKey.get("POST /api/account/locale")),
+    /Origin: https:\/\/virgo\.example\.org/);
+  // Drift: committed snapshot must match the live extraction exactly.
+  const { readFile: read } = await import("node:fs/promises");
+  const snapshot = JSON.parse(await read(
+    new URL("../docs/api-routes.json", import.meta.url), "utf8"));
+  assert.equal(snapshot.count, routes.length);
+  assert.deepEqual(snapshot.routes, routes);
+  const openapi = openApiDocument(routes, "0.9.0-alpha");
+  assert.equal(openapi.openapi, "3.1.0");
+  assert.ok(openapi.paths["/api/account/locale"].post.requestBody);
+  assert.deepEqual(openapi.paths["/health/live"].get.security, []);
+  assert.ok(openapi.components.securitySchemes.sessionCookie);
+  assert.ok(openapi.components.securitySchemes.tokenAuth);
+  const guide = await read(new URL("../docs/api-reference.md",
+    import.meta.url), "utf8");
+  for (const needle of ["Authentication", "Errors", "Honest limits",
+    "សង្ខេបជាភាសាខ្មែរ", "--write-snapshot"])
+    assert.ok(guide.includes(needle), needle);
 });
 
 test("release automation: bump, notes, dry-run validation, rollback", async () => {
