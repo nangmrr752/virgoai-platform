@@ -436,6 +436,7 @@ export const FEATURE_LABELS_KM = {
   "ops-backup": "បម្រុងទុក និង DR",
   "ops-sso": "SSO សហគ្រាស",
   "ops-demo": "ទិន្នន័យសាកល្បង",
+  "ops-release": "ការចេញផ្សាយ",
 };
 
 export function featureLabel(locale, feature) {
@@ -533,6 +534,7 @@ export const FEATURE_DESCRIPTIONS = {
   "ops-backup": { en: "Encrypted backups, restore dry-runs and DR evidence.", km: "បម្រុងទុកអ៊ិនគ្រីប ការសាកល្បងស្តារ និងភស្តុតាង DR។" },
   "ops-sso": { en: "Enterprise OIDC, SAML and SCIM provisioning.", km: "OIDC, SAML និង SCIM សម្រាប់សហគ្រាស។" },
   "ops-demo": { en: "Seed, reset and clean up labelled synthetic demo scenarios.", km: "ដាក់ កំណត់ឡើងវិញ និងសម្អាតសេណារីយ៉ូសាកល្បងដែលមានស្លាក។" },
+  "ops-release": { en: "Dry-run release plans: version bump, notes, QA checklist and rollback.", km: "ផែនការចេញផ្សាយសាកល្បង៖ បង្កើនកំណែ កំណត់ចំណាំ បញ្ជី QA និងការត្រឡប់វិញ។" },
 };
 export function featureDescription(locale, feature) {
   if (!feature) return "";
@@ -563,6 +565,28 @@ export const PHRASES_KM = {
   "Approval flow": "លំហូរការអនុម័ត",
   "Administrator required to seed, reset or clean up demo data.": "ត្រូវការអ្នកគ្រប់គ្រងដើម្បីដាក់ កំណត់ឡើងវិញ ឬសម្អាតទិន្នន័យសាកល្បង។",
   "No demo data seeded yet. Seed a scenario above to explore with labelled synthetic data.": "មិនទាន់មានទិន្នន័យសាកល្បងទេ។ ដាក់សេណារីយ៉ូខាងលើដើម្បីស្វែងយល់ដោយទិន្នន័យសាកល្បងដែលមានស្លាក។",
+  "Release automation": "ស្វ័យប្រវត្តិកម្មការចេញផ្សាយ",
+  "New release plan": "ផែនការចេញផ្សាយថ្មី",
+  "Current version": "កំណែបច្ចុប្បន្ន",
+  "Version bump": "ការបង្កើនកំណែ",
+  "Feature count": "ចំនួនមុខងារ",
+  "Merged pull requests (one per line)": "Pull request ដែលបានបញ្ចូល (មួយជួរមួយ)",
+  "Highlights (one per line)": "ចំណុចសំខាន់ (មួយជួរមួយ)",
+  "Create dry-run plan": "បង្កើតផែនការសាកល្បង",
+  "Validate dry run": "ផ្ទៀងផ្ទាត់ការសាកល្បង",
+  "Download notes": "ទាញយកកំណត់ចំណាំ",
+  "Copy notes": "ចម្លងកំណត់ចំណាំ",
+  "Delete plan": "លុបផែនការ",
+  "QA checklist": "បញ្ជីត្រួតពិនិត្យ QA",
+  "Release notes": "កំណត់ចំណាំចេញផ្សាយ",
+  "Changelog section": "ផ្នែកកំណត់ត្រាផ្លាស់ប្តូរ",
+  "Screenshot prompt": "សំណើរូបថតអេក្រង់",
+  "Poster prompt": "សំណើផ្ទាំងរូបភាព",
+  "Copy screenshot prompt": "ចម្លងសំណើរូបថតអេក្រង់",
+  "Copy poster prompt": "ចម្លងសំណើផ្ទាំងរូបភាព",
+  "Rollback plan": "ផែនការត្រឡប់វិញ",
+  "Administrator required to create or update release plans.": "ត្រូវការអ្នកគ្រប់គ្រងដើម្បីបង្កើត ឬធ្វើបច្ចុប្បន្នភាពផែនការចេញផ្សាយ។",
+  "No release plan yet. Create a dry-run plan above.": "មិនទាន់មានផែនការចេញផ្សាយទេ។ បង្កើតផែនការសាកល្បងខាងលើ។",
   "Overview": "ទិដ្ឋភាពទូទៅ",
   "Connect": "ភ្ជាប់",
   "Observe": "សង្កេត",
