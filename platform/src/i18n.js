@@ -554,6 +554,19 @@ export function featureDescription(locale, feature) {
 // then applies safe patterns (Search/Add/No … yet/Loading …). Anything else
 // falls back to the original English phrase.
 export const PHRASES_KM = {
+  "AI planner + workers": "អ្នករៀបចំផែនការ AI + កម្មករ",
+  "Build structured plan": "បង្កើតផែនការមានរចនាសម្ព័ន្ធ",
+  "AI hybrid plan": "ផែនការ AI រួម",
+  "Hypotheses": "សម្មតិកម្ម",
+  "Risk": "ហានិភ័យ",
+  "Coverage": "ការគ្របដណ្តប់",
+  "Budget": "ថវិកា",
+  "Approval gate": "ច្រកអនុម័ត",
+  "Worker queue": "ជួរកម្មករ",
+  "Retry": "ព្យាយាមម្តងទៀត",
+  "Kill": "បញ្ឈប់",
+  "No structured plan yet. Build one from scoped assets; AI proposals must cite supplied evidence and stay in the fixed catalog and scope.": "មិនទាន់មានផែនការមានរចនាសម្ព័ន្ធទេ។ បង្កើតពីទ្រព្យក្នុងវិសាលភាព; សំណើ AI ត្រូវយោងភស្តុតាងដែលបានផ្តល់ និងស្ថិតក្នុងកាតាឡុកនិងវិសាលភាពថេរ។",
+  "No approved work queued yet. Approve a planned intent and it will lease to its worker role here.": "មិនទាន់មានការងារដែលបានអនុម័តក្នុងជួរទេ។ អនុម័តចេតនាដែលបានរៀបចំ ហើយវានឹងជួលទៅតួនាទីកម្មករនៅទីនេះ។",
   "Mission control": "មជ្ឈមណ្ឌលគ្រប់គ្រងបេសកកម្ម",
   "Mission progress": "វឌ្ឍនភាពបេសកកម្ម",
   "Next action": "សកម្មភាពបន្ទាប់",
