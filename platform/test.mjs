@@ -9898,3 +9898,44 @@ test("account language sync: account wins, browser fallback, strict locales", as
   const signedOut = await accountLocaleState({ one }, null);
   assert.equal(signedOut.locale, null);
 });
+
+test("public docs site: pages, catalog, api index, link check", async () => {
+  const { collectDocs, renderMarkdown, featureCatalog, apiIndex, buildSite } =
+    await import("../docs-site/build.mjs");
+  const { docs, broken } = await collectDocs();
+  assert.deepEqual(broken, []);
+  assert.ok(docs.length >= 85, `docs ${docs.length}`);
+  for (const slug of ["install", "platform-guide", "security-policy",
+    "changelog", "public-docs-site", "pentest", "ai-defense"])
+    assert.ok(docs.some((d) => d.slug === slug), slug);
+  assert.ok(docs.every((d) => d.title && d.category && d.html.includes("<h")));
+  const catalog = featureCatalog();
+  assert.equal(catalog.workflows.length, 9);
+  assert.ok(catalog.features.length >= 85);
+  assert.ok(catalog.features.every((f) => f.label && f.km && f.description
+    && f.kmDescription && f.hash.startsWith("#")));
+  const api = apiIndex(docs);
+  assert.ok(api.some((e) => e.endpoint === "/api/webhooks/alertmanager"));
+  assert.ok(api.every((e) => docs.some((d) => d.slug === e.slug)));
+  // Raw HTML is escaped, internal links become site routes.
+  const slugs = new Map([["docs/pentest.md", "pentest"]]);
+  const html = renderMarkdown("# T\n\n<script>alert(1)</script> [P](pentest.md)",
+    "docs/x.md", slugs, []);
+  assert.ok(!html.includes("<script>"));
+  assert.ok(html.includes('href="#/doc/pentest"'));
+  const { mkdtemp, readFile: read, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const out = await mkdtemp(join(tmpdir(), "virgo-docs-"));
+  try {
+    const result = await buildSite(out);
+    assert.equal(result.docs, docs.length);
+    assert.match(result.latestRelease, /^\d+\.\d+\.\d+-alpha$/);
+    const data = JSON.parse(await read(join(out, "data.json"), "utf8"));
+    assert.equal(data.catalog.features.length, catalog.features.length);
+    assert.ok((await read(join(out, "index.html"), "utf8")).includes("app.js"));
+    assert.equal(await read(join(out, ".nojekyll"), "utf8"), "");
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});

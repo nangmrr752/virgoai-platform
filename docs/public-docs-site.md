@@ -1,0 +1,59 @@
+# Public docs site
+
+A static, premium documentation site generated from this repository's own
+guides — no server, no framework, no tracking.
+
+## What it contains
+
+- Every guide in `docs/` (including `docs/design/`), plus the README
+  (Install), platform guide, `SECURITY.md`, `CHANGELOG.md`, `ROADMAP.md`
+  and `CONTRIBUTING.md`, grouped into Start / Connect / Observe / Respond /
+  Deliver / Govern / Security / AI Workspace / Admin & scale / API & release
+  navigation with full-text search.
+- A feature catalog generated from the platform registry
+  (`platform/src/navigation.js` + `platform/src/i18n.js`): every registered
+  feature grouped by workflow, with its canonical deep link.
+- An API index of the Virgo endpoints documented in the guides, each linked
+  to the guide that documents its contract. It is generated from the guides
+  and is **not** a complete API reference.
+- A release page rendered from `CHANGELOG.md` with the latest published
+  pre-release.
+- English/Khmer chrome, navigation, search and feature catalog (the shared
+  `virgo.locale` choice), dark/light theme, mobile navigation, and the
+  bundled Noto Sans Khmer font. Guide body copy stays in its original
+  language (English) with a Khmer note saying so.
+
+## Build
+
+```sh
+node docs-site/build.mjs
+```
+
+This writes `docs-site/dist/` (gitignored): `index.html`, `404.html`,
+`app.js`, `styles.css`, `data.json`, `assets/` and `.nojekyll`. All paths
+are relative, so the folder works under any sub-path. The build fails on
+any broken internal documentation link, so link rot is caught locally and
+in tests.
+
+Preview locally with any static server, for example:
+
+```sh
+python3 -m http.server 4173 --directory docs-site/dist
+```
+
+## Publish (owner step)
+
+The output is GitHub Pages-ready, but no workflow is added by this change
+and nothing is deployed automatically. To publish, an owner can upload
+`docs-site/dist` as a Pages artifact (Settings → Pages → GitHub Actions
+source with a workflow they add), or copy the folder to any static host.
+Until then the site exists only as a local build.
+
+## Honest limits
+
+- The Markdown renderer is a safe subset (headings, lists, tables, code
+  fences, blockquotes, links, images); raw HTML in guides is escaped.
+- Search runs client-side over the generated index; there is no server-side
+  search, analytics or comments.
+- Khmer covers the site chrome and feature catalog; long-form guide bodies
+  remain English until each guide is translated.
