@@ -43,10 +43,38 @@ html[lang="km"] h3 {
 .login .language-switch {
   align-self: flex-end;
 }
+/* The switcher shares the header row: crumbs keep the flexible space
+   and the palette trigger collapses to an icon before titles clip. */
+header .crumbs {
+  flex: 1 1 auto;
+}
+header .crumbs strong {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  header .palette-trigger {
+    min-width: 0;
+    padding: 0 10px;
+  }
+  header .palette-trigger span,
+  header .palette-trigger kbd {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
+  header {
+    gap: 6px;
+  }
+  header .language-switch {
+    padding: 2px;
+  }
   .language-switch button {
     min-height: 36px;
-    padding: 4px 9px;
+    padding: 4px 7px;
+    font-size: 12px;
   }
   header .crumbs {
     min-width: 0;
@@ -55,6 +83,13 @@ html[lang="km"] h3 {
     text-overflow: ellipsis;
   }
   header .crumbs > span:first-child {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  /* Too narrow for switcher + title: language stays switchable on the
+     sign-in screen and in the command palette. */
+  header .language-switch {
     display: none;
   }
 }
