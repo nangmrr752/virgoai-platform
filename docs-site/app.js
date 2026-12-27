@@ -27,7 +27,7 @@ const STRINGS = {
     source: "Source", pages: "pages", featuresCount: "features",
     honest: "Alpha, honestly labelled",
     kmBody: "Khmer body available", enFallback: "English body (Khmer translation pending)",
-    coverage: "Khmer core guides", coverageNote: "Core guides translated into Khmer; other guides fall back to English, labelled on the page.",
+    coverage: "Khmer core guides", coverageNote: "24 guides translated into Khmer (nine core plus 15 more); other guides fall back to English, labelled on the page.",
     honestBody: "Integrations are read-mostly and many are proven against local fixtures or stubs, not live vendor tenants. Each guide states its own limits — read them before connecting real systems.",
   },
   km: {
@@ -52,7 +52,7 @@ const STRINGS = {
     releaseTitle: "ការចេញផ្សាយ",
     bodyNote: "មគ្គុទ្ទេសក៍នេះមិនទាន់មានអត្ថបទខ្មែរទេ ដូច្នេះបង្ហាញអត្ថបទអង់គ្លេស។ មគ្គុទ្ទេសក៍ស្នូលមានអត្ថបទខ្មែរពេញលេញ។",
     kmBody: "មានអត្ថបទខ្មែរ", enFallback: "អត្ថបទអង់គ្លេស (កំពុងរង់ចាំការបកប្រែខ្មែរ)",
-    coverage: "មគ្គុទ្ទេសក៍ស្នូលជាភាសាខ្មែរ", coverageNote: "មគ្គុទ្ទេសក៍ស្នូលត្រូវបានបកប្រែជាភាសាខ្មែរ; មគ្គុទ្ទេសក៍ផ្សេងទៀតត្រឡប់ទៅភាសាអង់គ្លេស ដោយមានស្លាកនៅលើទំព័រ។",
+    coverage: "មគ្គុទ្ទេសក៍ស្នូលជាភាសាខ្មែរ", coverageNote: "មគ្គុទ្ទេសក៍ចំនួន 24 ត្រូវបានបកប្រែជាភាសាខ្មែរ (ស្នូលប្រាំបួន បូក 15 ទៀត); មគ្គុទ្ទេសក៍ផ្សេងទៀតត្រឡប់ទៅអង់គ្លេស ដោយមានស្លាកនៅលើទំព័រ។",
     notFound: "រកមិនឃើញទំព័រ", backHome: "ត្រឡប់ទៅទំព័រដើមឯកសារ",
     source: "ប្រភព", pages: "ទំព័រ", featuresCount: "មុខងារ",
     honest: "Alpha ដែលមានស្លាកស្មោះត្រង់",
@@ -166,8 +166,8 @@ function homePage() {
   <h2>${esc(t("guides"))}</h2>
   <div class="grid">${featured}</div>
   <section class="honest"><h2>${esc(t("coverage"))}</h2><p>${esc(t("coverageNote"))}</p>
-    <div class="coverage-bar" role="img" aria-label="${esc(t("coverage"))}: ${data.coverage?.coreTranslated ?? 0}/${data.coverage?.coreTotal ?? 0}">
-      <span style="width:${data.coverage?.coreTotal ? Math.round(100 * data.coverage.coreTranslated / data.coverage.coreTotal) : 0}%"></span>
+    <div class="coverage-bar" role="img" aria-label="${esc(t("coverage"))}: ${data.coverage?.translated ?? 0}/${data.coverage?.total ?? data.docs.length}">
+      <span style="width:${data.coverage?.total ? Math.round(100 * data.coverage.translated / data.coverage.total) : 0}%"></span>
     </div>
     <p class="muted">${data.coverage?.coreTranslated ?? 0}/${data.coverage?.coreTotal ?? 0} · ${data.coverage?.translated ?? 0}/${data.coverage?.total ?? data.docs.length} ${esc(t("pages"))}</p></section>
   <section class="honest"><h2>${esc(t("honest"))}</h2><p>${esc(t("honestBody"))}</p></section>`;

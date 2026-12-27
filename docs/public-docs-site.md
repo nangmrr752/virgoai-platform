@@ -24,10 +24,13 @@ guides — no server, no framework, no tracking.
 - English/Khmer chrome, navigation, search and feature catalog (the shared
   `virgo.locale` choice), dark/light theme, mobile navigation, and the
   bundled Noto Sans Khmer font.
-- **Khmer guide bodies for the nine core guides** — install, security
-  policy, API reference, onboarding wizard, demo data studio, release
-  automation, GitHub Pages deploy, owner workflow pack and accessibility
-  (`docs/km/<slug>.md`, same slug as the English guide). In Khmer mode a
+- **Khmer guide bodies for 24 guides** — the nine core guides plus the next 15
+  highest-value guides (connector hub, vendor validation, enterprise SSO,
+  backup & DR, performance, load test harness, Khmer localization, this
+  public docs site guide, AI defense, MCP gateway, LAN relay agent,
+  SSH/WinRM executor, computer agent, plugin SDK marketplace and
+  Alertmanager), each at `docs/km/<slug>.md` with the same slug as the
+  English guide. In Khmer mode a
   translated guide renders its Khmer title/body with a "Khmer body
   available" pill; every other guide falls back to its English body with
   a Khmer note and an "English body" pill — never a broken or silently
@@ -71,7 +74,8 @@ site exists only as a local build.
   fences, blockquotes, links, images); raw HTML in guides is escaped.
 - Search runs client-side over the generated index; there is no server-side
   search, analytics or comments.
-- Khmer covers the site chrome, feature catalog and the nine core guide
-  bodies; the remaining guide bodies stay English (labelled fallback)
+- Khmer covers the site chrome, feature catalog and 24 guide bodies
+  (nine core plus 15 more); the remaining guide bodies stay English
+  (labelled fallback)
   until each guide is translated. Code, commands, product names and
   link targets stay in their original form in both languages.

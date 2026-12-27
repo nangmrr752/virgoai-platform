@@ -29,6 +29,13 @@ export const slugify = (s) => String(s).toLowerCase()
 export const CORE_KM_SLUGS = ["install", "security-policy", "api-reference",
   "onboarding-wizard", "demo-data-studio", "release-automation",
   "github-pages-deploy", "owner-workflow-pack", "accessibility"];
+// Next highest-value guides translated after the core nine (24 total).
+export const MORE_KM_SLUGS = ["connector-hub", "vendor-validation",
+  "enterprise-sso", "backup-restore-dr", "performance", "load-test-harness",
+  "khmer-localization", "public-docs-site", "ai-defense", "mcp-gateway",
+  "lan-relay-agent", "ssh-winrm-executor", "computer-agent",
+  "plugin-sdk-marketplace", "alertmanager"];
+export const TRANSLATED_KM_SLUGS = [...CORE_KM_SLUGS, ...MORE_KM_SLUGS];
 
 // Category by doc slug; anything unlisted lands in Guides.
 const CATEGORIES = [
@@ -239,6 +246,9 @@ export async function collectDocs() {
     coreTotal: core.length,
     coreTranslated: core.filter((d) => d.km).length,
     coreSlugs: CORE_KM_SLUGS,
+    translatedSlugs: TRANSLATED_KM_SLUGS,
+    missingTranslated: TRANSLATED_KM_SLUGS.filter(
+      (slug) => !docs.find((d) => d.slug === slug)?.km),
     missingCore: core.filter((d) => !d.km).map((d) => d.slug),
   };
   return { docs, broken, coverage };
