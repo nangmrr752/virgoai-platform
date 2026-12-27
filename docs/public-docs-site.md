@@ -44,10 +44,11 @@ python3 -m http.server 4173 --directory docs-site/dist
 ## Publish (owner step)
 
 The output is GitHub Pages-ready, but no workflow is added by this change
-and nothing is deployed automatically. To publish, an owner can upload
-`docs-site/dist` as a Pages artifact (Settings → Pages → GitHub Actions
-source with a workflow they add), or copy the folder to any static host.
-Until then the site exists only as a local build.
+and nothing is deployed automatically. The
+[GitHub Pages deploy pack](github-pages-deploy.md) prepares the owner
+workflow (outside `.github/workflows/`), artifact validation, custom-domain
+and rollback steps; publishing stays a separate owner gate. Until then the
+site exists only as a local build.
 
 ## Honest limits
 

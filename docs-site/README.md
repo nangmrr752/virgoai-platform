@@ -13,4 +13,8 @@ python3 -m http.server 4173 --directory docs-site/dist
   (build fails on broken doc links), feature catalog, API index.
 - `index.html`, `app.js`, `styles.css` — the static client (EN/KM, search,
   dark/light, mobile nav). Copied into `dist/` by the build.
+- `pages/` — GitHub Pages deploy pack: owner workflow prepared outside
+  `.github/workflows/` (`pages.yml`), artifact validator (`validate.mjs`)
+  and preparation script (`prepare.sh`). See
+  [`../docs/github-pages-deploy.md`](../docs/github-pages-deploy.md).
 - Publishing is an owner step; no workflow deploys this automatically.

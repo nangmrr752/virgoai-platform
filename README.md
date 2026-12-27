@@ -110,6 +110,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 ## Documentation
 
 - [Public docs site](docs/public-docs-site.md) — static English/Khmer site generated from these guides (`node docs-site/build.mjs`)
+- [GitHub Pages deploy pack](docs/github-pages-deploy.md) — owner workflow, artifact validation, custom domain and rollback for publishing the docs site (prepared, not deployed)
 - [Installation, configuration, testing and feature limits](platform/README.md)
 - [Alertmanager webhook: alerts open incidents and notify your team](docs/alertmanager.md)
 - [SLOs and error budgets from Prometheus](docs/slo.md)
