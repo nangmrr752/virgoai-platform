@@ -24,8 +24,10 @@ Safety:
   credentials stay host-side and never enter the browser.
 - No shell strings, argv, script or arbitrary commands are accepted;
   secret-bearing args are refused; output is capped and redacted.
-- Desktop/terminal tools return `501` in real mode — they need an
-  external controller (e.g. operator-installed NOCA/OpenShell).
+- Desktop tools run on an isolated Xvnc over RFB (`desktop.js`,
+  localhost-only, screenshot hash, bounded click/type/key, proof
+  `live-desktop`); terminal tools run fixed argv profiles with no shell
+  (`terminal.js`, proof `live-terminal`). Never expose the RFB port.
 - Simulation happens only with explicit
   `COMPUTER_EXECUTOR_MODE=stub` and is labelled `stub` /
   proof `simulated` in every result.
@@ -39,7 +41,7 @@ Safety:
 Run: `POST /v1/run` with `Authorization: Bearer $COMPUTER_EXECUTOR_TOKEN`,
 `COMPUTER_ACTIONS_ENABLED=1`, optional `COMPUTER_ALLOWED_HOSTS`,
 `CHROMIUM_PATH` if Chromium is not in a standard location. The Docker
-image installs Chromium; its sandbox is disabled inside the container
+image installs Chromium + TigerVNC; its sandbox is disabled inside the container
 (unprivileged user namespaces are usually unavailable), so the
 container + egress firewall are the isolation boundary — run it
 isolated from the platform/database with a least-privilege target

@@ -3,8 +3,10 @@
 // one approval-bound exact call here. Default mode is REAL for browser
 // tools: an isolated Chromium driven over CDP (browser.js) with per-request
 // egress-allowlist interception, bounded click/type, screenshot-hashed
-// observations and proof "live-browser". Desktop/terminal tools are
-// refused (501) in real mode — they need an external controller.
+// observations and proof "live-browser". Desktop tools run on an
+// isolated Xvnc over RFB (desktop.js, proof "live-desktop") and terminal
+// tools run fixed argv profiles with no shell (terminal.js, proof
+// "live-terminal").
 // Simulation happens only with explicit COMPUTER_EXECUTOR_MODE=stub and is
 // labelled stub/simulated. No shell strings, argv, arbitrary commands or
 // credentials are accepted.
@@ -12,6 +14,8 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { runBrowserJob, browserAvailable, urlAllowed, effectiveAllowlist, closeBrowser } from "./browser.js";
+import { runDesktopJob, desktopAvailable, closeDesktop } from "./desktop.js";
+import { runTerminalJob } from "./terminal.js";
 
 const PORT = Number(process.env.PORT || 8792);
 const TOKEN = process.env.COMPUTER_EXECUTOR_TOKEN || "";
@@ -118,7 +122,7 @@ export const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && req.url === "/health")
       return send(res, 200, { ok: true, enabled: ENABLED, mode: MODE,
-        stub: MODE === "stub", browser_available: browserAvailable(),
+        stub: MODE === "stub", browser_available: browserAvailable(), desktop_available: desktopAvailable(),
         tools: TOOLS, allowlist_hosts: ALLOW_HOSTS.length });
     if (req.method !== "POST" || req.url !== "/v1/run")
       return send(res, 404, { error: "not found" });
@@ -129,18 +133,20 @@ export const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     assertJob(body);
     if (MODE === "stub") return send(res, 200, simulate(body));
-    if (!body.tool.startsWith("browser."))
-      return send(res, 501, { error: `${body.tool} is not implemented in ` +
-        "the bundled browser executor; use an external desktop/terminal " +
-        "executor or explicit stub mode" });
-    return send(res, 200, await runBrowserJob(body));
+    if (body.tool.startsWith("browser."))
+      return send(res, 200, await runBrowserJob(body));
+    if (body.tool.startsWith("desktop."))
+      return send(res, 200, await runDesktopJob(body));
+    if (body.tool.startsWith("terminal."))
+      return send(res, 200, await runTerminalJob(body));
+    return send(res, 501, { error: `${body.tool} is not implemented` });
   } catch (e) {
     return send(res, e.status || 400, { error: redact(e.message, 300) });
   }
 });
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const sig of ["SIGTERM", "SIGINT"])
-    process.on(sig, async () => { await closeBrowser(); process.exit(0); });
+    process.on(sig, async () => { await closeBrowser(); await closeDesktop(); process.exit(0); });
   server.listen(PORT, "127.0.0.1", () =>
     console.log(`computer-executor mode=${MODE} on 127.0.0.1:${PORT} enabled=${ENABLED}`));
 }

@@ -35,9 +35,9 @@ export function ComputerAgent({api}){
    terminal actions dispatch <strong>only to an external isolated
    executor</strong> — the platform host never drives the target itself.
    Bundled computer-executor runs a real isolated Chromium for browser
-   tools (proof: live-browser; stub mode is explicit and labelled
-   simulated); desktop/terminal need an external executor such as
-   operator-installed NOCA/OpenShell;
+   tools (proof: live-browser), an isolated Xvnc desktop (live-desktop)
+   and fixed terminal profiles with no shell (live-terminal); stub mode
+   is explicit and labelled simulated;
    no NVIDIA code is embedded.</small>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <div className="row wrap">
@@ -48,6 +48,8 @@ export function ComputerAgent({api}){
    <span className={"ca-pill "+(s.unknown?"ca-bad":"ca-ok")}>{s.unknown||0} unknown outcome</span>
    <span className="ca-pill ca-ok">{s.executed||0} actions executed</span>
    <span className="ca-pill ca-ok">{s.live_browser||0} live-browser proof</span>
+   <span className="ca-pill ca-ok">{s.live_desktop||0} live-desktop proof</span>
+   <span className="ca-pill ca-ok">{s.live_terminal||0} live-terminal proof</span>
    <span className="ca-pill">{s.simulated||0} simulated</span>
    <span className={"ca-pill "+(data.executor_configured?"ca-ok":"ca-warn")}>
     executor {data.executor_configured?"configured":"not configured — approved calls queue"}</span>
@@ -92,6 +94,7 @@ export function ComputerAgent({api}){
      <label>Executor<select value={target.executor_kind} onChange={e=>tf("executor_kind",e.target.value)}>
       <option value="stub">stub (simulated, explicit)</option>
       <option value="bundled_browser">bundled browser (real Chromium)</option>
+      <option value="bundled_desktop">bundled desktop+terminal (real Xvnc, fixed profiles)</option>
       <option value="external_noca">external NOCA (optional)</option>
       <option value="custom">custom external</option></select></label>
      <label>Endpoint host<input value={target.endpoint_host} onChange={e=>tf("endpoint_host",e.target.value)} placeholder="lab-vm-02.internal.example"/></label>
