@@ -2,7 +2,9 @@ import { maskDraft } from "./mask.js";
 import {
   SUPPORTED_LOCALES, LOCALE_NAMES, LOCALE_STORAGE_KEY, detectLocale,
   translate, workflowLabel, workflowDescription, featureLabel,
+  featureDescription,
 } from "./i18n.js";
+import { localizeDom } from "./localize-dom.js";
 import { setFormatLocale } from "./format.js";
 import {Routing} from "./routing.jsx";
 import { Operations } from "./operations.jsx";
@@ -1999,6 +2001,7 @@ function App() {
     [target, setTarget] = useState(null),
     [visit, setVisit] = useState(0);
   const drawerRef = useRef(null);
+  const mainRef = useRef(null);
   const t = (key, params) => translate(locale, key, params);
   // Synchronous: children render after this body, so their dates/numbers
   // must already see the new locale (an effect would lag one render).
@@ -2009,6 +2012,9 @@ function App() {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     setFormatLocale(locale);
   }, [locale]);
+  // Deep Khmer: localize feature-page headings/actions/forms/status/empty/
+  // error copy already rendered by feature components (catalog + fallback).
+  useEffect(() => localizeDom(mainRef.current, locale), [locale, state?.user?.id]);
   useEffect(() => {
     const narrow = matchMedia("(max-width: 1100px)");
     const phone = matchMedia("(max-width: 760px)");
@@ -2288,7 +2294,7 @@ function App() {
           <Sessions api={api} />
         </Sheet>
       )}
-      <main>
+      <main ref={mainRef}>
         <header className="row">
           <button
             className="mobile"
@@ -2328,6 +2334,16 @@ function App() {
               <X />
             </button>
           </div>
+        )}
+        {feature.id !== "overview" && page !== "Chat" && page !== "Coder" && (
+          <section className="feature-intro" data-no-localize aria-label={t("feature.about")}>
+            <div>
+              <small>{workflowLabel(locale, feature.workflow)}</small>
+              <strong>{featureLabel(locale, feature)}</strong>
+              <p>{featureDescription(locale, feature)}</p>
+            </div>
+            <span>{t("feature.localized")}</span>
+          </section>
         )}
         {page === "Overview" ? (
           <Overview {...props} api={api} icons={icons} openResult={openResult} />
@@ -2370,7 +2386,7 @@ function App() {
             actions={[
               ...visibleFeatures(modules).map((item) => ({
                 label: featureLabel(locale, item),
-                hint: `${workflowLabel(locale, item.workflow)} · ${item.label} · ${item.keywords}`,
+                hint: `${workflowLabel(locale, item.workflow)} · ${item.label} · ${featureDescription(locale, item)} · ${item.keywords}`,
                 run: () => goFeature(item),
               })),
               { label: dark ? t("theme.toLight") : t("theme.toDark"), hint: t("theme.appearance"), run: () => theme(!dark) },
