@@ -18,6 +18,15 @@ with sync_playwright() as pw:
             page.fill(f'[name={name}]', value)
     page.click('form button.primary')
     page.wait_for_selector('header')
+    # Fresh workspaces auto-open the guided onboarding overlay; dismiss it
+    # so navigation checks run against the shell underneath.
+    dismiss = page.locator('.onboarding-overlay [aria-label="Dismiss"]')
+    try:
+        dismiss.wait_for(timeout=3000)
+        dismiss.click()
+        page.locator('.onboarding-overlay').wait_for(state='detached')
+    except Exception:
+        pass
     # Workflow-first navigation: module -> (workflow, feature, header label).
     routes = {
         'Overview': ('Overview', None, 'Overview'),
