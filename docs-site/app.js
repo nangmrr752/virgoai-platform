@@ -25,6 +25,8 @@ const STRINGS = {
     notFound: "Page not found", backHome: "Back to documentation home",
     source: "Source", pages: "pages", featuresCount: "features",
     honest: "Alpha, honestly labelled",
+    kmBody: "Khmer body available", enFallback: "English body (Khmer translation pending)",
+    coverage: "Khmer core guides", coverageNote: "Core guides translated into Khmer; other guides fall back to English, labelled on the page.",
     honestBody: "Integrations are read-mostly and many are proven against local fixtures or stubs, not live vendor tenants. Each guide states its own limits — read them before connecting real systems.",
   },
   km: {
@@ -47,7 +49,9 @@ const STRINGS = {
     apiOpenApi: "ទាញយក openapi.json", apiGuide: "មគ្គុទ្ទេសក៍ការផ្ទៀងផ្ទាត់ កំហុស និងឧទាហរណ៍",
     apiNoMatch: "គ្មាន route ត្រូវគ្នាទេ។",
     releaseTitle: "ការចេញផ្សាយ",
-    bodyNote: "អត្ថបទមគ្គុទ្ទេសក៍នៅជាភាសាអង់គ្លេស។ ចំណងជើង បញ្ជីមុខងារ និងការរុករកជាភាសាខ្មែរ។",
+    bodyNote: "មគ្គុទ្ទេសក៍នេះមិនទាន់មានអត្ថបទខ្មែរទេ ដូច្នេះបង្ហាញអត្ថបទអង់គ្លេស។ មគ្គុទ្ទេសក៍ស្នូលមានអត្ថបទខ្មែរពេញលេញ។",
+    kmBody: "មានអត្ថបទខ្មែរ", enFallback: "អត្ថបទអង់គ្លេស (កំពុងរង់ចាំការបកប្រែខ្មែរ)",
+    coverage: "មគ្គុទ្ទេសក៍ស្នូលជាភាសាខ្មែរ", coverageNote: "មគ្គុទ្ទេសក៍ស្នូលត្រូវបានបកប្រែជាភាសាខ្មែរ; មគ្គុទ្ទេសក៍ផ្សេងទៀតត្រឡប់ទៅភាសាអង់គ្លេស ដោយមានស្លាកនៅលើទំព័រ។",
     notFound: "រកមិនឃើញទំព័រ", backHome: "ត្រឡប់ទៅទំព័រដើមឯកសារ",
     source: "ប្រភព", pages: "ទំព័រ", featuresCount: "មុខងារ",
     honest: "Alpha ដែលមានស្លាកស្មោះត្រង់",
@@ -93,13 +97,19 @@ function categoryName(cat) {
   return locale === "km" && entry ? entry.km : cat;
 }
 
+const docTitle = (d) => locale === "km" && d.km ? d.km.title : d.title;
+const docText = (d) => locale === "km" && d.km ? d.km.text : d.text;
+const coveragePill = (d) => d.km
+  ? `<span class="pill km-badge">${esc(t("kmBody"))}</span>`
+  : `<span class="pill fallback-badge">${esc(t("enFallback"))}</span>`;
+
 function renderSidebar() {
   const current = location.hash;
   const groups = data.categories.map((cat) => {
     const docs = data.docs.filter((d) => d.category === cat.en);
     if (!docs.length) return "";
     return `<div class="side-group"><h3>${esc(categoryName(cat.en))}</h3>` +
-      docs.map((d) => `<a href="#/doc/${d.slug}" class="${current.startsWith(`#/doc/${d.slug}`) ? "active" : ""}"${current.startsWith(`#/doc/${d.slug}`) ? ' aria-current="page"' : ""}>${esc(d.title)}</a>`).join("") +
+      docs.map((d) => `<a href="#/doc/${d.slug}" class="${current.startsWith(`#/doc/${d.slug}`) ? "active" : ""}"${current.startsWith(`#/doc/${d.slug}`) ? ' aria-current="page"' : ""}>${esc(docTitle(d))}${locale === "km" && d.km ? ' <span class="km-dot" aria-label="ខ្មែរ">ខ្មែរ</span>' : ""}</a>`).join("") +
       "</div>";
   }).join("");
   $("#sidebar").innerHTML =
@@ -121,7 +131,7 @@ function homePage() {
     .map((slug) => data.docs.find((d) => d.slug === slug)).filter(Boolean)
     .map((d) => `<a class="card" href="#/doc/${d.slug}">
       <span class="pill">${esc(categoryName(d.category))}</span>
-      <h3>${esc(d.title)}</h3><p>${esc(d.text.slice(0, 140))}…</p></a>`).join("");
+      <h3>${esc(docTitle(d))}</h3><p>${esc(docText(d).slice(0, 140))}…</p>${coveragePill(d)}</a>`).join("");
   return `
   <section class="hero">
     <img class="hero-art" src="assets/angkor.svg" alt="">
@@ -136,13 +146,18 @@ function homePage() {
       <div><strong>${features.length}</strong><span>${esc(t("featuresCount"))}</span></div>
       <div><strong>${workflows.length}</strong><span>${esc(t("workflows"))}</span></div>
       <div><strong>${data.docs.length}</strong><span>${esc(t("pages"))}</span></div>
-      <div><strong>EN | ខ្មែរ</strong><span>${esc(t("docs"))}</span></div>
+      <div><strong>${data.coverage ? `${data.coverage.coreTranslated}/${data.coverage.coreTotal}` : "EN | ខ្មែរ"}</strong><span>${esc(t("coverage"))}</span></div>
     </div>
   </section>
   <h2>${esc(t("workflows"))}</h2>
   <div class="grid">${cards}</div>
   <h2>${esc(t("guides"))}</h2>
   <div class="grid">${featured}</div>
+  <section class="honest"><h2>${esc(t("coverage"))}</h2><p>${esc(t("coverageNote"))}</p>
+    <div class="coverage-bar" role="img" aria-label="${esc(t("coverage"))}: ${data.coverage?.coreTranslated ?? 0}/${data.coverage?.coreTotal ?? 0}">
+      <span style="width:${data.coverage?.coreTotal ? Math.round(100 * data.coverage.coreTranslated / data.coverage.coreTotal) : 0}%"></span>
+    </div>
+    <p class="muted">${data.coverage?.coreTranslated ?? 0}/${data.coverage?.coreTotal ?? 0} · ${data.coverage?.translated ?? 0}/${data.coverage?.total ?? data.docs.length} ${esc(t("pages"))}</p></section>
   <section class="honest"><h2>${esc(t("honest"))}</h2><p>${esc(t("honestBody"))}</p></section>`;
 }
 
@@ -163,14 +178,16 @@ function featuresPage() {
 function docPage(slug, anchor) {
   const doc = data.docs.find((d) => d.slug === slug);
   if (!doc) return notFound();
-  const note = locale === "km" && t("bodyNote")
+  const translated = locale === "km" && doc.km;
+  const note = locale === "km" && !doc.km && t("bodyNote")
     ? `<p class="lang-note">${esc(t("bodyNote"))}</p>` : "";
   setTimeout(() => {
     if (anchor) document.getElementById(anchor)?.scrollIntoView();
   }, 0);
   return `${note}<p class="eyebrow">${esc(categoryName(doc.category))} ·
-    ${esc(t("source"))}: <code>${esc(doc.source)}</code></p>
-    <article class="doc">${doc.html}</article>`;
+    ${esc(t("source"))}: <code>${esc(translated ? doc.km.source : doc.source)}</code>
+    ${coveragePill(doc)}</p>
+    <article class="doc" lang="${translated ? "km" : "en"}">${translated ? doc.km.html : doc.html}</article>`;
 }
 
 const apiState = { q: "", method: "", auth: "" };
@@ -246,6 +263,7 @@ function bindApiFilters() {
 function releasePage() {
   const changelog = data.docs.find((d) => d.slug === "changelog");
   return `<h1>${esc(t("releaseTitle"))}</h1>
+    ${locale === "km" ? `<p class="lang-note">${esc(t("bodyNote"))}</p>` : ""}
     ${data.latestRelease ? `<p class="muted">Latest: <a href="https://github.com/nangmrr752/virgoai-platform/releases/tag/v${esc(data.latestRelease)}" target="_blank" rel="noopener">v${esc(data.latestRelease)}</a></p>` : ""}
     <article class="doc">${(changelog?.html || "").replace(/<h1(\s|>)/, "<h2$1").replace("</h1>", "</h2>")}</article>`;
 }
@@ -280,10 +298,10 @@ function search(query) {
   const box = $("#searchResults");
   if (q.length < 2) { box.hidden = true; $("#search").setAttribute("aria-expanded", "false"); return; }
   const docHits = data.docs
-    .filter((d) => `${d.title} ${d.text}`.toLowerCase().includes(q))
+    .filter((d) => `${d.title} ${d.text} ${d.km?.title || ""} ${d.km?.text || ""}`.toLowerCase().includes(q))
     .slice(0, 6)
-    .map((d) => `<a role="option" href="#/doc/${d.slug}"><strong>${esc(d.title)}</strong>
-      <span>${esc(categoryName(d.category))}</span></a>`);
+    .map((d) => `<a role="option" href="#/doc/${d.slug}"><strong>${esc(docTitle(d))}</strong>
+      <span>${esc(categoryName(d.category))}${d.km ? ` · ${esc(t("kmBody"))}` : ""}</span></a>`);
   const featureHits = data.catalog.features
     .filter((f) => `${f.label} ${f.km} ${f.description} ${f.kmDescription} ${f.keywords}`
       .toLowerCase().includes(q))
