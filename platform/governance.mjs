@@ -229,6 +229,14 @@ export function governance({
     start.setUTCHours(0, 0, 0, 0);
     start.setUTCDate(start.getUTCDate() - days + 1);
     const range = [team, start, end];
+    // Small pools (embedded/PgBouncer) cannot serve 12 parallel queries;
+    // run the report reads four at a time so the page never 502s on pool size.
+    const batched = async (tasks) => {
+      const out = [];
+      for (let n = 0; n < tasks.length; n += 4)
+        out.push(...(await Promise.all(tasks.slice(n, n + 4).map((task) => task()))));
+      return out;
+    };
     const [
       rules,
       usage,
@@ -242,9 +250,9 @@ export function governance({
       access,
       monthUsage,
       budget,
-    ] = await Promise.all([
-      policy(team),
-      rows(
+    ] = await batched([
+      () => policy(team),
+      () => rows(
         `select u.model, u.person, p.email, coalesce(u.endpoint_class,'unknown') endpoint,
         count(*)::int requests, sum(input_tokens) as input,sum(output_tokens) as output,
         count(*) filter(where estimated)::int estimated
@@ -253,13 +261,13 @@ export function governance({
         group by u.model,u.person,p.email,u.endpoint_class order by u.model,u.person`,
         ...range,
       ),
-      rows(
+      () => rows(
         `select (created at time zone 'UTC')::date::text as "day",
         sum(input_tokens+output_tokens) tokens,count(*)::int requests
         from model_usage where team=$1 and created between $2 and $3 group by 1 order by 1`,
         ...range,
       ),
-      one(
+      () => one(
         `select count(*) filter(where action like 'Blocked inference: %')::int total,
         count(*) filter(where action='Blocked inference: Model is outside the role allowlist')::int role_blocks,
         count(*) filter(where action='Blocked inference: Model is outside the workspace allowlist')::int workspace_blocks,
@@ -271,48 +279,48 @@ export function governance({
         and (action like 'Blocked inference: %' or action='Masked sensitive model input')`,
         ...range,
       ),
-      rows(
+      () => rows(
         `select a.id,a.name,a.audience,a.model,a.require_approval,a.allow_delegation,a.tools,
           a.delegate_ids,a.memory_enabled,a.updated_at::text revision,r.reviewed_at,r.reviewer
         from agents a left join agent_access_reviews r on r.agent=a.id and r.revision=a.updated_at
         where a.team=$1 and a.active order by a.name`,
         team,
       ),
-      rows(
+      () => rows(
         `select a.status,count(*)::int total from agent_approvals a join agent_runs r on a.run_id=r.id
         where r.team=$1 and a.created_at between $2 and $3 group by a.status`,
         ...range,
       ),
-      rows(
+      () => rows(
         `select r.status,count(*)::int total from studio_runs r join studio_automations a on a.id=r.automation
         join people p on p.id=a.person where p.team=$1 and r.created between $2 and $3 group by r.status`,
         ...range,
       ),
-      one(
+      () => one(
         `select count(*)::int resolved,round(percentile_cont(0.5) within group
         (order by extract(epoch from (resolved_at-created_at))/60))::int minutes
         from security_incidents where team=$1 and resolved_at between $2 and $3
         and status in ('resolved','closed') and resolved_at>=created_at`,
         ...range,
       ),
-      rows(
+      () => rows(
         `select r.status,count(*)::int total from runbook_runs r join runbook_versions b on b.id=r.book
         where b.team=$1 and r.target_incident is not null and r.created_at between $2 and $3 group by r.status`,
         ...range,
       ),
-      rows(
+      () => rows(
         `select id,role,models,status,requested_at,requested_by,decided_at,decided_by
         from model_access_reviews where team=$1 and (status='pending' or id in
           (select distinct on (role) id from model_access_reviews where team=$1 and status='approved' order by role,id desc)
           or decided_at between $2 and $3) order by id desc`,
         ...range,
       ),
-      rows(
+      () => rows(
         `select model,sum(input_tokens) as input,sum(output_tokens) as output
         from model_usage where team=$1 and created>=date_trunc('month',now()) group by model`,
         team,
       ),
-      one("select monthly_tokens from team_budgets where team=$1", team),
+      () => one("select monthly_tokens from team_budgets where team=$1", team),
     ]);
     const month = {
       tokens: 0,

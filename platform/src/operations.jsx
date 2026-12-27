@@ -547,7 +547,7 @@ function ConnectionPicker({ list, kind, value, onChange, disabled }) {
 }
 
 const SECTIONS = {
-  Connect: { connectors: "Connectors", "lan-relay": "LAN relay", computer: "Computer agents", plugins: "Plugin SDK", "vendor-validation": "Vendor validation" },
+  Connect: { connectors: "Connectors", "lan-relay": "LAN relay", computer: "Computer agents", "vendor-validation": "Vendor validation", plugins: "Plugin SDK" },
   Observe: {
     health: "Health",
     ai: "AI services",
@@ -555,13 +555,14 @@ const SECTIONS = {
     uptime: "Uptime",
     journeys: "Journeys",
     brief: "Weekly brief",
-    noise: "Noise",
-    anomaly: "Log anomaly",
     search: "Log search",
     logs: "Log analysis",
     capacity: "Capacity",
     database: "Database",
+    noise: "Alert noise",
+    anomaly: "Log anomaly",
   },
+  Respond: { mobile: "Mobile approvals" },
   Deliver: {
     ci: "Builds",
     gitlab: "GitLab",
@@ -572,13 +573,12 @@ const SECTIONS = {
     dr: "DR",
     chaos: "Chaos",
   },
-  Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall", "agent-identity": "Agent identity", "ai-honeypot": "AI honeypot", "ai-red-team": "AI red team", "ai-response": "AI response", "mcp-gateway": "MCP gateway", "output-guard": "Output guard", provenance: "Provenance" },
-  Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs", retention: "Retention", msp: "MSP console" },
-  Respond: { mobile: "Mobile approvals" },
-  Admin: { airgap: "Air-gap bundle", sso: "Enterprise SSO", ha: "HA workers", backup: "Backup & DR" },
+  Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs", retention: "Retention & legal hold", msp: "MSP console" },
+  Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall", "agent-identity": "Agent identity", "ai-honeypot": "AI honeypot", "ai-response": "AI response", "mcp-gateway": "MCP gateway", "output-guard": "Output guard", provenance: "Provenance", "ai-red-team": "AI red team" },
+  Admin: { airgap: "Air-gap bundle", ha: "HA workers", backup: "Backup & DR", sso: "Enterprise SSO" },
 };
-function SectionNav({ tab, show }) {
-  const group = Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
+function SectionNav({ tab, show, workflow }) {
+  const group = SECTIONS[workflow]?.[tab] ? workflow : Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
   return (
     <nav className="ops-nav" aria-label="Operations sections">
       <div className="tabs">
@@ -676,7 +676,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
             {data.team} · Health updated{" "}
             {fmtDate(data.updated)}
           </small>
-          <SectionNav tab={tab} show={show} />
+          <SectionNav tab={tab} show={show} workflow={workflow} />
           {tab === "ai" && <AiOperations api={api} list={list} openIncident={openIncident} />}
           <div hidden={tab !== "search"}>
             <LogSearch

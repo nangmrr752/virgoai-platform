@@ -2342,7 +2342,7 @@ function App() {
               <strong>{featureLabel(locale, feature)}</strong>
               <p>{featureDescription(locale, feature)}</p>
             </div>
-            <span>{t("feature.localized")}</span>
+            {locale !== "en" && <span>{t("feature.localized")}</span>}
           </section>
         )}
         {page === "Overview" ? (
