@@ -48,6 +48,7 @@ const PluginMarketplace = lazyNamed(() => import("./plugin-marketplace.jsx"), "P
 const VendorValidation = lazyNamed(() => import("./vendor-validation.jsx"), "VendorValidation");
 const DemoStudio = lazyNamed(() => import("./demo-studio.jsx"), "DemoStudio");
 const ReleaseAutomation = lazyNamed(() => import("./release-automation.jsx"), "ReleaseAutomation");
+const LoadTest = lazyNamed(() => import("./load-test.jsx"), "LoadTest");
 const ComputerAgent = lazyNamed(() => import("./computer-agent.jsx"), "ComputerAgent");
 import React, { useEffect, useState } from "react";
 import {
@@ -578,7 +579,7 @@ const SECTIONS = {
   },
   Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs", retention: "Retention & legal hold", msp: "MSP console" },
   Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall", "agent-identity": "Agent identity", "ai-honeypot": "AI honeypot", "ai-response": "AI response", "mcp-gateway": "MCP gateway", "output-guard": "Output guard", provenance: "Provenance", "ai-red-team": "AI red team" },
-  Admin: { airgap: "Air-gap bundle", ha: "HA workers", backup: "Backup & DR", sso: "Enterprise SSO", demo: "Demo data", release: "Release" },
+  Admin: { airgap: "Air-gap bundle", ha: "HA workers", backup: "Backup & DR", sso: "Enterprise SSO", demo: "Demo data", release: "Release", "load-test": "Load test" },
 };
 function SectionNav({ tab, show, workflow }) {
   const group = SECTIONS[workflow]?.[tab] ? workflow : Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
@@ -740,6 +741,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           {tab === "vendor-validation" && <VendorValidation api={api} />}
           {tab === "demo" && <DemoStudio api={api} />}
           {tab === "release" && <ReleaseAutomation api={api} />}
+          {tab === "load-test" && <LoadTest api={api} />}
           {tab === "lan-relay" && <LanRelay api={api} />}
           {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (
