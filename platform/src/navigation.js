@@ -136,6 +136,7 @@ export const FEATURES = [
   ops("Admin", "ha", "HA workers", "ha high availability scale out workers replicas leader election lease fencing job queue retries dead letter heartbeat autoscaling hpa drain"),
   ops("Admin", "backup", "Backup & DR", "backup restore disaster recovery dr encrypted export import s3 pitr wal rpo rto schedule dry run isolated verify passphrase"),
   ops("Admin", "sso", "Enterprise SSO", "enterprise sso oidc saml scim entra okta google workspace identity provider provisioning deprovision group role mapping break glass jit pkce jwks"),
+  ops("Admin", "demo", "Demo data", "demo data studio seed reset synthetic scenario sample cleanup tour explore onboarding"),
 ];
 
 export const featureById = (id) => FEATURES.find((f) => f.id === id) || null;
