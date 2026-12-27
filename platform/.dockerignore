@@ -109,5 +109,6 @@
 !demo-studio.mjs
 !release-automation.mjs
 !load-test.mjs
+!pentest-mission.mjs
 !rate-limit.mjs
 !account-locale.mjs

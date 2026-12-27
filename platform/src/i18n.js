@@ -554,6 +554,16 @@ export function featureDescription(locale, feature) {
 // then applies safe patterns (Search/Add/No … yet/Loading …). Anything else
 // falls back to the original English phrase.
 export const PHRASES_KM = {
+  "Mission control": "មជ្ឈមណ្ឌលគ្រប់គ្រងបេសកកម្ម",
+  "Mission progress": "វឌ្ឍនភាពបេសកកម្ម",
+  "Next action": "សកម្មភាពបន្ទាប់",
+  "Blockers": "ឧបសគ្គ",
+  "Record gate review": "កត់ត្រាការពិនិត្យច្រក",
+  "Review again": "ពិនិត្យម្តងទៀត",
+  "Current": "បច្ចុប្បន្ន",
+  "Blocked": "ត្រូវបានរារាំង",
+  "Pending": "កំពុងរង់ចាំ",
+  "Complete": "រួចរាល់",
   "Demo data studio": "ស្ទូឌីយោទិន្នន័យសាកល្បង",
   "Demo data": "ទិន្នន័យសាកល្បង",
   "Seed scenario": "ដាក់សេណារីយ៉ូ",
