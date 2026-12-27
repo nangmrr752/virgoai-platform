@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bell, CircleCheck, ClipboardCheck, Headphones, ShieldAlert } from "lucide-react";
 import { requests } from "./approvals.jsx";
+import { fmtMonthDay } from "./format.js";
 
 const LIMIT = 30;
 const icons = {
@@ -15,7 +16,7 @@ function ago(value) {
   if (minutes < 1) return "Just now";
   if (minutes < 60) return minutes + " min ago";
   if (minutes < 1440) return Math.floor(minutes / 60) + " h ago";
-  return new Date(value).toLocaleDateString([], { month: "short", day: "numeric" });
+  return fmtMonthDay(value);
 }
 
 export function Notices({ user, api, openResult }) {

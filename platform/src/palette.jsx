@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { translate } from "./i18n.js";
 import {
   BookOpen,
   Bot,
@@ -36,7 +37,7 @@ export function Marked({ text, query }) {
 }
 
 // One box for pages, actions and everything the person can open.
-export function Palette({ actions, api, initial = "", openResult, close }) {
+export function Palette({ actions, api, initial = "", openResult, close, t = (key, params) => translate("en", key, params) }) {
   const [query, setQuery] = useState(initial);
   const [cursor, setCursor] = useState(0);
   const [found, setFound] = useState({ q: "", results: [] });
@@ -69,9 +70,9 @@ export function Palette({ actions, api, initial = "", openResult, close }) {
   // Earlier results stay until the new ones arrive, so the list does not flicker.
   const results = q.length >= 2 && !failed ? found.results : [];
   const groups = [
-    ["Pages and actions", pages.map((i) => ({ ...i, title: i.label }))],
+    [t("palette.pagesAndActions"), pages.map((i) => ({ ...i, title: i.label }))],
     ...Object.keys(icons).map((type) => [
-      type,
+      t("palette.group." + type),
       results
         .filter((r) => r.type === type)
         .map((r) => ({ ...r, Icon: icons[type], run: () => openResult(r) })),
@@ -96,7 +97,7 @@ export function Palette({ actions, api, initial = "", openResult, close }) {
         className="palette"
         role="dialog"
         aria-modal="true"
-        aria-label="Search and jump to"
+        aria-label={t("palette.label")}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="palette-input">
@@ -108,9 +109,9 @@ export function Palette({ actions, api, initial = "", openResult, close }) {
             aria-controls="palette-list"
             aria-autocomplete="list"
             aria-activedescendant={active >= 0 ? "palette-" + active : undefined}
-            aria-label="Search everything"
+            aria-label={t("palette.searchEverything")}
             maxLength={100}
-            placeholder="Search chats, tickets, documents, pages…"
+            placeholder={t("palette.placeholder")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -128,7 +129,7 @@ export function Palette({ actions, api, initial = "", openResult, close }) {
               } else if (e.key === "Tab") e.preventDefault();
             }}
           />
-          <button className="palette-close" tabIndex={-1} aria-label="Close search" onClick={close}>
+          <button className="palette-close" tabIndex={-1} aria-label={t("palette.close")} onClick={close}>
             <kbd>esc</kbd>
           </button>
         </div>
@@ -136,7 +137,7 @@ export function Palette({ actions, api, initial = "", openResult, close }) {
           className="palette-list"
           id="palette-list"
           role="listbox"
-          aria-label="Results"
+          aria-label={t("palette.results")}
           ref={list}
         >
           {groups.map(([name, group]) => (
@@ -190,24 +191,24 @@ export function Palette({ actions, api, initial = "", openResult, close }) {
         </div>
         <p className="palette-status" role="status">
           {failed
-            ? "Search is unavailable: " + failed
+            ? t("palette.unavailable", { error: failed })
             : searching
-              ? "Searching…"
+              ? t("palette.searching")
               : !items.length
-                ? `No matches for “${q}”`
+                ? t("palette.noMatches", { query: q })
                 : q.length < 2
-                  ? "Type to search inside your chats, tickets and documents."
+                  ? t("palette.typeToSearch")
                   : ""}
         </p>
         <footer>
           <span>
-            <kbd>↑↓</kbd> navigate
+            <kbd>↑↓</kbd> {t("palette.navigate")}
           </span>
           <span>
-            <kbd>↵</kbd> open
+            <kbd>↵</kbd> {t("palette.open")}
           </span>
           <span>
-            <kbd>?</kbd> open search
+            <kbd>?</kbd> {t("palette.openSearch")}
           </span>
         </footer>
       </div>
