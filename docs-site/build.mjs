@@ -24,7 +24,8 @@ export const slugify = (s) => String(s).toLowerCase()
 // Category by doc slug; anything unlisted lands in Guides.
 const CATEGORIES = [
   ["Start", "ចាប់ផ្តើម", ["install", "platform-guide", "onboarding-wizard",
-    "demo-data-studio", "navigation", "khmer-localization", "public-docs-site"]],
+    "demo-data-studio", "navigation", "khmer-localization", "public-docs-site",
+    "github-pages-deploy"]],
   ["Connect", "ភ្ជាប់", ["connector-hub", "connector-network",
     "connector-server-security", "connector-devops-apps", "lan-relay-agent",
     "vendor-validation", "plugin-sdk-marketplace", "kubernetes",

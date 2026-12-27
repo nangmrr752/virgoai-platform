@@ -9941,6 +9941,44 @@ test("public docs site: pages, catalog, api index, link check", async () => {
   }
 });
 
+test("github pages deploy pack: owner workflow, validator, no auto-deploy", async () => {
+  const { readFile: read, mkdtemp, rm, writeFile } =
+    await import("node:fs/promises");
+  const { existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  // Prepared outside .github/workflows: nothing deploys automatically.
+  assert.equal(existsSync(new URL("../.github/workflows/pages.yml",
+    import.meta.url)), false);
+  const workflow = await read(new URL("../docs-site/pages/pages.yml",
+    import.meta.url), "utf8");
+  for (const needle of ["actions/deploy-pages", "actions/upload-pages-artifact",
+    "pages: write", "id-token: write", "workflow_dispatch",
+    "node docs-site/pages/validate.mjs"])
+    assert.ok(workflow.includes(needle), needle);
+  const guide = await read(new URL("../docs/github-pages-deploy.md",
+    import.meta.url), "utf8");
+  for (const needle of ["Custom domain", "Rollback", "Enforce HTTPS",
+    "សង្ខេបជាភាសាខ្មែរ"])
+    assert.ok(guide.includes(needle), needle);
+  const { buildSite } = await import("../docs-site/build.mjs");
+  const { validateDist } = await import("../docs-site/pages/validate.mjs");
+  const out = await mkdtemp(join(tmpdir(), "virgo-pages-"));
+  try {
+    await buildSite(out);
+    const good = await validateDist(out);
+    assert.equal(good.ok, true,
+      good.checks.filter((c) => !c.ok).map((c) => c.name).join(","));
+    await writeFile(join(out, "app.js"), "const t='ghp_1234567890abcdefghij';");
+    const bad = await validateDist(out);
+    assert.equal(bad.ok, false);
+    assert.ok(bad.checks.some((c) => !c.ok
+      && c.name.includes("secret-shaped")));
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
 test("release automation: bump, notes, dry-run validation, rollback", async () => {
   const { RELEASE_BUMPS, parseVersion, bumpVersion, parsePrLines,
     buildReleasePlan, validateReleasePlan, QA_CHECKLIST } =
