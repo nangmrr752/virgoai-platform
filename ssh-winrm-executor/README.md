@@ -51,8 +51,13 @@ loopback; the bearer token is the platform-to-executor credential.
   `credential_ref`. Self-signed TLS needs the connector's explicit
   opt-in; `SSH_WINRM_CA_FILE` can pin an internal CA.
 - Private targets need the connector's explicit LAN opt-in;
-  metadata/link-local addresses are always refused. Optional
-  `SSH_WINRM_ALLOWED_HOSTS` further restricts target hostnames.
+  metadata/link-local addresses (including IPv4-mapped IPv6 forms)
+  are always refused. `SSH_WINRM_ALLOWED_HOSTS` is **required**:
+  jobs for hosts not listed are refused. Only an isolated lab may
+  set `SSH_WINRM_ALLOW_ANY_HOST=1` instead. Credential refs must
+  start with `SSH_`/`WINRM_`; optional
+  `SSH_WINRM_CREDENTIAL_BINDINGS=REF=host1|host2` binds a ref to
+  specific hosts.
 - Per-profile timeout (5–120s), output cap (1–64 KiB), concurrency
   cap (`SSH_WINRM_MAX_CONCURRENT`, default 2) and secret/email
   redaction apply to every result. Results carry `proof: live-read`.

@@ -46,7 +46,8 @@ export async function buildDocker(body, { run, checkout, applyChanges, signal, e
       if (login.code !== 0) return { ok: false, pushed: false, exitCode: login.code, image, stdout: clean(login.stdout), stderr: clean(login.stderr), durationMs: Date.now()-started };
     }
     const metadata = path.join(root, "metadata.json");
-    const args = ["--config", config, "buildx", "build", "--progress=plain", "--resource", "memory=2g", "--resource", "cpu-quota=200000", "--resource", "cpu-period=100000", "--file", dockerfile, "--platform", options.platform, "--metadata-file", metadata, "--tag", options.push ? image : localTag, "--label", `org.opencontainers.image.revision=${revision.stdout.trim()}`];
+    const args = ["--config", config, "buildx", "build", "--progress=plain",
+      "--network", process.env.CODER_BUILD_NETWORK || "none", "--no-cache", "--resource", "memory=2g", "--resource", "cpu-quota=200000", "--resource", "cpu-period=100000", "--file", dockerfile, "--platform", options.platform, "--metadata-file", metadata, "--tag", options.push ? image : localTag, "--label", `org.opencontainers.image.revision=${revision.stdout.trim()}`];
     if (options.stage) args.push("--target", options.stage);
     for (const [key,value] of Object.entries(options.buildArgs)) args.push("--build-arg", `${key}=${value}`);
     args.push(options.push ? "--push" : "--load", context);

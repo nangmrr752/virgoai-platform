@@ -9,6 +9,11 @@
 // or simulated. Simulated evidence never counts as live proof, and no
 // vendor is claimed live without a real endpoint answering.
 import {createHash} from "node:crypto";
+import https from "node:https";
+import http from "node:http";
+import {lookup} from "node:dns/promises";
+import {isIP} from "node:net";
+import {isPrivateIp} from "./pentest.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
 export const VENDOR_PROBES={
@@ -97,13 +102,16 @@ export function validateVendorTarget(input={}){
  if(url.protocol!=="https:"&&!(allowLocal&&local&&url.protocol==="http:"))
   bad("endpoint must be https (private endpoints belong behind the LAN relay)");
  if(!local&&(host.endsWith(".local")||host.endsWith(".internal")||
-  /^(?:10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host)))
+  (isIP(host.replace(/^\[|\]$/g,""))&&
+   isPrivateIp(host.replace(/^\[|\]$/g,"")))))
   bad("endpoint must use a public hostname; private endpoints belong behind the LAN relay");
  if(local&&!allowLocal)
   bad("endpoint must use a public hostname; private endpoints belong behind the LAN relay");
  const credential_ref=str(input.credential_ref,128);
  if(credential_ref&&!/^[A-Z][A-Z0-9_]{2,127}$/.test(credential_ref))
   bad("credential_ref must name a server environment variable, e.g. SLACK_BOT_TOKEN");
+ if(credential_ref&&!/^VENDOR_CREDENTIAL_[A-Z0-9_]+$/.test(credential_ref))
+  bad("credential_ref must use the VENDOR_CREDENTIAL_ prefix, e.g. VENDOR_CREDENTIAL_SLACK");
  const auth_type=str(input.auth_type,30)||probe.auth_type;
  if(!["bearer","basic","api_key_header","none"].includes(auth_type))
   bad("auth_type must be bearer, basic, api_key_header or none");
@@ -142,7 +150,34 @@ export function redactEvidence(text,secret=""){
  return out;}
 export function evidenceDigest(evidence){
  return createHash("sha256").update(JSON.stringify(evidence)).digest("hex");}
-export async function runVendorProbe(target,{fetchImpl=fetch,
+async function pinnedProbe(urlText,{method,headers,timeoutMs,allowLocal}){
+ const url=new URL(urlText);
+ const host=url.hostname.replace(/^\[|\]$/g,"");
+ const records=isIP(host)?[{address:host}]:
+  await lookup(host,{all:true,verbatim:true});
+ if(!records.length)throw Error("DNS lookup returned no addresses");
+ for(const r of records)
+  if(isPrivateIp(r.address)&&!(allowLocal&&
+   ["127.0.0.1","::1"].includes(r.address)))
+   throw Error(`Endpoint resolves to private/reserved ${r.address}; private endpoints belong behind the LAN relay`);
+ const ip=records.find(r=>r.family===4)?.address||records[0].address;
+ return await new Promise((resolve,reject)=>{
+  const req=(url.protocol==="https:"?https:http).request({
+   host:ip,port:url.port||(url.protocol==="https:"?443:80),
+   path:url.pathname+url.search,method,
+   headers:{...headers,host:url.host},timeout:timeoutMs,
+   servername:url.protocol==="https:"&&!isIP(host)?host:undefined,
+   rejectUnauthorized:true},resp=>{
+   const chunks=[];let size=0;
+   resp.on("data",c=>{size+=c.length;
+    if(size>262144){req.destroy(Error("Vendor response exceeded 256 KB cap"));return;}
+    chunks.push(c);});
+   resp.on("end",()=>resolve({status:resp.statusCode,
+    text:async()=>Buffer.concat(chunks).toString("utf8")}));
+  });
+  req.once("timeout",()=>req.destroy(Error("Vendor probe timed out")));
+  req.once("error",reject);req.end();});}
+export async function runVendorProbe(target,{fetchImpl=null,
  env=process.env,timeoutMs=8000}={}){
  const probe=VENDOR_PROBES[target.vendor_key];
  if(!probe)bad("Unknown vendor");
@@ -163,9 +198,11 @@ export async function runVendorProbe(target,{fetchImpl=fetch,
  const started=Date.now();
  let response,bodyText="";
  try{
-  response=await fetchImpl(url,{method:probe.method,headers,
-   redirect:"manual",signal:AbortSignal.timeout(timeoutMs)});
-  bodyText=await response.text();
+  response=fetchImpl?await fetchImpl(url,{method:probe.method,headers,
+   redirect:"manual",signal:AbortSignal.timeout(timeoutMs)}):
+   await pinnedProbe(url,{method:probe.method,headers,timeoutMs,
+    allowLocal:env.VENDOR_VALIDATION_ALLOW_LOCAL==="1"});
+  bodyText=String(await response.text()).slice(0,262144);
  }catch(error){
   return {proof:"failed",http_status:null,
    latency_ms:Date.now()-started,
@@ -186,20 +223,20 @@ export async function runVendorProbe(target,{fetchImpl=fetch,
 function sampleTargets(){
  return [
   {vendor_key:"slack",name:"Slack workspace (sample)",
-   endpoint:"https://slack.com/api",credential_ref:"SLACK_BOT_TOKEN",
+   endpoint:"https://slack.com/api",credential_ref:"VENDOR_CREDENTIAL_SLACK",
    scope_ref:"sample-workspace"},
   {vendor_key:"jira",name:"Jira site (sample)",
    endpoint:"https://your-site.atlassian.net",
-   credential_ref:"JIRA_API_CREDENTIAL",scope_ref:"sample-site"},
+   credential_ref:"VENDOR_CREDENTIAL_JIRA",scope_ref:"sample-site"},
   {vendor_key:"servicenow",name:"ServiceNow instance (sample)",
    endpoint:"https://your-instance.service-now.com",
-   credential_ref:"SERVICENOW_CREDENTIAL",scope_ref:"sample-instance"},
+   credential_ref:"VENDOR_CREDENTIAL_SERVICENOW",scope_ref:"sample-instance"},
   {vendor_key:"splunk",name:"Splunk deployment (sample)",
    endpoint:"https://your-splunk.example.com:8089",
-   credential_ref:"SPLUNK_AUTH_TOKEN",scope_ref:"sample-deployment"},
+   credential_ref:"VENDOR_CREDENTIAL_SPLUNK",scope_ref:"sample-deployment"},
   {vendor_key:"crowdstrike",name:"CrowdStrike tenant (sample)",
    endpoint:"https://api.crowdstrike.com",
-   credential_ref:"CROWDSTRIKE_ACCESS_TOKEN",scope_ref:"sample-tenant"}];}
+   credential_ref:"VENDOR_CREDENTIAL_CROWDSTRIKE",scope_ref:"sample-tenant"}];}
 async function vendorState({one,rows},team){
  const targets=await rows(`select * from vendor_validation_targets
   where team=$1 order by category,vendor_key,name`,team).catch(()=>[]);

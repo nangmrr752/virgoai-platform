@@ -3,8 +3,9 @@
 // docs-site/dist — no server, relative paths, .nojekyll, ready to publish
 // as a GitHub Pages artifact. No workflow is added here; publishing stays
 // an owner step (see docs/public-docs-site.md).
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FEATURES, WORKFLOWS, featureHash } from "../platform/src/navigation.js";
@@ -61,7 +62,8 @@ const CATEGORIES = [
   ["Security", "សុវត្ថិភាព", ["security-policy", "pentest", "ai-defense",
     "ai-honeypot", "ai-red-team", "ai-response", "ai-output-guard",
     "agent-identity", "mcp-gateway", "api-shield", "computer-agent",
-    "executor-provenance", "ssh-winrm-executor", "enterprise-sso"]],
+    "executor-provenance", "ssh-winrm-executor", "enterprise-sso",
+    "security-audit"]],
   ["AI Workspace", "កន្លែងការងារ AI", ["ai-operations", "knowledge",
     "agent-templates", "studio-reviews", "model-routing"]],
   ["Admin & scale", "អ្នកគ្រប់គ្រង និងការពង្រីក", ["airgap-bundle",
@@ -198,6 +200,15 @@ const plainText = (md) => String(md)
   .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[#>*|`_-]/g, " ")
   .replace(/\s+/g, " ").trim();
 
+async function readRepoFile(rel) {
+  const full = path.join(ROOT, rel);
+  if ((await lstat(full)).isSymbolicLink())
+    throw new Error(`Refusing symlinked docs source: ${rel}`);
+  const real = await realpath(full);
+  if (real !== ROOT && !real.startsWith(ROOT + path.sep))
+    throw new Error(`Docs source escapes repository: ${rel}`);
+  return readFile(full, "utf8");
+}
 export async function collectDocs() {
   const sources = [
     ["README.md", "install"], ["platform/README.md", "platform-guide"],
@@ -213,7 +224,7 @@ export async function collectDocs() {
   const broken = [];
   const docs = [];
   for (const [rel, slug] of sources) {
-    const md = await readFile(path.join(ROOT, rel), "utf8");
+    const md = await readRepoFile(rel);
     const title = md.match(/^#\s+(.+)/m)?.[1]?.replace(/[*`]/g, "").trim()
       || slug.replace(/-/g, " ");
     const doc = {
@@ -228,7 +239,7 @@ export async function collectDocs() {
     // fallback, never a broken page.
     const kmRel = `docs/km/${slug}.md`;
     if (existsSync(path.join(ROOT, kmRel))) {
-      const kmMd = await readFile(path.join(ROOT, kmRel), "utf8");
+      const kmMd = await readRepoFile(kmRel);
       doc.km = {
         title: kmMd.match(/^#\s+(.+)/m)?.[1]?.replace(/[*`]/g, "").trim()
           || title,
@@ -290,10 +301,19 @@ export function featureCatalog() {
 }
 
 export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
+  const resolvedOut = path.resolve(outDir);
+  const allowedRoot = path.join(ROOT, "docs-site");
+  const tmpRoot = path.resolve(os.tmpdir());
+  if (resolvedOut === ROOT || resolvedOut === allowedRoot ||
+      resolvedOut === tmpRoot ||
+      !(resolvedOut.startsWith(allowedRoot + path.sep) ||
+        resolvedOut.startsWith(tmpRoot + path.sep)))
+    throw new Error("Docs output directory must be inside docs-site/ (refusing recursive delete elsewhere)");
+  outDir = resolvedOut;
   const { docs, broken, coverage } = await collectDocs();
   if (broken.length)
     throw new Error(`Broken internal links:\n${broken.join("\n")}`);
-  const changelogMd = await readFile(path.join(ROOT, "CHANGELOG.md"), "utf8");
+  const changelogMd = await readRepoFile("CHANGELOG.md");
   const latest = changelogMd.match(/^## \[(\d+\.\d+\.\d+-alpha)\]/m)?.[1] || null;
   const { routes, unresolved } = await extractRoutes(ROOT);
   if (unresolved.length)
@@ -342,8 +362,11 @@ export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
     await cp(path.join(ROOT, "platform/public", asset),
       path.join(outDir, "assets", asset));
   for (const name of await readdir(path.join(ROOT, "docs")))
-    if (/\.(png|jpe?g|svg|webp|gif)$/i.test(name))
+    if (/\.(png|jpe?g|svg|webp|gif)$/i.test(name)) {
+      if ((await lstat(path.join(ROOT, "docs", name))).isSymbolicLink())
+        throw new Error(`Refusing symlinked docs asset: docs/${name}`);
       await cp(path.join(ROOT, "docs", name), path.join(outDir, "assets", name));
+    }
   return { docs: docs.length, kmDocs: coverage.translated,
     features: data.catalog.features.length,
     api: routes.length, latestRelease: latest, outDir };

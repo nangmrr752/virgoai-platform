@@ -21,7 +21,7 @@ export function BackupDr({api}){
  async function load(){try{const d=await api("operations/backup");
    setData(d);setPolicy(d.policy||{enabled:false,cadence_hours:24,
     keep_count:14,rpo_minutes:1440,rto_minutes:240,
-    passphrase_ref:"env:BACKUP_PASSPHRASE",target_id:null});}
+    passphrase_ref:"env:BACKUP_PASSPHRASE_MAIN",target_id:null});}
   catch(e){warn(e.message);setData({targets:[],artifacts:[],
    runs:[],summary:{}});}}
  useEffect(()=>{load();},[]);
@@ -146,7 +146,7 @@ export function BackupDr({api}){
       <input type="number" min="1" value={policy[k]}
        onChange={e=>setPolicy({...policy,[k]:Number(e.target.value)})}/>
       </label>)}
-    <input aria-label="Passphrase reference" placeholder="env:BACKUP_PASSPHRASE"
+    <input aria-label="Passphrase reference" placeholder="env:BACKUP_PASSPHRASE_MAIN"
      value={policy.passphrase_ref||""}
      onChange={e=>setPolicy({...policy,passphrase_ref:e.target.value})}/>
     <select aria-label="Schedule target"

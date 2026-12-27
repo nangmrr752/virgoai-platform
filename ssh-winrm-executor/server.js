@@ -33,22 +33,47 @@ export function redact(value, max = 16384, secret = "") {
     .replace(/\b(token|secret|cookie)\s*[:=]\s*\S+/gi, "$1=[redacted]")
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email redacted]");
 }
+function ipv6Groups(host){
+ let v=String(host).toLowerCase().replace(/^\[|\]$/g,"").split("%")[0];
+ const dotted=v.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+ if(dotted){const p=dotted[2].split(".").map(Number);
+  v=dotted[1]+((p[0]<<8)|p[1]).toString(16)+":"+((p[2]<<8)|p[3]).toString(16);}
+ const [left,right]=v.split("::");
+ const l=left?left.split(":").filter(Boolean):[],r=right?right.split(":").filter(Boolean):[];
+ if(!v.includes("::"))return l.length===8?l.map(x=>parseInt(x,16)):null;
+ const fill=8-l.length-r.length;if(fill<0)return null;
+ return [...l,...Array(fill).fill("0"),...r].map(x=>parseInt(x,16));}
+function embeddedIpv4(g){
+ const mapped=g.slice(0,5).every(x=>x===0)&&g[5]===0xffff;
+ const nat64=g[0]===0x64&&g[1]===0xff9b&&g.slice(2,6).every(x=>x===0);
+ const compat=g.slice(0,6).every(x=>x===0)&&!(g[6]===0&&g[7]<=1);
+ if(mapped||nat64||compat)return [g[6]>>8,g[6]&255,g[7]>>8,g[7]&255];
+ if(g[0]===0x2002)return [g[1]>>8,g[1]&255,g[2]>>8,g[2]&255];
+ return null;}
+function privateIpv4(a,b,c=0){
+ return a===0||a===10||a===127||(a===100&&b>=64&&b<=127)||
+  (a===169&&b===254)||(a===172&&b>=16&&b<=31)||
+  (a===192&&(b===0||b===168||(b===88&&c===99)))||
+  (a===198&&[18,19,51].includes(b))||(a===203&&b===0)||a>=224;}
 function isPrivateIp(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split(".").map(Number);
-    return a === 10 || a === 127 || a === 0 ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) || a >= 224;
+  if (net.isIPv4(ip)) { const [a,b,c]=ip.split(".").map(Number); return privateIpv4(a,b,c); }
+  if (net.isIP(ip)===6) {
+    const g=ipv6Groups(ip); if(!g||g.some(Number.isNaN)) return true;
+    const embedded=embeddedIpv4(g); if(embedded) return privateIpv4(...embedded);
+    return g.every(x=>x===0)||(g.slice(0,7).every(x=>x===0)&&g[7]===1)||
+      (g[0]>=0xfe80&&g[0]<=0xfebf)||(g[0]&0xfe00)===0xfc00||(g[0]&0xff00)===0xff00||
+      (g[0]===0x2001&&g[1]===0xdb8)||g[0]===0x2002||(g[0]===0x64&&g[1]===0xff9b);
   }
-  const v = String(ip).toLowerCase();
-  return v === "::1" || v.startsWith("fe80") || v.startsWith("fc") ||
-    v.startsWith("fd") || v.startsWith("::ffff:127.") ||
-    v.startsWith("::ffff:10.") || v.startsWith("::ffff:192.168.");
+  return false;
 }
+function isLinkLocal(ip){
+ if(net.isIPv4(ip))return ip.startsWith("169.254.");
+ const g=ipv6Groups(ip);if(!g)return false;
+ const embedded=embeddedIpv4(g);
+ return (g[0]>=0xfe80&&g[0]<=0xfebf)||(embedded&&embedded[0]===169&&embedded[1]===254);}
+
 function assertAddressAllowed(ip, allowPrivate, host) {
-  if (String(ip).startsWith("169.254.") ||
-      String(ip).toLowerCase().startsWith("fe80"))
+  if (isLinkLocal(ip))
     throw Error("Link-local/metadata addresses are always refused");
   if (isPrivateIp(ip) && !allowPrivate)
     throw Error(`${host} resolves to private/reserved ${ip}; explicit private-network opt-in is required`);
@@ -72,14 +97,26 @@ export function assertJob(body, env = process.env) {
     throw Error("Enter a valid hostname or IP address");
   const allowed = String(env.SSH_WINRM_ALLOWED_HOSTS || "")
     .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!allowed.length && env.SSH_WINRM_ALLOW_ANY_HOST !== "1")
+    throw Error("SSH_WINRM_ALLOWED_HOSTS must list target hosts (or set SSH_WINRM_ALLOW_ANY_HOST=1 for an isolated lab)");
   if (allowed.length && !allowed.includes(host))
     throw Error("Target host is not on the executor allowlist");
   const username = clean(body.username, 160);
   if (!username || /[\s\x00-\x1f\x7f]/.test(username))
     throw Error("A valid username is required");
   const credentialRef = clean(body.credential_ref, 128);
-  if (!REF_RE.test(credentialRef))
-    throw Error("credential_ref must name an executor environment variable, e.g. SSH_APP_SERVER_KEY");
+  if (!REF_RE.test(credentialRef) ||
+      !/^(SSH|WINRM)_[A-Z0-9_]+$/.test(credentialRef) ||
+      credentialRef === "SSH_WINRM_EXECUTOR_TOKEN" ||
+      /(^|_)(TOKEN|SECRET|API_KEY|ACCESS_KEY)($|_)/.test(credentialRef))
+    throw Error("credential_ref must use the SSH_/WINRM_ credential namespace, e.g. SSH_APP_SERVER_KEY (executor tokens and unrelated secrets are refused)");
+  const bindings = String(env.SSH_WINRM_CREDENTIAL_BINDINGS || "")
+    .split(",").map((x) => x.trim()).filter(Boolean);
+  if (bindings.length && !bindings.some((entry) => {
+    const [ref, hosts] = entry.split("=");
+    return ref === credentialRef &&
+      String(hosts || "").split("|").map((x) => x.trim().toLowerCase()).includes(host);
+  })) throw Error("credential_ref is not bound to this target host by SSH_WINRM_CREDENTIAL_BINDINGS");
   const port = clamp(body.port, 1, 65535, protocol === "winrm" ? 5986 : 22);
   const resolvedIp = clean(body.resolved_ip, 80);
   if (resolvedIp && !net.isIP(resolvedIp))

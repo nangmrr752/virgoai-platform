@@ -31,7 +31,7 @@ export function validateConfig(env = process.env) {
 
 async function call(config, path, body) {
   const res = await fetch(`${config.url}${path}`, {
-    method: "POST",
+    method: "POST", redirect:"error",
     headers: { "content-type": "application/json",
       authorization: `Bearer ${config.token}` },
     body: JSON.stringify(body || {}),

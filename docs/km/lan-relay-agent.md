@@ -73,9 +73,12 @@ Node។
 - Executor `relay-agent/` ដែលភ្ជាប់មកជាមួយធ្វើការអាន profile ថេរពិត
   ដែលបានបញ្ជាក់ក្នុង test ទល់នឹង fixture SNMP/HTTPS/TCP/DNS ក្នុងស្រុក; ឧបករណ៍
   អតិថិជនបន្តផ្ទាល់មិនត្រូវបានអះអាងទេ។ SNMP គឺ v2c តែប៉ុណ្ណោះ (មិនទាន់មាន
-  v3 auth/privacy) ហើយ community លំនាំដើមទៅ `public` អានតែប៉ុណ្ណោះដែល
-  គេស្គាល់ទូទៅ លុះត្រាតែអ្នកប្រតិបត្តិកំណត់វាក្នុងបរិស្ថាន
-  agent។ ការត្រួតពិនិត្យសុខភាព HTTPS ត្រួតពិនិត្យផ្លូវថេរមួយ
+  v3 auth/privacy) ហើយ community ត្រូវតែកំណត់យ៉ាងច្បាស់ក្នុងបរិស្ថាន
+  agent (គ្មាន `public` fallback ទេ)។ Agent ក៏ត្រូវការគោលនយោបាយ
+  operator `RELAY_ALLOWED_CIDRS` (ស្រេចចិត្ត `RELAY_ALLOWED_PORTS`);
+  គោលដៅ literal/resolved នៅក្រៅវា និងអាសយដ្ឋាន link-local/metadata
+  ត្រូវបានបដិសេធ។ មានតែ lab ដាច់ដោយឡែកប៉ុណ្ណោះដែលអាចកំណត់
+  `RELAY_ALLOW_ANY_LAN=1`។ ការត្រួតពិនិត្យសុខភាព HTTPS ត្រួតពិនិត្យផ្លូវថេរមួយ
   (`RELAY_HTTPS_HEALTH_PATH`, លំនាំដើម `/`) ហើយវិញ្ញាបនបត្រ self-signed
   ត្រូវបានបដិសេធ លុះត្រាតែ `RELAY_HTTPS_ALLOW_SELF_SIGNED=1` ឬផ្តល់ឯកសារ CA។
   ប៊ូតុង **Simulate agent run** និង

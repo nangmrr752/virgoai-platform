@@ -30,7 +30,8 @@ Field shell, argv, script និង PowerShell តាមអំពើចិត្
    `ssh-winrm-executor/README.md`) ជាមួយ
    `SSH_WINRM_EXECUTOR_ENABLED=1`,
    `SSH_WINRM_EXECUTOR_TOKEN` វែងមួយ,
-   `SSH_WINRM_ALLOWED_HOSTS` ស្រេចចិត្ត និង env var មួយសម្រាប់
+   `SSH_WINRM_ALLOWED_HOSTS` ដែលត្រូវការ (lab opt-out
+   `SSH_WINRM_ALLOW_ANY_HOST=1`) និង env var មួយសម្រាប់
    ព័ត៌មានសម្ងាត់នីមួយៗដែលអ្នកនឹងយោង ឧ. `SSH_APP_SERVER_KEY` ឬ
    `WINRM_APP_PASSWORD`។
 2. កំណត់ `SSH_WINRM_EXECUTOR_URL` និង `SSH_WINRM_EXECUTOR_TOKEN` នៅលើ

@@ -346,7 +346,7 @@ export function installMobilePwa(app,{one,rows,allow,check,event,
    try{
     const payload=JSON.stringify({title,body,link,
      tag:"virgo-approvals"});
-    const res=await fetchImpl(sub.endpoint,{method:"POST",
+    const res=await fetchImpl(sub.endpoint,{method:"POST",redirect:"error",
      signal:AbortSignal.timeout(10000),
      headers:{"content-encoding":"aes128gcm",
       "content-type":"application/octet-stream",ttl:"3600",

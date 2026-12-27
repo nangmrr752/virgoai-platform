@@ -281,7 +281,7 @@ async function releaseUsage(reservationId) {
 app.use((req, res, next) => {
   res.set(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
   );
   res.set("X-Content-Type-Options", "nosniff");
   res.set("X-Frame-Options", "DENY");
@@ -401,7 +401,7 @@ app.use("/api", (req, res, next) =>
     req.headers.cookie?.match(/(?:^|; )virgo=([a-f0-9]{64})/)?.[1] || "",
   );
   req.user = await one(
-    "select id,email,role,team,method,access_grants(team,id) grants,hash is not null local,totp_enabled_at is not null mfa_on from people join sessions on person=id where token=$1 and expires>now() and role!='disabled'",
+    "select id,email,role,team,method,access_grants(team,id) grants,hash is not null local,totp_enabled_at is not null mfa_on from people join sessions on person=id where token=$1 and expires>now() and role!='disabled' and expires>now() and role!='disabled'",
     req.token,
   );
   if (req.user) {
@@ -540,7 +540,7 @@ app.post("/api/signin", async (req, res) => {
     e,
   );
   if (b.setup) {
-    check(b.key === SETUP_KEY, "Invalid installation key");
+    check(typeof b.key === "string" && timingSafeEqual(Buffer.from(digest(b.key)), Buffer.from(digest(SETUP_KEY))), "Invalid installation key");
     requireApprovedModel(field(b.model));
     const hash = await password(b.password);
     user = await one(
@@ -955,7 +955,7 @@ app.get("/api/admin/audit", async (req, res) => {
 app.get("/api/admin/audit.csv", async (req, res) => {
   const records = await auditRecords(req.query, 5000, true);
   const cell = (value) =>
-    '"' + String(value ?? "").replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"';
+    '"' + String(value ?? "").replace(/^[\s\t]*[=+@-]/, "'$&").replace(/"/g, '""') + '"';
   const csv = [
     ["created_utc","email","team","module","action","duration_ms"].map(cell).join(","),
     ...records.map((row) => [row.created,row.email,row.team,row.module,row.action,row.ms].map(cell).join(",")),

@@ -147,6 +147,8 @@ export async function extractRoutes(root = ROOT) {
       const statuses = [...new Set([
         ...[...segment.matchAll(/check\([^)]*?,\s*(\d{3})\s*\)/g)].map((x) => +x[1]),
         ...[...segment.matchAll(/res\.status\((\d{3})\)/g)].map((x) => +x[1]),
+        // rateLimiter middleware raises 429 before the handler runs.
+        ...(/rateLimiter\s*\(/.test(segment.slice(0, 300)) ? [429] : []),
       ])].sort();
       for (const p of paths) {
         let auth;

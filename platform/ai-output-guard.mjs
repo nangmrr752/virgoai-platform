@@ -3,6 +3,7 @@
 // It classifies content, applies destination policies and returns a
 // redacted copy. Raw output is never stored. See docs/ai-output-guard.md.
 import {createHash,randomBytes} from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
@@ -250,7 +251,7 @@ export function installAiOutputGuard(app,{one,rows,allow,check,event,notify}){
   bad("Unknown action");});}
 export function installAiOutputGuardEvaluate(app,{one,rows,event,notify}){
  const record=makeRecord({one,rows,event,notify});
- app.post("/api/output-guard/evaluate",express.json({limit:"512kb"}),async(req,res)=>{
+ app.post("/api/output-guard/evaluate",rateLimiter({limit:6000}),express.json({limit:"512kb"}),async(req,res)=>{
   const token=str(req.get("authorization"),300).replace(/^Bearer\s+/i,"");
   if(!token.startsWith("virgo_og_"))
    return res.status(401).json({error:"Invalid output guard token"});

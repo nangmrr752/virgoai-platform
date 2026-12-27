@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const pending =
@@ -7,6 +8,7 @@ const pending =
 export function installWebhook(app, { one, check, field }) {
   app.post(
     "/api/studio-hook",
+    rateLimiter({ limit: 600 }),
     express.json({ limit: "40kb" }),
     async (req, res) => {
       const token = req

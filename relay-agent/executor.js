@@ -54,17 +54,21 @@ export function executorConfig(env = process.env) {
     mode,
     timeoutMs: clamp(env.RELAY_JOB_TIMEOUT_MS, 1000, 60000, 15000),
     maxInterfaces: clamp(env.RELAY_MAX_INTERFACES, 1, 128, 64),
-    snmpCommunity: String(env[ref] || "public"),
+    snmpCommunity: String(env[ref] || ""),
     snmpCommunityRef: ref,
     httpsHealthPath: healthPath,
     httpsAllowSelfSigned: env.RELAY_HTTPS_ALLOW_SELF_SIGNED === "1",
     httpsCa: env.RELAY_HTTPS_CA_FILE
       ? readFileSync(String(env.RELAY_HTTPS_CA_FILE)) : undefined,
     dnsServer,
+    allowedCidrs: String(env.RELAY_ALLOWED_CIDRS || "")
+      .split(",").map((x) => x.trim()).filter(Boolean),
+    allowedPorts: String(env.RELAY_ALLOWED_PORTS || "")
+      .split(",").map((x) => Number(x.trim())).filter((x) => x >= 1 && x <= 65535),
   };
 }
 
-export function assertJob(job) {
+export function assertJob(job, config = null) {
   if (!job || typeof job !== "object") throw Error("No job");
   for (const bag of [job, job.target || {}])
     for (const key of FORBIDDEN)
@@ -82,6 +86,22 @@ export function assertJob(job) {
   const cidr = String(job.target?.cidr || "");
   if (cidr && net.isIPv4(host) && !ipInCidr(host, cidr))
     throw Error(`Target ${host} is outside its allowed CIDR ${cidr}`);
+  const lower = host.toLowerCase();
+  if (lower.startsWith("169.254.") || lower.startsWith("fe80") ||
+      lower.startsWith("::ffff:169.254.") || lower.startsWith("::ffff:a9fe:"))
+    throw Error("Link-local/metadata targets are always refused");
+  if (config) {
+    if (!config.allowedCidrs?.length &&
+        process.env.RELAY_ALLOW_ANY_LAN !== "1")
+      throw Error("RELAY_ALLOWED_CIDRS must list operator-approved LAN CIDRs (or RELAY_ALLOW_ANY_LAN=1 for an isolated lab)");
+    if (config.allowedCidrs?.length && net.isIPv4(host) &&
+        !config.allowedCidrs.some((c) => ipInCidr(host, c)))
+      throw Error(`Target ${host} is outside operator RELAY_ALLOWED_CIDRS`);
+    if (config.allowedPorts?.length && !config.allowedPorts.includes(port))
+      throw Error(`Port ${port} is outside operator RELAY_ALLOWED_PORTS`);
+    if (job.profile.startsWith("snmp-") && !config.snmpCommunity)
+      throw Error("SNMP community is not configured on the relay agent");
+  }
   return job;
 }
 
@@ -106,7 +126,7 @@ export function ipInCidr(ip, cidr) {
 // Resolve the allowlisted host once and pin the connection to a
 // validated address. When a CIDR is set every resolved address must sit
 // inside it, so a rebound hostname cannot escape the allowlist.
-export async function resolvePinned(job, lookup = dns.lookup) {
+export async function resolvePinned(job, lookup = dns.lookup, config = null) {
   const host = job.target.host, cidr = String(job.target.cidr || "");
   let addresses;
   if (net.isIP(host)) addresses = [{ address: host, family: net.isIPv6(host) ? 6 : 4 }];
@@ -115,6 +135,19 @@ export async function resolvePinned(job, lookup = dns.lookup) {
       .catch((e) => { throw Error(`DNS lookup for ${host} failed: ${e.code || e.message}`); });
   }
   if (!addresses.length) throw Error(`DNS lookup for ${host} returned no address`);
+  for (const a of addresses) {
+    const v = String(a.address).toLowerCase();
+    if (v.startsWith("169.254.") || v.startsWith("fe80") ||
+        v.startsWith("::ffff:169.254.") || v.startsWith("::ffff:a9fe:"))
+      throw Error("Link-local/metadata targets are always refused");
+  }
+  if (config?.allowedCidrs?.length) {
+    const v4 = addresses.filter((a) => a.family === 4);
+    if (!v4.length || v4.some((a) =>
+      !config.allowedCidrs.some((c) => ipInCidr(a.address, c))))
+      throw Error(`Resolved address for ${host} is outside operator RELAY_ALLOWED_CIDRS`);
+    return v4[0].address;
+  }
   if (cidr) {
     const v4 = addresses.filter((a) => a.family === 4);
     if (!v4.length || v4.some((a) => !ipInCidr(a.address, cidr)))
@@ -778,11 +811,11 @@ export function simulateProfile(job) {
 }
 
 export async function executeProfile(job, cfg, deps = {}) {
-  assertJob(job);
+  assertJob(job, cfg.mode === "stub" ? null : cfg);
   if (cfg.mode === "stub") return simulateProfile(job);
   const run = async () => {
     if (job.profile === "dns-records") return dnsRecords(job, cfg);
-    const ip = await resolvePinned(job, deps.lookup);
+    const ip = await resolvePinned(job, deps.lookup, cfg);
     switch (job.profile) {
       case "snmp-system": return snmpSystem(job, cfg, ip);
       case "snmp-interfaces": return snmpInterfaces(job, cfg, ip);

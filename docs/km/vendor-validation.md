@@ -16,7 +16,7 @@ Palo Alto PAN-OS, CrowdStrike Falcon, Microsoft Defender, Tenable/Nessus,
 ## ព័ត៌មានសម្ងាត់: មានតែ refs ប៉ុណ្ណោះ
 
 គោលដៅរក្សាទុក `credential_ref` — **ឈ្មោះ**នៃអថេរបរិស្ថាន server
-(ឧទាហរណ៍ `SLACK_BOT_TOKEN`, `JIRA_API_CREDENTIAL` ដែលផ្ទុក
+(ឧទាហរណ៍ `VENDOR_CREDENTIAL_SLACK`, `VENDOR_CREDENTIAL_JIRA` ដែលផ្ទុក
 `email:api_token`)។ តម្លៃត្រូវបានអាននៅពេល probe, បញ្ជូនតែទៅ endpoint
 អ្នកលក់ដែលបានប្រកាស ហើយមិនដែលត្រូវបានរក្សាទុក, កត់ត្រា, ត្រឡប់ ឬដាក់ក្នុង
 ភស្តុតាងទេ (សម្រង់ត្រូវបានកែបិទ និង digest)។ តម្លៃព័ត៌មានសម្ងាត់ក្នុង

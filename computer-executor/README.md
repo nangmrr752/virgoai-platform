@@ -16,7 +16,13 @@ Safety:
 
 - Egress is enforced per request via CDP Fetch interception: only
   credential-free **https** hosts on the job's egress allowlist
-  (intersected with `COMPUTER_ALLOWED_HOSTS` when set) may load —
+  intersected with the operator's `COMPUTER_ALLOWED_HOSTS` may load.
+  Without `COMPUTER_ALLOWED_HOSTS` browser egress fails closed;
+  only an isolated lab may set `COMPUTER_ALLOW_JOB_EGRESS=1` to
+  trust the job allowlist alone. Private literal hosts are refused
+  (except explicit loopback test mode), `browser.observe` re-checks
+  the current page, and Chromium runs with a scrubbed environment
+  and WebRTC disabled —
   pages, subresources and redirects alike. Everything else is failed
   in the browser and counted as blocked egress.
 - Click/type resolve a bounded selector/element id from the approved
@@ -39,7 +45,8 @@ Safety:
   production.
 
 Run: `POST /v1/run` with `Authorization: Bearer $COMPUTER_EXECUTOR_TOKEN`,
-`COMPUTER_ACTIONS_ENABLED=1`, optional `COMPUTER_ALLOWED_HOSTS`,
+`COMPUTER_ACTIONS_ENABLED=1`, `COMPUTER_ALLOWED_HOSTS=lab.example.com`
+(required for browser egress; lab opt-out `COMPUTER_ALLOW_JOB_EGRESS=1`),
 `CHROMIUM_PATH` if Chromium is not in a standard location. The Docker
 image installs Chromium + TigerVNC; its sandbox is disabled inside the container
 (unprivileged user namespaces are usually unavailable), so the

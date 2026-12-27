@@ -16,6 +16,7 @@
 // assets enter ARTEX-style pentest scope only by explicit operator
 // action and only when already inside the engagement scope.
 import http from "node:http";
+import {rateLimiter} from "./rate-limit.mjs";
 import https from "node:https";
 import net from "node:net";
 import dgram from "node:dgram";
@@ -1042,7 +1043,7 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
   return {tick,syncInstance,storeNormalized};
 }
 export function installConnectorWebhook(app,{one,rows,check}){
-  app.post("/api/connectors/webhook/:id",
+  app.post("/api/connectors/webhook/:id",rateLimiter({limit:1200}),
     express.json({limit:"256kb"}),async(req,res)=>{
     const inst=await one("select * from connector_instances where id=$1 and protocol='webhook' and status='active'",
       Number(req.params.id)||0).catch(()=>null);

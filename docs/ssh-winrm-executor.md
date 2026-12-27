@@ -29,8 +29,9 @@ both the platform and the executor.
 1. Run the sidecar isolated on the management segment (see
    `ssh-winrm-executor/README.md`) with
    `SSH_WINRM_EXECUTOR_ENABLED=1`, a long
-   `SSH_WINRM_EXECUTOR_TOKEN`, optional
-   `SSH_WINRM_ALLOWED_HOSTS`, and one environment variable per
+   `SSH_WINRM_EXECUTOR_TOKEN`, required
+   `SSH_WINRM_ALLOWED_HOSTS` (lab opt-out
+   `SSH_WINRM_ALLOW_ANY_HOST=1`), and one environment variable per
    credential you will reference, e.g. `SSH_APP_SERVER_KEY` or
    `WINRM_APP_PASSWORD`.
 2. Set `SSH_WINRM_EXECUTOR_URL` and `SSH_WINRM_EXECUTOR_TOKEN` on

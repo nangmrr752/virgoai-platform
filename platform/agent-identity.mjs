@@ -6,6 +6,7 @@
 // approval, consumed once. Kill revokes every token instantly. Virgo
 // decides; the calling app enforces. See docs/agent-identity.md.
 import {createHash,randomBytes} from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 import {toolRisk} from "./prompt-firewall.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
@@ -408,13 +409,9 @@ export function installAgentIdentity(app,{one,rows,allow,check,event,notify}){
 // Registered before session auth in api.mjs.
 export function installAgentIdentityEvaluate(app,{one,rows,event,notify}){
  const record=makeRecord({one,rows,event,notify});
- let windowStart=Date.now(),count=0;
- app.post("/api/agent-identity/evaluate",
+ app.post("/api/agent-identity/evaluate",rateLimiter({limit:6000,
+   message:"Agent identity evaluate cap — cache decisions briefly"}),
   express.json({limit:"256kb"}),async(req,res)=>{
-   const now=Date.now();
-   if(now-windowStart>60000){windowStart=now;count=0;}
-   if(++count>6000)return res.status(429)
-    .json({error:"Agent identity evaluate cap — cache decisions briefly"});
    const m=/^Bearer (virgo_ag_[0-9a-f]{64})$/
     .exec(req.get("authorization")||"");
    if(!m)return res.status(401)

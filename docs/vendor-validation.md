@@ -16,7 +16,7 @@ fixed read-only identity/health call; Virgo never writes to the vendor.
 ## Credentials: refs only
 
 Targets store `credential_ref` — the **name** of a server environment
-variable (for example `SLACK_BOT_TOKEN`, `JIRA_API_CREDENTIAL` holding
+variable (for example `VENDOR_CREDENTIAL_SLACK`, `VENDOR_CREDENTIAL_JIRA` holding
 `email:api_token`). The value is read at probe time, sent only to the
 declared vendor endpoint, and never stored, logged, returned or put in
 evidence (excerpts are redacted and digested). Credential values in the

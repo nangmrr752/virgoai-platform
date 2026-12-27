@@ -5,6 +5,7 @@
 // shell, argv, URLs and proxying are refused everywhere. Results are
 // normalized into Connector Hub assets/events. See docs/lan-relay-agent.md.
 import {createHash,randomBytes} from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 import {verifyDispatchProvenance} from "./executor-provenance.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
@@ -368,7 +369,7 @@ export function installLanRelayAgent(app,{one,rows,event}){
   if(relay.killed||relay.status!=="active"){
    res.status(403).json({error:"Relay is killed or not active"});return null;}
   return relay;}
- app.post("/api/relay/heartbeat",express.json({limit:"64kb"}),async(req,res)=>{
+ app.post("/api/relay/heartbeat",rateLimiter({limit:1200}),express.json({limit:"64kb"}),async(req,res)=>{
   const relay=await authRelay(req,res);if(!relay)return;
   await one(`update lan_relays set last_heartbeat_at=now(),
    heartbeat_count=heartbeat_count+1,agent_version=$1,updated_at=now()
@@ -378,7 +379,7 @@ export function installLanRelayAgent(app,{one,rows,event}){
    .catch(()=>({n:0}));
   res.json({ok:true,relay:relay.name,queued_jobs:queued.n,
    server_time:new Date().toISOString()});});
- app.post("/api/relay/jobs/claim",express.json({limit:"64kb"}),async(req,res)=>{
+ app.post("/api/relay/jobs/claim",rateLimiter({limit:1200}),express.json({limit:"64kb"}),async(req,res)=>{
   const relay=await authRelay(req,res);if(!relay)return;
   await one(`update lan_relays set last_heartbeat_at=now(),
    heartbeat_count=heartbeat_count+1,updated_at=now() where id=$1 returning id`,
@@ -400,7 +401,7 @@ export function installLanRelayAgent(app,{one,rows,event}){
    nonce:job.nonce,payload_hash:job.payload_hash,
    expires_at:job.expires_at,
    target:{name:target.name,host:target.host,cidr:target.cidr}}});});
- app.post("/api/relay/jobs/:id/result",express.json({limit:"512kb"}),
+ app.post("/api/relay/jobs/:id/result",rateLimiter({limit:1200}),express.json({limit:"512kb"}),
   async(req,res)=>{
    const relay=await authRelay(req,res);if(!relay)return;
    try{refuseForbidden(req.body||{});}catch(e){

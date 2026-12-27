@@ -4,6 +4,7 @@
 // prompt/tool firewall, rate and server budget. Sensitive exact calls need
 // a different operator and are consumed once. See docs/mcp-gateway.md.
 import {createHash,randomBytes} from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 import {evaluateFirewall,toolRisk,bindingHash} from "./prompt-firewall.mjs";
 import {evaluateIdentity,parseScopes} from "./agent-identity.mjs";
@@ -331,7 +332,7 @@ export function installMcpGateway(app,{one,rows,allow,check,event,notify}){
   bad("Unknown action");});}
 export function installMcpGatewayEvaluate(app,{one,rows,event,notify}){
  const record=makeRecord({one,rows,event,notify});
- app.post("/api/mcp-gateway/evaluate",express.json({limit:"256kb"}),async(req,res)=>{
+ app.post("/api/mcp-gateway/evaluate",rateLimiter({limit:6000}),express.json({limit:"256kb"}),async(req,res)=>{
   const token=str(req.get("authorization"),300).replace(/^Bearer\s+/i,"");
   if(!token.startsWith("virgo_mcp_"))return res.status(401).json({error:"Invalid MCP gateway token"});
   const row=await one("select team from mcp_gateway_tokens where token_hash=$1",hash(token)).catch(()=>null);
