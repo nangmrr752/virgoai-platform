@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Download, Plus } from "lucide-react";
 import { fmtDay, fmtMonthDay, fmtNumber, fmtPercent, plural } from "./format.js";
 import { MyWork } from "./my-work.jsx";
+import { Onboarding } from "./onboarding.jsx";
 export function Overview({ user, org, go, fail, icons, api, openResult, t = (key) => key }) {
   const [days, period] = useState(7),
     [data, set] = useState(null),
@@ -66,6 +67,7 @@ export function Overview({ user, org, go, fail, icons, api, openResult, t = (key
           <Plus /> {t("overview.newChat")}
         </button>
       </div>
+      <Onboarding api={api} t={t} fail={fail} />
       <MyWork user={user} api={api} go={go} openResult={openResult} />
       <div className="row wrap page-head">
         <h2>{user.role === "admin" ? t("overview.workspaceActivity") : t("overview.myActivity")}</h2>

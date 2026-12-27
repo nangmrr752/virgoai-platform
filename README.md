@@ -41,7 +41,7 @@
 - Inference policies, per-user quotas, AI cost reporting, and searchable, paginated audit history with filtered CSV export.
 
 ### And the rest of the team platform
-Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspace, Studio workflow automation, Bots and Agents with approved MCP tools, and a deep Admin console — with a Khmer-inspired interface and English/Khmer (EN | ខ្មែរ) throughout — translated workflows, navigation, search, every feature description and feature-page headings/actions/forms/status, Khmer dates/numbers, per-browser language choice ([docs/khmer-localization.md](docs/khmer-localization.md)).
+Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspace, Studio workflow automation, Bots and Agents with approved MCP tools, and a deep Admin console — with a Khmer-inspired interface and English/Khmer (EN | ខ្មែរ) throughout — translated workflows, navigation, search, every feature description and feature-page headings/actions/forms/status, Khmer dates/numbers, per-browser language choice ([docs/khmer-localization.md](docs/khmer-localization.md)). A guided onboarding wizard walks new administrators through organization, model, connectors, security, team and demo setup with saved progress, skip and resume ([docs/onboarding-wizard.md](docs/onboarding-wizard.md)).
 
 | Workflow | What you can do |
 | --- | --- |
