@@ -1,0 +1,65 @@
+# OWNER STEP — this file is prepared OUTSIDE .github/workflows on purpose.
+# To enable GitHub Pages deployment, the repository owner copies it to
+# .github/workflows/pages.yml (GitHub web UI: Add file -> Create new file,
+# path .github/workflows/pages.yml, paste this content), then sets
+# Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+# Until that copy exists, nothing deploys. See docs/github-pages-deploy.md.
+name: Deploy docs site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "docs-site/**"
+      - "platform/src/navigation.js"
+      - "platform/src/i18n.js"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "SECURITY.md"
+      - "ROADMAP.md"
+      - "CONTRIBUTING.md"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; never cancel a deployment already publishing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build docs site (fails on broken internal links)
+        run: node docs-site/build.mjs
+      - name: Validate deploy artifact
+        run: node docs-site/pages/validate.mjs docs-site/dist
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs-site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

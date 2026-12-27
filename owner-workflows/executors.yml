@@ -1,0 +1,59 @@
+# OWNER STEP — this file is prepared OUTSIDE .github/workflows on purpose.
+# The GitHub App used for day-to-day pull requests has no workflows
+# permission, so the repository owner adds this file through the GitHub
+# web UI: Add file -> Create new file, path .github/workflows/executors.yml,
+# paste this content, commit to main. Until that copy exists, the
+# pentest/computer/relay/ssh-winrm executor tests run only locally.
+# See docs/owner-workflow-pack.md.
+name: Executor tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pentest-executor/**"
+      - "computer-executor/**"
+      - "relay-agent/**"
+      - "ssh-winrm-executor/**"
+      - ".github/workflows/executors.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "pentest-executor/**"
+      - "computer-executor/**"
+      - "relay-agent/**"
+      - "ssh-winrm-executor/**"
+      - ".github/workflows/executors.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: executors-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  executors:
+    name: ${{ matrix.executor }} executor tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        executor:
+          - pentest-executor
+          - computer-executor
+          - relay-agent
+          - ssh-winrm-executor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Fixture/stub tests only: no live target, device or credential is
+      # contacted. Computer-executor browser tests skip themselves when
+      # no Chromium binary is present on the runner.
+      - name: Run ${{ matrix.executor }} tests
+        working-directory: ${{ matrix.executor }}
+        run: npm test

@@ -27,7 +27,7 @@ export const slugify = (s) => String(s).toLowerCase()
 const CATEGORIES = [
   ["Start", "ចាប់ផ្តើម", ["install", "platform-guide", "onboarding-wizard",
     "demo-data-studio", "navigation", "khmer-localization", "public-docs-site",
-    "github-pages-deploy"]],
+    "github-pages-deploy", "owner-workflow-pack"]],
   ["Connect", "ភ្ជាប់", ["connector-hub", "connector-network",
     "connector-server-security", "connector-devops-apps", "lan-relay-agent",
     "vendor-validation", "plugin-sdk-marketplace", "kubernetes",

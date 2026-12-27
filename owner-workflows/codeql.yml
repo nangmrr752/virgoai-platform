@@ -1,0 +1,47 @@
+# OWNER STEP — this file is prepared OUTSIDE .github/workflows on purpose.
+# The repository owner adds it through the GitHub web UI: Add file ->
+# Create new file, path .github/workflows/codeql.yml, paste this content,
+# commit to main. CodeQL was deferred at open-source launch; enabling it
+# is an owner decision because the first run can surface a backlog of
+# alerts in Security -> Code scanning. See docs/owner-workflow-pack.md.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly, Monday 03:17 UTC (off-peak, avoids the top of the hour).
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      # JavaScript/TypeScript needs no build step; autobuild is a no-op
+      # safeguard if a compiled language is added later.
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
