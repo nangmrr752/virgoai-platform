@@ -1,7 +1,7 @@
 import { fmtDay } from "./format.js";
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { ShieldCheck, Copy, Download } from "lucide-react";
+import { ShieldCheck, Copy, Download, Languages, Check } from "lucide-react";
 
 // Second sign-in step: authenticator code or a one-time recovery code.
 export function CodeStep({ api, ticket, methods = ["totp"], done, back }) {
@@ -256,5 +256,43 @@ export function TwoStep({ api, fail, onChange, forced }) {
       )}
       {info.required && <small>Your organization requires two-step sign-in, so it can't be turned off.</small>}
     </div>
+  );
+}
+
+// Profile language: EN/KM saved to the account (per workspace) so it
+// follows the person across devices; browser default clears the saved
+// preference and falls back to this browser's language.
+export function LanguageSetting({ locale, accountLocale, saving, status, onChoose, onBrowserDefault, t }) {
+  return (
+    <section className="profile-language" data-no-localize aria-label={t("profile.language")}>
+      <div className="profile-language-head">
+        <span className="profile-language-badge"><Languages /></span>
+        <div>
+          <h2>{t("profile.language")}</h2>
+          <p>{t("profile.languageHint")}</p>
+        </div>
+        <span className={"profile-language-pill" + (accountLocale ? " synced" : "")}>
+          {accountLocale ? t("profile.languageSynced") : t("profile.languageBrowser")}
+        </span>
+      </div>
+      <div className="profile-language-options" role="group" aria-label={t("nav.language")}>
+        {[["en", "English", "EN"], ["km", "ខ្មែរ", "KM"]].map(([code, name, short]) => (
+          <button key={code} type="button" lang={code} disabled={saving}
+            aria-pressed={locale === code} onClick={() => onChoose(code)}>
+            <strong>{name}</strong>
+            <small>{short}</small>
+            {locale === code && <Check aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+      <div className="row wrap">
+        <button type="button" className="link-button" disabled={saving || !accountLocale}
+          onClick={onBrowserDefault}>
+          {t("profile.languageBrowserDefault")}
+        </button>
+        {saving && <small role="status">{t("profile.languageSaving")}</small>}
+        {!saving && status && <small role="status">{status}</small>}
+      </div>
+    </section>
   );
 }

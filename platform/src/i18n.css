@@ -133,3 +133,83 @@ html[lang="km"] .feature-intro small { letter-spacing: 0; text-transform: none; 
   main > .feature-intro { align-items: flex-start; flex-direction: column; gap: 8px; }
   .feature-intro > span { flex: none; text-align: start; }
 }
+
+/* Profile language setting (account sheet): premium EN/KM cards with a
+   synced-vs-browser pill. */
+.profile-language {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  margin-bottom: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-radius: calc(var(--radius) + 4px);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
+    var(--surface);
+}
+.profile-language-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.profile-language-badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+}
+.profile-language-head h2 { margin: 0; font-size: var(--fs-lg); }
+.profile-language-head p { margin: 3px 0 0; color: var(--muted); }
+.profile-language-pill {
+  margin-inline-start: auto;
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.profile-language-pill.synced {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--accent);
+}
+.profile-language-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.profile-language-options button {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: start;
+}
+.profile-language-options button strong { font-size: var(--fs-lg); }
+.profile-language-options button small { color: var(--muted); font-weight: 700; letter-spacing: .08em; }
+.profile-language-options button svg {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 12px;
+  color: var(--accent);
+}
+.profile-language-options button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 6px 18px rgb(36 84 184 / .16);
+}
+@media (max-width: 560px) {
+  .profile-language-head { flex-wrap: wrap; }
+  .profile-language-pill { margin-inline-start: 52px; }
+  .profile-language-options { grid-template-columns: 1fr; }
+}
+.profile-language-options button { color: var(--text, inherit); }
+.profile-language-options button[aria-pressed="true"] { color: var(--text, inherit); }

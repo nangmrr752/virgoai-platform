@@ -85,7 +85,7 @@ import {
 import { Notices } from "./notices.jsx";
 import { ThreadList, Conversations, Suggestions, Steps, Typing } from "./chatui.jsx";
 import { Library, Sheet, AUDIENCE_LABEL, describe } from "./build.jsx";
-import { CodeStep, TwoStep } from "./account.jsx";
+import { CodeStep, TwoStep, LanguageSetting } from "./account.jsx";
 import {
   AdminNav,
   Settings as SettingsSection,
@@ -1995,12 +1995,16 @@ function App() {
       detectLocale(localStorage.getItem(LOCALE_STORAGE_KEY), navigator.language),
     ),
     [account, setAccount] = useState(false),
+    [accountLocale, setAccountLocale] = useState(null),
+    [localeSaving, setLocaleSaving] = useState(false),
+    [localeStatus, setLocaleStatus] = useState(""),
     [palette, setPalette] = useState(false),
     [query, setQuery] = useState(""),
     // The conversation, document or bot to show, chosen in search.
     [target, setTarget] = useState(null),
     [visit, setVisit] = useState(0);
   const drawerRef = useRef(null);
+  const suppressLocaleStore = useRef(false);
   const mainRef = useRef(null);
   const t = (key, params) => translate(locale, key, params);
   // Synchronous: children render after this body, so their dates/numbers
@@ -2009,7 +2013,8 @@ function App() {
   useLayoutEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dataset.locale = locale;
-    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    if (suppressLocaleStore.current) suppressLocaleStore.current = false;
+    else localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     setFormatLocale(locale);
   }, [locale]);
   // Deep Khmer: localize feature-page headings/actions/forms/status/empty/
@@ -2033,7 +2038,44 @@ function App() {
       : `${featureLabel(locale, feature)} · ${workflowLabel(locale, feature.workflow)} · Virgo AI`;
   }, [feature, locale]);
   const fail = (e) => warn(e.message);
-  const reload = () => api("state").then(set);
+  const reload = () => api("state").then((next) => {
+    if (next?.locale?.locale) setLocale(next.locale.locale);
+    set(next);
+  });
+  // Account language sync: a saved preference wins after sign-in on any
+  // device; without one this browser's choice stands.
+  useEffect(() => {
+    if (!state?.user) { setAccountLocale(null); return; }
+    const saved = state.locale?.locale || null;
+    setAccountLocale(saved);
+    if (saved) setLocale(saved);
+  }, [state?.user?.id, state?.user?.team, state?.locale?.locale]);
+  async function changeLocale(code) {
+    setLocale(code);
+    setLocaleStatus("");
+    if (!state?.user) return; // signed out: browser choice only
+    setLocaleSaving(true);
+    try {
+      const r = await api("account/locale", { locale: code });
+      setAccountLocale(r.locale);
+      setLocaleStatus(translate(code, "profile.languageSaved"));
+    } catch (e) {
+      warn(translate(code, "profile.languageFailed", { error: e.message }));
+    } finally { setLocaleSaving(false); }
+  }
+  async function useBrowserLocale() {
+    setLocaleSaving(true);
+    setLocaleStatus("");
+    try {
+      const r = await api("account/locale", { locale: null });
+      setAccountLocale(r.locale);
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+      suppressLocaleStore.current = true;
+      setLocale(detectLocale(null, navigator.language));
+    } catch (e) {
+      warn(t("profile.languageFailed", { error: e.message }));
+    } finally { setLocaleSaving(false); }
+  }
   useEffect(() => {
     reload().catch(fail);
   }, []);
@@ -2165,6 +2207,7 @@ function App() {
     return (
       <main className="login">
         <div className="card stack">
+          <LanguageSwitch locale={locale} setLocale={changeLocale} t={t} />
           <Brand />
           <h1>{t("auth.setupTwoStep")}</h1>
           <TwoStep api={api} fail={fail} onChange={reload} forced />
@@ -2290,6 +2333,9 @@ function App() {
           title={t("nav.accountTitle")}
           close={() => setAccount(false)}
         >
+          <LanguageSetting locale={locale} accountLocale={accountLocale}
+            saving={localeSaving} status={localeStatus}
+            onChoose={changeLocale} onBrowserDefault={useBrowserLocale} t={t} />
           <TwoStep api={api} fail={fail} onChange={reload} />
           <Sessions api={api} />
         </Sheet>
@@ -2317,7 +2363,7 @@ function App() {
           <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label={t("nav.searchOrJump")}>
             <Search /> <span>{t("nav.searchOrJump")}</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
           </button>
-          <LanguageSwitch locale={locale} setLocale={setLocale} t={t} />
+          <LanguageSwitch locale={locale} setLocale={changeLocale} t={t} />
           <Notices user={state.user} api={api} openResult={openResult} />
           <button
             className=""
@@ -2394,7 +2440,7 @@ function App() {
               ...SUPPORTED_LOCALES.filter((code) => code !== locale).map((code) => ({
                 label: t("nav.switchLanguage", { language: LOCALE_NAMES[code] }),
                 hint: t("nav.language"),
-                run: () => setLocale(code),
+                run: () => changeLocale(code),
               })),
             ]}
           />

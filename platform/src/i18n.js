@@ -6,8 +6,10 @@
 // dates/numbers (see format.js). Long-form body copy, user content and
 // server/API messages stay in their original language; the fallback chain
 // (locale -> English -> key/phrase) makes further migration incremental and
-// safe. The chosen locale is per-browser (localStorage `virgo.locale`), not
-// synced to the user account.
+// safe. Signed-out screens use the per-browser choice (localStorage
+// `virgo.locale`, then browser language); after sign-in the account
+// preference saved server-side per person + workspace wins and syncs
+// across devices (see platform/account-locale.mjs).
 
 export const SUPPORTED_LOCALES = ["en", "km"];
 export const LOCALE_STORAGE_KEY = "virgo.locale";
@@ -44,8 +46,8 @@ const en = {
   "nav.more": "More",
   "nav.shortcuts": "Workflow shortcuts",
   "nav.searchOrJump": "Search or jump to…",
-  "nav.account": "Account and two-step sign-in",
-  "nav.accountTitle": "Account · two-step sign-in",
+  "nav.account": "Account, language and two-step sign-in",
+  "nav.accountTitle": "Account · language & two-step sign-in",
   "nav.twoStepOn": "2-step on",
   "nav.signOut": "Sign out",
   "nav.language": "Language",
@@ -159,6 +161,14 @@ const en = {
   "onboarding.demo.title": "Demo & finish",
   "onboarding.demo.body": "Load labelled sample data to explore safely, then finish setup.",
   "onboarding.demo.action": "Open demo data",
+  "profile.language": "Profile language",
+  "profile.languageHint": "Saved to your account for this workspace and applied on every device after sign-in.",
+  "profile.languageSynced": "Synced to your account",
+  "profile.languageBrowser": "Following this browser",
+  "profile.languageBrowserDefault": "Use browser default",
+  "profile.languageSaving": "Saving…",
+  "profile.languageSaved": "Language saved to your account.",
+  "profile.languageFailed": "Could not save language: {error}",
   "feature.about": "About this feature",
   "feature.localized": "Headings, actions, forms and status follow your language.",
   "feature.englishFallback": "Anything not translated yet stays in English instead of breaking the page.",
@@ -179,8 +189,8 @@ const km = {
   "nav.more": "បន្ថែម",
   "nav.shortcuts": "ផ្លូវកាត់លំហូរការងារ",
   "nav.searchOrJump": "ស្វែងរក ឬទៅកាន់…",
-  "nav.account": "គណនី និងការចូលពីរជំហាន",
-  "nav.accountTitle": "គណនី · ការចូលពីរជំហាន",
+  "nav.account": "គណនី ភាសា និងការចូលពីរជំហាន",
+  "nav.accountTitle": "គណនី · ភាសា និងការចូលពីរជំហាន",
   "nav.twoStepOn": "ពីរជំហានបើក",
   "nav.signOut": "ចាកចេញ",
   "nav.language": "ភាសា",
@@ -292,6 +302,14 @@ const km = {
   "onboarding.demo.title": "សាកល្បង និងបញ្ចប់",
   "onboarding.demo.body": "ផ្ទុកទិន្នន័យគំរូដែលមានស្លាក ដើម្បីស្វែងយល់ដោយសុវត្ថិភាព រួចបញ្ចប់។",
   "onboarding.demo.action": "បើកទិន្នន័យសាកល្បង",
+  "profile.language": "ភាសាក្នុងប្រវត្តិរូប",
+  "profile.languageHint": "រក្សាទុកក្នុងគណនីរបស់អ្នកសម្រាប់កន្លែងការងារនេះ ហើយអនុវត្តលើគ្រប់ឧបករណ៍បន្ទាប់ពីចូល។",
+  "profile.languageSynced": "បានធ្វើសមកាលកម្មទៅគណនីរបស់អ្នក",
+  "profile.languageBrowser": "កំពុងអនុវត្តតាមកម្មវិធីរុករកនេះ",
+  "profile.languageBrowserDefault": "ប្រើលំនាំដើមរបស់កម្មវិធីរុករក",
+  "profile.languageSaving": "កំពុងរក្សាទុក…",
+  "profile.languageSaved": "បានរក្សាទុកភាសាទៅគណនីរបស់អ្នក។",
+  "profile.languageFailed": "មិនអាចរក្សាទុកភាសា៖ {error}",
   "feature.about": "អំពីមុខងារនេះ",
   "feature.localized": "ចំណងជើង សកម្មភាព ទម្រង់ និងស្ថានភាព អនុវត្តតាមភាសារបស់អ្នក។",
   "feature.englishFallback": "អ្វីដែលមិនទាន់បកប្រែនៅជាភាសាអង់គ្លេស ជំនួសឱ្យការខូចទំព័រ។",
