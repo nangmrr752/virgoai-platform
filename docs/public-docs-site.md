@@ -13,9 +13,12 @@ guides — no server, no framework, no tracking.
 - A feature catalog generated from the platform registry
   (`platform/src/navigation.js` + `platform/src/i18n.js`): every registered
   feature grouped by workflow, with its canonical deep link.
-- An API index of the Virgo endpoints documented in the guides, each linked
-  to the guide that documents its contract. It is generated from the guides
-  and is **not** a complete API reference.
+- A full API reference explorer (`#/api`): every route registered in the
+  platform source, extracted statically with auth class, module permission,
+  request fields, error statuses and a `curl` example per route, plus a
+  downloadable OpenAPI 3.1 `openapi.json`. See
+  [api-reference.md](api-reference.md) for conventions and honest limits
+  (schemas are inferred from handler fields, not hand-written contracts).
 - A release page rendered from `CHANGELOG.md` with the latest published
   pre-release.
 - English/Khmer chrome, navigation, search and feature catalog (the shared

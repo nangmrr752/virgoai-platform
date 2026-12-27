@@ -9979,6 +9979,43 @@ test("github pages deploy pack: owner workflow, validator, no auto-deploy", asyn
   }
 });
 
+test("api reference: extraction, openapi, snapshot drift, explorer data", async () => {
+  const { extractRoutes, openApiDocument, curlExample } =
+    await import("../docs-site/api-reference.mjs");
+  const { routes, unresolved } = await extractRoutes();
+  assert.deepEqual(unresolved, []);
+  assert.ok(routes.length >= 300, `routes ${routes.length}`);
+  const byKey = new Map(routes.map((r) => [`${r.method} ${r.path}`, r]));
+  assert.equal(byKey.get("GET /health/live").auth, "public");
+  assert.equal(byKey.get("POST /api/signin").auth, "public");
+  assert.equal(byKey.get("POST /api/flags/evaluate").auth, "token");
+  assert.equal(byKey.get("POST /api/webhooks/alertmanager").auth, "token");
+  assert.equal(byKey.get("GET /scim/v2/Users").auth, "token");
+  assert.equal(byKey.get("POST /api/account/locale").auth, "session");
+  assert.deepEqual(byKey.get("POST /api/account/locale").bodyFields, ["locale"]);
+  assert.ok(routes.every((r) => r.group && r.source.startsWith("platform/")));
+  assert.ok(routes.some((r) => r.module === "Admin"));
+  assert.match(curlExample(byKey.get("POST /api/account/locale")),
+    /Origin: https:\/\/virgo\.example\.org/);
+  // Drift: committed snapshot must match the live extraction exactly.
+  const { readFile: read } = await import("node:fs/promises");
+  const snapshot = JSON.parse(await read(
+    new URL("../docs/api-routes.json", import.meta.url), "utf8"));
+  assert.equal(snapshot.count, routes.length);
+  assert.deepEqual(snapshot.routes, routes);
+  const openapi = openApiDocument(routes, "0.9.0-alpha");
+  assert.equal(openapi.openapi, "3.1.0");
+  assert.ok(openapi.paths["/api/account/locale"].post.requestBody);
+  assert.deepEqual(openapi.paths["/health/live"].get.security, []);
+  assert.ok(openapi.components.securitySchemes.sessionCookie);
+  assert.ok(openapi.components.securitySchemes.tokenAuth);
+  const guide = await read(new URL("../docs/api-reference.md",
+    import.meta.url), "utf8");
+  for (const needle of ["Authentication", "Errors", "Honest limits",
+    "សង្ខេបជាភាសាខ្មែរ", "--write-snapshot"])
+    assert.ok(guide.includes(needle), needle);
+});
+
 test("release automation: bump, notes, dry-run validation, rollback", async () => {
   const { RELEASE_BUMPS, parseVersion, bumpVersion, parsePrLines,
     buildReleasePlan, validateReleasePlan, QA_CHECKLIST } =
