@@ -54,6 +54,7 @@ import { installPluginMarketplace } from "./plugin-marketplace.mjs";
 import { installVendorValidation } from "./vendor-validation.mjs";
 import { installOnboarding } from "./onboarding.mjs";
 import { installDemoStudio } from "./demo-studio.mjs";
+import { installAccountLocale, accountLocaleState } from "./account-locale.mjs";
 import { installComputerAgent } from "./computer-agent.mjs";
 import { installStatusPagePublic, installStatusPageAdmin } from "./status-page.mjs";
 import { createIncidentNotifier, installNotificationAdmin } from "./incident-notify.mjs";
@@ -376,6 +377,7 @@ app.get("/api/state", async (req, res) => {
     setup: !org,
     sso: !!OIDC_ISSUER || !!(await one("select id from sso_providers where enabled limit 1").catch(()=>null)),
     user: req.user,
+    locale: await accountLocaleState({one}, req.user),
     org: req.user
       ? {
           ...org,
@@ -754,6 +756,7 @@ installPluginMarketplace(app,{one,rows,allow,check,event});
 installVendorValidation(app,{one,rows,allow,check,event});
 installOnboarding(app,{one,check,event});
 installDemoStudio(app,{one,rows,allow,check,event});
+installAccountLocale(app,{one,check});
 installWeeklyBrief(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installDbHealth(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});
 installCloudCost(app,{one,rows,allow,check,event,upstream,reserveUsage,releaseUsage,estimateTokens,maxResponseTokens:MAX_RESPONSE_TOKENS});

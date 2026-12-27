@@ -1,8 +1,9 @@
 # English / Khmer localization
 
 Virgo speaks English and Khmer (ខ្មែរ) across the shell and feature pages. Use the **EN | ខ្មែរ**
-switcher in the header (also on the sign-in screen) or the command palette
-(**Ctrl/⌘ K** → "Switch language…").
+switcher in the header (also on the sign-in screen), the command palette
+(**Ctrl/⌘ K** → "Switch language…"), or the profile language setting in
+the account sheet.
 
 ## What is translated
 
@@ -35,8 +36,16 @@ switcher in the header (also on the sign-in screen) or the command palette
   breaking the page. Tests assert the English and Khmer catalogs have
   identical keys, that every workflow/feature has a Khmer label and
   description, and that phrase translation falls back to English.
-- The choice persists per browser in `localStorage` (`virgo.locale`);
-  first visit follows the browser language (`km*` → Khmer, else English).
+- Account language sync: switching while signed in (header, palette or
+  profile setting) saves the choice server-side per person + workspace
+  (`account_locale_preferences`, migration `0109_account_locale`,
+  `GET/POST /api/account/locale`), and `/api/state` carries it so the
+  next sign-in on any device restores it before the shell renders.
+  Signed-out screens use the per-browser choice (`localStorage`
+  `virgo.locale`, first visit follows the browser language `km*` →
+  Khmer, else English); the account preference wins once signed in.
+  "Use browser default" in the profile clears the saved preference.
+  Only `en`/`km` are accepted — anything else is refused with 400.
   `<html lang>` and the format locale switch together.
 - Typography: the bundled Noto Sans Khmer face (`Khmer` in
   `platform/src/style.css`, SIL OFL) leads the font stack when Khmer is
@@ -50,7 +59,8 @@ switcher in the header (also on the sign-in screen) or the command palette
   language; only catalogued UI phrases translate, and anything missing
   falls back to English instead of breaking the page. New feature copy
   should add its phrases/descriptions to `platform/src/i18n.js`.
-- The locale is per-browser, not synced to the user account or workspace,
-  so a second device starts from its own browser language.
+- Sync is per person + workspace: the same person in two workspaces can
+  keep different languages, and a device only picks up a change made
+  elsewhere at sign-in/reload (no live push to already-open tabs).
 - Technical product names (GitLab, MCP, SBOM, ARTEX…) stay in Latin script
   in both languages, matching how Cambodian IT teams write them.
