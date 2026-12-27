@@ -2,7 +2,7 @@
 // build.mjs generates from docs/ and the platform feature registry.
 const STRINGS = {
   en: {
-    docs: "Documentation", features: "Features", install: "Install",
+    docs: "Documentation", skip: "Skip to main content", features: "Features", install: "Install",
     release: "Release", search: "Search docs and features…",
     footerNote: "Documentation generated from the repository guides.",
     tagline: "The self-hosted AI platform for IT teams",
@@ -28,7 +28,7 @@ const STRINGS = {
     honestBody: "Integrations are read-mostly and many are proven against local fixtures or stubs, not live vendor tenants. Each guide states its own limits — read them before connecting real systems.",
   },
   km: {
-    docs: "ឯកសារ", features: "មុខងារ", install: "ដំឡើង",
+    docs: "ឯកសារ", skip: "រំលងទៅមាតិកាចម្បង", features: "មុខងារ", install: "ដំឡើង",
     release: "ការចេញផ្សាយ", search: "ស្វែងរកឯកសារ និងមុខងារ…",
     footerNote: "ឯកសារបង្កើតពីមគ្គុទ្ទេសក៍ក្នុង repository។",
     tagline: "វេទិកា AI សម្រាប់ក្រុម IT នៅក្នុងស្ថាប័ន",
@@ -75,6 +75,9 @@ function applyChrome() {
   $("#search").placeholder = t("search");
   $("#langEn").classList.toggle("active", locale === "en");
   $("#langKm").classList.toggle("active", locale === "km");
+  $("#langEn").setAttribute("aria-pressed", String(locale === "en"));
+  $("#langKm").setAttribute("aria-pressed", String(locale === "km"));
+  $("#search").setAttribute("aria-label", t("search"));
 }
 
 function setLocale(next) {
@@ -96,7 +99,7 @@ function renderSidebar() {
     const docs = data.docs.filter((d) => d.category === cat.en);
     if (!docs.length) return "";
     return `<div class="side-group"><h3>${esc(categoryName(cat.en))}</h3>` +
-      docs.map((d) => `<a href="#/doc/${d.slug}" class="${current.startsWith(`#/doc/${d.slug}`) ? "active" : ""}">${esc(d.title)}</a>`).join("") +
+      docs.map((d) => `<a href="#/doc/${d.slug}" class="${current.startsWith(`#/doc/${d.slug}`) ? "active" : ""}"${current.startsWith(`#/doc/${d.slug}`) ? ' aria-current="page"' : ""}>${esc(d.title)}</a>`).join("") +
       "</div>";
   }).join("");
   $("#sidebar").innerHTML =
@@ -244,7 +247,7 @@ function releasePage() {
   const changelog = data.docs.find((d) => d.slug === "changelog");
   return `<h1>${esc(t("releaseTitle"))}</h1>
     ${data.latestRelease ? `<p class="muted">Latest: <a href="https://github.com/nangmrr752/virgoai-platform/releases/tag/v${esc(data.latestRelease)}" target="_blank" rel="noopener">v${esc(data.latestRelease)}</a></p>` : ""}
-    <article class="doc">${changelog?.html || ""}</article>`;
+    <article class="doc">${(changelog?.html || "").replace(/<h1(\s|>)/, "<h2$1").replace("</h1>", "</h2>")}</article>`;
 }
 
 function notFound() {
@@ -269,31 +272,33 @@ function route() {
   if (!anchor) window.scrollTo(0, 0);
   renderSidebar();
   $("#sidebar").classList.remove("open");
+  $("#menuBtn").setAttribute("aria-expanded", "false");
 }
 
 function search(query) {
   const q = query.trim().toLowerCase();
   const box = $("#searchResults");
-  if (q.length < 2) { box.hidden = true; return; }
+  if (q.length < 2) { box.hidden = true; $("#search").setAttribute("aria-expanded", "false"); return; }
   const docHits = data.docs
     .filter((d) => `${d.title} ${d.text}`.toLowerCase().includes(q))
     .slice(0, 6)
-    .map((d) => `<a href="#/doc/${d.slug}"><strong>${esc(d.title)}</strong>
+    .map((d) => `<a role="option" href="#/doc/${d.slug}"><strong>${esc(d.title)}</strong>
       <span>${esc(categoryName(d.category))}</span></a>`);
   const featureHits = data.catalog.features
     .filter((f) => `${f.label} ${f.km} ${f.description} ${f.kmDescription} ${f.keywords}`
       .toLowerCase().includes(q))
     .slice(0, 6)
-    .map((f) => `<a href="#/features"><strong>${esc(locale === "km" ? f.km : f.label)}</strong>
+    .map((f) => `<a role="option" href="#/features"><strong>${esc(locale === "km" ? f.km : f.label)}</strong>
       <span>${esc(locale === "km" ? f.kmDescription : f.description)}</span></a>`);
   const routeHits = (data.apiReference?.routes ?? [])
     .filter((r) => `${r.method} ${r.path} ${r.group}`.toLowerCase().includes(q))
     .slice(0, 4)
-    .map((r) => `<a href="#/api"><strong>${esc(r.method)} ${esc(r.path)}</strong>
+    .map((r) => `<a role="option" href="#/api"><strong>${esc(r.method)} ${esc(r.path)}</strong>
       <span>${esc(t("apiTitle"))} · ${esc(r.group)}</span></a>`);
   box.innerHTML = [...docHits, ...featureHits, ...routeHits].join("") ||
     `<p class="no-hit">${esc(t("notFound"))}</p>`;
   box.hidden = false;
+  $("#search").setAttribute("aria-expanded", "true");
 }
 
 async function init() {
@@ -311,15 +316,31 @@ $("#themeBtn").addEventListener("click", () => {
   document.documentElement.dataset.theme = next;
   localStorage.setItem("virgo.docs.theme", next);
 });
-$("#menuBtn").addEventListener("click", () =>
-  $("#sidebar").classList.toggle("open"));
+$("#menuBtn").addEventListener("click", () => {
+  const open = $("#sidebar").classList.toggle("open");
+  $("#menuBtn").setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  $("#searchResults").hidden = true;
+  $("#search").setAttribute("aria-expanded", "false");
+  if ($("#sidebar").classList.contains("open")) {
+    $("#sidebar").classList.remove("open");
+    $("#menuBtn").setAttribute("aria-expanded", "false");
+    $("#menuBtn").focus();
+  }
+});
 $("#search").addEventListener("input", (e) => search(e.target.value));
 $("#searchResults").addEventListener("click", () => {
   $("#searchResults").hidden = true;
+  $("#search").setAttribute("aria-expanded", "false");
   $("#search").value = "";
 });
 document.addEventListener("click", (e) => {
-  if (!e.target.closest(".search-box")) $("#searchResults").hidden = true;
+  if (!e.target.closest(".search-box")) {
+    $("#searchResults").hidden = true;
+    $("#search").setAttribute("aria-expanded", "false");
+  }
 });
 window.addEventListener("hashchange", route);
 init().catch(() => {

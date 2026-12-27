@@ -34,6 +34,8 @@ export function detectLocale(stored, browserLanguage) {
 const en = {
   "app.tagline": "The self-hosted AI platform for IT teams",
   "nav.workflows": "Workflows",
+  "nav.primary": "Primary",
+  "nav.skipToContent": "Skip to main content",
   "nav.favorites": "Favorites",
   "nav.recent": "Recent",
   "nav.favoritesAndRecent": "Favorites and recent",
@@ -177,6 +179,8 @@ const en = {
 const km = {
   "app.tagline": "វេទិកា AI សម្រាប់ក្រុម IT នៅក្នុងស្ថាប័ន",
   "nav.workflows": "លំហូរការងារ",
+  "nav.primary": "ចម្បង",
+  "nav.skipToContent": "រំលងទៅមាតិកាចម្បង",
   "nav.favorites": "ចំណូលចិត្ត",
   "nav.recent": "ថ្មីៗនេះ",
   "nav.favoritesAndRecent": "ចំណូលចិត្ត និងថ្មីៗនេះ",

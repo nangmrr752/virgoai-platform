@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Building2, Check, Cpu, FlaskConical, Plug, ShieldCheck,
   Sparkles, Users, X } from "lucide-react";
 import { fmtNumber } from "./format.js";
@@ -15,6 +15,34 @@ export function Onboarding({ api, t = (key) => key, fail }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef(null);
+  // Modal behaviour: focus moves in, Tab cycles, Escape dismisses,
+  // focus returns to the opener (same contract as the phone drawer).
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement;
+    const controls = () => [...(dialogRef.current?.querySelectorAll(
+      "button:not([disabled]), a[href]") || [])];
+    controls()[0]?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        act({ action: "dismiss" }).then(() => setOpen(false));
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const list = controls();
+      if (!list.length) return;
+      const first = list[0], last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => { removeEventListener("keydown", onKey); opener?.focus?.(); };
+  }, [open]);
   useEffect(() => {
     let live = true;
     api("onboarding").then((x) => {
@@ -73,6 +101,7 @@ export function Onboarding({ api, t = (key) => key, fail }) {
           </button>
         </div>
         <div className="onboarding-progress" role="progressbar"
+          aria-label={t("onboarding.title")}
           aria-valuenow={data.percent} aria-valuemin="0" aria-valuemax="100">
           <i style={{ width: data.percent + "%" }} />
         </div>
@@ -95,7 +124,7 @@ export function Onboarding({ api, t = (key) => key, fail }) {
         </ol>
       </section>
       {open && current && (
-        <div className="onboarding-overlay" role="dialog" aria-modal="true"
+        <div className="onboarding-overlay" role="dialog" aria-modal="true" ref={dialogRef}
           aria-label={t("onboarding.title")} data-no-localize>
           <div className="onboarding-dialog">
             <div className="row">
@@ -109,6 +138,7 @@ export function Onboarding({ api, t = (key) => key, fail }) {
                 }}><X /></button>
             </div>
             <div className="onboarding-progress" role="progressbar"
+              aria-label={t("onboarding.title")}
               aria-valuenow={data.percent} aria-valuemin="0"
               aria-valuemax="100">
               <i style={{ width: data.percent + "%" }} />
@@ -118,6 +148,7 @@ export function Onboarding({ api, t = (key) => key, fail }) {
                 <li key={step.id} data-state={stateOf(step.id)}
                   data-current={step.id === current.id || undefined}>
                   <button disabled={busy}
+                    aria-current={step.id === current.id ? "step" : undefined}
                     aria-label={t(`onboarding.${step.id}.title`)}
                     onClick={() => act({ action: "goto", step: step.id })}>
                     {stateOf(step.id) === "done" ? <Check /> : null}

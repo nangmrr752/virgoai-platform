@@ -10066,3 +10066,43 @@ test("release automation: bump, notes, dry-run validation, rollback", async () =
   assert.equal(validateReleasePlan(leaky)
     .checks.find((c) => c.key === "secrets").ok, false);
 });
+
+test("accessibility: skip link, landmarks, focus, contrast, motion guards", async () => {
+  const { readFile: read } = await import("node:fs/promises");
+  const readSrc = (rel) => read(new URL(rel, import.meta.url), "utf8");
+  const [main, css, i18n, onboarding, vendor, docsHtml, docsCss, docsJs] =
+    await Promise.all([
+      readSrc("./src/main.jsx"), readSrc("./src/accessibility.css"),
+      readSrc("./src/i18n.js"), readSrc("./src/onboarding.jsx"),
+      readSrc("./src/vendor-validation.jsx"),
+      readSrc("../docs-site/index.html"), readSrc("../docs-site/styles.css"),
+      readSrc("../docs-site/app.js")]);
+  // Shell: skip link first, labelled landmarks, focusable main.
+  assert.match(main, /className="skip-link"/);
+  assert.match(main, /id="main-content" tabIndex=\{-1\}/);
+  assert.match(main, /aria-label=\{t\("nav\.primary"\)\}/);
+  assert.match(i18n, /"nav\.skipToContent": "Skip to main content"/);
+  assert.match(i18n, /"nav\.skipToContent": "រំលងទៅមាតិកាចម្បង"/);
+  // CSS guards: focus, targets, pill contrast, motion, forced colors.
+  for (const needle of [":focus-visible", "prefers-reduced-motion",
+    "forced-colors", "min-height: 24px", '[class*="-pill"][class*="-bad"]',
+    '[data-theme="dark"] [class*="-pill"][class*="-ok"]',
+    ".admin-console > .page-head"])
+    assert.ok(css.includes(needle), needle);
+  assert.ok(!/\.admin-console > \.page-head \{[^}]*display: none/.test(css));
+  // Dialogs and labelled controls.
+  assert.match(onboarding, /aria-modal="true" ref=\{dialogRef\}/);
+  assert.match(onboarding, /e\.key === "Escape"/);
+  assert.match(vendor, /aria-label="Search targets"/);
+  // Docs site: same contract.
+  assert.match(docsHtml, /class="skip-link"/);
+  assert.match(docsHtml, /aria-expanded="false" aria-controls="sidebar"/);
+  assert.match(docsHtml, /role="combobox"/);
+  for (const needle of [":focus-visible", "prefers-reduced-motion",
+    "forced-colors", ".skip-link"])
+    assert.ok(docsCss.includes(needle), needle);
+  assert.match(docsJs, /aria-pressed/);
+  const guide = await readSrc("../docs/accessibility.md");
+  for (const needle of ["WCAG", "Honest limits", "សង្ខេបជាភាសាខ្មែរ"])
+    assert.ok(guide.includes(needle), needle);
+});

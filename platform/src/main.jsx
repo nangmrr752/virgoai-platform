@@ -104,6 +104,7 @@ import "./polish.css";
 import "./theme.css";
 import "./navigation.css";
 import "./i18n.css";
+import "./accessibility.css";
 const icons = {
   Overview: LayoutDashboard,
   Operations: Server,
@@ -1620,8 +1621,8 @@ function Workspace({ page, user, org, fail, target: wanted }) {
             {!turns.length && !active && !panel && (
               <div className="welcome">
                 <Icon className="module-icon" />
-                <h1>
-                  {page === "Chat"
+                {React.createElement(page === "Security" ? "h2" : "h1", null,
+                  page === "Chat"
                     ? (new Date().getHours() < 12
                         ? "Good morning"
                         : new Date().getHours() < 18
@@ -1634,8 +1635,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                         .replace(/\b\w/g, (c) => c.toUpperCase())
                     : bot
                       ? bot.title
-                      : tips[page]}
-                </h1>
+                      : tips[page])}
                 <p>
                   {library && page !== "Chat" && !items.length
                     ? canWrite
@@ -2248,6 +2248,17 @@ function App() {
   );
   return (
     <div className={collapsed ? "shell collapsed" : "shell"}>
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+          mainRef.current?.scrollTo(0, 0);
+        }}
+      >
+        {t("nav.skipToContent")}
+      </a>
       {drawer && (
         <button
           aria-label={t("nav.closeMenu")}
@@ -2255,7 +2266,8 @@ function App() {
           onClick={() => open(false)}
         />
       )}
-      <aside ref={drawerRef} className={drawer ? "visible" : ""}>
+      <aside ref={drawerRef} className={drawer ? "visible" : ""}
+        aria-label={t("nav.primary")}>
         <Brand />
         <small>
           {state.org.name} · {state.user.team}
@@ -2340,7 +2352,8 @@ function App() {
           <Sessions api={api} />
         </Sheet>
       )}
-      <main ref={mainRef}>
+      <main ref={mainRef} id="main-content" tabIndex={-1}
+        aria-label={featureLabel(locale, feature)}>
         <header className="row">
           <button
             className="mobile"
