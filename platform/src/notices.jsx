@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bell, CircleCheck, ClipboardCheck, Headphones, ShieldAlert } from "lucide-react";
-import { requests } from "./approvals.jsx";
+import { requests } from "./approvals-data.js";
 import { fmtMonthDay } from "./format.js";
 
 const LIMIT = 30;

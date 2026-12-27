@@ -19,7 +19,7 @@ export function installAccess(app, { one, rows, check, field, event }) {
   const route = "/api/admin/access";
   const members = (team) =>
     rows(
-      "select id,email,role,directory_groups,directory_synced from people where team=$1 order by email",
+      "select id,email,role,directory_groups,directory_synced from people where team=$1 order by email limit 1000",
       team,
     );
   app.get(route, async (req, res) => {

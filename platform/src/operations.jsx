@@ -1,53 +1,54 @@
 import { fmtDate, plural } from "./format.js";
-import { AiOperations } from "./ai-operations.jsx";
-import { LogSearch } from "./log-search.jsx";
-import { Monitoring } from "./monitoring.jsx";
-import { GitlabCI } from "./gitlab-ci.jsx";
-import { Changes } from "./changes.jsx";
-import { Iac } from "./iac.jsx";
-import { Cost } from "./cost.jsx";
-import { Dr } from "./dr.jsx";
-import { Compliance } from "./compliance.jsx";
-import { Capacity } from "./capacity.jsx";
-import { Chaos } from "./chaos.jsx";
-import { Vendors } from "./vendor.jsx";
-import { Certs } from "./certs.jsx";
-import { DbHealth } from "./database.jsx";
-import { Flags } from "./flags.jsx";
-import { Secrets } from "./secrets.jsx";
-import { ShieldPage } from "./shield.jsx";
-import { Uptime } from "./uptime.jsx";
-import { Journeys } from "./journeys.jsx";
-import { Sbom } from "./sbom.jsx";
-import { Gitops } from "./gitops.jsx";
-import { WeeklyBrief } from "./weekly-brief.jsx";
-import { CloudAssets } from "./cloud-assets.jsx";
-import { ThreatIntel } from "./threat-intel.jsx";
-import { Connectors } from "./connectors.jsx";
-import { AlertNoise } from "./alert-noise.jsx";
-import { LogAnomaly } from "./log-anomaly.jsx";
-import { AiDefense } from "./ai-defense.jsx";
-import { PromptFirewall } from "./prompt-firewall.jsx";
-import { AgentIdentity } from "./agent-identity.jsx";
-import { AiHoneypot } from "./ai-honeypot.jsx";
-import { AiRedTeam } from "./ai-red-team.jsx";
-import { AiResponse } from "./ai-response.jsx";
-import { McpGateway } from "./mcp-gateway.jsx";
-import { AiOutputGuard } from "./ai-output-guard.jsx";
-import { LanRelay } from "./lan-relay.jsx";
-import { ExecutorProvenance } from "./executor-provenance.jsx";
-import { MspConsole } from "./msp-console.jsx";
-import { AirgapBundle } from "./airgap-bundle.jsx";
-import { EnterpriseSso } from "./enterprise-sso.jsx";
-import { Retention } from "./retention.jsx";
-import { MobilePwa } from "./mobile-pwa.jsx";
-import { HaWorkers } from "./ha-workers.jsx";
-import { BackupDr } from "./backup-dr.jsx";
-import { PluginMarketplace } from "./plugin-marketplace.jsx";
-import { VendorValidation } from "./vendor-validation.jsx";
-import { DemoStudio } from "./demo-studio.jsx";
-import { ReleaseAutomation } from "./release-automation.jsx";
-import { ComputerAgent } from "./computer-agent.jsx";
+import { lazyNamed, Lazy } from "./lazy.jsx";
+const AiOperations = lazyNamed(() => import("./ai-operations.jsx"), "AiOperations");
+const LogSearch = lazyNamed(() => import("./log-search.jsx"), "LogSearch");
+const Monitoring = lazyNamed(() => import("./monitoring.jsx"), "Monitoring");
+const GitlabCI = lazyNamed(() => import("./gitlab-ci.jsx"), "GitlabCI");
+const Changes = lazyNamed(() => import("./changes.jsx"), "Changes");
+const Iac = lazyNamed(() => import("./iac.jsx"), "Iac");
+const Cost = lazyNamed(() => import("./cost.jsx"), "Cost");
+const Dr = lazyNamed(() => import("./dr.jsx"), "Dr");
+const Compliance = lazyNamed(() => import("./compliance.jsx"), "Compliance");
+const Capacity = lazyNamed(() => import("./capacity.jsx"), "Capacity");
+const Chaos = lazyNamed(() => import("./chaos.jsx"), "Chaos");
+const Vendors = lazyNamed(() => import("./vendor.jsx"), "Vendors");
+const Certs = lazyNamed(() => import("./certs.jsx"), "Certs");
+const DbHealth = lazyNamed(() => import("./database.jsx"), "DbHealth");
+const Flags = lazyNamed(() => import("./flags.jsx"), "Flags");
+const Secrets = lazyNamed(() => import("./secrets.jsx"), "Secrets");
+const ShieldPage = lazyNamed(() => import("./shield.jsx"), "ShieldPage");
+const Uptime = lazyNamed(() => import("./uptime.jsx"), "Uptime");
+const Journeys = lazyNamed(() => import("./journeys.jsx"), "Journeys");
+const Sbom = lazyNamed(() => import("./sbom.jsx"), "Sbom");
+const Gitops = lazyNamed(() => import("./gitops.jsx"), "Gitops");
+const WeeklyBrief = lazyNamed(() => import("./weekly-brief.jsx"), "WeeklyBrief");
+const CloudAssets = lazyNamed(() => import("./cloud-assets.jsx"), "CloudAssets");
+const ThreatIntel = lazyNamed(() => import("./threat-intel.jsx"), "ThreatIntel");
+const Connectors = lazyNamed(() => import("./connectors.jsx"), "Connectors");
+const AlertNoise = lazyNamed(() => import("./alert-noise.jsx"), "AlertNoise");
+const LogAnomaly = lazyNamed(() => import("./log-anomaly.jsx"), "LogAnomaly");
+const AiDefense = lazyNamed(() => import("./ai-defense.jsx"), "AiDefense");
+const PromptFirewall = lazyNamed(() => import("./prompt-firewall.jsx"), "PromptFirewall");
+const AgentIdentity = lazyNamed(() => import("./agent-identity.jsx"), "AgentIdentity");
+const AiHoneypot = lazyNamed(() => import("./ai-honeypot.jsx"), "AiHoneypot");
+const AiRedTeam = lazyNamed(() => import("./ai-red-team.jsx"), "AiRedTeam");
+const AiResponse = lazyNamed(() => import("./ai-response.jsx"), "AiResponse");
+const McpGateway = lazyNamed(() => import("./mcp-gateway.jsx"), "McpGateway");
+const AiOutputGuard = lazyNamed(() => import("./ai-output-guard.jsx"), "AiOutputGuard");
+const LanRelay = lazyNamed(() => import("./lan-relay.jsx"), "LanRelay");
+const ExecutorProvenance = lazyNamed(() => import("./executor-provenance.jsx"), "ExecutorProvenance");
+const MspConsole = lazyNamed(() => import("./msp-console.jsx"), "MspConsole");
+const AirgapBundle = lazyNamed(() => import("./airgap-bundle.jsx"), "AirgapBundle");
+const EnterpriseSso = lazyNamed(() => import("./enterprise-sso.jsx"), "EnterpriseSso");
+const Retention = lazyNamed(() => import("./retention.jsx"), "Retention");
+const MobilePwa = lazyNamed(() => import("./mobile-pwa.jsx"), "MobilePwa");
+const HaWorkers = lazyNamed(() => import("./ha-workers.jsx"), "HaWorkers");
+const BackupDr = lazyNamed(() => import("./backup-dr.jsx"), "BackupDr");
+const PluginMarketplace = lazyNamed(() => import("./plugin-marketplace.jsx"), "PluginMarketplace");
+const VendorValidation = lazyNamed(() => import("./vendor-validation.jsx"), "VendorValidation");
+const DemoStudio = lazyNamed(() => import("./demo-studio.jsx"), "DemoStudio");
+const ReleaseAutomation = lazyNamed(() => import("./release-automation.jsx"), "ReleaseAutomation");
+const ComputerAgent = lazyNamed(() => import("./computer-agent.jsx"), "ComputerAgent");
 import React, { useEffect, useState } from "react";
 import {
   Activity,
@@ -660,8 +661,11 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
     document.querySelector("main")?.scrollTo(0, 0);
   }
   const stats = data?.stats;
+  const [visitedSearch, visitSearch] = useState(false);
+  useEffect(() => { if (tab === "search") visitSearch(true); }, [tab]);
   return (
     <section className="ops stack">
+      <Lazy>
       <div className="row wrap">
         <h1>{workflow}</h1>
         {tab === "health" && (
@@ -680,6 +684,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           </small>
           <SectionNav tab={tab} show={show} workflow={workflow} />
           {tab === "ai" && <AiOperations api={api} list={list} openIncident={openIncident} />}
+          {visitedSearch && (
           <div hidden={tab !== "search"}>
             <LogSearch
               api={api}
@@ -691,6 +696,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
               }}
             />
           </div>
+          )}
           {tab === "changes" && <Changes api={api} />}
           {tab === "iac" && <Iac api={api} />}
           {tab === "cost" && <Cost api={api} />}
@@ -870,6 +876,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
           </div>
         </>
       )}
+      </Lazy>
     </section>
   );
 }

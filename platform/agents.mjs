@@ -699,7 +699,7 @@ export function installAgentRoutes({
 
   app.get("/api/agents", async (req, res) => {
     const agents = await rows(
-      "select * from agents where team=$1 and active=true and (owner=$2 or audience='all' or audience=$3 or $4) order by updated_at desc,id desc",
+      "select * from agents where team=$1 and active=true and (owner=$2 or audience='all' or audience=$3 or $4) order by updated_at desc,id desc limit 500",
       req.user.team,
       req.user.id,
       req.user.role,

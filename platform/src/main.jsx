@@ -1,4 +1,5 @@
 import { maskDraft } from "./mask.js";
+import { lazyNamed, Lazy } from "./lazy.jsx";
 import {
   SUPPORTED_LOCALES, LOCALE_NAMES, LOCALE_STORAGE_KEY, detectLocale,
   translate, workflowLabel, workflowDescription, featureLabel,
@@ -6,19 +7,20 @@ import {
 } from "./i18n.js";
 import { localizeDom } from "./localize-dom.js";
 import { setFormatLocale } from "./format.js";
-import {Routing} from "./routing.jsx";
-import { Operations } from "./operations.jsx";
-import { Governance } from "./governance.jsx";
-import { Sessions } from "./sessions.jsx";
-import { Access } from "./access.jsx";
-import { Approvals } from "./approvals.jsx";
-import { AuditHistory } from "./audit.jsx";
-import Automation from "./automation.jsx";
-import { Graph, graphPrefix } from "./graph.jsx";
+const Routing = lazyNamed(() => import("./routing.jsx"), "Routing");
+const Operations = lazyNamed(() => import("./operations.jsx"), "Operations");
+const Governance = lazyNamed(() => import("./governance.jsx"), "Governance");
+const Sessions = lazyNamed(() => import("./sessions.jsx"), "Sessions");
+const Access = lazyNamed(() => import("./access.jsx"), "Access");
+const Approvals = lazyNamed(() => import("./approvals.jsx"), "Approvals");
+const AuditHistory = lazyNamed(() => import("./audit.jsx"), "AuditHistory");
+const Automation = React.lazy(() => import("./automation.jsx"));
+const Graph = lazyNamed(() => import("./graph.jsx"), "Graph");
+import { graphPrefix } from "./graph-prefix.js";
 import { Overview } from "./overview.jsx";
-import { ServiceDesk } from "./service-desk.jsx";
-import { AgentWorkspace } from "./agents.jsx";
-import { SecurityDashboard } from "./security.jsx";
+const ServiceDesk = lazyNamed(() => import("./service-desk.jsx"), "ServiceDesk");
+const AgentWorkspace = lazyNamed(() => import("./agents.jsx"), "AgentWorkspace");
+const SecurityDashboard = lazyNamed(() => import("./security.jsx"), "SecurityDashboard");
 import {
   Eye,
   EyeOff,
@@ -34,13 +36,14 @@ import {
   Headphones,
   Folder,
 } from "lucide-react";
-import { Runtime, Repository } from "./tools.jsx";
-import { McpServers } from "./mcp.jsx";
-import { Playground } from "./playground.jsx";
-import { Workspace as CodeWorkspace } from "./workspace.jsx";
-import { Conversation } from "./conversation.jsx";
+const Runtime = lazyNamed(() => import("./tools.jsx"), "Runtime");
+const Repository = lazyNamed(() => import("./tools.jsx"), "Repository");
+const McpServers = lazyNamed(() => import("./mcp.jsx"), "McpServers");
+const Playground = lazyNamed(() => import("./playground.jsx"), "Playground");
+const CodeWorkspace = lazyNamed(() => import("./workspace.jsx"), "Workspace");
+const Conversation = lazyNamed(() => import("./conversation.jsx"), "Conversation");
 import { Answer, LibraryEditor, extract } from "./extras.jsx";
-import { Voice } from "./voice.jsx";
+const Voice = lazyNamed(() => import("./voice.jsx"), "Voice");
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -91,7 +94,7 @@ import {
   Settings as SettingsSection,
   settingsSections,
 } from "./admin.jsx";
-import { Marketplace } from "./marketplace.jsx";
+const Marketplace = lazyNamed(() => import("./marketplace.jsx"), "Marketplace");
 import "./style.css";
 import "./refresh.css";
 import "./layout.css";
@@ -2349,7 +2352,7 @@ function App() {
             saving={localeSaving} status={localeStatus}
             onChoose={changeLocale} onBrowserDefault={useBrowserLocale} t={t} />
           <TwoStep api={api} fail={fail} onChange={reload} />
-          <Sessions api={api} />
+          <Lazy><Sessions api={api} /></Lazy>
         </Sheet>
       )}
       <main ref={mainRef} id="main-content" tabIndex={-1}
@@ -2404,6 +2407,7 @@ function App() {
             {locale !== "en" && <span>{t("feature.localized")}</span>}
           </section>
         )}
+        <Lazy>
         {page === "Overview" ? (
           <Overview {...props} api={api} icons={icons} openResult={openResult} />
         ) : page === "Admin" ? (
@@ -2435,6 +2439,7 @@ function App() {
         ) : (
           <Workspace key={page} {...props} />
         )}
+        </Lazy>
         {palette && (
           <Palette
             t={t}

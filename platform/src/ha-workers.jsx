@@ -12,7 +12,7 @@ export function HaWorkers({api}){
    setData(d);setPolicy(d.policy);}
   catch(e){warn(e.message);setData({workers:[],jobs:[],leases:[],
    kinds:[],summary:{},signal:{}});}}
- useEffect(()=>{load();const t=setInterval(load,10000);
+ useEffect(()=>{load();const t=setInterval(()=>{if(!document.hidden)load();},10000);
   return ()=>clearInterval(t);},[]);
  async function act(body,msg){lock(true);warn("");say("");
   try{const r=await api("operations/ha",body);

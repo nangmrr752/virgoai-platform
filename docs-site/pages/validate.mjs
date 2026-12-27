@@ -16,7 +16,7 @@ export async function validateDist(dir) {
   const checks = [];
   const add = (name, ok, detail = "") => checks.push({ name, ok, detail });
   const required = ["index.html", "404.html", "app.js", "styles.css",
-    "data.json", "openapi.json", ".nojekyll"];
+    "data.json", "api.json", "openapi.json", ".nojekyll"];
   for (const file of required)
     add(`exists ${file}`, existsSync(path.join(dir, file)));
   if (checks.some((c) => !c.ok)) return { ok: false, checks };
@@ -46,13 +46,21 @@ export async function validateDist(dir) {
     add("Khmer core guide bodies present",
       (data.coverage?.coreTranslated ?? 0) >= 9
         && (data.coverage?.missingCore ?? []).length === 0
-        && (data.docs ?? []).filter((d) => d.km?.html && d.km?.title).length >= 9,
+        && (data.docs ?? []).filter((d) => d.km?.title).length >= 9,
       `${data.coverage?.coreTranslated ?? 0}/${data.coverage?.coreTotal ?? 0} core`);
     add("API index present", (data.api?.length ?? 0) > 0,
       `${data.api?.length ?? 0} endpoints`);
-    add("API route catalog present",
-      (data.apiReference?.routes?.length ?? 0) >= 300,
-      `${data.apiReference?.routes?.length ?? 0} routes`);
+    let apiCatalog = null;
+    try {
+      apiCatalog = JSON.parse(await readFile(path.join(dir, "api.json"), "utf8"));
+    } catch { /* reported below */ }
+    add("API route catalog present (lazy api.json)",
+      (apiCatalog?.routes?.length ?? 0) >= 300
+        && (data.apiReference?.count ?? 0) >= 300,
+      `${apiCatalog?.routes?.length ?? 0} routes`);
+    add("index stays slim (no page bodies or routes inline)",
+      (data.docs ?? []).every((d) => !d.html && !d.km?.html)
+        && !data.apiReference?.routes);
     let openapi = null;
     try {
       openapi = JSON.parse(await readFile(path.join(dir, "openapi.json"), "utf8"));
@@ -64,10 +72,21 @@ export async function validateDist(dir) {
     add("latest release recorded", /^\d+\.\d+\.\d+/.test(data.latestRelease ?? ""),
       data.latestRelease ?? "");
     const slugs = new Set((data.docs ?? []).map((d) => d.slug));
-    add("internal doc routes resolve",
-      (data.docs ?? []).every((d) =>
-        ![...(d.html + (d.km?.html || "")).matchAll(/href="#\/doc\/([a-z0-9-]+)/g)]
-          .some((m) => !slugs.has(m[1]))));
+    let bodiesOk = true, routesOk = true;
+    for (const d of data.docs ?? []) {
+      try {
+        const body = JSON.parse(await readFile(
+          path.join(dir, "pages", `${d.slug}.json`), "utf8"));
+        if (!body.html?.includes("<h")) bodiesOk = false;
+        if (d.km && !body.kmHtml?.includes("<h")) bodiesOk = false;
+        if ([...(body.html + (body.kmHtml || ""))
+          .matchAll(/href="#\/doc\/([a-z0-9-]+)/g)]
+          .some((m) => !slugs.has(m[1]))) routesOk = false;
+      } catch { bodiesOk = false; }
+    }
+    add("lazy page bodies present for every doc", bodiesOk,
+      `${data.docs?.length ?? 0} pages`);
+    add("internal doc routes resolve", routesOk);
   }
 
   // Every local file referenced by the client must exist in dist.
@@ -77,6 +96,8 @@ export async function validateDist(dir) {
 
   // Secret-shaped text must never ship in a public artifact.
   const names = await readdir(dir);
+  const pageNames = await readdir(path.join(dir, "pages")).catch(() => []);
+  for (const name of pageNames) names.push(path.join("pages", name));
   let secretHit = "";
   let totalBytes = 0;
   for (const name of names) {
