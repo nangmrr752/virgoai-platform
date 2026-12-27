@@ -21,7 +21,14 @@ export const esc = (s) => String(s ?? "")
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;");
 export const slugify = (s) => String(s).toLowerCase()
-  .replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  .replace(/&/g, "and").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
+  .replace(/^-|-$/g, "");
+
+// Core guides with a full Khmer body in docs/km/<slug>.md. Every other
+// guide falls back to its English body in Khmer mode, labelled as such.
+export const CORE_KM_SLUGS = ["install", "security-policy", "api-reference",
+  "onboarding-wizard", "demo-data-studio", "release-automation",
+  "github-pages-deploy", "owner-workflow-pack", "accessibility"];
 
 // Category by doc slug; anything unlisted lands in Guides.
 const CATEGORIES = [
@@ -201,13 +208,39 @@ export async function collectDocs() {
     const md = await readFile(path.join(ROOT, rel), "utf8");
     const title = md.match(/^#\s+(.+)/m)?.[1]?.replace(/[*`]/g, "").trim()
       || slug.replace(/-/g, " ");
-    docs.push({
+    const doc = {
       slug, title, source: rel, category: categoryFor(slug),
       html: renderMarkdown(md, rel, docSlugs, broken),
       text: plainText(md).slice(0, 4000),
-    });
+      core: CORE_KM_SLUGS.includes(slug),
+      km: null,
+    };
+    // Optional Khmer body: docs/km/<slug>.md, same slug, links resolved
+    // relative to that folder. A missing file is an honest English
+    // fallback, never a broken page.
+    const kmRel = `docs/km/${slug}.md`;
+    if (existsSync(path.join(ROOT, kmRel))) {
+      const kmMd = await readFile(path.join(ROOT, kmRel), "utf8");
+      doc.km = {
+        title: kmMd.match(/^#\s+(.+)/m)?.[1]?.replace(/[*`]/g, "").trim()
+          || title,
+        source: kmRel,
+        html: renderMarkdown(kmMd, kmRel, docSlugs, broken),
+        text: plainText(kmMd).slice(0, 4000),
+      };
+    }
+    docs.push(doc);
   }
-  return { docs, broken };
+  const core = docs.filter((d) => d.core);
+  const coverage = {
+    total: docs.length,
+    translated: docs.filter((d) => d.km).length,
+    coreTotal: core.length,
+    coreTranslated: core.filter((d) => d.km).length,
+    coreSlugs: CORE_KM_SLUGS,
+    missingCore: core.filter((d) => !d.km).map((d) => d.slug),
+  };
+  return { docs, broken, coverage };
 }
 
 // Documented Virgo endpoints mentioned in the guides, with their source
@@ -246,7 +279,7 @@ export function featureCatalog() {
 }
 
 export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
-  const { docs, broken } = await collectDocs();
+  const { docs, broken, coverage } = await collectDocs();
   if (broken.length)
     throw new Error(`Broken internal links:\n${broken.join("\n")}`);
   const changelogMd = await readFile(path.join(ROOT, "CHANGELOG.md"), "utf8");
@@ -259,7 +292,7 @@ export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
     latestRelease: latest,
     categories: CATEGORIES.map(([en, km]) => ({ en, km }))
       .concat([{ en: "Guides", km: "មគ្គុទ្ទេសក៍" }]),
-    docs, api: apiIndex(docs), catalog: featureCatalog(),
+    docs, coverage, api: apiIndex(docs), catalog: featureCatalog(),
     apiReference: {
       count: routes.length,
       groups: [...new Set(routes.map((r) => r.group))].sort(),
@@ -283,13 +316,14 @@ export async function buildSite(outDir = path.join(ROOT, "docs-site/dist")) {
   for (const name of await readdir(path.join(ROOT, "docs")))
     if (/\.(png|jpe?g|svg|webp|gif)$/i.test(name))
       await cp(path.join(ROOT, "docs", name), path.join(outDir, "assets", name));
-  return { docs: docs.length, features: data.catalog.features.length,
+  return { docs: docs.length, kmDocs: coverage.translated,
+    features: data.catalog.features.length,
     api: routes.length, latestRelease: latest, outDir };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const result = await buildSite(process.argv[2]
     ? path.resolve(process.argv[2]) : undefined);
-  console.log(`Docs site built: ${result.docs} pages, ${result.features} features, ` +
+  console.log(`Docs site built: ${result.docs} pages (${result.kmDocs} Khmer bodies), ${result.features} features, ` +
     `${result.api} documented endpoints, latest ${result.latestRelease} -> ${result.outDir}`);
 }

@@ -43,6 +43,11 @@ export async function validateDist(dir) {
     add("nine workflows", data.catalog?.workflows?.length === 9);
     add("Khmer labels present",
       (data.catalog?.features ?? []).every((f) => f.km && f.kmDescription));
+    add("Khmer core guide bodies present",
+      (data.coverage?.coreTranslated ?? 0) >= 9
+        && (data.coverage?.missingCore ?? []).length === 0
+        && (data.docs ?? []).filter((d) => d.km?.html && d.km?.title).length >= 9,
+      `${data.coverage?.coreTranslated ?? 0}/${data.coverage?.coreTotal ?? 0} core`);
     add("API index present", (data.api?.length ?? 0) > 0,
       `${data.api?.length ?? 0} endpoints`);
     add("API route catalog present",
@@ -61,7 +66,7 @@ export async function validateDist(dir) {
     const slugs = new Set((data.docs ?? []).map((d) => d.slug));
     add("internal doc routes resolve",
       (data.docs ?? []).every((d) =>
-        ![...d.html.matchAll(/href="#\/doc\/([a-z0-9-]+)/g)]
+        ![...(d.html + (d.km?.html || "")).matchAll(/href="#\/doc\/([a-z0-9-]+)/g)]
           .some((m) => !slugs.has(m[1]))));
   }
 

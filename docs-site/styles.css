@@ -198,3 +198,17 @@ th { background: var(--code-bg); }
   :focus-visible { outline: 2px solid Highlight; }
   .pill, .method { border: 1px solid CanvasText; }
 }
+
+/* Khmer guide bodies + coverage indicator */
+.km-badge { background: #e6f4ea; color: #14632e; }
+.fallback-badge { background: var(--code-bg); color: var(--muted); }
+:root[data-theme="dark"] .km-badge { background: #173d28; color: #8fe3ae; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .km-badge { background: #173d28; color: #8fe3ae; }
+}
+.km-dot { font-size: .78em; font-weight: 700; color: var(--accent2); }
+.coverage-bar { height: 10px; border-radius: 999px; background: var(--code-bg);
+  overflow: hidden; margin: 12px 0; }
+.coverage-bar span { display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+.eyebrow .pill { text-transform: none; letter-spacing: 0; margin-left: 8px; }

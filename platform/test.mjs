@@ -10132,3 +10132,47 @@ test("accessibility: skip link, landmarks, focus, contrast, motion guards", asyn
   for (const needle of ["WCAG", "Honest limits", "សង្ខេបជាភាសាខ្មែរ"])
     assert.ok(guide.includes(needle), needle);
 });
+
+test("khmer docs bodies: core coverage, fallback, search, anchors", async () => {
+  const { collectDocs, CORE_KM_SLUGS, slugify } =
+    await import("../docs-site/build.mjs");
+  const { docs, broken, coverage } = await collectDocs();
+  assert.deepEqual(broken, []);
+  assert.deepEqual(CORE_KM_SLUGS, ["install", "security-policy",
+    "api-reference", "onboarding-wizard", "demo-data-studio",
+    "release-automation", "github-pages-deploy", "owner-workflow-pack",
+    "accessibility"]);
+  assert.equal(coverage.coreTotal, 9);
+  assert.equal(coverage.coreTranslated, 9);
+  assert.deepEqual(coverage.missingCore, []);
+  assert.equal(coverage.translated, 9);
+  assert.ok(coverage.total >= 85);
+  for (const slug of CORE_KM_SLUGS) {
+    const doc = docs.find((d) => d.slug === slug);
+    assert.ok(doc?.core, slug);
+    assert.ok(doc.km?.title && doc.km.html.includes("<h"), slug);
+    assert.ok(/[ក-៿]/.test(doc.km.text), `${slug} Khmer text`);
+    assert.equal(doc.km.source, `docs/km/${slug}.md`);
+    // Internal links in the Khmer body resolve to site routes.
+    assert.ok(!doc.km.html.includes("](../"), slug);
+  }
+  // Untranslated guides keep an honest English fallback (no km body).
+  const fallback = docs.find((d) => d.slug === "pentest");
+  assert.equal(fallback.km, null);
+  assert.equal(fallback.core, false);
+  // Khmer heading anchors keep Unicode letters instead of collapsing.
+  assert.equal(slugify("ដែនកំណត់ស្មោះត្រង់"), "ដែនកំណត់ស្មោះត្រង់");
+  const install = docs.find((d) => d.slug === "install");
+  assert.ok(install.km.html.includes('id="ដែនកំណត់ស្មោះត្រង់"'));
+  // Client: coverage indicator, fallback pill/note, Khmer search fields.
+  const { readFile: read } = await import("node:fs/promises");
+  const app = await read(new URL("../docs-site/app.js", import.meta.url),
+    "utf8");
+  for (const needle of ["coverage-bar", "coreTranslated", "kmBody",
+    "enFallback", "d.km?.text", "doc.km.html", "fallback-badge"])
+    assert.ok(app.includes(needle), needle);
+  const guide = await read(new URL("../docs/public-docs-site.md",
+    import.meta.url), "utf8");
+  assert.ok(guide.includes("Khmer guide bodies for the nine core guides"));
+  assert.ok(guide.includes("coverage indicator"));
+});

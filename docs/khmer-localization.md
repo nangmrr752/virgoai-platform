@@ -24,6 +24,12 @@ the account sheet.
   such as Search/Add/No … yet/Loading …) applied by
   `platform/src/localize-dom.js`. Placeholder, title and aria-label
   attributes localize too; input values are never touched.
+- Public docs site core guide bodies: install, security policy, API
+  reference, onboarding, demo data, release automation, GitHub Pages,
+  owner workflow pack and accessibility are fully translated in
+  `docs/km/<slug>.md`, with a coverage indicator, Khmer search and a
+  labelled English fallback for untranslated guides
+  ([public-docs-site.md](public-docs-site.md)).
 - Dates, times, numbers, percents and currency through
   `platform/src/format.js`: Khmer uses `km-KH-u-nu-khmr`, so month names and
   numerals localize (២៧ ធ្នូ ២០២៦). Khmer plurals take no suffix.
@@ -54,7 +60,9 @@ the account sheet.
 
 ## Honest limits
 
-- Long-form feature-page body copy, user content (chat, documents, ticket
+- Long-form feature-page body copy (the docs site's nine core guides are
+  translated; other guide bodies fall back to English, labelled), user
+  content (chat, documents, ticket
   text, code) and server/API error messages stay in their original
   language; only catalogued UI phrases translate, and anything missing
   falls back to English instead of breaking the page. New feature copy
