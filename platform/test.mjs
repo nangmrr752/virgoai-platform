@@ -3030,16 +3030,19 @@ test("Two-step sign-in with authenticator codes, recovery codes and policy", { s
   assert.equal(mfa, true);
   assert.equal(cookieOf(first), undefined);
   assert.equal((await call("signin/mfa", { ticket, code: "123456" })).status, 401);
-  assert.equal((await call("signin/mfa", { ticket: "f".repeat(64), code: code(setup.secret, 1) })).status, 401);
+  // Capture the next step's code once: recomputing it after a 30-second
+  // boundary would produce a fresh, unused code instead of a replay.
+  const nextCode = code(setup.secret, 1);
+  assert.equal((await call("signin/mfa", { ticket: "f".repeat(64), code: nextCode })).status, 401);
   // The enrolment code's step is used, so the next step's code signs in.
-  const ok = await call("signin/mfa", { ticket, code: code(setup.secret, 1) });
+  const ok = await call("signin/mfa", { ticket, code: nextCode });
   assert.equal(ok.status, 200);
   const owner2 = cookieOf(ok);
   assert.equal((await (await call("state", undefined, owner2)).json()).user.mfa, true);
   // The same code cannot be used again, and a used ticket is gone.
-  assert.equal((await call("signin/mfa", { ticket, code: code(setup.secret, 1) })).status, 401);
+  assert.equal((await call("signin/mfa", { ticket, code: nextCode })).status, 401);
   const again = (await (await call("signin", { email: "owner@example.org", password: "owner-password-1" })).json()).ticket;
-  assert.equal((await call("signin/mfa", { ticket: again, code: code(setup.secret, 1) })).status, 401, "replayed code");
+  assert.equal((await call("signin/mfa", { ticket: again, code: nextCode })).status, 401, "replayed code");
   // Recovery codes work once, in any format.
   assert.equal((await call("signin/mfa", { ticket: again, recovery: enabled.codes[0].toUpperCase().replace("-", " ") })).status, 200);
   const third = (await (await call("signin", { email: "owner@example.org", password: "owner-password-1" })).json()).ticket;
