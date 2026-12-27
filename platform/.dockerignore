@@ -108,4 +108,5 @@
 !onboarding.mjs
 !demo-studio.mjs
 !release-automation.mjs
+!load-test.mjs
 !account-locale.mjs

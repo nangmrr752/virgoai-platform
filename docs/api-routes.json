@@ -1,6 +1,6 @@
 {
  "generatedBy": "docs-site/api-reference.mjs",
- "count": 347,
+ "count": 349,
  "routes": [
   {
    "method": "GET",
@@ -2840,6 +2840,38 @@
    "statuses": [
     403,
     404,
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/load-test",
+   "auth": "session",
+   "module": "Operations",
+   "group": "load test",
+   "summary": "operations · load test",
+   "source": "platform/load-test.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/operations/load-test",
+   "auth": "session",
+   "module": "Operations",
+   "group": "load test",
+   "summary": "operations · load test",
+   "source": "platform/load-test.mjs",
+   "bodyFields": [
+    "action",
+    "id"
+   ],
+   "queryFields": [],
+   "params": [],
+   "statuses": [
+    403,
     409
    ]
   },

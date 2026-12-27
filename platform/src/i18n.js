@@ -441,6 +441,7 @@ export const FEATURE_LABELS_KM = {
   "ops-sso": "SSO សហគ្រាស",
   "ops-demo": "ទិន្នន័យសាកល្បង",
   "ops-release": "ការចេញផ្សាយ",
+  "ops-load-test": "សាកល្បងបន្ទុក",
 };
 
 export function featureLabel(locale, feature) {
@@ -539,6 +540,7 @@ export const FEATURE_DESCRIPTIONS = {
   "ops-sso": { en: "Enterprise OIDC, SAML and SCIM provisioning.", km: "OIDC, SAML និង SCIM សម្រាប់សហគ្រាស។" },
   "ops-demo": { en: "Seed, reset and clean up labelled synthetic demo scenarios.", km: "ដាក់ កំណត់ឡើងវិញ និងសម្អាតសេណារីយ៉ូសាកល្បងដែលមានស្លាក។" },
   "ops-release": { en: "Dry-run release plans: version bump, notes, QA checklist and rollback.", km: "ផែនការចេញផ្សាយសាកល្បង៖ បង្កើនកំណែ កំណត់ចំណាំ បញ្ជី QA និងការត្រឡប់វិញ។" },
+  "ops-load-test": { en: "Bounded local load tests with latency thresholds and reports.", km: "ការសាកល្បងបន្ទុកក្នុងស្រុកដែលមានកំណត់ ជាមួយកម្រិត latency និងរបាយការណ៍។" },
 };
 export function featureDescription(locale, feature) {
   if (!feature) return "";
@@ -591,6 +593,19 @@ export const PHRASES_KM = {
   "Rollback plan": "ផែនការត្រឡប់វិញ",
   "Administrator required to create or update release plans.": "ត្រូវការអ្នកគ្រប់គ្រងដើម្បីបង្កើត ឬធ្វើបច្ចុប្បន្នភាពផែនការចេញផ្សាយ។",
   "No release plan yet. Create a dry-run plan above.": "មិនទាន់មានផែនការចេញផ្សាយទេ។ បង្កើតផែនការសាកល្បងខាងលើ។",
+  "Load test harness": "ឧបករណ៍សាកល្បងបន្ទុក",
+  "Run load test": "ដំណើរការសាកល្បងបន្ទុក",
+  "Scenario": "សេណារីយ៉ូ",
+  "Requests": "សំណើ",
+  "Concurrency": "ដំណើរការស្របគ្នា",
+  "Rate cap (rps)": "កម្រិតអត្រា (rps)",
+  "p95 threshold (ms)": "កម្រិត p95 (ms)",
+  "Error rate threshold (%)": "កម្រិតកំហុស (%)",
+  "Download report": "ទាញយករបាយការណ៍",
+  "Copy report": "ចម្លងរបាយការណ៍",
+  "Delete report": "លុបរបាយការណ៍",
+  "Administrator required to run or delete load tests.": "ត្រូវការអ្នកគ្រប់គ្រងដើម្បីដំណើរការ ឬលុបការសាកល្បងបន្ទុក។",
+  "No load test yet. Run a bounded local scenario above.": "មិនទាន់មានការសាកល្បងបន្ទុកទេ។ ដំណើរការសេណារីយ៉ូក្នុងស្រុកខាងលើ។",
   "Overview": "ទិដ្ឋភាពទូទៅ",
   "Connect": "ភ្ជាប់",
   "Observe": "សង្កេត",
