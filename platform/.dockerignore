@@ -107,4 +107,5 @@
 !vendor-validation.mjs
 !onboarding.mjs
 !demo-studio.mjs
+!release-automation.mjs
 !account-locale.mjs

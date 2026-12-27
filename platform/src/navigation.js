@@ -137,6 +137,7 @@ export const FEATURES = [
   ops("Admin", "backup", "Backup & DR", "backup restore disaster recovery dr encrypted export import s3 pitr wal rpo rto schedule dry run isolated verify passphrase"),
   ops("Admin", "sso", "Enterprise SSO", "enterprise sso oidc saml scim entra okta google workspace identity provider provisioning deprovision group role mapping break glass jit pkce jwks"),
   ops("Admin", "demo", "Demo data", "demo data studio seed reset synthetic scenario sample cleanup tour explore onboarding"),
+  ops("Admin", "release", "Release", "release automation version bump changelog notes qa checklist screenshot poster prompt tag dry run validation rollback publish gate"),
 ];
 
 export const featureById = (id) => FEATURES.find((f) => f.id === id) || null;
