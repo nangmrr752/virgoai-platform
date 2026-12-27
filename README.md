@@ -109,6 +109,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 
 ## Documentation
 
+- [Public docs site](docs/public-docs-site.md) — static English/Khmer site generated from these guides (`node docs-site/build.mjs`)
 - [Installation, configuration, testing and feature limits](platform/README.md)
 - [Alertmanager webhook: alerts open incidents and notify your team](docs/alertmanager.md)
 - [SLOs and error budgets from Prometheus](docs/slo.md)
