@@ -12,6 +12,7 @@ import { md4, ntlmType1, ntlmType3, parseNtlmType2 } from "./ntlm.js";
 
 const hostKey = Buffer.from("virgo-test-host-key-material-0123456789").toString("base64");
 const fingerprint = hostKeyFingerprint(hostKey);
+process.env.SSH_WINRM_ALLOWED_HOSTS = "192.0.2.30,192.0.2.31,192.0.2.40,win.example.com,app.example.com,127.0.0.1";
 
 test("fixed profiles only; credential values and unpinned SSH refused", () => {
   assert.ok(SSH_PROFILES["linux-security"].commands.includes("ss -tulpn"));
@@ -19,21 +20,23 @@ test("fixed profiles only; credential values and unpinned SSH refused", () => {
   assert.ok(WINRM_PROFILES["windows-security"]);
   const base = { protocol: "ssh", profile: "linux-inventory",
     host: "192.0.2.30", username: "ops",
-    credential_ref: "SSH_APP_SERVER_KEY",
+    credential_ref: "SSH_APP_SERVER_KEY", allow_private: true,
     host_key_fingerprint: fingerprint };
-  assert.equal(assertJob(base, {}).profile, "linux-inventory");
-  assert.throws(() => assertJob({ ...base, command: "id" }, {}),
+  assert.equal(assertJob(base, process.env).profile, "linux-inventory");
+  assert.throws(() => assertJob({ ...base, command: "id" }, process.env),
     /Arbitrary command/);
-  assert.throws(() => assertJob({ ...base, password: "x" }, {}),
+  assert.throws(() => assertJob({ ...base, password: "x" }, process.env),
     /credential-value/);
-  assert.throws(() => assertJob({ ...base, host_key_fingerprint: "" }, {}),
+  assert.throws(() => assertJob({ ...base, host_key_fingerprint: "" }, process.env),
     /unpinned SSH/);
   assert.throws(() => assertJob({ protocol: "winrm",
     profile: "windows-inventory", host: "192.0.2.40", port: 5985,
-    username: "ops", credential_ref: "WINRM_APP_PASSWORD",
-    winrm_auth: "basic" }, {}), /HTTPS/);
+    username: "ops", credential_ref: "WINRM_APP_PASSWORD", allow_private: true,
+    winrm_auth: "basic" }, process.env), /HTTPS/);
   assert.throws(() => assertJob({ ...base, host: "169.254.169.254",
-    allow_private: true }, {}), /always refused/);
+    allow_private: true }, { SSH_WINRM_ALLOW_ANY_HOST: "1" }), /always refused/);
+  assert.throws(() => assertJob({ ...base, host: "::ffff:a9fe:a9fe",
+    allow_private: true }, { SSH_WINRM_ALLOW_ANY_HOST: "1" }), /always refused/);
 });
 
 test("MD4 and NTLMv2 message shapes", () => {
@@ -84,7 +87,7 @@ test("SSH executor pins host key, uses env-ref password, redacts output", async 
   const env = { ...process.env, SSH_APP_PASSWORD: "fixture-ssh-secret" };
   const job = { protocol: "ssh", profile: "linux-inventory",
     host: "app.example.com", resolved_ip: "192.0.2.30",
-    username: "ops", credential_ref: "SSH_APP_PASSWORD",
+    username: "ops", credential_ref: "SSH_APP_PASSWORD", allow_private: true,
     host_key_fingerprint: fingerprint, timeout_seconds: 10 };
   const r = await runJob(job, { env, sshBin: bins.ssh,
     keyscanBin: bins.keyscan });
@@ -100,7 +103,7 @@ test("SSH executor pins host key, uses env-ref password, redacts output", async 
     { env, sshBin: bins.ssh, keyscanBin: bins.keyscan }),
     /fingerprint mismatch/);
   await assert.rejects(() => runJob({ ...job,
-    credential_ref: "SSH_MISSING_SECRET" },
+    credential_ref: "SSH_MISSING_KEY" },
     { env, sshBin: bins.ssh, keyscanBin: bins.keyscan }),
     /is not set/);
 });
@@ -110,7 +113,7 @@ test("SSH executor accepts private key from env ref and cleans temp files", asyn
   const env = { ...process.env,
     SSH_APP_KEY: "-----BEGIN OPENSSH PRIVATE KEY-----\nfixture\n-----END OPENSSH PRIVATE KEY-----" };
   const r = await runJob({ protocol: "ssh", profile: "docker-host",
-    host: "192.0.2.31", username: "ops", credential_ref: "SSH_APP_KEY",
+    host: "192.0.2.31", username: "ops", credential_ref: "SSH_APP_KEY", allow_private: true,
     host_key_fingerprint: fingerprint, timeout_seconds: 10 },
     { env, sshBin: bins.ssh, keyscanBin: bins.keyscan });
   assert.equal(r.auth, "publickey");

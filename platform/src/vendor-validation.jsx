@@ -90,7 +90,7 @@ export function VendorValidation({api}){
      placeholder={probe?.default_endpoint||"https://…"}
      onChange={e=>setForm({...form,endpoint:e.target.value})}/></label>
     <label>Credential ref (env name)<input value={form.credential_ref}
-     disabled={!admin} placeholder="SLACK_BOT_TOKEN"
+     disabled={!admin} placeholder="VENDOR_CREDENTIAL_SLACK"
      onChange={e=>setForm({...form,credential_ref:e.target.value})}/></label>
     <label>Scope<input value={form.scope_ref} disabled={!admin}
      placeholder={probe?.scope_hint||"tenant"}

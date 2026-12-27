@@ -6,7 +6,7 @@ export function EnterpriseSso({api}){
  const [data,setData]=useState(null),[error,warn]=useState(""),
  [note,say]=useState(""),[busy,lock]=useState(false),
  [form,setForm]=useState({kind:"oidc",slug:"",name:"",issuer:"",
-  client_id:"",secret_ref:"env:OIDC_CLIENT_SECRET",client_secret:"",
+  client_id:"",secret_ref:"env:SSO_CLIENT_SECRET_MAIN",client_secret:"",
   groups_claim:"groups",jit:true,enabled:false,saml_entity_id:"",
   saml_sso_url:"",saml_cert_pem:""}),
  [mapForm,setMapForm]=useState({provider_id:"",group_name:"",

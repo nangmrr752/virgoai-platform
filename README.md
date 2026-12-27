@@ -111,6 +111,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 
 - [Public docs site](docs/public-docs-site.md) — static English/Khmer site generated from these guides (`node docs-site/build.mjs`)
 - [Accessibility](docs/accessibility.md) — WCAG 2.2 AA audit: keyboard, landmarks, contrast, target size, motion (EN/KM)
+- [Security audit](docs/security-audit.md) — identity isolation, secret-ref prefixes, SSRF/rate-limit/executor fixes and honest limits (EN/KM)
 - [Performance](docs/performance.md) — code splitting, gzip/immutable caching, docs payload split, DB indexes (EN/KM)
 - [API reference](docs/api-reference.md) — every platform route generated from source: explorer, OpenAPI 3.1, auth/error conventions
 - [GitHub Pages deploy pack](docs/github-pages-deploy.md) — owner workflow, artifact validation, custom domain and rollback for publishing the docs site (prepared, not deployed)

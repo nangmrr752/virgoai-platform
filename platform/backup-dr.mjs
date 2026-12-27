@@ -19,11 +19,14 @@ const num=v=>Number(v)||0;
 export const MAX_PLAINTEXT=8*1024*1024;
 export const MAX_ENVELOPE=12*1024*1024;
 const IDENT=/^[a-z_][a-z0-9_]{0,62}$/;
-const SENSITIVE=/(^|_)(hash|secret|token|password|passwd|credential|private_key|totp_secret|verifier|api_key|access_key)($|_)/i;
+const SENSITIVE=/(^|_)(hash|secrets?|sealed|tokens?|password|passwd|credentials?|private|totp|verifier|api_key|access_key|auth|hook|vapid|cookie|session)($|_)/i;
+const USAGE_TOKENS=new Set(["input_tokens","output_tokens","total_tokens","tokens_used"]);
 export const stripSensitive=row=>{
  const out={};
  for(const [k,v] of Object.entries(row||{}))
-  if(k.endsWith("_ref")||!SENSITIVE.test(k))out[k]=v;
+  // *_ref columns hold env-var names, not secret values; usage token
+  // counts are metrics, not credentials.
+  if(k.endsWith("_ref")||USAGE_TOKENS.has(k)||!SENSITIVE.test(k))out[k]=v;
  return out;};
 function passphrase(v){
  const p=String(v??"");
@@ -90,7 +93,7 @@ export function decryptBundle(input,pass){
   typeof snapshot.tables!=="object")
   bad("Backup snapshot shape is invalid");
  return {envelope:env,snapshot,plaintext_sha256:digest};}
-const ENV_REF=/^env:([A-Z][A-Z0-9_]{2,80})$/;
+const ENV_REF=/^env:(BACKUP_[A-Z0-9_]{2,80})$/;
 export function validateTarget(input={}){
  const name=str(input.name,120);
  if(name.length<2)bad("Target name is required");
@@ -136,7 +139,7 @@ export function validatePolicy(input={}){
   bad("rto_minutes must be 5-10080");
  const passphrase_ref=str(input.passphrase_ref,100);
  if(passphrase_ref&&!ENV_REF.test(passphrase_ref))
-  bad("passphrase_ref must look like env:BACKUP_PASSPHRASE");
+  bad("passphrase_ref must look like env:BACKUP_PASSPHRASE_MAIN");
  const target_id=input.target_id==null||input.target_id===""?null:
   Math.round(Number(input.target_id));
  if(target_id!==null&&(!Number.isSafeInteger(target_id)||target_id<1))
@@ -191,7 +194,7 @@ async function uploadS3(target,key,body){
  const headers=signS3({method:"PUT",url,region:target.region,
   accessKey,secretKey,payloadHash});
  let response;
- try{response=await fetch(url,{method:"PUT",body,
+ try{response=await fetch(url,{method:"PUT",body,redirect:"error",
    headers:{...headers,"content-type":"application/json"},
    signal:AbortSignal.timeout(30000)});}
  catch(e){bad("S3 upload failed: "+str(e.message,200),502);}
@@ -501,7 +504,7 @@ export function installBackupDr(app,{one,rows,pool,allow,check,event}){
      team,target.name);
     const p=validatePolicy({enabled:false,cadence_hours:24,
      keep_count:14,rpo_minutes:1440,rto_minutes:240,
-     passphrase_ref:"env:BACKUP_PASSPHRASE",target_id:Number(t.id)});
+     passphrase_ref:"env:BACKUP_PASSPHRASE_MAIN",target_id:Number(t.id)});
     await one(
      `insert into backup_policies(team,enabled,cadence_hours,target_id,
       passphrase_ref,keep_count,rpo_minutes,rto_minutes,next_run_at,

@@ -5,6 +5,7 @@
 // Virgo decides; the application enforces. Buckets persist in
 // PostgreSQL so limits hold across replicas.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
@@ -314,11 +315,9 @@ export async function evaluateShield({one,rows},team,ctx={}){
 export function installShieldEvaluate(app,{one,rows}){
   // SDK evaluate: token identifies the workspace (flags pattern).
   // Installed before session auth in api.mjs; own JSON parser + cap.
-  let windowStart=0,count=0;
-  app.post("/api/shield/evaluate",express.json({limit:"64kb"}),async(req,res)=>{
-    const now=Date.now();
-    if(now-windowStart>60000){windowStart=now;count=0;}
-    if(++count>6000)return res.status(429).json({error:"Shield evaluate cap — cache decisions briefly in your app"});
+  app.post("/api/shield/evaluate",rateLimiter({limit:6000,
+    message:"Shield evaluate cap — cache decisions briefly in your app"}),
+    express.json({limit:"64kb"}),async(req,res)=>{
     const token=TOKEN.exec(req.headers.authorization||"")?.[1];
     if(!token)return res.status(401).json({error:"Bearer virgo_sh_ token required"});
     const row=await one(

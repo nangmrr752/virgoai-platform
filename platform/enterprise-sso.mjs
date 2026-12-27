@@ -8,6 +8,7 @@
 // bearer tokens are stored hashed and shown once. See
 // docs/enterprise-sso.md.
 import {createHash,createPublicKey,createVerify,randomBytes} from "node:crypto";
+import {rateLimiter,readCappedJson} from "./rate-limit.mjs";
 import express from "express";
 import {loadKey,seal,open} from "./settings.mjs";
 function bad(m,s=400){throw Object.assign(Error(m),{status:s,public:true});}
@@ -34,8 +35,8 @@ export function validateProvider(input={}){
   bad("Provider slug must be lowercase letters, digits and dashes");
  const name=str(input.name,120)||slug;
  const secret_ref=str(input.secret_ref,120);
- if(secret_ref&&!/^env:[A-Z][A-Z0-9_]{2,80}$/.test(secret_ref))
-  bad("secret_ref must look like env:OIDC_CLIENT_SECRET (name only)");
+ if(secret_ref&&!/^env:SSO_CLIENT_SECRET_[A-Z0-9_]+$/.test(secret_ref))
+  bad("secret_ref must look like env:SSO_CLIENT_SECRET_MAIN (dedicated prefix, name only)");
  const p={kind,slug,name,secret_ref,
   groups_claim:str(input.groups_claim,80)||"groups",
   jit:input.jit===true,enabled:input.enabled===true,
@@ -63,6 +64,9 @@ export function validateDiscovery(doc,issuer){
  if(!doc||typeof doc!=="object")bad("Discovery document is not JSON");
  if(str(doc.issuer,500).replace(/\/$/,"")!==issuer.replace(/\/$/,""))
   bad("Discovery issuer does not match the configured issuer");
+ for(const key of ["authorization_endpoint","token_endpoint","jwks_uri"])
+  if(new URL(httpsUrl(doc[key],key)).origin!==new URL(issuer).origin)
+   bad(`Discovery ${key} must share the issuer origin`);
  const out={issuer,
   authorization_endpoint:httpsUrl(doc.authorization_endpoint,
    "authorization_endpoint"),
@@ -85,9 +89,9 @@ export function validateDiscovery(doc,issuer){
 export async function fetchDiscovery(issuer,fetchImpl=fetch){
  const url=issuer.replace(/\/$/,"")+"/.well-known/openid-configuration";
  const res=await fetchImpl(url,{headers:{accept:"application/json"},
-  signal:AbortSignal.timeout(10000)});
+  redirect:"error",signal:AbortSignal.timeout(10000)});
  if(!res.ok)bad(`Discovery fetch failed (${res.status})`,502);
- return validateDiscovery(await res.json(),issuer);}
+ return validateDiscovery(await readCappedJson(res),issuer);}
 export function authorizationUrl(discovery,{clientId,redirectUri,state,
  nonce,challenge,scope="openid email profile groups"}){
  const u=new URL(discovery.authorization_endpoint);
@@ -106,10 +110,10 @@ export async function verifyIdToken(token,{discovery,clientId,nonce,
  if(!["RS256","ES256"].includes(head.alg))
   bad(`ID token alg ${head.alg} is not accepted (RS256/ES256 only)`,401);
  const res=await fetchImpl(discovery.jwks_uri,
-  {headers:{accept:"application/json"},
+  {headers:{accept:"application/json"},redirect:"error",
    signal:AbortSignal.timeout(10000)});
  if(!res.ok)bad(`JWKS fetch failed (${res.status})`,502);
- const jwks=await res.json();
+ const jwks=await readCappedJson(res);
  const jwk=(jwks.keys||[]).find(k=>k.kid===head.kid)||
   (jwks.keys||[])[0];
  if(!jwk)bad("JWKS has no signing key",401);
@@ -126,8 +130,8 @@ export async function verifyIdToken(token,{discovery,clientId,nonce,
  if(!aud.includes(clientId))bad("ID token audience mismatch",401);
  if(!claims.exp||claims.exp*1000<now)bad("ID token expired",401);
  if(nonce&&claims.nonce!==nonce)bad("ID token nonce mismatch",401);
- if(claims.email_verified===false)
-  bad("IdP reports the email is not verified",401);
+ if(claims.email_verified!==true)
+  bad("IdP must report email_verified=true",401);
  if(!claims.sub||!claims.email)
   bad("ID token needs sub and email claims",401);
  return claims;}
@@ -209,15 +213,19 @@ export function verifySamlAssertion(xml,{entityId,certPem,audience,
   bad("SAML NameID must be an email address",401);
  const notBefore=xmlAttr(assertion,"Conditions","NotBefore");
  const notAfter=xmlAttr(assertion,"Conditions","NotOnOrAfter");
+ if(!notAfter||Number.isNaN(Date.parse(notAfter)))
+  bad("SAML assertion must carry Conditions NotOnOrAfter",401);
  if(notBefore&&Date.parse(notBefore)>now+60000)
   bad("SAML assertion not yet valid",401);
- if(notAfter&&Date.parse(notAfter)<now-60000)
+ if(Date.parse(notAfter)<now-60000)
   bad("SAML assertion expired",401);
  const aud=xmlText(assertion,"Audience");
- if(audience&&aud&&aud!==audience)bad("SAML audience mismatch",401);
+ if(audience&&aud!==audience)bad("SAML audience mismatch",401);
  const recip=xmlAttr(assertion,"SubjectConfirmationData","Recipient");
- if(recipient&&recip&&recip!==recipient)
+ if(recipient&&recip!==recipient)
   bad("SAML recipient mismatch",401);
+ const assertionId=xmlAttr(assertion,"Assertion","ID");
+ if(!assertionId)bad("SAML assertion ID is required",401);
  const groups=[];
  for(const m of assertion.matchAll(
   /<(?:[\w-]+:)?Attribute\b[^>]*Name="([^"]*)"[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?Attribute>/g)){
@@ -226,7 +234,8 @@ export function verifySamlAssertion(xml,{entityId,certPem,audience,
     /<(?:[\w-]+:)?AttributeValue[^>]*>([^<]*)</g))
     groups.push(v[1].trim());}
  return {email:nameId.toLowerCase(),sub:nameId,groups,
-  assertion_id:xmlAttr(assertion,"Assertion","ID")};}
+  assertion_id:assertionId,expires_at:new Date(notAfter).toISOString(),
+  in_response_to:xmlAttr(assertion,"SubjectConfirmationData","InResponseTo")};}
 // --- mapping / SCIM shapes ---
 export function roleForGroups(groups,mappings){
  const have=new Set(groups||[]);
@@ -263,7 +272,7 @@ export function parseScimGroup(input={}){
 export function sampleSsoData(){
  return {provider:{kind:"oidc",slug:"sample-idp",name:"Sample IdP",
    issuer:"https://idp.example.com",client_id:"virgo-sample",
-   secret_ref:"env:OIDC_CLIENT_SECRET",groups_claim:"groups",
+   secret_ref:"env:SSO_CLIENT_SECRET_SAMPLE",groups_claim:"groups",
    jit:true,enabled:false},
   mappings:[{group_name:"virgo-admins",role:"admin"},
    {group_name:"virgo-developers",role:"developer"},
@@ -272,18 +281,27 @@ export function sampleSsoData(){
 // --- install ---
 const aad=(team,slug)=>`sso:${team}:${slug}`;
 async function providerRow(one,slug){
- return one(`select * from sso_providers where slug=$1 and enabled
-  order by id limit 1`,slug).catch(()=>null);}
+ const row=await one(`select *,count(*) over() as slug_count
+  from sso_providers where slug=$1 and enabled order by id limit 1`,slug)
+  .catch(()=>null);
+ if(row&&Number(row.slug_count)>1)
+  bad("SSO slug is ambiguous across workspaces; rename one provider",409);
+ return row;}
 async function mappingsFor(rows,id){
  return rows(`select group_name,role from sso_group_mappings
   where provider_id=$1 order by id`,id).catch(()=>[]);}
 async function provisionSso({one,rows},provider,{sub,email,groups}){
- const identity=JSON.stringify([provider.kind+":"+provider.slug,sub]);
+ const identity=JSON.stringify([provider.kind,provider.team,
+  Number(provider.id),provider.slug,sub]);
  const role=roleForGroups(groups,await mappingsFor(rows,provider.id));
  const existing=await one(
-  `select * from people where identity=$1 or
-   (email=$2 and hash is null and identity is null) order by
-   (identity=$1) desc limit 1`,identity,email).catch(()=>null);
+  `select * from people where team=$3 and (identity=$1 or
+   (email=$2 and hash is null and identity is null)) order by
+   (identity=$1) desc limit 1`,identity,email,provider.team).catch(()=>null);
+ if(!existing){
+  const other=await one("select team from people where email=$1",email)
+   .catch(()=>null);
+  if(other)bad("This email belongs to a different workspace",403);}
  if(existing&&existing.hash)
   bad("A local password account owns this email; sign in locally",403);
  if(!existing){
@@ -299,8 +317,9 @@ async function provisionSso({one,rows},provider,{sub,email,groups}){
  const nextRole=role||existing.role;
  const updated=await one(
   `update people set identity=$1,role=$2,directory_groups=$3,
-    directory_synced=now() where id=$4 returning id,email,role,team`,
-  identity,nextRole,groups||[],existing.id);
+    directory_synced=now() where id=$4 and team=$5
+    returning id,email,role,team`,
+  identity,nextRole,groups||[],existing.id,provider.team);
  if(nextRole!==existing.role)
   await rows("delete from sessions where person=$1",existing.id);
  return updated;}
@@ -315,10 +334,16 @@ function clientSecret(provider){
  return "";}
 export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
  const db={one,rows};
+ app.use("/api/sso",rateLimiter({limit:300}));
+ app.use("/scim/v2",rateLimiter({limit:1200}));
  app.get("/api/sso/:slug/start",async(req,res)=>{
   const provider=await providerRow(one,req.params.slug);
   if(!provider)bad("SSO provider not found or disabled",404);
   const state=b64url(randomBytes(32)),nonce=b64url(randomBytes(24));
+  const secure=origin.startsWith("https:");
+  res.cookie("virgo_sso_flow",state,{httpOnly:true,path:"/api/sso",
+   sameSite:provider.kind==="saml"&&secure?"none":"lax",secure,
+   maxAge:600000});
   await rows("delete from sso_flows where expires<now()").catch(()=>{});
   if(provider.kind==="oidc"){
    const discovery=provider.discovery?.authorization_endpoint?
@@ -331,10 +356,11 @@ export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
     clientId:provider.client_id,
     redirectUri:`${origin}/api/sso/${provider.slug}/callback`,
     state,nonce,challenge}));}
+  const requestId="_"+b64url(randomBytes(16));
   await rows(`insert into sso_flows(state_hash,provider_id,verifier,
-    nonce,expires) values($1,$2,'',$3,now()+interval '10 minutes')`,
-   sha(state),provider.id,nonce);
-  const request=samlAuthnRequest({id:"_"+b64url(randomBytes(16)),
+    nonce,expires) values($1,$2,$3,$4,now()+interval '10 minutes')`,
+   sha(state),provider.id,requestId,nonce);
+  const request=samlAuthnRequest({id:requestId,
    issuer:origin,acsUrl:`${origin}/api/sso/${provider.slug}/acs`,
    destination:provider.saml_sso_url});
   const u=new URL(provider.saml_sso_url);
@@ -348,7 +374,9 @@ export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
   const flow=await one(`delete from sso_flows where state_hash=$1
    and provider_id=$2 and expires>now() returning *`,
    sha(str(req.query.state,200)),provider.id).catch(()=>null);
-  if(!flow)bad("SSO flow expired or state mismatch",401);
+  if(!flow||req.headers.cookie?.match(/(?:^|; )virgo_sso_flow=([^;]+)/)?.[1]!==req.query.state)
+   bad("SSO flow expired or state mismatch",401);
+  res.clearCookie("virgo_sso_flow",{path:"/api/sso"});
   if(!req.query.code)bad("IdP returned no authorization code",401);
   const discovery=provider.discovery?.token_endpoint?
    provider.discovery:await fetchDiscovery(provider.issuer);
@@ -363,7 +391,7 @@ export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
     accept:"application/json"},body,
    signal:AbortSignal.timeout(10000)});
   if(!tokenRes.ok)bad(`Token exchange failed (${tokenRes.status})`,502);
-  const tokens=await tokenRes.json();
+  const tokens=await readCappedJson(tokenRes);
   const claims=await verifyIdToken(tokens.id_token,{discovery,
    clientId:provider.client_id,nonce:flow.nonce});
   const groups=Array.isArray(claims[provider.groups_claim])?
@@ -386,13 +414,24 @@ export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
    const flow=await one(`delete from sso_flows where state_hash=$1
     and provider_id=$2 and expires>now() returning *`,
     sha(str(req.body?.RelayState,200)),provider.id).catch(()=>null);
-   if(!flow)bad("SAML flow expired or RelayState mismatch",401);
+   if(!flow||req.headers.cookie?.match(/(?:^|; )virgo_sso_flow=([^;]+)/)?.[1]!==req.body?.RelayState)
+    bad("SAML flow expired or RelayState mismatch",401);
+   res.clearCookie("virgo_sso_flow",{path:"/api/sso"});
    const xml=Buffer.from(str(req.body?.SAMLResponse,400000),
     "base64").toString("utf8");
    const assertion=verifySamlAssertion(xml,{
     entityId:provider.saml_entity_id,certPem:provider.saml_cert_pem,
     audience:origin,
     recipient:`${origin}/api/sso/${provider.slug}/acs`});
+   if(!assertion.in_response_to||assertion.in_response_to!==flow.verifier)
+    bad("SAML InResponseTo does not match this flow",401);
+   await rows("delete from saml_assertion_replay where expires<now()")
+    .catch(()=>{});
+   const replay=await one(`insert into saml_assertion_replay
+     (provider_id,assertion_id,expires) values($1,$2,$3)
+     on conflict do nothing returning assertion_id`,
+    provider.id,assertion.assertion_id,assertion.expires_at).catch(()=>null);
+   if(!replay)bad("SAML assertion replay refused",401);
    const user=await provisionSso(db,provider,assertion);
    await session(res,user.id,"saml");
    return res.redirect("/");});
@@ -420,6 +459,8 @@ export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
   let person=existing?await one("select * from people where id=$1",
    existing.person_id):await one(
    "select * from people where email=$1",input.email).catch(()=>null);
+  if(person&&person.team!==auth.team)
+   bad("SCIM user belongs to a different workspace",403);
   if(person?.hash)bad("Local password account cannot be SCIM-managed",403);
   const role=input.active?(person&&person.role!=="disabled"?
    person.role:"member"):"disabled";
@@ -428,8 +469,8 @@ export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
     returning *`,JSON.stringify(["scim",input.external_id]),
    input.email,role,auth.team);
   else person=await one(
-   `update people set email=$1,role=$2 where id=$3 returning *`,
-   input.email,role,person.id);
+   `update people set email=$1,role=$2 where id=$3 and team=$4 returning *`,
+   input.email,role,person.id,auth.team);
   if(!input.active)
    await rows("delete from sessions where person=$1",person.id);
   const row=existing?await one(
@@ -460,8 +501,8 @@ export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
      .map(x=>x.display_name);
     const role=roleForGroups(memberGroups,mappings);
     if(role&&role!==su.role){
-     await one("update people set role=$1 where id=$2 returning id",
-      role,su.person_id);
+     await one(`update people set role=$1 where id=$2 and team=$3
+      returning id`,role,su.person_id,auth.team);
      await rows("delete from sessions where person=$1",su.person_id);}}}}
  app.get("/scim/v2/ServiceProviderConfig",async(req,res)=>{
   await scimAuth(req);
@@ -636,6 +677,10 @@ export function installEnterpriseSso(app,{one,rows,allow,check,event,origin}){
    return reply({sample:true},201);}
   if(action==="save-provider"){admin();
    const p=validateProvider(req.body?.provider||{});
+   const slugOwner=await one(
+    "select team from sso_providers where slug=$1 and team<>$2 limit 1",
+    p.slug,team).catch(()=>null);
+   check(!slugOwner,"SSO slug is already used by another workspace",409);
    let sealed="";
    const secret=str(req.body?.provider?.client_secret,500);
    if(secret){

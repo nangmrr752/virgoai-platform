@@ -5,6 +5,7 @@
 // and raised as a deduped incident. Decoys serve only synthetic data —
 // never real secrets, records or credentials. See docs/ai-honeypot.md.
 import {createHash,randomBytes} from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
@@ -287,11 +288,7 @@ async function recordHit({one,event,notify},decoy,input){
 // get a plain 404 so the surface cannot be enumerated. Registered before
 // session auth in api.mjs. Serves synthetic data only.
 export function installHoneypotDecoys(app,{one,event,notify}){
- let windowStart=Date.now(),count=0;
  const handler=async(req,res)=>{
-  const now=Date.now();
-  if(now-windowStart>60000){windowStart=now;count=0;}
-  if(++count>6000)return res.status(429).json({error:"Too many requests"});
   const token=str(req.params.token,120);
   if(!/^virgo_hp_[0-9a-f]{48}$/.test(token))
    return res.status(404).json({error:"Not found"});
@@ -315,6 +312,7 @@ export function installHoneypotDecoys(app,{one,event,notify}){
  const parsers=[express.json({limit:"64kb"}),
   express.urlencoded({extended:false,limit:"64kb"}),
   express.text({limit:"64kb",type:"text/*"})];
- app.all("/honeypot/:token",...parsers,handler);
- app.all("/honeypot/:token/*splat",...parsers,handler);
+ const limit=rateLimiter({limit:6000});
+ app.all("/honeypot/:token",limit,...parsers,handler);
+ app.all("/honeypot/:token/*splat",limit,...parsers,handler);
 }

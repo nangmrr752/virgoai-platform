@@ -11,6 +11,7 @@ import { validateConfig, assertJob, simulateProfile, PROFILES } from "./agent.js
 import { executorConfig, executeProfile, snmpPacket,
   parseSnmpResponse } from "./executor.js";
 
+process.env.RELAY_ALLOW_ANY_LAN = "1"; // isolated fixture lab
 const job = (profile, port, host = "127.0.0.1", extra = {}) => ({
   id: 7, profile, port, nonce: "n1",
   target: { name: "core-switch", host, cidr: "127.0.0.0/8" }, ...extra,
@@ -150,7 +151,7 @@ test("real TCP banner: sends nothing, redacts secrets", async (t) => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   t.after(() => server.close());
   const result = await executeProfile(
-    job("tcp-service-banner", server.address().port), executorConfig({}));
+    job("tcp-service-banner", server.address().port), executorConfig({ RELAY_SNMP_COMMUNITY: "fixture" }));
   assert.equal(result.proof, "live-read");
   assert.match(result.assets[0].note, /SSH-2\.0-Fixture/);
   assert.ok(!JSON.stringify(result).includes("hunter2secret"));
@@ -175,10 +176,10 @@ test("real HTTPS health: pinned IP, TLS, self-signed only when explicit", async 
   t.after(() => server.close());
   const port = server.address().port;
   await assert.rejects(
-    executeProfile(job("https-health", port), executorConfig({})),
+    executeProfile(job("https-health", port), executorConfig({ RELAY_SNMP_COMMUNITY: "fixture" })),
     /TLS failed/);
   const result = await executeProfile(job("https-health", port),
-    executorConfig({ RELAY_HTTPS_ALLOW_SELF_SIGNED: "1" }));
+    executorConfig({ RELAY_HTTPS_ALLOW_SELF_SIGNED: "1", RELAY_SNMP_COMMUNITY: "fixture" }));
   assert.equal(result.proof, "live-read");
   assert.match(result.summary, /HTTP 200/);
   assert.match(result.assets[0].note, /cert expires in \d+d/);
@@ -246,7 +247,7 @@ test("real executor times out instead of hanging on a silent target", async (t) 
   socket.on("message", () => {}); // never answer
   await new Promise((r) => socket.bind(0, "127.0.0.1", r));
   t.after(() => socket.close());
-  const cfg = executorConfig({ RELAY_JOB_TIMEOUT_MS: "1000" });
+  const cfg = executorConfig({ RELAY_JOB_TIMEOUT_MS: "1000", RELAY_SNMP_COMMUNITY: "fixture" });
   await assert.rejects(
     executeProfile(job("snmp-system", socket.address().port), cfg),
     /timed out/);

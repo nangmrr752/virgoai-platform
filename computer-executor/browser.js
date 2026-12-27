@@ -35,13 +35,17 @@ export function effectiveAllowlist(body) {
     .map((h) => String(h).toLowerCase()).filter(Boolean);
   const env = (process.env.COMPUTER_ALLOWED_HOSTS || "")
     .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-  return env.length ? egress.filter((h) => env.includes(h)) : egress;
+  if (env.length) return egress.filter((h) => env.includes(h));
+  // Fail closed: job-defined egress only in an explicitly isolated lab.
+  return process.env.COMPUTER_ALLOW_JOB_EGRESS === "1" ? egress : [];
 }
 export function urlAllowed(raw, allowlist) {
   let url; try { url = new URL(raw); } catch { return false; }
   if (url.username || url.password) return false;
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!allowlist.includes(host)) return false;
+  if (/^(?:\d+\.\d+\.\d+\.\d+|::ffff:|64:ff9b:|fe[89ab]|f[cd]|169\.254\.|10\.|127\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host) &&
+      !(loopbackHttp() && isLoopback(host))) return false;
   if (url.protocol === "https:") return true;
   return url.protocol === "http:" && loopbackHttp() && isLoopback(host);
 }
@@ -90,6 +94,7 @@ async function launch() {
   const args = ["--headless=new", "--remote-debugging-port=0",
     `--user-data-dir=${dir}`, "--no-first-run", "--disable-extensions",
     "--disable-gpu", "--disable-dev-shm-usage", "--mute-audio",
+    "--disable-features=WebRTC,WebRtcHideLocalIpsWithMdns",
     "--no-proxy-server",
     "--window-size=1280,800", "about:blank"];
   if (process.env.COMPUTER_CHROMIUM_NO_SANDBOX === "1") args.unshift("--no-sandbox");
@@ -99,9 +104,8 @@ async function launch() {
     args.push(`--host-resolver-rules=${process.env.COMPUTER_CHROMIUM_HOST_RESOLVER_RULES}`);
   if (process.env.COMPUTER_CHROMIUM_IGNORE_CERT_ERRORS === "1")
     args.push("--ignore-certificate-errors");
-  const env = { ...process.env };
-  for (const k of Object.keys(env))
-    if (/proxy/i.test(k)) delete env[k]; // egress is direct + allowlisted
+  const env = { PATH: process.env.PATH || "/usr/bin:/bin",
+    HOME: dir, LANG: "C.UTF-8", TMPDIR: os.tmpdir() };
   const proc = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"], env });
   let stderr = "";
   proc.stderr.on("data", (d) => { stderr = (stderr + d).slice(-2000); });
@@ -249,8 +253,13 @@ async function runJob(body) {
   const started = Date.now();
   const timeoutMs = body.timeout_seconds * 1000;
   const work = (async () => {
+    const allowlist = effectiveAllowlist(body);
+    const targetKey = `${body.target?.name || ""}|${allowlist.join(",")}`;
+    if (session && session.targetKey && session.targetKey !== targetKey)
+      await closeBrowser();
     const s = await ensureSession();
-    s.allowlist = effectiveAllowlist(body);
+    s.targetKey = targetKey;
+    s.allowlist = allowlist;
     s.blocked = [];
     armIdle(s);
     if (!s.allowlist.length)
@@ -294,8 +303,12 @@ async function runJob(body) {
       await s.cdp.send("Input.dispatchMouseEvent",
         { type: "mouseReleased", x: found.x, y: found.y, button: "left", clickCount: 1 });
       if (body.tool === "browser.type") {
-        await evaluate(s, `(() => { const e = ${selectorExpr(body.args)};
-          if (e) e.focus(); })()`, 5000);
+        const focused = await evaluate(s, `(() => { const e = ${selectorExpr(body.args)};
+          if (!e) return false; e.focus();
+          return document.activeElement === e &&
+            (e.getAttribute('type') || '').toLowerCase() !== 'password'; })()`, 5000);
+        if (!focused)
+          throw Error("Approved element lost focus or became a password field; refusing to type");
         await s.cdp.send("Input.insertText", { text: String(body.args.text) });
         if (body.args.submit) {
           await s.cdp.send("Input.dispatchKeyEvent",
@@ -305,6 +318,10 @@ async function runJob(body) {
         }
       }
       await settle(s, 600);
+    } else if (body.tool === "browser.observe") {
+      const href = await evaluate(s, "location.href", 5000);
+      if (!urlAllowed(href, s.allowlist))
+        throw Error("Current page is outside this job egress allowlist; navigate first");
     } else if (body.tool !== "browser.observe") {
       throw Object.assign(Error(
         `${body.tool} is not implemented in the bundled browser executor; ` +

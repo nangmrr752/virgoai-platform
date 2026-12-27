@@ -6,6 +6,7 @@
 // Evaluation is deterministic: the same subject always lands in the
 // same bucket for a flag, so raising rollout only ever adds subjects.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
@@ -245,11 +246,9 @@ export function installFeatureFlags(app,{one,rows,allow,check,event,origin}){
 export function installFlagEvaluate(app,{one,rows}){
   // SDK evaluate: token identifies the workspace (Alertmanager pattern).
   // Installed before session auth in api.mjs; own JSON parser + rate cap.
-  let windowStart=0,count=0;
-  app.post("/api/flags/evaluate",express.json({limit:"64kb"}),async(req,res)=>{
-    const now=Date.now();
-    if(now-windowStart>60000){windowStart=now;count=0;}
-    if(++count>600)return res.status(429).json({error:"Rate limit — cache evaluations in your app"});
+  app.post("/api/flags/evaluate",rateLimiter({limit:600,
+    message:"Rate limit — cache evaluations in your app"}),
+    express.json({limit:"64kb"}),async(req,res)=>{
     const token=TOKEN.exec(req.headers.authorization||"")?.[1];
     if(!token)return res.status(401).json({error:"Bearer virgo_ff_ token required"});
     const row=await one(

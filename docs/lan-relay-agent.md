@@ -73,9 +73,12 @@ Node install steps.
 - The bundled `relay-agent/` executor performs real fixed-profile
   reads, proven in tests against local SNMP/HTTPS/TCP/DNS fixtures; a
   live customer device has not been claimed. SNMP is v2c only (no
-  v3 auth/privacy yet) and the community defaults to the well-known
-  read-only `public` unless the operator sets it in the agent
-  environment. HTTPS health checks one fixed path
+  v3 auth/privacy yet) and the community must be set explicitly in
+  the agent environment (no `public` fallback). The agent also
+  requires operator policy `RELAY_ALLOWED_CIDRS` (optional
+  `RELAY_ALLOWED_PORTS`); literal/resolved targets outside it and
+  link-local/metadata addresses are refused. Only an isolated lab
+  may set `RELAY_ALLOW_ANY_LAN=1`. HTTPS health checks one fixed path
   (`RELAY_HTTPS_HEALTH_PATH`, default `/`) and self-signed certificates
   are refused unless `RELAY_HTTPS_ALLOW_SELF_SIGNED=1` or a CA file is
   provided. The **Simulate agent run** button and

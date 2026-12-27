@@ -20,7 +20,7 @@ the database, next to the original environment-configured OIDC
   first enabled provider when no environment OIDC is configured.
 - Client secret: paste it once (sealed with AES-256-GCM under
   `SETTINGS_KEY`) or reference an environment variable by name, e.g.
-  `env:OIDC_CLIENT_SECRET`. Secrets are never returned by the API.
+  `env:SSO_CLIENT_SECRET_MAIN`. Secrets are never returned by the API.
 
 ## SAML 2.0
 

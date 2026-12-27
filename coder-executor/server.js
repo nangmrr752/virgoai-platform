@@ -167,7 +167,8 @@ async function validate(body, { signal } = {}) {
     // Dependency installation occurs in an ephemeral container with no credentials mounted. It may need
     // network access for package downloads; actual tests run in a separate no-network container.
     const install = await run("docker", [
-      "run", "--rm", "--network=bridge", "--read-only", "--user=1000:1000",
+      "run", "--rm", `--network=${process.env.CODER_INSTALL_NETWORK || "none"}`,
+      "--read-only", "--user=1000:1000",
       "--cap-drop=ALL", "--security-opt=no-new-privileges",
       "--memory=1g", "--memory-swap=1g", "--cpus=2", "--pids-limit=128",
       "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m",
@@ -236,7 +237,7 @@ export const server = http.createServer(async (req, res) => {
 });
 server.headersTimeout = 10_000;
 server.requestTimeout = 550_000;
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) server.listen(PORT, "0.0.0.0", () => console.log(`Coder executor listening on ${PORT}`));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) server.listen(PORT, process.env.CODER_BIND_HOST || "127.0.0.1", () => console.log(`Coder executor listening on ${PORT}`));
 
 export async function checkoutRepository(workspace, body, { signal } = {}) {
   assertAllowedTarget(body);

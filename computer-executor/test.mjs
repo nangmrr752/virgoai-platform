@@ -6,6 +6,7 @@ import { runBrowserJob, closeBrowser, findChromium, urlAllowed }
   from "./browser.js";
 import { runDesktopJob, closeDesktop, desktopAvailable } from "./desktop.js";
 import { runTerminalJob } from "./terminal.js";
+process.env.COMPUTER_ALLOW_JOB_EGRESS = "1"; // isolated fixture lab
 const base = { tool: "browser.navigate",
   args: { url: "https://lab.example.com/" },
   exact_hash: "a".repeat(64), observation_hash: "b".repeat(64),

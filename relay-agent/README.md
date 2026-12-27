@@ -25,6 +25,8 @@ docker run -d --restart unless-stopped --read-only --cap-drop=ALL \
   --security-opt=no-new-privileges --memory=128m \
   -e VIRGO_URL=https://your-virgo.example.org \
   -e RELAY_TOKEN=virgo_relay_… \
+  -e RELAY_ALLOWED_CIDRS=192.168.10.0/24 \
+  -e RELAY_SNMP_COMMUNITY=change-me \
   virgo-relay-agent
 ```
 
@@ -32,13 +34,20 @@ Or without Docker (Node 22+):
 
 ```bash
 VIRGO_URL=https://your-virgo.example.org RELAY_TOKEN=virgo_relay_… \
+  RELAY_ALLOWED_CIDRS=192.168.10.0/24 RELAY_SNMP_COMMUNITY=change-me \
   node relay-agent/agent.js          # add --once for a single poll
 ```
 
-Optional environment (credentials live here, never in job payloads):
+Required operator policy (credentials live here, never in job payloads):
 
-- `RELAY_SNMP_COMMUNITY` — SNMPv2c read community (default `public`);
-  or `RELAY_SNMP_COMMUNITY_REF=MY_VAR` to read it from another env var.
+- `RELAY_ALLOWED_CIDRS` — comma-separated CIDRs this agent may contact;
+  literal and resolved targets outside them are refused, and
+  link-local/metadata addresses are always refused. Optional
+  `RELAY_ALLOWED_PORTS` further bounds ports. Only an isolated lab
+  may set `RELAY_ALLOW_ANY_LAN=1` instead.
+- `RELAY_SNMP_COMMUNITY` — SNMPv2c read community; **required** for
+  SNMP profiles (there is no `public` fallback), or
+  `RELAY_SNMP_COMMUNITY_REF=MY_VAR` to read it from another env var.
 - `RELAY_HTTPS_HEALTH_PATH` — fixed health path (default `/`).
 - `RELAY_HTTPS_CA_FILE` — CA bundle for internal PKI;
   `RELAY_HTTPS_ALLOW_SELF_SIGNED=1` explicitly accepts self-signed.

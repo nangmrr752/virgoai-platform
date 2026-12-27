@@ -13,7 +13,7 @@ Virgo's integrations are proven at three levels. Do not claim a higher level tha
 Credentials come from environment variables only and are never printed. Set just the ones you own:
 
 ```sh
-SLACK_BOT_TOKEN=xoxb-... SLACK_CHANNEL=C0123456789 \
+VENDOR_CREDENTIAL_SLACK=xoxb-... SLACK_CHANNEL=C0123456789 \
 JIRA_BASE_URL=https://you.atlassian.net JIRA_EMAIL=you@example.org JIRA_API_TOKEN=... JIRA_PROJECT=OPS \
 SERVICENOW_ARTICLE_URL=https://you.service-now.com/api/now/table/kb_knowledge/<sys_id> SERVICENOW_TOKEN=... \
 SPLUNK_BASE_URL=https://splunk.example.org:8089 SPLUNK_TOKEN=... SPLUNK_INDEX=main \

@@ -45,6 +45,11 @@ export function cleanPath(path = "") {
   if (!p) return "";
   if (p.length > 1024 || p.includes("\0")) throw fail("Invalid path");
   const parts = p.split("/");
+  const lower = p.toLowerCase();
+  if (lower.startsWith(".github/workflows/") || lower === ".gitlab-ci.yml" ||
+      lower.startsWith(".gitlab/ci/") || lower === "azure-pipelines.yml" ||
+      lower.startsWith(".circleci/") || lower === "jenkinsfile")
+    throw fail("CI workflow files cannot be edited or committed from Coder; change them through reviewed repository tooling", 403);
   for (const s of parts) {
     if (!s || s === "." || s === "..") throw fail("Invalid path");
     if (hidden(s))

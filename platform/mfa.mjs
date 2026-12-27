@@ -275,6 +275,8 @@ export function installMfa({ app, rows, one, check, event, session, consumeLogin
     // Registered before the sign-in and admin guards in api.mjs, so check both here.
     check(req.user, "Sign in again", 401);
     check(req.user.modules?.includes("Admin"), "Forbidden", 403);
+    check(!(req.user.local && !req.user.mfa_on && await requiredFor(req.user)),
+      "Set up two-step sign-in to continue", 403);
     const id = req.body.id;
     check(Number.isInteger(id) && id !== req.user.id, "Reset your own two-step sign-in from your account", 400);
     const who = await one(

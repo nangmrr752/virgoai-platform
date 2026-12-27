@@ -5,6 +5,7 @@
 // Approvals bind tool + canonical args + content hash, need a different
 // operator, expire, and are consumed once. See docs/prompt-firewall.md.
 import {createHash,randomBytes} from "node:crypto";
+import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
 import {redactLog} from "./log-anomaly.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
@@ -303,13 +304,9 @@ export function installPromptFirewall(app,{one,rows,allow,check,event,notify}){
 // pattern). Registered before session auth in api.mjs.
 export function installPromptFirewallEvaluate(app,{one,rows,event,notify}){
  const record=makeRecord({one,rows,event,notify});
- let windowStart=Date.now(),count=0;
- app.post("/api/prompt-firewall/evaluate",
+ app.post("/api/prompt-firewall/evaluate",rateLimiter({limit:6000,
+   message:"Prompt firewall evaluate cap — cache decisions briefly"}),
   express.json({limit:"256kb"}),async(req,res)=>{
-   const now=Date.now();
-   if(now-windowStart>60000){windowStart=now;count=0;}
-   if(++count>6000)return res.status(429)
-    .json({error:"Prompt firewall evaluate cap — cache decisions briefly"});
    const m=/^Bearer (virgo_pf_[0-9a-f]{64})$/
     .exec(req.get("authorization")||"");
    if(!m)return res.status(401)

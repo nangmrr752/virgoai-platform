@@ -539,7 +539,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       let payload;
       try{
         const response=await fetch(url.replace(/\/+$/,"")+"/v1/run",{
-          method:"POST",
+          method:"POST",redirect:"error",
           headers:{"content-type":"application/json",
             authorization:"Bearer "+token},
           body:JSON.stringify({call_id:Number(call.id),tool:call.tool,args,

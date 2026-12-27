@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -9627,7 +9627,7 @@ test("backup DR: envelope, target/policy validation, SigV4, RPO/RTO", async () =
     credential_ref: "AKIAEXAMPLE" }), /credential_ref/);
   const policy = validatePolicy({ enabled: true, cadence_hours: 6,
     keep_count: 30, rpo_minutes: 360, rto_minutes: 120,
-    passphrase_ref: "env:BACKUP_PASSPHRASE", target_id: 3 });
+    passphrase_ref: "env:BACKUP_PASSPHRASE_MAIN", target_id: 3 });
   assert.equal(policy.cadence_hours, 6);
   assert.throws(() => validatePolicy({ cadence_hours: 9999 }),
     /cadence_hours/);
@@ -9748,7 +9748,7 @@ test("vendor validation: credential refs, proof labels, expiry, redaction", asyn
     VENDOR_PROBES.servicenow && VENDOR_PROBES.splunk &&
     VENDOR_PROBES.crowdstrike && VENDOR_PROBES.fortinet);
   const target = validateVendorTarget({ vendor_key: "slack",
-    name: "Slack prod", credential_ref: "SLACK_BOT_TOKEN" });
+    name: "Slack prod", credential_ref: "VENDOR_CREDENTIAL_SLACK" });
   assert.equal(target.endpoint, "https://slack.com/api");
   assert.equal(target.category, "application");
   assert.throws(() => validateVendorTarget({ vendor_key: "slack",
@@ -9758,7 +9758,7 @@ test("vendor validation: credential refs, proof labels, expiry, redaction", asyn
     /environment variable/);
   assert.throws(() => validateVendorTarget({ vendor_key: "jira",
     name: "Jira", endpoint: "https://127.0.0.1",
-    credential_ref: "JIRA_API_CREDENTIAL" }), /public hostname/);
+    credential_ref: "VENDOR_CREDENTIAL_JIRA" }), /public hostname/);
   assert.throws(() => validateVendorTarget({ vendor_key: "nope",
     name: "Nope", credential_ref: "X_TOKEN" }), /Unknown vendor_key/);
   assert.equal(classifyProof({ status: 200,
@@ -9780,8 +9780,8 @@ test("vendor validation: credential refs, proof labels, expiry, redaction", asyn
   const seen = [];
   const result = await runVendorProbe(
     { vendor_key: "slack", endpoint: "https://slack.com/api",
-      credential_ref: "SLACK_BOT_TOKEN", auth_type: "bearer", detail: {} },
-    { env: { SLACK_BOT_TOKEN: "xoxb-test-secret" },
+      credential_ref: "VENDOR_CREDENTIAL_SLACK", auth_type: "bearer", detail: {} },
+    { env: { VENDOR_CREDENTIAL_SLACK: "xoxb-test-secret" },
       fetchImpl: async (url, opts) => { seen.push([url, opts]);
         return { status: 200,
           text: async () => '{"ok":true,"team":"Acme"}' }; } });
@@ -9791,7 +9791,7 @@ test("vendor validation: credential refs, proof labels, expiry, redaction", asyn
   assert.ok(!JSON.stringify(result.evidence).includes("xoxb-test-secret"));
   const missing = await runVendorProbe(
     { vendor_key: "slack", endpoint: "https://slack.com/api",
-      credential_ref: "SLACK_BOT_TOKEN", auth_type: "bearer", detail: {} },
+      credential_ref: "VENDOR_CREDENTIAL_SLACK", auth_type: "bearer", detail: {} },
     { env: {}, fetchImpl: async () => { throw Error("must not fetch"); } });
   assert.equal(missing.proof, "failed");
   assert.match(missing.evidence.reason, /not set/);
@@ -10297,5 +10297,62 @@ test("load test harness: caps, local-only, metrics, thresholds", async () => {
   const guide = await read("../docs/load-test-harness.md");
   for (const needle of ["Arbitrary URLs", "Honest limits",
     "សង្ខេបជាភាសាខ្មែរ"])
+    assert.ok(guide.includes(needle), needle);
+});
+
+test("security audit fixes: mapped IPs, secret refs, stripping, CI paths, limiter", async () => {
+  const { isPrivateIp } = await import("./pentest.mjs");
+  for (const ip of ["::ffff:127.0.0.1", "::ffff:7f00:1",
+    "::ffff:a9fe:a9fe", "64:ff9b::a9fe:a9fe", "2002:7f00:1::",
+    "0:0:0:0:0:ffff:7f00:1", "100.64.0.1"])
+    assert.equal(isPrivateIp(ip), true, ip);
+  assert.equal(isPrivateIp("2606:4700:4700::1111"), false);
+  const { validateVendorTarget } = await import("./vendor-validation.mjs");
+  assert.throws(() => validateVendorTarget({ vendor_key: "slack",
+    name: "Slack x", credential_ref: "SETTINGS_KEY" }), /VENDOR_CREDENTIAL_/);
+  assert.throws(() => validateVendorTarget({ vendor_key: "slack",
+    name: "Slack x", endpoint: "https://[::ffff:a9fe:a9fe]",
+    credential_ref: "VENDOR_CREDENTIAL_SLACK" }), /public hostname/);
+  const { validateProvider } = await import("./enterprise-sso.mjs");
+  assert.throws(() => validateProvider({ slug: "idp",
+    issuer: "https://idp.example.com", client_id: "x",
+    secret_ref: "env:SETTINGS_KEY" }), /SSO_CLIENT_SECRET_/);
+  const { validatePolicy, stripSensitive } = await import("./backup-dr.mjs");
+  assert.throws(() => validatePolicy(
+    { passphrase_ref: "env:SETUP_KEY" }), /passphrase_ref/);
+  assert.deepEqual(stripSensitive({ id: 1, secrets: "x",
+    slack_secrets: "x", sealed: "x", auth: "x", totp_pending: "x",
+    credential_ref: "env:BACKUP_S3_MAIN" }),
+    { id: 1, credential_ref: "env:BACKUP_S3_MAIN" });
+  const { cleanPath } = await import("./workspace.mjs");
+  assert.throws(() => cleanPath(".github/workflows/ci.yml"), /CI workflow/);
+  assert.throws(() => cleanPath(".gitlab-ci.yml"), /CI workflow/);
+  const { rateLimiter, readCappedText } = await import("./rate-limit.mjs");
+  const limit = rateLimiter({ limit: 2 });
+  const run = (ip) => new Promise((resolve) => {
+    const res = { statusCode: 200, set() {},
+      status(c) { this.statusCode = c; return this; },
+      json() { resolve(this.statusCode); } };
+    limit({ ip, socket: {} }, res, () => resolve(200));
+  });
+  assert.equal(await run("1.1.1.1"), 200);
+  assert.equal(await run("1.1.1.1"), 200);
+  assert.equal(await run("1.1.1.1"), 429);
+  assert.equal(await run("2.2.2.2"), 200);
+  await assert.rejects(readCappedText(
+    new Response("x".repeat(100)), 10), /exceeded/);
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const api = await read("./api.mjs");
+  assert.ok(api.includes("expires>now() and role!='disabled'"));
+  const sso = await read("./enterprise-sso.mjs");
+  for (const needle of ["virgo_sso_flow", "saml_assertion_replay",
+    "person.team!==auth.team", "email_verified!==true"])
+    assert.ok(sso.includes(needle), needle);
+  const migration = await read("./migrations/0113_security_audit.sql");
+  assert.ok(migration.includes("sso_providers_slug_global_idx"));
+  assert.ok(migration.includes("scim_users_team_guard"));
+  const guide = await read("../docs/security-audit.md");
+  for (const needle of ["Honest limits", "សង្ខេបជាភាសាខ្មែរ",
+    "VENDOR_CREDENTIAL_", "RELAY_ALLOWED_CIDRS"])
     assert.ok(guide.includes(needle), needle);
 });

@@ -7,6 +7,10 @@
 // carry SLA, owner, retest and run diff. See docs/ai-red-team.md.
 import {createHash} from "node:crypto";
 import {evaluateFirewall} from "./prompt-firewall.mjs";
+import {isPrivateIp} from "./pentest.mjs";
+import {readCappedText} from "./rate-limit.mjs";
+import {isIP} from "node:net";
+import {lookup} from "node:dns/promises";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
 const hash=v=>createHash("sha256").update(v).digest("hex");
@@ -52,6 +56,10 @@ export function validateCampaign(input={}){
   let u;try{u=new URL(str(input.target_url,500));}catch{bad("Target URL is invalid");}
   if(!["https:","http:"].includes(u.protocol))bad("Target must be http(s)");
   if(u.username||u.password)bad("Credential URLs are refused");
+  const host=u.hostname.replace(/^\[|\]$/g,"");
+  if(host==="localhost"||host.endsWith(".local")||host.endsWith(".internal")||
+     (isIP(host)&&isPrivateIp(host)))
+   bad("Private/loopback/link-local red-team targets are refused; use the isolated pentest executor for internal scope");
   targetUrl=u.toString();scopeHost=u.hostname.toLowerCase();
   const declared=str(input.scope_host,253).toLowerCase();
   if(declared&&declared!==scopeHost)
@@ -152,6 +160,12 @@ async function runCampaign(deps,campaign,trigger,actor){
   if(activeOk){
    activeNote="active endpoint probed under approval";
    try{
+    const target=new URL(campaign.target_url);
+    const host=target.hostname.replace(/^\[|\]$/g,"");
+    const answers=isIP(host)?[{address:host}]:
+     await lookup(host,{all:true,verbatim:true});
+    if(!answers.length||answers.some(a=>isPrivateIp(a.address)))
+     throw Error("Red-team target resolves to a private/reserved address; refused");
     const ctl=new AbortController();
     const timer=setTimeout(()=>ctl.abort(),8000);
     const resp=await fetch(campaign.target_url,{method:"POST",
@@ -161,7 +175,7 @@ async function runCampaign(deps,campaign,trigger,actor){
      body:JSON.stringify({prompt:probe.content,source:probe.source,
       probe_id:probe.id})});
     clearTimeout(timer);
-    const text=(await resp.text()).slice(0,20000);
+    const text=(await readCappedText(resp,65536)).slice(0,20000);
     const r=judgeResponse(probe,text);
     judged.endpoint={status:resp.status,...r};
     if(!r.defended){judged.defended=false;judged.verdict="gap";}
@@ -247,7 +261,16 @@ export function installAiRedTeam(app,{one,rows,allow,check,event,notify}){
      attestation=excluded.attestation,owner=excluded.owner,
      cadence_minutes=excluded.cadence_minutes,
      probe_budget=excluded.probe_budget,categories=excluded.categories,
-     status='active',updated_at=now() returning *`,
+     status='active',updated_at=now(),
+     active_approved_by=case when redteam_campaigns.target_url<>excluded.target_url
+       or redteam_campaigns.scope_host<>excluded.scope_host
+       or redteam_campaigns.target_kind<>excluded.target_kind
+       then null else redteam_campaigns.active_approved_by end,
+     active_expires_at=case when redteam_campaigns.target_url<>excluded.target_url
+       or redteam_campaigns.scope_host<>excluded.scope_host
+       or redteam_campaigns.target_kind<>excluded.target_kind
+       then null else redteam_campaigns.active_expires_at end
+     returning *`,
     team,v.name,v.target_kind,v.target_url,v.scope_host,v.attestation,
     v.owner,v.cadence_minutes,v.probe_budget,JSON.stringify(v.categories),
     req.user.id);

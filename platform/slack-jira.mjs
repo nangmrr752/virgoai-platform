@@ -1186,7 +1186,7 @@ export function installSlackJiraWebhooks(app, { one, check, service }) {
         .handleInteraction(payload, found)
         .catch(() => ({ text: "Virgo could not apply that action. Open the incident in Virgo to check its state." }));
       await fetch(responseUrl, {
-        method: "POST",
+        method: "POST", redirect:"error",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(
           result.replace_original ? result : { response_type: "ephemeral", text: result.text },

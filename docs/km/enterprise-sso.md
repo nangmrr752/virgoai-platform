@@ -20,7 +20,7 @@ Admin → Enterprise SSO (`#Admin/sso`) កំណត់រចនាសម្ព�
   នៅពេលគ្មាន OIDC បរិស្ថានដែលបានកំណត់រចនាសម្ព័ន្ធ។
 - Client secret: បិទភ្ជាប់វាម្តង (បិទជិត AES-256-GCM ក្រោម
   `SETTINGS_KEY`) ឬយោងអថេរបរិស្ថានតាមឈ្មោះ ឧ.
-  `env:OIDC_CLIENT_SECRET`។ Secret មិនដែលត្រូវបានត្រឡប់ដោយ API ទេ។
+  `env:SSO_CLIENT_SECRET_MAIN`។ Secret មិនដែលត្រូវបានត្រឡប់ដោយ API ទេ។
 
 ## SAML 2.0
 

@@ -55,8 +55,11 @@ approve **and** dispatch, atomic dispatch claim, timeout (5–120s) and
 output caps (1–64 KiB, redacted):
 
 - Browser: `navigate` (credential-free https, host inside the target
-  egress allowlist), `click` / `type` (selector or element id from the
-  observation, text ≤500 chars, no secrets).
+  egress allowlist intersected with the operator's
+  `COMPUTER_ALLOWED_HOSTS` — without it browser egress fails closed;
+  lab opt-out `COMPUTER_ALLOW_JOB_EGRESS=1`), `click` / `type`
+  (selector or element id from the observation, text ≤500 chars, no
+  secrets, password fields refused and re-verified before typing).
 - Desktop: `click` (bounded coordinates/button), `type` (≤500 chars),
   `key` (bounded catalog keys only).
 - Terminal: `run_profile` fixed read/diagnostic profiles only

@@ -109,4 +109,5 @@
 !demo-studio.mjs
 !release-automation.mjs
 !load-test.mjs
+!rate-limit.mjs
 !account-locale.mjs
