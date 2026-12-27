@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Download, Plus } from "lucide-react";
-import { fmtDay, plural } from "./format.js";
+import { fmtDay, fmtMonthDay, fmtNumber, fmtPercent, plural } from "./format.js";
 import { MyWork } from "./my-work.jsx";
-export function Overview({ user, org, go, fail, icons, api, openResult }) {
+export function Overview({ user, org, go, fail, icons, api, openResult, t = (key) => key }) {
   const [days, period] = useState(7),
     [data, set] = useState(null),
     [filter, select] = useState("");
@@ -57,39 +57,39 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
     <section className="overview stack">
       <div className="overview-head">
         <div>
-          <h1>Overview</h1>
+          <h1>{t("overview.title")}</h1>
           <small>
             {org.name} · {user.team}
           </small>
         </div>
         <button className="primary" onClick={() => go("Chat")}>
-          <Plus /> New chat
+          <Plus /> {t("overview.newChat")}
         </button>
       </div>
       <MyWork user={user} api={api} go={go} openResult={openResult} />
       <div className="row wrap page-head">
-        <h2>{user.role === "admin" ? "Workspace activity" : "My activity"}</h2>
+        <h2>{user.role === "admin" ? t("overview.workspaceActivity") : t("overview.myActivity")}</h2>
         <select
           className="right compact"
           value={days}
-          aria-label="Reporting period"
+          aria-label={t("overview.reportingPeriod")}
           onChange={(e) => period(+e.target.value)}
         >
           {[7, 30, 90].map((n) => (
             <option value={n} key={n}>
-              Last {n} days
+              {t("overview.lastDays", { days: fmtNumber(n) })}
             </option>
           ))}
         </select>
       </div>
       <div className="kpis">
         {[
-          ["Events", total.toLocaleString("en")],
+          ["Events", fmtNumber(total)],
           [
             "Success rate",
-            total ? +(((total - failed) * 100) / total).toFixed(1) + "%" : "—",
+            total ? fmtPercent((total - failed) / total, 1) : "—",
           ],
-          ["Failures", failed.toLocaleString("en")],
+          ["Failures", fmtNumber(failed)],
         ].map(([name, value]) => (
           <div key={name} className="card">
             <small>{name}</small>
@@ -142,11 +142,7 @@ export function Overview({ user, org, go, fail, icons, api, openResult }) {
                     {fmtDay(date + "T12:00")} · {failed} failed
                   </span>
                   <small data-alt={((days - 1 - i) / step) % 2 === 1 || undefined}>
-                    {(days - 1 - i) % step === 0 &&
-                      new Date(date + "T12:00").toLocaleDateString("en", {
-                        month: "short",
-                        day: "numeric",
-                      })}
+                    {(days - 1 - i) % step === 0 && fmtMonthDay(date + "T12:00")}
                   </small>
                 </div>
               ))}

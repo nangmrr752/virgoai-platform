@@ -41,7 +41,7 @@
 - Inference policies, per-user quotas, AI cost reporting, and searchable, paginated audit history with filtered CSV export.
 
 ### And the rest of the team platform
-Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspace, Studio workflow automation, Bots and Agents with approved MCP tools, and a deep Admin console — with a Khmer-inspired interface and English/Khmer support.
+Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspace, Studio workflow automation, Bots and Agents with approved MCP tools, and a deep Admin console — with a Khmer-inspired interface and an English/Khmer (EN | ខ្មែរ) shell — translated workflows, navigation and search, Khmer dates/numbers, per-browser language choice ([docs/khmer-localization.md](docs/khmer-localization.md)).
 
 | Workflow | What you can do |
 | --- | --- |

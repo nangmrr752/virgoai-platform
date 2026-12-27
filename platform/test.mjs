@@ -8468,6 +8468,55 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.deepEqual(cleanNavIds(["chat", "pentest"], admin), ["chat", "pentest"]);
 });
 
+test("khmer localization: catalog, fallback, labels, dates and numbers", async () => {
+  const { SUPPORTED_LOCALES, MESSAGES, normalizeLocale, detectLocale, translate,
+    workflowLabel, workflowDescription, featureLabel, FEATURE_LABELS_KM } =
+    await import("./src/i18n.js");
+  const { WORKFLOWS, FEATURES } = await import("./src/navigation.js");
+  const { setFormatLocale, fmtDate, fmtDay, fmtNumber, fmtPercent, plural } =
+    await import("./src/format.js");
+  assert.deepEqual(SUPPORTED_LOCALES, ["en", "km"]);
+  assert.equal(normalizeLocale("km-KH"), "km");
+  assert.equal(normalizeLocale("en-GB"), "en");
+  assert.equal(normalizeLocale("fr"), "en");
+  assert.equal(detectLocale("km", "en-US"), "km"); // stored choice wins
+  assert.equal(detectLocale("", "km-KH"), "km");
+  assert.equal(detectLocale(null, null), "en");
+  // Every English key has a Khmer translation and vice versa.
+  assert.deepEqual(Object.keys(MESSAGES.km).sort(), Object.keys(MESSAGES.en).sort());
+  for (const [key, value] of Object.entries(MESSAGES.km))
+    assert.ok(value && value !== key, key);
+  assert.equal(translate("km", "nav.signOut"), "ចាកចេញ");
+  assert.equal(translate("en", "nav.signOut"), "Sign out");
+  assert.equal(translate("km", "nav.favorite", { label: "ជជែក" }), "ដាក់ចំណូលចិត្ត ជជែក");
+  assert.equal(translate("km", "missing.key"), "missing.key"); // key fallback
+  assert.equal(translate("fr", "nav.signOut"), "Sign out"); // locale fallback
+  // All nine workflows and every registered feature carry a Khmer label.
+  for (const [name, description] of WORKFLOWS) {
+    assert.ok(workflowLabel("km", name), name);
+    assert.notEqual(workflowLabel("km", name), name, name);
+    assert.ok(workflowDescription("km", name, description), name);
+    assert.equal(workflowLabel("en", name), name);
+  }
+  assert.equal(Object.keys(FEATURE_LABELS_KM).length, FEATURES.length);
+  for (const feature of FEATURES)
+    assert.ok(featureLabel("km", feature), feature.id);
+  assert.equal(featureLabel("km", FEATURES.find((f) => f.id === "chat")), "ជជែក");
+  assert.equal(featureLabel("en", FEATURES.find((f) => f.id === "chat")), "Chat");
+  // Dates/numbers follow the shell locale; Khmer numerals localize.
+  setFormatLocale("en");
+  assert.match(fmtDay("2026-12-27"), /Dec 27, 2026/);
+  assert.equal(fmtNumber(1234), "1,234");
+  assert.equal(plural(3, "file"), "3 files");
+  setFormatLocale("km");
+  assert.match(fmtDay("2026-12-27"), /២៧/); // Khmer digit 27
+  assert.match(fmtDate("2026-12-27T12:00:00"), /២០២៦/);
+  assert.equal(fmtNumber(1234), "១.២៣៤"); // km grouping separator
+  assert.match(fmtPercent(0.5), /៥០/);
+  assert.equal(plural(3, "ឯកសារ"), "៣ ឯកសារ"); // no plural suffix in Khmer
+  setFormatLocale("en");
+});
+
 test("alert noise: Alertmanager/CSV parse, cluster, flap, dedupe, diff", async () => {
   const { parseAlerts, analyzeNoise, diffNoise, alertTemplate,
     templateSummary, parseAiSummary, sampleAlerts } =

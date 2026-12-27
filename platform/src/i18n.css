@@ -1,0 +1,60 @@
+/* English / Khmer language switcher + Khmer typography.
+   The bundled Noto Sans Khmer face is declared in style.css as `Khmer`;
+   when Khmer is active it leads the stack so Latin product names and
+   Khmer script share one clean voice, with a taller line-height for
+   Khmer ascenders/descenders. */
+html[lang="km"] body {
+  font-family: Khmer, system-ui, sans-serif;
+  line-height: 1.65;
+}
+html[lang="km"] h1,
+html[lang="km"] h2,
+html[lang="km"] h3 {
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  flex: none;
+}
+.language-switch button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: transparent;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+.language-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(36 84 184 / .35);
+}
+[data-theme="dark"] .language-switch {
+  background: rgb(255 255 255 / .05);
+}
+.login .language-switch {
+  align-self: flex-end;
+}
+@media (max-width: 760px) {
+  .language-switch button {
+    min-height: 36px;
+    padding: 4px 9px;
+  }
+  header .crumbs {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  header .crumbs > span:first-child {
+    display: none;
+  }
+}

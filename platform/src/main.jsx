@@ -1,4 +1,9 @@
 import { maskDraft } from "./mask.js";
+import {
+  SUPPORTED_LOCALES, LOCALE_NAMES, LOCALE_STORAGE_KEY, detectLocale,
+  translate, workflowLabel, workflowDescription, featureLabel,
+} from "./i18n.js";
+import { setFormatLocale } from "./format.js";
 import {Routing} from "./routing.jsx";
 import { Operations } from "./operations.jsx";
 import { Governance } from "./governance.jsx";
@@ -96,6 +101,7 @@ import "./calm.css";
 import "./polish.css";
 import "./theme.css";
 import "./navigation.css";
+import "./i18n.css";
 const icons = {
   Overview: LayoutDashboard,
   Operations: Server,
@@ -149,7 +155,7 @@ async function api(path, data, signal) {
   if (!r.ok) {
     // A proxy or restart can answer with HTML instead of the API's JSON.
     const body = await r.json().catch(() => null);
-    throw Error(body?.error || `Virgo is unavailable (${r.status}). Try again shortly.`);
+    throw Error(body?.error || translate(detectLocale(localStorage.getItem(LOCALE_STORAGE_KEY), navigator.language), "boot.unavailable", { status: r.status }));
   }
   return signal ? r.body.pipeThrough(new TextDecoderStream()) : r.json();
 }
@@ -165,7 +171,25 @@ function Brand() {
     </strong>
   );
 }
-function Login({ setup, sso, reload }) {
+function LanguageSwitch({ locale, setLocale, t }) {
+  return (
+    <div className="language-switch" role="group" aria-label={t("nav.language")}>
+      {SUPPORTED_LOCALES.map((code) => (
+        <button
+          type="button"
+          key={code}
+          lang={code}
+          aria-pressed={locale === code}
+          aria-label={t("nav.switchLanguage", { language: LOCALE_NAMES[code] })}
+          onClick={() => setLocale(code)}
+        >
+          {code === "en" ? "EN" : LOCALE_NAMES[code]}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Login({ setup, sso, reload, locale, setLocale, t }) {
   const [error, set] = useState(() => {
     const e = new URLSearchParams(location.search).get("signin_error") || "";
     if (e) history.replaceState(null, "", location.pathname + location.hash);
@@ -195,6 +219,7 @@ function Login({ setup, sso, reload }) {
     return (
       <main className="login">
         <div className="card stack">
+          <LanguageSwitch locale={locale} setLocale={setLocale} t={t} />
           <Brand />
           <CodeStep
             api={api}
@@ -223,8 +248,9 @@ function Login({ setup, sso, reload }) {
           }
         }}
       >
+        <LanguageSwitch locale={locale} setLocale={setLocale} t={t} />
         <Brand />
-        <h1>{setup ? "Create your workspace" : "Welcome back"}</h1>
+        <h1>{setup ? t("auth.createWorkspace") : t("auth.welcomeBack")}</h1>
         {setup && (
           <>
             <label>
@@ -1963,6 +1989,9 @@ function App() {
     [drawer, open] = useState(false),
     [error, warn] = useState(""),
     [dark, theme] = useState(localStorage.theme === "dark"),
+    [locale, setLocale] = useState(() =>
+      detectLocale(localStorage.getItem(LOCALE_STORAGE_KEY), navigator.language),
+    ),
     [account, setAccount] = useState(false),
     [palette, setPalette] = useState(false),
     [query, setQuery] = useState(""),
@@ -1970,6 +1999,16 @@ function App() {
     [target, setTarget] = useState(null),
     [visit, setVisit] = useState(0);
   const drawerRef = useRef(null);
+  const t = (key, params) => translate(locale, key, params);
+  // Synchronous: children render after this body, so their dates/numbers
+  // must already see the new locale (an effect would lag one render).
+  setFormatLocale(locale);
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dataset.locale = locale;
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    setFormatLocale(locale);
+  }, [locale]);
   useEffect(() => {
     const narrow = matchMedia("(max-width: 1100px)");
     const phone = matchMedia("(max-width: 760px)");
@@ -1985,8 +2024,8 @@ function App() {
   useEffect(() => {
     document.title = feature.id === "overview"
       ? "Virgo AI"
-      : `${feature.label} · ${feature.workflow} · Virgo AI`;
-  }, [feature]);
+      : `${featureLabel(locale, feature)} · ${workflowLabel(locale, feature.workflow)} · Virgo AI`;
+  }, [feature, locale]);
   const fail = (e) => warn(e.message);
   const reload = () => api("state").then(set);
   useEffect(() => {
@@ -2107,33 +2146,33 @@ function App() {
     return (
       <main className="boot" role={error ? "alert" : "status"}>
         <Brand />
-        <p>{error || "Opening Virgo…"}</p>
+        <p>{error || t("boot.opening")}</p>
         {error && (
           <button className="primary" onClick={() => location.reload()}>
-            Try again
+            {t("boot.tryAgain")}
           </button>
         )}
       </main>
     );
-  if (!state.user) return <Login {...state} reload={reload} />;
+  if (!state.user) return <Login {...state} reload={reload} locale={locale} setLocale={setLocale} t={t} />;
   if (state.user.mfaSetupRequired)
     return (
       <main className="login">
         <div className="card stack">
           <Brand />
-          <h1>Set up two-step sign-in</h1>
+          <h1>{t("auth.setupTwoStep")}</h1>
           <TwoStep api={api} fail={fail} onChange={reload} forced />
           {error && <span role="alert">{error}</span>}
           <button
             className="link-button"
             onClick={() => api("logout", {}).then(() => location.reload())}
           >
-            Sign out
+            {t("nav.signOut")}
           </button>
         </div>
       </main>
     );
-  const props = { ...state, page, go, reload, fail, target };
+  const props = { ...state, page, go, reload, fail, target, locale, t };
   const modules = state.user.modules;
   const favoriteFeatures = cleanNavIds(favorites, modules).map(featureById).filter(Boolean);
   const recentFeatures = cleanNavIds(recent, modules)
@@ -2142,15 +2181,15 @@ function App() {
   const featureRow = (item, compactRow = false) => (
     <div className="nav-feature" key={item.id}>
       <button
-        title={`${item.workflow} · ${item.label}`}
+        title={`${workflowLabel(locale, item.workflow)} · ${featureLabel(locale, item)}`}
         aria-current={feature.id === item.id ? "page" : undefined}
         onClick={() => goFeature(item)}
       >
-        <span>{compactRow && item.workflow !== item.label ? `${item.workflow} · ${item.label}` : item.label}</span>
+        <span>{compactRow && item.workflow !== item.label ? `${workflowLabel(locale, item.workflow)} · ${featureLabel(locale, item)}` : featureLabel(locale, item)}</span>
       </button>
       <button
         className={"nav-star" + (favorites.includes(item.id) ? " active" : "")}
-        aria-label={(favorites.includes(item.id) ? "Remove favorite " : "Favorite ") + item.label}
+        aria-label={t(favorites.includes(item.id) ? "nav.removeFavorite" : "nav.favorite", { label: featureLabel(locale, item) })}
         aria-pressed={favorites.includes(item.id)}
         onClick={() => toggleFavorite(item.id)}
       >
@@ -2162,7 +2201,7 @@ function App() {
     <div className={collapsed ? "shell collapsed" : "shell"}>
       {drawer && (
         <button
-          aria-label="Close menu"
+          aria-label={t("nav.closeMenu")}
           className="veil"
           onClick={() => open(false)}
         />
@@ -2172,15 +2211,15 @@ function App() {
         <small>
           {state.org.name} · {state.user.team}
         </small>
-        <nav className="side-nav workflow-nav" aria-label="Workflows">
+        <nav className="side-nav workflow-nav" aria-label={t("nav.workflows")}>
           {(favoriteFeatures.length > 0 || recentFeatures.length > 0) && (
-            <div className="nav-shortcuts" role="group" aria-label="Favorites and recent">
+            <div className="nav-shortcuts" role="group" aria-label={t("nav.favoritesAndRecent")}>
               {favoriteFeatures.length > 0 && <>
-                <span className="side-label"><Star /> Favorites</span>
+                <span className="side-label"><Star /> {t("nav.favorites")}</span>
                 {favoriteFeatures.map((item) => featureRow(item, true))}
               </>}
               {recentFeatures.length > 0 && <>
-                <span className="side-label"><Clock3 /> Recent</span>
+                <span className="side-label"><Clock3 /> {t("nav.recent")}</span>
                 {recentFeatures.map((item) => featureRow(item, true))}
               </>}
             </div>
@@ -2192,16 +2231,16 @@ function App() {
             const active = feature.workflow === name;
             return (
               <div key={name} className={"workflow-group" + (active ? " active" : "")}
-                role="group" aria-label={name}>
+                role="group" aria-label={workflowLabel(locale, name)}>
                 <button
                   className="workflow-button"
-                  title={`${name} — ${description}`}
+                  title={`${workflowLabel(locale, name)} — ${workflowDescription(locale, name, description)}`}
                   aria-current={active ? "page" : undefined}
                   aria-expanded={active}
                   onClick={() => goFeature(active ? feature : defaultFeature(name, modules))}
                 >
                   <Icon />
-                  <span>{name}</span>
+                  <span>{workflowLabel(locale, name)}</span>
                   <ChevronRight className="workflow-chevron" />
                 </button>
                 {active && items.length > 1 && (
@@ -2215,7 +2254,7 @@ function App() {
         </nav>
         <button
           className="account"
-          title="Account and two-step sign-in"
+          title={t("nav.account")}
           onClick={() => (setAccount(true), open(false))}
         >
           <span className="avatar" aria-hidden="true">
@@ -2225,24 +2264,24 @@ function App() {
             <strong>{state.user.email}</strong>
             <small>
               {state.user.role}
-              {state.user.mfa && " · 2-step on"}
+              {state.user.mfa && " · " + t("nav.twoStepOn")}
             </small>
           </span>
         </button>
         <button
-          aria-label="Sign out"
+          aria-label={t("nav.signOut")}
           onClick={() =>
             api("logout", {})
               .then(() => location.reload())
               .catch(fail)
           }
         >
-          <LogOut /> <span>Sign out</span>
+          <LogOut /> <span>{t("nav.signOut")}</span>
         </button>
       </aside>
       {account && (
         <Sheet
-          title="Account · two-step sign-in"
+          title={t("nav.accountTitle")}
           close={() => setAccount(false)}
         >
           <TwoStep api={api} fail={fail} onChange={reload} />
@@ -2253,29 +2292,30 @@ function App() {
         <header className="row">
           <button
             className="mobile"
-            aria-label="Open menu"
+            aria-label={t("nav.openMenu")}
             onClick={() => open(true)}
           >
             <Menu />
           </button>
           <button
             className="collapse"
-            aria-label="Toggle sidebar"
+            aria-label={t("nav.toggleSidebar")}
             onClick={() => compact(!collapsed)}
           >
             <PanelLeft />
           </button>
           <span className="crumbs">
-            <span>{feature.workflow}</span>
-            <strong>{feature.label}</strong>
+            <span>{workflowLabel(locale, feature.workflow)}</span>
+            <strong>{featureLabel(locale, feature)}</strong>
           </span>
-          <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label="Search or jump to">
-            <Search /> <span>Search or jump to…</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
+          <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label={t("nav.searchOrJump")}>
+            <Search /> <span>{t("nav.searchOrJump")}</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
           </button>
+          <LanguageSwitch locale={locale} setLocale={setLocale} t={t} />
           <Notices user={state.user} api={api} openResult={openResult} />
           <button
             className=""
-            aria-label="Toggle theme"
+            aria-label={t("theme.toggle")}
             onClick={() => theme(!dark)}
           >
             {dark ? <Sun /> : <Moon />}
@@ -2322,22 +2362,28 @@ function App() {
         )}
         {palette && (
           <Palette
+            t={t}
             api={api}
             initial={query}
             close={() => setPalette(false)}
             openResult={openResult}
             actions={[
               ...visibleFeatures(modules).map((item) => ({
-                label: item.label,
-                hint: `${item.workflow} · ${item.keywords}`,
+                label: featureLabel(locale, item),
+                hint: `${workflowLabel(locale, item.workflow)} · ${item.label} · ${item.keywords}`,
                 run: () => goFeature(item),
               })),
-              { label: dark ? "Switch to light theme" : "Switch to dark theme", hint: "Appearance", run: () => theme(!dark) },
-              { label: "Account and two-step sign-in", hint: "Settings", run: () => setAccount(true) },
+              { label: dark ? t("theme.toLight") : t("theme.toDark"), hint: t("theme.appearance"), run: () => theme(!dark) },
+              { label: t("nav.account"), hint: t("settings.label"), run: () => setAccount(true) },
+              ...SUPPORTED_LOCALES.filter((code) => code !== locale).map((code) => ({
+                label: t("nav.switchLanguage", { language: LOCALE_NAMES[code] }),
+                hint: t("nav.language"),
+                run: () => setLocale(code),
+              })),
             ]}
           />
         )}
-        <nav className="dock" aria-label="Workflow shortcuts">
+        <nav className="dock" aria-label={t("nav.shortcuts")}>
           {["Overview", "Connect", "Respond", "Security", "AI Workspace"]
             .filter((name) => workflowFeatures(name, modules).length)
             .map((name) => {
@@ -2349,13 +2395,13 @@ function App() {
                   onClick={() => goFeature(feature.workflow === name ? feature : defaultFeature(name, modules))}
                 >
                   <Icon />
-                  {name === "Overview" ? "Home" : name === "AI Workspace" ? "AI" : name}
+                  {name === "Overview" ? t("nav.home") : name === "AI Workspace" ? "AI" : workflowLabel(locale, name)}
                 </button>
               );
             })}
           <button onClick={() => open(true)}>
             <Menu />
-            More
+            {t("nav.more")}
           </button>
         </nav>
       </main>
