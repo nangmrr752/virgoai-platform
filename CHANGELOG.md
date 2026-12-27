@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- Pentest mission control (`docs/pentest-mission-control.md`): Security → Pentest · ARTEX opens each engagement with a clear 8-stage workflow — scope → attest → plan → approve → run → evidence → report → retest — with derived stage gates, mission progress, plain-language blockers and one next action, in English/Khmer. Gate reviews persist as an append-only audit trail (migration `0114_pentest_mission_control`) and never approve an intent, widen scope or run a check; existing human approval, active attestation, budgets, SSRF checks and kill switch are unchanged. Honest limits: derived view plus audit trail only, no new check kinds or execution power; report completion is proven by the recorded gate review, not by detecting a download.
+
 ## [0.10.0-alpha] - 2026-12-27
 
 ### Added

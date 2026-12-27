@@ -1,6 +1,6 @@
 {
  "generatedBy": "docs-site/api-reference.mjs",
- "count": 349,
+ "count": 351,
  "routes": [
   {
    "method": "GET",
@@ -4710,6 +4710,36 @@
    "group": "security",
    "summary": "security · pentest · engagements · loop · step",
    "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements/:id/mission",
+   "auth": "session",
+   "module": "Security",
+   "group": "security",
+   "summary": "security · pentest · engagements · mission",
+   "source": "platform/pentest-mission.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/mission",
+   "auth": "session",
+   "module": "Security",
+   "group": "security",
+   "summary": "security · pentest · engagements · mission",
+   "source": "platform/pentest-mission.mjs",
    "bodyFields": [],
    "queryFields": [],
    "params": [
