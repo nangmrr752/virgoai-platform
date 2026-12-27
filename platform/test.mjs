@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -8421,8 +8421,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 51);
-  assert.equal(new Set(opsTabs).size, 50);
+  assert.equal(opsTabs.length, 52);
+  assert.equal(new Set(opsTabs).size, 51);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8441,6 +8441,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Govern/retention").id, "ops-retention");
   assert.equal(resolveHash("#Admin/airgap").id, "ops-airgap");
   assert.equal(resolveHash("#Admin/sso").id, "ops-sso");
+  assert.equal(resolveHash("#Admin/demo").id, "ops-demo");
   assert.equal(resolveHash("#Respond/mobile").id, "ops-mobile");
   assert.equal(resolveHash("#Admin/ha").id, "ops-ha");
   assert.equal(resolveHash("#Admin/backup").id, "ops-backup");
@@ -9835,4 +9836,32 @@ test("onboarding wizard: progress, skip, resume, dismiss, reset", async () => {
     { action: "complete_step", step: "nope" }), /step must be/);
   assert.throws(() => applyOnboardingAction(state,
     { action: "explode" }), /action must be/);
+});
+
+test("demo data studio: deterministic labelled scenarios and counts", async () => {
+  const { DEMO_SCENARIO_KEYS, DEMO_PREFIX, DEMO_REF_TABLES,
+    demoPlan, demoCounts } = await import("./demo-studio.mjs");
+  assert.deepEqual(DEMO_SCENARIO_KEYS,
+    ["it-ops-day", "security-drill", "approval-flow"]);
+  for (const key of DEMO_SCENARIO_KEYS) {
+    const plan = demoPlan(key), counts = demoCounts(plan);
+    assert.ok(counts.total >= 3, key);
+    assert.equal(counts.total, Object.entries(counts)
+      .filter(([k]) => k !== "total")
+      .reduce((a, [, v]) => a + v, 0));
+    // Every seeded name is labelled demo; vendor proof is simulated.
+    for (const row of [...(plan.connectors || []), ...(plan.uptime || []),
+      ...(plan.flags || []), ...(plan.vendors || []),
+      ...(plan.slo ? [plan.slo] : [])])
+      assert.ok(row.name.startsWith(DEMO_PREFIX), row.name);
+    for (const v of plan.vendors || [])
+      assert.match(v.endpoint, /example\.invalid/);
+    for (const r of plan.records || [])
+      assert.ok(r.title.startsWith(DEMO_PREFIX), r.title);
+  }
+  assert.equal(demoCounts(demoPlan("it-ops-day")).connector, 3);
+  assert.equal(demoCounts(demoPlan("security-drill")).vendor, 2);
+  assert.equal(demoCounts(demoPlan("approval-flow")).approval, 2);
+  assert.ok(DEMO_REF_TABLES.includes("connector_instances"));
+  assert.throws(() => demoPlan("nope"), /scenario must be/);
 });

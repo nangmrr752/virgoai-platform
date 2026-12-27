@@ -13,7 +13,7 @@ export const ONBOARDING_STEPS=[
  {id:"connectors",hash:"#Connect/connectors"},
  {id:"security",hash:"#Security/ai-defense"},
  {id:"team",hash:"#Admin/people"},
- {id:"demo",hash:"#Connect/vendor-validation"}];
+ {id:"demo",hash:"#Admin/demo"}];
 export const ONBOARDING_STEP_IDS=ONBOARDING_STEPS.map(s=>s.id);
 const cleanList=(v)=>[...new Set((Array.isArray(v)?v:[])
  .filter(id=>ONBOARDING_STEP_IDS.includes(id)))];

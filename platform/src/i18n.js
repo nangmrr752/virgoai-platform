@@ -158,7 +158,7 @@ const en = {
   "onboarding.team.action": "Open people",
   "onboarding.demo.title": "Demo & finish",
   "onboarding.demo.body": "Load labelled sample data to explore safely, then finish setup.",
-  "onboarding.demo.action": "Open vendor validation",
+  "onboarding.demo.action": "Open demo data",
   "feature.about": "About this feature",
   "feature.localized": "Headings, actions, forms and status follow your language.",
   "feature.englishFallback": "Anything not translated yet stays in English instead of breaking the page.",
@@ -291,7 +291,7 @@ const km = {
   "onboarding.team.action": "បើកមនុស្ស",
   "onboarding.demo.title": "សាកល្បង និងបញ្ចប់",
   "onboarding.demo.body": "ផ្ទុកទិន្នន័យគំរូដែលមានស្លាក ដើម្បីស្វែងយល់ដោយសុវត្ថិភាព រួចបញ្ចប់។",
-  "onboarding.demo.action": "បើកផ្ទៀងផ្ទាត់អ្នកលក់",
+  "onboarding.demo.action": "បើកទិន្នន័យសាកល្បង",
   "feature.about": "អំពីមុខងារនេះ",
   "feature.localized": "ចំណងជើង សកម្មភាព ទម្រង់ និងស្ថានភាព អនុវត្តតាមភាសារបស់អ្នក។",
   "feature.englishFallback": "អ្វីដែលមិនទាន់បកប្រែនៅជាភាសាអង់គ្លេស ជំនួសឱ្យការខូចទំព័រ។",
@@ -417,6 +417,7 @@ export const FEATURE_LABELS_KM = {
   "ops-ha": "កម្មករ HA",
   "ops-backup": "បម្រុងទុក និង DR",
   "ops-sso": "SSO សហគ្រាស",
+  "ops-demo": "ទិន្នន័យសាកល្បង",
 };
 
 export function featureLabel(locale, feature) {
@@ -513,6 +514,7 @@ export const FEATURE_DESCRIPTIONS = {
   "ops-ha": { en: "Scale-out workers, leases, queues and autoscaling signals.", km: "កម្មករពង្រីក lease ជួរ និងសញ្ញា autoscaling។" },
   "ops-backup": { en: "Encrypted backups, restore dry-runs and DR evidence.", km: "បម្រុងទុកអ៊ិនគ្រីប ការសាកល្បងស្តារ និងភស្តុតាង DR។" },
   "ops-sso": { en: "Enterprise OIDC, SAML and SCIM provisioning.", km: "OIDC, SAML និង SCIM សម្រាប់សហគ្រាស។" },
+  "ops-demo": { en: "Seed, reset and clean up labelled synthetic demo scenarios.", km: "ដាក់ កំណត់ឡើងវិញ និងសម្អាតសេណារីយ៉ូសាកល្បងដែលមានស្លាក។" },
 };
 export function featureDescription(locale, feature) {
   if (!feature) return "";
@@ -526,6 +528,23 @@ export function featureDescription(locale, feature) {
 // then applies safe patterns (Search/Add/No … yet/Loading …). Anything else
 // falls back to the original English phrase.
 export const PHRASES_KM = {
+  "Demo data studio": "ស្ទូឌីយោទិន្នន័យសាកល្បង",
+  "Demo data": "ទិន្នន័យសាកល្បង",
+  "Seed scenario": "ដាក់សេណារីយ៉ូ",
+  "Cleanup": "សម្អាត",
+  "Cleanup all": "សម្អាតទាំងអស់",
+  "Confirm cleanup": "បញ្ជាក់ការសម្អាត",
+  "Confirm cleanup all": "បញ្ជាក់ការសម្អាតទាំងអស់",
+  "Reset": "កំណត់ឡើងវិញ",
+  "Open tour": "បើកការណែនាំ",
+  "Seeded": "បានដាក់ហើយ",
+  "Not seeded": "មិនទាន់ដាក់",
+  "Synthetic records": "កំណត់ត្រាសាកល្បង",
+  "IT ops day": "ថ្ងៃប្រតិបត្តិការ IT",
+  "Security drill": "ការហាត់សន្តិសុខ",
+  "Approval flow": "លំហូរការអនុម័ត",
+  "Administrator required to seed, reset or clean up demo data.": "ត្រូវការអ្នកគ្រប់គ្រងដើម្បីដាក់ កំណត់ឡើងវិញ ឬសម្អាតទិន្នន័យសាកល្បង។",
+  "No demo data seeded yet. Seed a scenario above to explore with labelled synthetic data.": "មិនទាន់មានទិន្នន័យសាកល្បងទេ។ ដាក់សេណារីយ៉ូខាងលើដើម្បីស្វែងយល់ដោយទិន្នន័យសាកល្បងដែលមានស្លាក។",
   "Overview": "ទិដ្ឋភាពទូទៅ",
   "Connect": "ភ្ជាប់",
   "Observe": "សង្កេត",
