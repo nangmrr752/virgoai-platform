@@ -10195,7 +10195,10 @@ test("performance: lazy features, gzip/cache, slim docs, indexes", async () => {
   assert.ok(ops.includes("visitedSearch"));
   // Gzip + immutable hashed assets, shell revalidates, streams untouched.
   for (const needle of ['"Content-Encoding", "gzip"',
-    "max-age=31536000, immutable", '"no-cache"', "accept-encoding"])
+    "max-age=31536000, immutable", '"no-cache"', "accept-encoding",
+    // Streams flush untouched; pass-through end forwards its chunk.
+    "/event-stream|x-ndjson/.test(type)",
+    "if (!buffering) return end(chunk, ...rest);"])
     assert.ok(api.includes(needle), needle);
   // Docs index stays slim; bodies and API catalog load lazily.
   const { buildSite } = await import("../docs-site/build.mjs");

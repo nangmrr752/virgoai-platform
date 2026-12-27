@@ -323,6 +323,8 @@ app.use((req, res, next) => {
   let chunks = [], buffering = true;
   const compressible = () => {
     const type = res.get("Content-Type") || "";
+    // Streams must flush as they are written, never buffer to end.
+    if (/event-stream|x-ndjson/.test(type)) return false;
     return /^(text\/|application\/(json|javascript|xml)|image\/svg)/.test(type)
       && !res.get("Content-Encoding");
   };
@@ -334,9 +336,10 @@ app.use((req, res, next) => {
     return true;
   };
   res.end = (chunk, ...rest) => {
+    // Pass-through mode: forward the final chunk untouched.
+    if (!buffering) return end(chunk, ...rest);
     if (chunk && typeof chunk !== "function") chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof rest[0] === "string" ? rest[0] : undefined));
     const done = typeof chunk === "function" ? chunk : rest.find((x) => typeof x === "function");
-    if (!buffering) return end(done);
     const body = Buffer.concat(chunks); chunks = [];
     if (body.length < 1024 || !compressible()) return end(body, done);
     gzip(body, { level: 6 }, (error, zipped) => {
