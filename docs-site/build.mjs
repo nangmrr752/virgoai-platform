@@ -51,7 +51,7 @@ const CATEGORIES = [
   ["AI Workspace", "កន្លែងការងារ AI", ["ai-operations", "knowledge",
     "agent-templates", "studio-reviews", "model-routing"]],
   ["Admin & scale", "អ្នកគ្រប់គ្រង និងការពង្រីក", ["airgap-bundle",
-    "ha-scale-workers", "ui-placement-audit"]],
+    "ha-scale-workers", "ui-placement-audit", "accessibility"]],
   ["API & release", "API និងការចេញផ្សាយ", ["api", "api-reference", "release",
     "changelog", "roadmap", "contributing"]],
 ];

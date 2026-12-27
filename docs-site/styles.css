@@ -165,3 +165,36 @@ th { background: var(--code-bg); }
   .lang-switch button { padding: 7px 8px; }
   .icon-btn { padding: 7px 4px; }
 }
+
+/* Accessibility audit pass (2026-12-27) */
+.skip-link { position: fixed; top: 10px; left: 10px; z-index: 50;
+  padding: 10px 16px; border-radius: 999px; background: #101736; color: #fff;
+  font-weight: 650; transform: translateY(-300%); }
+.skip-link:focus-visible { transform: none; outline: 3px solid var(--accent2); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.content:focus { outline: none; }
+.icon-btn { min-width: 40px; min-height: 40px; }
+.lang-switch button { min-width: 44px; min-height: 40px; }
+.sidebar a { padding-block: 7px; }
+.top-links a { padding-block: 8px; }
+.api-route summary { min-height: 32px; padding-block: 4px; }
+.doc { overflow-wrap: anywhere; }
+.eyebrow { color: #0b6e7d; }
+:root[data-theme="dark"] .eyebrow { color: #2dd4ee; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .eyebrow { color: #2dd4ee; }
+}
+.lang-switch button.active { background: #4a4ac4; color: #fff; }
+:root[data-theme="dark"] .lang-switch button.active { background: #9a9aff; color: #101736; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lang-switch button.active { background: #9a9aff; color: #101736; }
+}
+.m-put, .m-patch { background: #8a5a00; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight; }
+  .pill, .method { border: 1px solid CanvasText; }
+}

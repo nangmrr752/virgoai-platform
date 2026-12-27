@@ -107,9 +107,9 @@ export function VendorValidation({api}){
   </article>
   <div className="row wrap vendor-tools">
    <label className="vendor-search"><Search size={15}/>
-    <input value={query} placeholder="Search targets…"
+    <input value={query} placeholder="Search targets…" aria-label="Search targets"
      onChange={e=>setQuery(e.target.value)}/></label>
-   <select value={category} onChange={e=>setCategory(e.target.value)}>
+   <select value={category} aria-label="Category filter" onChange={e=>setCategory(e.target.value)}>
     <option value="all">All categories</option>
     {["application","cloud","network","security","server","devops"]
      .map(c=><option key={c} value={c}>{c}</option>)}

@@ -426,6 +426,7 @@ export function Sheet({ title, close, children, wide }) {
   return (
     <dialog
       ref={ref}
+      aria-label={typeof title === "string" ? title : undefined}
       className={"build-sheet" + (wide ? " wide" : "")}
       onCancel={(e) => {
         e.preventDefault();
