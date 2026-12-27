@@ -130,7 +130,7 @@ Once you are in, connect your infrastructure in **Admin → Infrastructure**, th
 - [Vendor risk & SLA credits](docs/vendor-risk.md), [chaos game days](docs/chaos.md), [capacity forecasting](docs/capacity.md)
 - [Compliance evidence](docs/compliance.md), [backup & DR drills](docs/dr-drills.md), [cloud cost](docs/cloud-cost.md) and [IaC drift](docs/iac-drift.md)
 - [AI incident commander](docs/incident-commander.md) and [live-validation harness](docs/live-validation.md)
-- [Pentest (ARTEX-style workflow)](docs/pentest.md), [pentest mission control](docs/pentest-mission-control.md), [root-cause copilot](docs/root-cause.md), [postmortems](docs/postmortem.md) and [incident recovery](docs/incident-recovery.md)
+- [Pentest (ARTEX-style workflow)](docs/pentest.md), [pentest mission control](docs/pentest-mission-control.md), [AI pentest planner + workers](docs/pentest-ai-planner.md), [root-cause copilot](docs/root-cause.md), [postmortems](docs/postmortem.md) and [incident recovery](docs/incident-recovery.md)
 - [Model routing & pools](docs/model-routing.md), [data protection / DLP](docs/data-protection.md), [governance reporting](docs/governance-reporting.md) and [AI operations](docs/ai-operations.md)
 - [Knowledge](docs/knowledge.md), [agent templates](docs/agent-templates.md), [Studio reviews](docs/studio-reviews.md), [Marketplace](docs/marketplace.md) and [production runbook](docs/production-runbook.md)
 - [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)

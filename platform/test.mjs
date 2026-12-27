@@ -242,7 +242,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -5274,9 +5274,15 @@ test(
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({
         choices: [{ message: { role: "assistant", content: JSON.stringify({ intents: [
-          { asset_id: aiAssetId, kind: "dns", target: "127.0.0.1", title: "Classify loopback", rationale: "AI proposal" },
-          { asset_id: 999999, kind: "dns", target: "127.0.0.1", title: "Bogus", rationale: "unknown asset" },
-          { asset_id: aiAssetId, kind: "dns", target: "example.com", title: "Out of scope", rationale: "dropped" },
+          { asset_id: aiAssetId, kind: "dns", target: "127.0.0.1", title: "Classify loopback",
+            hypothesis: "Loopback classification bounds the target", rationale: "AI proposal",
+            risk_score: 40, coverage_value: 80, citations: ["A" + aiAssetId, "C1"] },
+          { asset_id: 999999, kind: "dns", target: "127.0.0.1", title: "Bogus",
+            rationale: "unknown asset", citations: ["C1"] },
+          { asset_id: aiAssetId, kind: "dns", target: "example.com", title: "Out of scope",
+            rationale: "dropped", citations: ["A" + aiAssetId] },
+          { asset_id: aiAssetId, kind: "robots", target: targetUrl + "robots.txt",
+            title: "Invented citation", rationale: "dropped", citations: ["F999999"] },
         ] }) } }],
         usage: { prompt_tokens: 10, completion_tokens: 10 },
       }));
@@ -5354,7 +5360,14 @@ test(
     assert.equal(plan.created, 0, "re-planning dedupes intents");
     aiAssetId = Number(asset.id);
     plan = await (await request(base + "engagements/" + id + "/plan", { ai: true }, owner)).json();
-    assert.equal(plan.created, 1, "AI planner keeps only valid in-scope proposals");
+    assert.equal(plan.created, 1, "AI planner keeps only valid cited in-scope proposals");
+    assert.equal(plan.source, "hybrid");
+    assert.ok(plan.version >= 3 && plan.hypotheses.length >= 1);
+    assert.ok(plan.risk.score >= 0 && plan.coverage.projected >= plan.coverage.current);
+    assert.ok(plan.budget.checks.allocated <= 2, "structured plan respects check budget");
+    assert.ok(plan.rejected_ai.length >= 3, "bogus/out-of-scope/invented-citation AI proposals rejected");
+    assert.ok(plan.planner.steps.every((step) => step.citations.length >= 1));
+    assert.ok(plan.planner.steps.every((step) => step.worker_role));
 
     const detail = async (cookie = owner) =>
       (await request(base + "engagements/" + id, undefined, cookie)).json();
@@ -10415,5 +10428,143 @@ test("pentest mission control: derived gates, blockers, review audit", async () 
   const guide = await read("../docs/pentest-mission-control.md");
   for (const needle of ["8 stages", "Honest limits", "សង្ខេបជាភាសាខ្មែរ",
     "never approves"])
+    assert.ok(guide.includes(needle), needle);
+});
+
+
+test("pentest AI planner: structured plan, citation filter, worker queue policy", async () => {
+  const {
+    buildStructuredPlan, citationCatalog, filterAiPlanProposals,
+    queueClaimDecision, heartbeatDecision, workerRetryDecision,
+    workerQueueSummary, workerRoleForKind, budgetUnitsForKind,
+  } = await import("./pentest-planner.mjs");
+  const { planIntents, scopeDecision, targetHostOf, PASSIVE_KINDS, ACTIVE_KINDS } =
+    await import("./pentest.mjs");
+  const engagement = {
+    id: 7, name: "Planner proof", goal: "Verify authorized surface",
+    scope: { allow: ["example.com"], deny: ["admin.example.com"] },
+    status: "active", approval_mode: "manual", active_enabled: false,
+    checks_used: 1, max_checks: 3, active_checks_used: 0,
+    max_active_checks: 2, turns_used: 1, turn_budget: 10,
+    wrapup_reserve_turns: 2,
+  };
+  const asset = { id: 1, kind: "domain", value: "example.com" };
+  const citations = citationCatalog({ engagement, assets: [asset],
+    intents: [], findings: [{ id: 2, title: "Header gap", severity: "medium" }],
+    facts: [{ id: 3, summary: "TLS observed" }],
+    coverage: { percent: 25, tested: 1, total: 4 } });
+  assert.ok(citations.some((item) => item.ref === "A1"));
+  assert.ok(citations.some((item) => item.ref === "F2"));
+  const filtered = filterAiPlanProposals([
+    { asset_id: 1, kind: "dns", target: "example.com", title: "DNS",
+      hypothesis: "DNS bounds scope", citations: ["A1", "C1"] },
+    { asset_id: 99, kind: "dns", target: "example.com", citations: ["A1"] },
+    { asset_id: 1, kind: "port_scan", target: "example.com", citations: ["A1"] },
+    { asset_id: 1, kind: "reflected_xss", target: "https://example.com/?q=x",
+      citations: ["A1"] },
+    { asset_id: 1, kind: "dns", target: "other.example.net", citations: ["A1"] },
+    { asset_id: 1, kind: "dns", target: "example.com", citations: ["F999"] },
+    { asset_id: 1, kind: "dns", target: "example.com" },
+  ], { assets: [asset], citations, passiveKinds: PASSIVE_KINDS,
+    activeKinds: ACTIVE_KINDS, activeEnabled: false,
+    scopeDecision, scope: engagement.scope, targetHostOf });
+  assert.equal(filtered.accepted.length, 1);
+  assert.equal(filtered.rejected.length, 6);
+  assert.match(filtered.rejected.map((item) => item.reason).join(" "),
+    /unknown asset/);
+  assert.match(filtered.rejected.map((item) => item.reason).join(" "),
+    /kind outside catalog/);
+  assert.match(filtered.rejected.map((item) => item.reason).join(" "),
+    /outside authorized scope/);
+  assert.match(filtered.rejected.map((item) => item.reason).join(" "),
+    /no supplied citation/);
+
+  const deterministic = planIntents(asset, { active: false })
+    .map((proposal) => ({ ...proposal, asset }));
+  const built = buildStructuredPlan({
+    engagement, assets: [asset], deterministic,
+    ai: filtered.accepted, citations,
+    coverage: { percent: 25, tested: 1, total: 4 },
+    findings: [{ id: 2, title: "Header gap", severity: "medium", status: "open" }],
+    intents: [], source: "hybrid", passiveKinds: PASSIVE_KINDS,
+    activeKinds: ACTIVE_KINDS,
+  });
+  assert.ok(built.hypotheses.length >= 2);
+  assert.ok(built.hypotheses.every((item) => item.statement_km));
+  assert.ok(built.risk.score > 0 && built.risk.posture);
+  assert.ok(built.coverage.projected >= built.coverage.current);
+  assert.equal(built.budget.checks.remaining, 2);
+  assert.equal(built.budget.checks.allocated, 2);
+  assert.ok(built.budget.deferred_steps >= 1);
+  assert.ok(built.steps.some((step) => step.status === "deferred_budget" && !step.allocated));
+  assert.ok(built.steps.every((step) => step.citations.length >= 1));
+  assert.ok(built.steps.every((step) => step.worker_role && step.budget_units >= 1));
+  assert.ok(built.steps.some((step) => step.sources.includes("ai")));
+  assert.equal(workerRoleForKind("dns"), "recon");
+  assert.equal(workerRoleForKind("nmap"), "tool");
+  assert.equal(budgetUnitsForKind("dns", "passive"), 1);
+  assert.equal(budgetUnitsForKind("sqli_error", "active-medium"), 3);
+
+  const now = new Date("2026-12-28T00:00:00Z");
+  assert.equal(queueClaimDecision({ status: "queued" }, now).claim, true);
+  assert.equal(queueClaimDecision({ status: "retry_wait",
+    available_at: "2026-12-28T00:01:00Z" }, now).claim, false);
+  assert.equal(queueClaimDecision({ status: "leased",
+    lease_expires_at: "2026-12-27T23:59:00Z" }, now).claim, true);
+  assert.equal(queueClaimDecision({ status: "running",
+    lease_expires_at: "2026-12-28T00:01:00Z" }, now).claim, false);
+  assert.equal(heartbeatDecision({ status: "running", lease_owner: "w1",
+    lease_expires_at: "2026-12-28T00:01:00Z" }, "w1", now).allowed, true);
+  assert.equal(heartbeatDecision({ status: "running", lease_owner: "w1",
+    lease_expires_at: "2026-12-28T00:01:00Z" }, "w2", now).allowed, false);
+  assert.equal(heartbeatDecision({ status: "running", lease_owner: "w1",
+    lease_expires_at: "2026-12-27T23:59:00Z" }, "w1", now).allowed, false);
+  const retry = workerRetryDecision({
+    queue: { attempts: 1, max_attempts: 3 },
+    intent: { kind: "http_headers" }, error: "fetch failed", now });
+  assert.equal(retry.retry, true);
+  assert.equal(retry.backoff_seconds, 30);
+  assert.equal(workerRetryDecision({
+    queue: { attempts: 1, max_attempts: 3 }, intent: { kind: "dns" },
+    error: "outside the authorized scope", now }).retry, false);
+  assert.equal(workerRetryDecision({
+    queue: { attempts: 1, max_attempts: 3 },
+    intent: { kind: "reflected_xss",
+      approval_expires_at: "2026-12-27T23:00:00Z" },
+    error: "fetch failed", active: true, now }).retry, false);
+  assert.equal(workerRetryDecision({
+    queue: { attempts: 1, max_attempts: 3, kill_requested: true },
+    intent: { kind: "dns" }, error: "fetch failed", now }).retry, false);
+  assert.equal(workerRetryDecision({
+    queue: { attempts: 3, max_attempts: 3 }, intent: { kind: "dns" },
+    error: "fetch failed", now }).retry, false);
+  const summary = workerQueueSummary([
+    { status: "queued", worker_role: "recon" },
+    { status: "running", worker_role: "web" },
+    { status: "done", worker_role: "web" },
+  ]);
+  assert.equal(summary.total, 3);
+  assert.equal(summary.counts.queued, 1);
+  assert.equal(summary.roles.find((role) => role.role === "web").running, 1);
+
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const ui = await read("./src/pentest.jsx");
+  for (const needle of ["PlannerPanel", "AI planner + workers",
+    "Build structured plan", "AI hybrid plan", "Worker queue",
+    "worker-queue/"])
+    assert.ok(ui.includes(needle), needle);
+  const i18n = await read("./src/i18n.js");
+  assert.ok(i18n.includes('"AI planner + workers"'));
+  const docker = await read("./Dockerfile");
+  assert.ok(docker.includes("pentest-planner.mjs"));
+  const ignore = await read("./.dockerignore");
+  assert.ok(ignore.includes("!pentest-planner.mjs"));
+  const migration = await read("./migrations/0115_pentest_ai_planner.sql");
+  for (const needle of ["pentest_plans", "pentest_plan_steps",
+    "pentest_worker_queue", "lease_expires_at", "kill_requested"])
+    assert.ok(migration.includes(needle), needle);
+  const guide = await read("../docs/pentest-ai-planner.md");
+  for (const needle of ["Hypothesis", "citation", "Worker roles",
+    "Honest limits", "សង្ខេបជាខ្មែរ", "never approves"])
     assert.ok(guide.includes(needle), needle);
 });

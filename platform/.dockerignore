@@ -110,5 +110,6 @@
 !release-automation.mjs
 !load-test.mjs
 !pentest-mission.mjs
+!pentest-planner.mjs
 !rate-limit.mjs
 !account-locale.mjs

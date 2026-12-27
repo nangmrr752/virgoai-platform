@@ -1,6 +1,6 @@
 {
  "generatedBy": "docs-site/api-reference.mjs",
- "count": 351,
+ "count": 356,
  "routes": [
   {
    "method": "GET",
@@ -4756,14 +4756,48 @@
    "summary": "security · pentest · engagements · plan",
    "source": "platform/pentest.mjs",
    "bodyFields": [
-    "ai"
+    "ai",
+    "deterministic"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements/:id/planner",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · planner",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/planner",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · planner",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "ai",
+    "deterministic"
    ],
    "queryFields": [],
    "params": [
     "id"
    ],
    "statuses": [
-    400
+    201
    ]
   },
   {
@@ -4945,9 +4979,7 @@
    "params": [
     "id"
    ],
-   "statuses": [
-    400
-   ]
+   "statuses": []
   },
   {
    "method": "POST",
@@ -5196,6 +5228,55 @@
    ],
    "statuses": [
     400,
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/worker-queue/:id/heartbeat",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · worker queue · heartbeat",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "worker_id"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/worker-queue/:id/kill",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · worker queue · kill",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/worker-queue/:id/retry",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · worker queue · retry",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
     409
    ]
   },
