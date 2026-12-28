@@ -16,6 +16,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Admin → Usage shows workspace budgets as a table.
 
 ### Fixed
+- Chat, Coder, Bots, Studio and the Security assistant: the cursor left the message box after sending. It now stays, the message moves into the conversation at once, and the next one can be typed while Virgo answers. If an answer fails or is stopped, the text returns to the box.
 - Khmer: dropdowns on 21 pages (roles, categories, filters and others) sent the translated word instead of the real value, so saving or filtering could fail.
 - Khmer: placeholders in large text boxes were never translated.
 - Audit log: HA worker, job and policy changes were recorded as "[object Object]"; they now say what changed.

@@ -763,6 +763,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
     [draft, edit] = useState(""),
     [active, run] = useState(null),
     [pending, update] = useState(""),
+    [asked, ask] = useState(""), // the message being answered
     [panel, open] = useState(""),
     [step, setStep] = useState(1);
   const [view, changeView] = useState("Chat");
@@ -867,6 +868,12 @@ function Workspace({ page, user, org, fail, target: wanted }) {
     return () => removeEventListener("virgo:ask", ask);
   }, []);
   const composerBox = useRef(null);
+  // Buttons that disappear when pressed (Send, Stop) would take the cursor with
+  // them. On touch screens focus would open the keyboard over the answer.
+  const keepTyping = () => {
+    if (matchMedia("(pointer:fine)").matches)
+      requestAnimationFrame(() => composerBox.current?.focus());
+  };
   useLayoutEffect(() => {
     const box = composerBox.current;
     if (!box) return;
@@ -964,6 +971,12 @@ function Workspace({ page, user, org, fail, target: wanted }) {
     const ctrl = controller || new AbortController();
     current.current = ctrl;
     run(ctrl);
+    ask(prompt);
+    if (!spoken) {
+      // The box is free for the next message while this one is answered.
+      edit("");
+      keepTyping();
+    }
     update("");
     progress([]);
     setLive([]);
@@ -1021,12 +1034,12 @@ function Workspace({ page, user, org, fail, target: wanted }) {
       if (!done) throw Error("Stream interrupted. Try again.");
       outcome("Completed");
       show([...turns, { prompt, answer, ...meta }]);
-      edit("");
       update("");
       recent();
       return answer;
     } catch (e) {
       outcome(ctrl.signal.aborted ? "Stopped" : "Failed");
+      if (!spoken) edit((next) => next || prompt); // to try again
       if (!ctrl.signal.aborted) fail(e);
     } finally {
       current.current = null;
@@ -1306,6 +1319,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
             choose(String(x.id));
             reset();
             goHome(false);
+            keepTyping();
           }}
           onCopy={(x) => creating(x)}
           onRemove={(x) =>
@@ -1690,7 +1704,10 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                     <Answer
                       preview={page === "Coder"}
                       turn={t}
-                      edit={edit}
+                      edit={(text) => {
+                        edit(text);
+                        focusComposer();
+                      }}
                       fail={fail}
                     />
                     {page === "Chat" && org.tts && t.answer.length <= 4096 && (
@@ -1707,7 +1724,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
             ))}
             {active && (
               <article className="turn" aria-busy="true">
-                <pre className="bubble">{prompt}</pre>
+                <pre className="bubble">{asked}</pre>
                 <div className="turn-ai">
                   <span className="avatar" aria-hidden="true">
                     <Sparkles />
@@ -1738,14 +1755,14 @@ function Workspace({ page, user, org, fail, target: wanted }) {
             {draft !== maskedDraft && (
               <div className="row wrap" role="status">
                 <small>Possible credential in draft. Review before sending.</small>
-                <button type="button" disabled={!!active || talking}
+                <button type="button" disabled={talking}
                   onClick={() => { edit(maskedDraft); composerBox.current?.focus(); }}>
                   Mask credentials
                 </button>
               </div>
             )}
             <textarea
-              disabled={!!active || talking}
+              disabled={talking}
               rows="1"
               aria-label="Message"
               ref={composerBox}
@@ -1779,6 +1796,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                       const text = await extract(f, 31999 - prompt.length);
                       if(page==="Chat"&&org.workloadRules?.Documents)setMode("Documents");
                       edit(prompt + "\n" + text);
+                      keepTyping();
                     } catch (err) {
                       fail(err);
                     }
@@ -1879,7 +1897,10 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                   type="button"
                   aria-label="Stop"
                   className="primary send"
-                  onClick={() => active.abort()}
+                  onClick={() => {
+                    active.abort();
+                    keepTyping();
+                  }}
                 >
                   <Square />
                 </button>

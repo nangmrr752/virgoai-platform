@@ -10706,3 +10706,15 @@ test("Cost planning respects UTC months, missing prices and explicit zero rates"
   assert.deepEqual(compareCosts(m,rates), {cloud:7,local:0});
   for(const local of ["","-1","Infinity"]) assert.equal(compareCosts(m,{...rates,local}),null);
 });
+
+test("chat box keeps the cursor while an answer is written", async () => {
+  const source = await readFile(new URL("./src/main.jsx", import.meta.url), "utf8");
+  const form = source.slice(source.indexOf('className="card composer"'));
+  const box = form.slice(form.indexOf("<textarea"), form.indexOf("onKeyDown"));
+  // Disabling a focused box makes the browser drop the cursor.
+  assert.match(box, /disabled=\{talking\}/);
+  assert.doesNotMatch(box, /active/);
+  const send = source.slice(source.indexOf("async function send("), source.indexOf("current.current = null;"));
+  assert.match(send, /ask\(prompt\);\s*if \(!spoken\) \{[^}]*edit\(""\);\s*keepTyping\(\);/);
+  assert.match(send, /edit\(\(next\) => next \|\| prompt\)/); // a failed message comes back
+});
