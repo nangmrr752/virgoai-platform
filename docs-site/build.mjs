@@ -59,7 +59,7 @@ const CATEGORIES = [
     "threat-intel", "secrets-rotation", "compliance", "vendor-risk",
     "cert-watch", "retention-legal-hold", "msp-console",
     "governance-reporting", "data-protection"]],
-  ["Security", "សុវត្ថិភាព", ["security-policy", "pentest", "pentest-mission-control", "pentest-ai-planner", "ai-defense",
+  ["Security", "សុវត្ថិភាព", ["security-policy", "pentest", "pentest-mission-control", "pentest-ai-planner", "pentest-evidence-retest", "ai-defense",
     "ai-honeypot", "ai-red-team", "ai-response", "ai-output-guard",
     "agent-identity", "mcp-gateway", "api-shield", "computer-agent",
     "executor-provenance", "ssh-winrm-executor", "enterprise-sso",
