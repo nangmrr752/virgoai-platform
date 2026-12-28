@@ -3657,6 +3657,8 @@
    "bodyFields": [
     "action",
     "cadence",
+    "channel_id",
+    "delivery_id",
     "enabled",
     "hour",
     "hour_utc",
@@ -3673,7 +3675,8 @@
    "statuses": [
     201,
     403,
-    404
+    404,
+    409
    ]
   },
   {

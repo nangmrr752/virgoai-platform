@@ -11,6 +11,9 @@
 // it never invents numbers and missing modules say so; see
 // docs/weekly-brief.md.
 import { many } from "./text.mjs";
+import { validateBriefChannel, briefChannelEligible,
+  briefDeliveryBackoffMinutes, briefDeliveryMessage, deliverBrief }
+  from "./brief-delivery.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const num=v=>Number(v)||0;
@@ -508,16 +511,128 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
     language:r.language||r.detail?.language||"en",
     delivered_at:r.delivered_at||r.created_at,
     read_at:r.read_at||null,unread:!r.read_at});
+  const pubChannel=c=>({id:Number(c.id),name:c.name,kind:c.kind,
+    destination:c.destination,credential_ref:c.credential_ref,
+    credential_present:c.kind==="email"?
+      !!(process.env[`${c.credential_ref}_HOST`]&&
+         process.env[`${c.credential_ref}_FROM`]):
+      !!process.env[c.credential_ref],
+    language:c.language,enabled:c.enabled,status:c.status,
+    created_by:c.created_by,approved_by:c.approved_by,
+    approved_at:c.approved_at,last_test_at:c.last_test_at,
+    last_test_status:c.last_test_status,created_at:c.created_at,
+    updated_at:c.updated_at});
+  const pubDelivery=d=>({id:Number(d.id),channel_id:Number(d.channel_id),
+    channel_name:d.channel_name||null,kind:d.kind||null,
+    brief_id:d.brief_id==null?null:Number(d.brief_id),trigger:d.trigger,
+    status:d.status,attempts:d.attempts,next_retry_at:d.next_retry_at,
+    response_status:d.response_status,error:d.error,
+    created_at:d.created_at,sent_at:d.sent_at});
+  async function deliveryState(team){
+    const [channels,deliveries]=await Promise.all([
+      safe(rows(`select * from brief_delivery_channels
+        where team=$1 order by id desc limit 50`,team)),
+      safe(rows(`select d.*,c.name channel_name,c.kind
+        from brief_deliveries d
+        join brief_delivery_channels c on c.id=d.channel_id
+        where d.team=$1 order by d.id desc limit 50`,team)),
+    ]);
+    return {channels:channels.map(pubChannel),
+      deliveries:deliveries.map(pubDelivery)};
+  }
+  async function attemptDelivery(delivery){
+    const claimed=await one(`update brief_deliveries
+      set status='sending',attempts=attempts+1,updated_at=now()
+      where id=$1 and status in ('queued','failed') returning *`,
+      delivery.id).catch(()=>null);
+    if(!claimed)return null;
+    const channel=await one(`select * from brief_delivery_channels
+      where id=$1 and team=$2`,claimed.channel_id,claimed.team)
+      .catch(()=>null);
+    try{
+      const gate=briefChannelEligible(channel);
+      if(!gate.eligible)throw Error(`Channel is not eligible: ${gate.reason}`);
+      let brief=null,markdown="";
+      if(claimed.brief_id){
+        brief=await one(`select * from weekly_briefs
+          where team=$1 and id=$2`,claimed.team,claimed.brief_id)
+          .catch(()=>null);
+        if(!brief)throw Error("Brief no longer exists");
+        markdown=renderMarkdown(pub(brief),channel.language);
+      }
+      const message=briefDeliveryMessage({brief:brief?pub(brief):null,
+        markdown,language:channel.language,
+        test:claimed.trigger==="test"});
+      const result=await deliverBrief(channel,message);
+      const done=await one(`update brief_deliveries
+        set status='sent',response_status=$2,error=null,
+          next_retry_at=null,sent_at=now(),updated_at=now()
+        where id=$1 returning *`,claimed.id,result.status);
+      if(claimed.trigger==="test")
+        await one(`update brief_delivery_channels
+          set last_test_at=now(),last_test_status='sent',updated_at=now()
+          where id=$1 returning id`,channel.id).catch(()=>null);
+      return done;
+    }catch(error){
+      const attempts=Number(claimed.attempts);
+      const next=attempts<5?new Date(Date.now()+
+        briefDeliveryBackoffMinutes(attempts)*60000).toISOString():null;
+      const done=await one(`update brief_deliveries
+        set status='failed',error=$2,next_retry_at=$3,updated_at=now()
+        where id=$1 returning *`,claimed.id,
+        String(error?.message||error).slice(0,500),next).catch(()=>null);
+      if(claimed.trigger==="test"&&channel)
+        await one(`update brief_delivery_channels
+          set last_test_at=now(),last_test_status='failed',updated_at=now()
+          where id=$1 returning id`,channel.id).catch(()=>null);
+      return done;
+    }
+  }
+  async function enqueueDelivery(team,channel,briefId,trigger,userId=null){
+    const row=await one(`insert into brief_deliveries
+      (team,channel_id,brief_id,trigger,created_by)
+      values($1,$2,$3,$4,$5)
+      on conflict(channel_id,brief_id)
+        where trigger='scheduled' and brief_id is not null
+      do nothing returning *`,team,channel.id,briefId,trigger,userId)
+      .catch(()=>null);
+    if(row)await attemptDelivery(row);
+    return row;
+  }
+  async function deliverScheduled(team,brief){
+    const channels=await safe(rows(
+      `select * from brief_delivery_channels
+       where team=$1 and status='approved' and enabled
+       order by id limit 50`,team));
+    let sent=0,failed=0;
+    for(const channel of channels){
+      const row=await enqueueDelivery(team,channel,brief.id,"scheduled");
+      if(!row)continue;
+      const after=await one(`select status from brief_deliveries
+        where id=$1`,row.id).catch(()=>null);
+      if(after?.status==="sent")sent++;else failed++;
+    }
+    return {channels:channels.length,sent,failed};
+  }
+  async function processDeliveryRetries(){
+    const due=await safe(rows(`select * from brief_deliveries
+      where status='failed' and attempts<5 and next_retry_at<=now()
+      order by next_retry_at limit 20`));
+    for(const delivery of due)await attemptDelivery(delivery);
+    return due.length;
+  }
   async function state(team,person=null){
-    const [briefs,sched]=await Promise.all([
+    const [briefs,sched,delivery]=await Promise.all([
       safe(rows(`select b.*,r.read_at from weekly_briefs b
         left join weekly_brief_reads r
           on r.brief_id=b.id and r.person=$2
         where b.team=$1 order by b.id desc limit 20`,team,person)),
       safe(rows(`select * from weekly_brief_schedules where team=$1`,team)),
+      deliveryState(team),
     ]);
     const s=sched[0],out=briefs.map(pub);
-    return {briefs:out,unread:out.filter(b=>b.unread&&b.status==="active").length,
+    return {briefs:out,...delivery,
+      unread:out.filter(b=>b.unread&&b.status==="active").length,
       schedule:s?{enabled:s.enabled,cadence:s.cadence||"weekly",
         weekday:s.weekday,hour:s.hour_utc,hour_utc:s.hour_utc,
         minute:s.minute||0,timezone:s.timezone||"UTC",
@@ -604,6 +719,104 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
       }
       return reply();
     }
+    if(String(action||"").startsWith("channel_")||
+       action==="deliver"||action==="delivery_retry"){
+      check(req.user.role==="admin","Administrator access required",403);
+      if(action==="channel_create"||action==="channel_update"){
+        const valid=validateBriefChannel(req.body||{});
+        if(action==="channel_create"){
+          const created=await one(`insert into brief_delivery_channels
+            (team,name,kind,destination,credential_ref,language,enabled,
+             created_by) values($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
+            team,valid.name,valid.kind,valid.destination,
+            valid.credential_ref,valid.language,valid.enabled,req.user.id);
+          await event(req,"Operations",
+            `Brief delivery channel ${valid.kind} "${valid.name}" created `+
+            `(pending approval, credential_ref ${valid.credential_ref})`);
+          return reply({channel_id:Number(created.id)});
+        }
+        const updated=await one(`update brief_delivery_channels
+          set name=$3,kind=$4,destination=$5,credential_ref=$6,
+            language=$7,enabled=$8,status='pending',approved_by=null,
+            approved_at=null,last_test_at=null,last_test_status=null,
+            created_by=$9,updated_at=now()
+          where team=$1 and id=$2 returning *`,team,
+          Number(req.body.channel_id)||0,valid.name,valid.kind,
+          valid.destination,valid.credential_ref,valid.language,
+          valid.enabled,req.user.id).catch(()=>null);
+        check(updated,"Channel not found",404);
+        await event(req,"Operations",
+          `Brief delivery channel ${valid.kind} "${valid.name}" updated `+
+          `(approval reset to pending)`);
+        return reply({channel_id:Number(updated.id)});
+      }
+      if(action==="delivery_retry"){
+        const delivery=await one(`select * from brief_deliveries
+          where team=$1 and id=$2`,team,
+          Number(req.body.delivery_id)||0).catch(()=>null);
+        check(delivery,"Delivery not found",404);
+        check(delivery.status==="failed"&&Number(delivery.attempts)<5,
+          "Only a failed delivery with attempts left can be retried",409);
+        await attemptDelivery(delivery);
+        await event(req,"Operations",
+          `Brief delivery #${delivery.id} retried`);
+        return reply();
+      }
+      const channel=await one(`select * from brief_delivery_channels
+        where team=$1 and id=$2`,team,
+        Number(req.body.channel_id)||0).catch(()=>null);
+      check(channel,"Channel not found",404);
+      if(action==="channel_approve"||action==="channel_reject"){
+        check(channel.status==="pending","Channel is not pending approval",409);
+        check(Number(channel.created_by)!==Number(req.user.id),
+          "A different administrator must approve this channel",403);
+        await one(`update brief_delivery_channels
+          set status=$3,approved_by=$4,approved_at=now(),updated_at=now()
+          where id=$1 and team=$2 returning id`,channel.id,team,
+          action==="channel_approve"?"approved":"rejected",req.user.id);
+        await event(req,"Operations",
+          `Brief delivery channel ${channel.kind} "${channel.name}" `+
+          (action==="channel_approve"?"approved":"rejected"));
+        return reply();
+      }
+      if(action==="channel_toggle"){
+        await one(`update brief_delivery_channels
+          set enabled=$3,updated_at=now()
+          where id=$1 and team=$2 returning id`,channel.id,team,
+          req.body.enabled===true);
+        await event(req,"Operations",
+          `Brief delivery channel ${channel.kind} "${channel.name}" `+
+          (req.body.enabled===true?"enabled":"disabled"));
+        return reply();
+      }
+      if(action==="channel_delete"){
+        await one(`delete from brief_delivery_channels
+          where id=$1 and team=$2 returning id`,channel.id,team);
+        await event(req,"Operations",
+          `Brief delivery channel ${channel.kind} "${channel.name}" deleted`);
+        return reply();
+      }
+      if(action==="channel_test"||action==="deliver"){
+        const gate=briefChannelEligible(channel);
+        check(gate.eligible,
+          `Channel cannot deliver yet: ${gate.reason}`,409);
+        let briefId=null;
+        if(action==="deliver"){
+          const brief=await one(`select id from weekly_briefs
+            where team=$1 and id=$2 and status='active'`,team,
+            Number(req.body.id)||0).catch(()=>null);
+          check(brief,"Brief not found",404);
+          briefId=brief.id;
+        }
+        const delivery=await enqueueDelivery(team,channel,briefId,
+          action==="channel_test"?"test":"manual",req.user.id);
+        await event(req,"Operations",
+          `Brief ${action==="channel_test"?"test delivery":"delivery"} `+
+          `to ${channel.kind} "${channel.name}" queued`);
+        return reply({delivery_id:delivery?Number(delivery.id):null});
+      }
+      bad("Invalid action");
+    }
     const row=await one("select * from weekly_briefs where team=$1 and id=$2",
       team,Number(req.body?.id)||0).catch(()=>null);
     check(row,"Brief not found",404);
@@ -623,6 +836,7 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
   // row itself is the in-app delivery; reads are per person.
   const tick=async()=>{
     try{
+      await processDeliveryRetries().catch(()=>0);
       const due=await rows(`update weekly_brief_schedules
         set last_run_at=now(),updated_at=now(),last_status='running',
           last_error=null,next_run_at=now() + interval '1 day'
@@ -638,9 +852,13 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
             where team=$1`,s.team,nextBriefRun(cfg).toISOString());
           const row=await generate(s.team,s.window_days,
             {cadence:cfg.cadence,language:cfg.language});
+          const delivery=await deliverScheduled(s.team,row);
           await one(`update weekly_brief_schedules
             set last_status=$2,last_error=null,updated_at=now()
-            where team=$1`,s.team,`delivered #${row.id}`).catch(()=>null);
+            where team=$1`,s.team,
+            `delivered #${row.id}`+(delivery.channels?
+              ` · channels ${delivery.sent}/${delivery.channels} sent`:""))
+            .catch(()=>null);
         }catch(error){
           await one(`update weekly_brief_schedules
             set last_status='failed',last_error=$2,updated_at=now()
@@ -654,5 +872,5 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
   const timer=setInterval(tick,
     Number(process.env.BRIEF_INTERVAL_MS)||60000);
   timer.unref?.();
-  return {generate,collect,tick};
+  return {generate,collect,tick,deliverScheduled,processDeliveryRetries};
 }

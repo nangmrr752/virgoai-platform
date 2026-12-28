@@ -74,6 +74,7 @@
 !sbom.mjs
 !gitops.mjs
 !weekly-brief.mjs
+!brief-delivery.mjs
 !cloud-assets.mjs
 !threat-intel.mjs
 !connector-hub.mjs
