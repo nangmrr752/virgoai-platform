@@ -812,7 +812,7 @@ installMobilePwa(app,{one,rows,allow,check,event,origin:ORIGIN,confirm:(req,summ
 installHaWorkers(app,{one,rows,allow,check,event});
 installBackupDr(app,{one,rows,pool,allow,check,event});
 installPluginMarketplace(app,{one,rows,allow,check,event});
-installVendorValidation(app,{one,rows,allow,check,event});
+installVendorValidation(app,{one,rows,allow,check,event,notify:notifyIncident});
 installOnboarding(app,{one,check,event});
 installDemoStudio(app,{one,rows,allow,check,event});
 installReleaseAutomation(app,{one,rows,allow,check,event});

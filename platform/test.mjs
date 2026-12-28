@@ -249,7 +249,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner","0116_pentest_evidence_retest","0117_pentest_client_report"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner","0116_pentest_evidence_retest","0117_pentest_client_report","0118_connector_health"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -9935,6 +9935,85 @@ test("vendor validation: credential refs, proof labels, expiry, redaction", asyn
     { env: {}, fetchImpl: async () => { throw Error("must not fetch"); } });
   assert.equal(missing.proof, "failed");
   assert.match(missing.evidence.reason, /not set/);
+});
+
+test("connector health: policy, eligibility, due gate, backoff, alerts, trend", async () => {
+  const { validateHealthPolicy, validateTargetHealth, healthBackoffMinutes,
+    healthEligibility, healthDue, healthAlertKinds, healthTrend,
+    nextDueAfterSuccess } = await import("./vendor-validation.mjs");
+  const policy = validateHealthPolicy({ enabled: true, interval_hours: 12,
+    due_window_days: 3, max_attempts: 3, backoff_minutes: 10, batch_size: 5 });
+  assert.deepEqual(policy, { enabled: true, interval_hours: 12,
+    due_window_days: 3, max_attempts: 3, backoff_minutes: 10, batch_size: 5 });
+  assert.equal(validateHealthPolicy({}).enabled, false);
+  assert.throws(() => validateHealthPolicy({ interval_hours: 0 }),
+    /interval_hours/);
+  assert.throws(() => validateHealthPolicy({ token: "secret" }),
+    /never accepted/);
+  assert.deepEqual(validateTargetHealth({ auto_revalidate: false }),
+    { auto_revalidate: false, health_interval_hours: null });
+  assert.equal(validateTargetHealth({ health_interval_hours: 6 })
+    .health_interval_hours, 6);
+  // Simulated and credential-less targets are never auto-revalidated.
+  assert.equal(healthEligibility({ proof: "simulated",
+    credential_ref: "VENDOR_CREDENTIAL_SLACK" }).skip_reason, "simulated");
+  assert.equal(healthEligibility({ proof: "live-verified",
+    credential_ref: "" }).skip_reason, "no_credential_ref");
+  assert.equal(healthEligibility({ proof: "live-verified",
+    credential_ref: "VENDOR_CREDENTIAL_SLACK",
+    auto_revalidate: false }).skip_reason, "target_disabled");
+  assert.equal(healthEligibility({ proof: "unvalidated",
+    credential_ref: "VENDOR_CREDENTIAL_SLACK" }).eligible, true);
+  const now = new Date("2026-12-28T12:00:00Z");
+  const base = { proof: "live-verified",
+    credential_ref: "VENDOR_CREDENTIAL_SLACK", auto_revalidate: true,
+    last_checked_at: "2026-12-28T11:00:00Z",
+    proof_expires_at: "2027-01-27T11:00:00Z", next_due_at: null,
+    attempt_count: 0, consecutive_failures: 0 };
+  assert.equal(healthDue(base, { ...policy, enabled: false }, now).reason,
+    "policy_disabled");
+  assert.equal(healthDue({ ...base, proof: "simulated" }, policy, now).due,
+    false);
+  assert.equal(healthDue(base, policy, now).due, false); // fresh
+  assert.equal(healthDue({ ...base, proof: "unvalidated",
+    last_checked_at: null, proof_expires_at: null }, policy, now).due, true);
+  assert.equal(healthDue({ ...base,
+    proof_expires_at: "2026-12-30T12:00:00Z" }, policy, now).reason,
+    "expiring_soon");
+  // A future next_due_at is the retry/interval gate, even when expired.
+  assert.equal(healthDue({ ...base, proof: "failed", attempt_count: 1,
+    next_due_at: "2026-12-28T12:10:00Z" }, policy, now).reason, "retry_wait");
+  assert.equal(healthDue({ ...base, proof: "failed", attempt_count: 1,
+    next_due_at: "2026-12-28T11:59:00Z" }, policy, now).reason, "retry");
+  assert.equal(healthBackoffMinutes(1, 10), 10);
+  assert.equal(healthBackoffMinutes(2, 10), 20);
+  assert.equal(healthBackoffMinutes(3, 10), 40);
+  assert.equal(healthBackoffMinutes(9, 600), 1440); // capped 24h
+  assert.equal(nextDueAfterSuccess(now, 12, "2027-01-27T12:00:00Z", 3),
+    "2026-12-29T00:00:00.000Z");
+  // Pulled earlier into the due window, but never busy-loops.
+  assert.equal(nextDueAfterSuccess(now, 720, "2027-01-04T12:00:00Z", 3),
+    "2027-01-01T12:00:00.000Z");
+  assert.deepEqual(healthAlertKinds({ ...base,
+    proof_expires_at: "2026-12-30T12:00:00Z" }, policy, now),
+    ["expiring_soon"]);
+  assert.deepEqual(healthAlertKinds({ ...base,
+    proof_expires_at: "2026-12-20T12:00:00Z" }, policy, now), ["expired"]);
+  assert.deepEqual(healthAlertKinds({ ...base, proof: "auth-failed",
+    proof_expires_at: null, consecutive_failures: 3 }, policy, now),
+    ["auth_failed", "repeated_failure"]);
+  assert.deepEqual(healthAlertKinds({ ...base, proof: "simulated",
+    proof_expires_at: "2026-12-20T12:00:00Z" }, policy, now), []);
+  const trend = healthTrend([
+    { proof: "failed", latency_ms: 90, checked_at: "2026-12-28T11:00:00Z" },
+    { proof: "auth-failed", latency_ms: 80, checked_at: "2026-12-28T10:00:00Z" },
+    { proof: "simulated", latency_ms: 42, checked_at: "2026-12-28T09:00:00Z" },
+    { proof: "live-verified", latency_ms: 100, checked_at: "2026-12-28T08:00:00Z" }]);
+  assert.equal(trend.runs, 3);
+  assert.equal(trend.simulated_runs, 1);
+  assert.equal(trend.success_rate, 33.3);
+  assert.equal(trend.consecutive_failures, 2);
+  assert.equal(trend.last_success_at, "2026-12-28T08:00:00Z");
 });
 
 test("onboarding wizard: progress, skip, resume, dismiss, reset", async () => {

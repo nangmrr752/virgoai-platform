@@ -5,3 +5,21 @@
 .vendor-validation .vendor-search{display:flex;align-items:center;gap:6px;flex:1;min-width:200px}
 .vendor-validation .vendor-search input{flex:1}
 @media(max-width:640px){.vendor-validation .vendor-list{grid-template-columns:1fr}}
+.vendor-validation .health-panel{border-color:color-mix(in srgb,var(--accent,#2563eb) 35%,var(--line))}
+.vendor-validation .health-form label{min-width:130px}
+.vendor-validation .health-toggle{flex-direction:row!important;align-items:center;gap:8px;min-width:200px}
+.vendor-validation .health-toggle input{width:18px;height:18px;flex:none}
+.vendor-validation .health-table{display:flex;flex-direction:column;gap:8px;min-width:0}
+.vendor-validation .health-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) auto minmax(0,1fr);gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:var(--radius-md);min-width:0}
+.vendor-validation .health-cell{min-width:0;overflow-wrap:anywhere}
+.vendor-validation .health-name{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vendor-validation .health-trend{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.vendor-validation .health-dot{width:10px;height:10px;border-radius:50%;background:var(--muted,#888);flex:none}
+.vendor-validation .health-dot.an-ok{background:#16a34a}
+.vendor-validation .health-dot.an-warn{background:#d97706}
+.vendor-validation .health-dot.an-bad{background:#dc2626}
+.vendor-validation .health-override label{display:flex;align-items:center;gap:6px}
+.vendor-validation .health-override input[type=number]{width:76px}
+.vendor-validation .health-alert{border:1px solid var(--line);border-radius:var(--radius-md);padding:8px 10px}
+@media(max-width:900px){.vendor-validation .health-row{grid-template-columns:1fr}}
+@media(max-width:640px){.vendor-validation .health-form label{min-width:120px}.vendor-validation .health-toggle{min-width:0}}

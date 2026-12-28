@@ -3578,6 +3578,7 @@
    "source": "platform/vendor-validation.mjs",
    "bodyFields": [
     "action",
+    "policy",
     "target_id"
    ],
    "queryFields": [],

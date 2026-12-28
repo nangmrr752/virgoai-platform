@@ -2,8 +2,8 @@ import { words } from "../text.mjs";
 import { fmtDate, fmtStamp } from "./format.js";
 import React,{useEffect,useMemo,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
-import {BadgeCheck,Download,Play,PlugZap,RefreshCw,Search,ShieldCheck,
- Trash2} from "lucide-react";
+import {BadgeCheck,BellRing,Download,HeartPulse,Play,PlugZap,RefreshCw,
+ Search,ShieldCheck,Timer,Trash2} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";
 import "./ai-defense.css";import "./vendor-validation.css";
 function download(name,body){
@@ -13,6 +13,153 @@ function download(name,body){
 const proofClass=p=>p==="live-verified"?"an-ok":
  ["live-reachable","simulated","expired"].includes(p)?"an-warn":
  ["auth-failed","failed"].includes(p)?"an-bad":"";
+const alertKindLabel=k=>({expiring_soon:"proof expiring soon",
+ expired:"proof expired",auth_failed:"auth failed",
+ repeated_failure:"repeated failure"}[k]||words(k));
+const skipLabel=r=>({simulated:"simulated — skipped, never live",
+ no_credential_ref:"no credential ref — skipped",
+ target_disabled:"auto-revalidate off for this target"}[r]||r);
+function HealthPanel({data,admin,busy,act}){
+ const policy=data.health_policy||{enabled:false,interval_hours:24,
+  due_window_days:7,max_attempts:3,backoff_minutes:15,batch_size:20};
+ const [form,setForm]=useState(null);
+ const [overrides,setOverrides]=useState({});
+ useEffect(()=>{setForm({...policy});},
+  [policy.enabled,policy.interval_hours,policy.due_window_days,
+   policy.max_attempts,policy.backoff_minutes,policy.batch_size]);
+ if(!form)return null;
+ const s=data.summary||{};
+ const num=(key,label,min,max)=><label key={key}>{label}
+  <input type="number" min={min} max={max} value={form[key]}
+   disabled={!admin} aria-label={label}
+   onChange={e=>setForm({...form,[key]:e.target.value})}/></label>;
+ return <article className="card stack an-card health-panel"
+  aria-label="Connector health auto-revalidation">
+  <div className="row wrap">
+   <strong><HeartPulse size={15}/> Connector health auto-revalidation</strong>
+   <span className={"an-pill "+(policy.enabled?"an-ok":"an-warn")}>
+    {policy.enabled?"schedule on":"schedule off"}</span>
+   <span className="an-pill">{`${s.health_eligible||0} eligible`}</span>
+   <span className={"an-pill "+(s.health_due_now?"an-warn":"")}>
+    {`${s.health_due_now||0} due now`}</span>
+   <span className={"an-pill "+(s.health_open_alerts?"an-bad":"")}>
+    {`${s.health_open_alerts||0} open alerts`}</span>
+   <span className="an-pill an-warn">
+    {`${s.health_skipped_simulated||0} simulated skipped`}</span>
+  </div>
+  <small>Scheduled probes re-run the same fixed read-only check for
+   targets that already name a credential ref. Simulated targets are
+   always skipped and never labelled live. A scheduled probe proves
+   the credential and endpoint for that read at that moment only — not
+   full connector coverage, and no live vendor tenant is claimed from
+   fixture proof.</small>
+  <div className="row wrap vendor-form health-form">
+   <label className="health-toggle">
+    <input type="checkbox" checked={!!form.enabled} disabled={!admin}
+     aria-label="Enable scheduled auto-revalidation"
+     onChange={e=>setForm({...form,enabled:e.target.checked})}/>
+    <span>Enable schedule (kill switch)</span></label>
+   {num("interval_hours","Interval hours",1,720)}
+   {num("due_window_days","Due window days",1,30)}
+   {num("max_attempts","Max attempts",1,5)}
+   {num("backoff_minutes","Backoff minutes",1,1440)}
+   {num("batch_size","Batch size",1,50)}
+   <button disabled={busy||!admin} onClick={()=>act(
+    {action:"save_health_policy",policy:{...form,
+     interval_hours:Number(form.interval_hours),
+     due_window_days:Number(form.due_window_days),
+     max_attempts:Number(form.max_attempts),
+     backoff_minutes:Number(form.backoff_minutes),
+     batch_size:Number(form.batch_size)}},
+    form.enabled?"Health schedule saved and enabled.":
+     "Health schedule saved and disabled — no scheduled probes will run.")}>
+    Save policy</button>
+   <button disabled={busy||!admin||!policy.enabled} onClick={()=>act(
+    {action:"run_health_tick",force:true},
+    "Health tick finished — due targets probed, alerts deduped.")}>
+    <Timer size={14}/> Run tick now</button>
+  </div>
+  {!policy.enabled&&<small>Schedule is off: the scheduler will not
+   probe or alert until an administrator enables it.</small>}
+  <div className="health-table" role="table"
+   aria-label="Target health">
+   {(data.targets||[]).map(t=>{const h=t.health||{};
+    const trend=h.trend||{};
+    const override=overrides[t.id]||{
+     auto_revalidate:h.auto_revalidate!==false,
+     health_interval_hours:h.interval_hours||""};
+    return <div key={t.id} className="health-row" role="row">
+     <div className="health-cell health-name">
+      <strong>{t.name}</strong>
+      <span className={"an-pill "+proofClass(t.proof)}>{words(t.proof)}</span>
+      {t.fixture&&<span className="an-pill an-warn">local fixture</span>}
+      {!h.eligible&&<span className="an-pill an-warn">
+       {skipLabel(h.skip_reason)}</span>}
+      {h.due_now&&<span className="an-pill an-warn">due now</span>}
+     </div>
+     <small className="health-cell">
+      <span>next due</span> {h.next_due_at?fmtStamp(h.next_due_at):"—"}
+      {" "}· <span>last success</span>{" "}
+      {h.last_success_at?fmtStamp(h.last_success_at):"never"}
+      {" "}· <span>success rate</span>{" "}
+      {trend.success_rate==null?"—":`${trend.success_rate}%`}
+      {" "}· <span>consecutive failures</span>{" "}
+      {h.consecutive_failures||0}
+      {" "}· <span>every</span> {h.effective_interval_hours||24}h
+     </small>
+     <div className="health-cell health-trend"
+      aria-label={`Recent runs for ${t.name}`}>
+      {(trend.last_proofs||[]).length
+       ?trend.last_proofs.map((p,i)=><span key={i} title={p}
+         className={"health-dot "+proofClass(p)}/>)
+       :<small>no runs yet</small>}
+     </div>
+     <div className="health-cell row wrap health-override">
+      <label className="health-toggle">
+       <input type="checkbox" checked={!!override.auto_revalidate}
+        disabled={!admin} aria-label={`Auto-revalidate ${t.name}`}
+        onChange={e=>setOverrides({...overrides,[t.id]:
+         {...override,auto_revalidate:e.target.checked}})}/>
+       <span>auto</span></label>
+      <label><span>interval h</span>
+       <input type="number" min="1" max="720" placeholder="policy"
+        value={override.health_interval_hours} disabled={!admin}
+        aria-label={`Interval hours for ${t.name}`}
+        onChange={e=>setOverrides({...overrides,[t.id]:
+         {...override,health_interval_hours:e.target.value}})}/></label>
+      <button disabled={busy||!admin} onClick={()=>act(
+       {action:"save_target_health",target_id:t.id,
+        auto_revalidate:!!override.auto_revalidate,
+        health_interval_hours:override.health_interval_hours===""?null:
+         Number(override.health_interval_hours)},
+       `Health settings saved for ${t.name}.`)}>Save</button>
+     </div>
+    </div>;})}
+   {!(data.targets||[]).length&&<small>No targets yet — add one below,
+    then enable the schedule.</small>}
+  </div>
+  <div className="stack health-alerts">
+   <strong><BellRing size={14}/> Health alerts</strong>
+   {(data.health_alerts||[]).filter(a=>a.status==="open").map(a=>
+    <div key={a.id} className="row wrap health-alert">
+     <span className={"an-pill "+
+      (a.kind==="expiring_soon"?"an-warn":"an-bad")}>
+      {alertKindLabel(a.kind)}</span>
+     <span>{a.target_name}</span>
+     <small><span>first seen</span> {fmtStamp(a.first_seen_at)}
+      {" "}· <span>last seen</span> {fmtStamp(a.last_seen_at)}
+      {" "}· {a.occurrence_count} <span>occurrences</span>
+      {a.incident_id?` · incident #${a.incident_id}`:""}</small>
+     <button disabled={busy||!admin} onClick={()=>act(
+      {action:"resolve_health_alert",alert_id:a.id},
+      "Health alert resolved. It reopens if the condition returns.")}>
+      Resolve</button>
+    </div>)}
+   {!(data.health_alerts||[]).some(a=>a.status==="open")&&
+    <small>No open health alerts. Expiry, auth and repeated-failure
+     alerts are deduped — one open alert per target and kind.</small>}
+  </div>
+ </article>;}
 export function VendorValidation({api}){
  const [data,setData]=useState(null),[error,warn]=useState(""),
  [note,say]=useState(""),[busy,lock]=useState(false),
@@ -77,6 +224,7 @@ export function VendorValidation({api}){
     <span>Secrets<strong>env refs only, never stored</strong></span>
    </div>
   </article>
+  <HealthPanel data={data} admin={admin} busy={busy} act={act}/>
   <FormCard title="Add validation target" open={!(data.targets||[]).length}>
    
    <div className="row wrap vendor-form">
@@ -150,7 +298,9 @@ export function VendorValidation({api}){
    {(data.runs||[]).slice(0,12).map(r=><small key={r.id}>
     {fmtStamp(r.checked_at)} · {r.vendor_key} · <span className={"an-pill "+
      proofClass(r.proof)}>{words(r.proof)}</span> http {r.http_status??"—"}
-    {" "}· {r.latency_ms??"—"} ms · digest {String(r.evidence_digest).slice(0,12)}…
+    {" "}· {r.latency_ms??"—"} ms · {r.trigger||"manual"}
+    {" "}· attempt {r.attempt||1}
+    {" "}· digest {String(r.evidence_digest).slice(0,12)}…
     {r.evidence?.note?` · ${r.evidence.note}`:""}
     {r.evidence?.reason?` · ${r.evidence.reason}`:""}</small>)}
    {!(data.runs||[]).length&&<small>No runs yet.</small>}
