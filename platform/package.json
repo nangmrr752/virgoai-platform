@@ -28,7 +28,7 @@
     "jszip": "^3.10.2",
     "lucide-react": "^1.94.0",
     "mammoth": "^1.13.1",
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^11.2.0",
     "openid-client": "^6.9.1",
     "pdfjs-dist": "^6.5.438",
     "pdfkit": "0.17.2",
