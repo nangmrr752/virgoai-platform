@@ -1,6 +1,6 @@
 {
  "generatedBy": "docs-site/api-reference.mjs",
- "count": 363,
+ "count": 371,
  "routes": [
   {
    "method": "GET",
@@ -3717,6 +3717,27 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/public/pentest-report/:token",
+   "auth": "token",
+   "module": null,
+   "group": "public",
+   "summary": "public · pentest report",
+   "source": "platform/pentest-report.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "format",
+    "locale"
+   ],
+   "params": [
+    "token"
+   ],
+   "statuses": [
+    404,
+    429
+   ]
+  },
+  {
    "method": "POST",
    "path": "/api/relay/heartbeat",
    "auth": "token",
@@ -4469,6 +4490,80 @@
   },
   {
    "method": "GET",
+   "path": "/api/security/pentest/client-reports/:id",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · client reports",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/client-reports/:id/approve",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · client reports · approve",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [
+    "decision",
+    "note"
+   ],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/security/pentest/client-reports/:id/export",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · client reports · export",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "format",
+    "locale"
+   ],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    409
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/client-reports/:id/shares",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · client reports · shares",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201,
+    403,
+    409
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/security/pentest/engagements",
    "auth": "session",
    "module": null,
@@ -4591,6 +4686,38 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/security/pentest/engagements/:id/client-reports",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · client reports",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/engagements/:id/client-reports",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · engagements · client reports",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    201
+   ]
+  },
+  {
    "method": "POST",
    "path": "/api/security/pentest/engagements/:id/discover",
    "auth": "session",
@@ -4661,7 +4788,9 @@
    "params": [
     "id"
    ],
-   "statuses": []
+   "statuses": [
+    404
+   ]
   },
   {
    "method": "POST",
@@ -5255,6 +5384,24 @@
     "id"
    ],
    "statuses": [
+    404
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/security/pentest/report-shares/:id/revoke",
+   "auth": "session",
+   "module": null,
+   "group": "security",
+   "summary": "security · pentest · report shares · revoke",
+   "source": "platform/pentest.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [
+    "id"
+   ],
+   "statuses": [
+    403,
     404
    ]
   },
