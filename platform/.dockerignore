@@ -113,5 +113,6 @@
 !pentest-mission.mjs
 !pentest-planner.mjs
 !pentest-evidence.mjs
+!pentest-report.mjs
 !rate-limit.mjs
 !account-locale.mjs

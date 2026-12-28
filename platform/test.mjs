@@ -249,7 +249,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner","0116_pentest_evidence_retest"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner","0116_pentest_evidence_retest","0117_pentest_client_report"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -10888,5 +10888,161 @@ test("pentest evidence + retest: bundle hash, lifecycle, approval-gated retest",
   const guide = await read("../docs/pentest-evidence-retest.md");
   for (const needle of ["SHA-256", "ready_for_retest", "Honest limits",
     "សង្ខេបជាខ្មែរ", "never approves"])
+    assert.ok(guide.includes(needle), needle);
+});
+
+test("pentest client report: snapshot, approval, export, share expiry/revoke", async () => {
+  const {
+    REPORT_SECTIONS, buildClientReportSnapshot, newShareToken,
+    renderClientReportHtml, renderClientReportMarkdown,
+    reportApprovalDecision, shareState, shareTokenHash, shareTokenMatches,
+    validateReportInput, validateShareInput, verifyReportSnapshot,
+  } = await import("./pentest-report.mjs");
+  assert.deepEqual(REPORT_SECTIONS, ["executive", "findings", "evidence",
+    "retest", "remediation"]);
+  assert.throws(() => validateReportInput({ locale: "fr" }), /locale/);
+  assert.throws(() => validateReportInput({ sections: ["evidence"] }),
+    /executive summary or findings/);
+  assert.throws(() => validateShareInput({ expires_days: 91 }), /1 and 90/);
+
+  const engagement = { id: 7, name: "Client proof", team: "Angkor Studio",
+    goal: "Verify public surface", status: "done",
+    scope: { allow: ["example.com"], deny: ["admin.example.com"] },
+    attested_at: "2026-12-28T00:00:00Z", checks_used: 4, max_checks: 50,
+    active_enabled: false };
+  const findings = [
+    { id: 11, asset_id: 3, asset_value: "example.com",
+      title: "Missing security headers <script>alert(1)</script>",
+      severity: "high", status: "open", lifecycle_status: "fixing",
+      owner: "Web team", cwe: "CWE-693",
+      owasp: "A05:2021 Security Misconfiguration",
+      remediation: "Add the missing headers token=supersecretvalue",
+      evidence_quote: "GET /?token=abc123 -> 200 authorization: Bearer abcdefghijklmnop",
+      sla: { due_at: "2027-01-27T00:00:00Z", state: "on_track" },
+      first_seen: "2026-12-20T00:00:00Z", last_seen: "2026-12-28T00:00:00Z" },
+    { id: 12, asset_id: 3, asset_value: "example.com",
+      title: "TLS certificate expires soon", severity: "medium",
+      status: "fixed", lifecycle_status: "verified_fixed",
+      owner: "Platform", cwe: "CWE-295", owasp: "A02:2021",
+      remediation: "Renew the certificate",
+      sla: { due_at: "2027-03-28T00:00:00Z", state: "on_track" } },
+  ];
+  const bundles = findings.map((finding) => ({
+    finding_id: finding.id, title: finding.title,
+    severity: finding.severity, asset_value: finding.asset_value,
+    lifecycle_status: finding.lifecycle_status,
+    hash: "a".repeat(64),
+    confidence: { level: "high", score: 90,
+      reasons: ["structured evidence recorded"] },
+    sources: [{ type: "intent", id: 21, label: "http_headers example.com" }],
+    redacted_evidence: { authorization: "<redacted>",
+      url: "https://example.com/?token=<redacted>" },
+  }));
+  const built = buildClientReportSnapshot({
+    engagement,
+    assets: [{ id: 3, kind: "domain", value: "example.com",
+      source: "manual", coverage: "covered" }],
+    findings, bundles,
+    retests: [{ id: 61, finding_id: 12, kind: "tls",
+      target: "example.com", status: "passed",
+      note: "Retest passed", original_intent_id: 20, retest_intent_id: 22 }],
+    events: [{ finding_id: 12, from_state: "ready_for_retest",
+      to_state: "verified_fixed", source: "retest", note: "passed",
+      created_at: "2026-12-28T00:00:00Z" }],
+    coverage: { percent: 75 },
+    options: { title: "Acme security report", client_name: "Acme",
+      locale: "en", sections: REPORT_SECTIONS,
+      include_evidence_details: true },
+    generatedAt: new Date("2026-12-28T12:00:00Z"),
+  });
+  assert.match(built.content_hash, /^[a-f0-9]{64}$/);
+  assert.equal(verifyReportSnapshot(built.snapshot, built.content_hash), true);
+  assert.equal(verifyReportSnapshot(
+    { ...built.snapshot, title: "Changed" }, built.content_hash), false);
+  assert.equal(built.summary.findings, 2);
+  assert.equal(built.summary.unresolved, 1);
+  assert.equal(built.summary.verified_fixed, 1);
+  assert.equal(built.summary.risk_score, 15);
+  assert.equal(built.snapshot.remediation.length, 1);
+  assert.equal(built.snapshot.remediation[0].horizon, "now");
+  const flat = JSON.stringify(built.snapshot);
+  for (const secret of ["supersecretvalue", "abc123", "abcdefghijklmnop"])
+    assert.ok(!flat.includes(secret), secret);
+
+  const markdownEn = renderClientReportMarkdown(built.snapshot, "en");
+  for (const needle of ["Executive summary", "Remediation roadmap",
+    "Honest limits", "a".repeat(64), "original intent #20"])
+    assert.ok(markdownEn.includes(needle), needle);
+  assert.ok(!markdownEn.includes("supersecretvalue"));
+  const markdownKm = renderClientReportMarkdown(built.snapshot, "km");
+  for (const needle of ["សង្ខេបប្រតិបត្តិ", "ផែនទីបង្ហាញផ្លូវជួសជុល",
+    "ដែនកំណត់ដោយស្មោះ"])
+    assert.ok(markdownKm.includes(needle), needle);
+  const html = renderClientReportHtml(built.snapshot, "en");
+  for (const needle of ["<!doctype html>", "@media print", "@page",
+    "Executive summary", "Remediation roadmap"])
+    assert.ok(html.includes(needle), needle);
+  assert.ok(!html.includes("<script>alert(1)</script>"));
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(!html.includes("supersecretvalue"));
+
+  // Approval: different administrator only, draft only.
+  const draft = { status: "draft", created_by: 1 };
+  assert.equal(reportApprovalDecision({ report: draft,
+    actor: { id: 2, role: "admin" } }).allowed, true);
+  assert.match(reportApprovalDecision({ report: draft,
+    actor: { id: 1, role: "admin" } }).reason, /different administrator/);
+  assert.equal(reportApprovalDecision({ report: draft,
+    actor: { id: 2, role: "analyst" } }).status, 403);
+  assert.equal(reportApprovalDecision({
+    report: { status: "approved", created_by: 1 },
+    actor: { id: 2, role: "admin" } }).status, 409);
+
+  // Share token: shown once, hash-only storage, expiry/revoke decisions.
+  const token = newShareToken();
+  assert.match(token, /^virgo_report_[A-Za-z0-9_-]{43}$/);
+  assert.equal(shareTokenMatches(token, shareTokenHash(token)), true);
+  assert.equal(shareTokenMatches(token + "x", shareTokenHash(token)), false);
+  const now = new Date("2026-12-28T12:00:00Z");
+  assert.deepEqual(shareState({ report: { status: "approved" },
+    share: { expires_at: "2027-01-11T12:00:00Z" }, now }),
+    { allowed: true, state: "active" });
+  assert.equal(shareState({ report: { status: "approved" },
+    share: { expires_at: "2026-12-28T11:00:00Z" }, now }).state, "expired");
+  assert.equal(shareState({ report: { status: "approved" },
+    share: { expires_at: "2027-01-11T12:00:00Z",
+      revoked_at: "2026-12-28T12:30:00Z" }, now }).state, "revoked");
+  assert.equal(shareState({ report: { status: "draft" },
+    share: { expires_at: "2027-01-11T12:00:00Z" }, now }).state,
+    "not_approved");
+
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const ui = await read("./src/pentest.jsx");
+  for (const needle of ["ClientReportPanel", "Client report pack",
+    "Build report draft", "Approve report", "Create share link",
+    "Revoke link", "client-reports", "report-shares/",
+    '"Report"'])
+    assert.ok(ui.includes(needle), needle);
+  const i18n = await read("./src/i18n.js");
+  assert.ok(i18n.includes('"Client report pack"'));
+  const server = await read("./pentest.mjs");
+  for (const needle of ["/client-reports", "/client-reports/:id/approve",
+    "/client-reports/:id/shares", "/report-shares/:id/revoke",
+    "different administrator", "shareTokenHash(token)"])
+    assert.ok(server.includes(needle), needle);
+  const api = await read("./api.mjs");
+  assert.ok(api.includes("installPentestReportPublic"));
+  const docker = await read("./Dockerfile");
+  assert.ok(docker.includes("pentest-report.mjs"));
+  const ignore = await read("./.dockerignore");
+  assert.ok(ignore.includes("!pentest-report.mjs"));
+  const migration = await read(
+    "./migrations/0117_pentest_client_report.sql");
+  for (const needle of ["pentest_client_reports", "pentest_report_shares",
+    "token_hash", "changes_requested", "revoked_at"])
+    assert.ok(migration.includes(needle), needle);
+  const guide = await read("../docs/pentest-client-report.md");
+  for (const needle of ["different administrator", "print-ready HTML",
+    "Honest limits", "សង្ខេបជាខ្មែរ", "never approves"])
     assert.ok(guide.includes(needle), needle);
 });

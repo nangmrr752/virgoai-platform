@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- Pentest client report pack (`docs/pentest-client-report.md`): Security → Pentest · ARTEX → Report builds an immutable redacted client snapshot (executive summary with transparent risk score, findings, evidence hashes/confidence, retest results, Now/Next/Later remediation roadmap) in English/Khmer, with optional redacted evidence details (migration `0117_pentest_client_report`). A different administrator must approve a draft before Markdown or standalone print-ready HTML export (browser print/save-as-PDF) or sharing; share links are shown once, stored only as SHA-256 hashes, expire in 1–90 days, count views, and can be revoked immediately, with an indistinguishable 404 for invalid/expired/revoked/unapproved links. Honest limits: snapshot only (later records need a new version), redaction removes secret-shaped values before hashing, risk/confidence are heuristics, verified-fixed proves the original fixed-catalog check only, HTML is PDF-ready rather than a binary PDF, share links are bearer links, approval needs a second administrator, and proof is local-fixture only with no live target or client delivery claimed.
+
 ## [0.11.0-alpha] - 2026-12-28
 
 ### Added
