@@ -1,4 +1,6 @@
+import { words } from "../text.mjs";
 import React,{useEffect,useState} from "react";
+import { PageIntro } from "./page.jsx";
 import {ClipboardCheck,Download,TriangleAlert} from "lucide-react";
 import "./compliance.css";
 export function Compliance({api}){
@@ -9,11 +11,11 @@ export function Compliance({api}){
  if(!data)return <p>Loading compliance evidence…</p>;
  const s=data.summary||{};
  return <section className="stack comp">
-  <div className="row wrap"><ClipboardCheck/><h2>Compliance evidence</h2><span className="comp-badge">SOC 2 · ISO 27001 readiness</span></div>
-  <small>Controls mapped to evidence Virgo already collects — audit trail, incidents, approvals, change/IaC gates, DR drills, pentest, access. Gaps show exactly what to do next.</small>
+  <PageIntro note="SOC 2 · ISO 27001 readiness">Controls mapped to evidence Virgo already collects — audit trail, incidents, approvals, change/IaC gates, DR drills, pentest, access. Gaps show exactly what to do next.</PageIntro>
+  
   <p className="card comp-disclaimer"><TriangleAlert size={15}/> {data.disclaimer||"Readiness evidence only — not certification."}</p>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <article className="card row wrap"><div><div className="comp-score">{s.score}</div><span className={"comp-pill comp-"+s.level}>{s.level}</span></div>
+  <article className="card row wrap"><div><div className="comp-score">{s.score}</div><span className={"comp-pill comp-"+s.level}>{words(s.level)}</span></div>
    <div className="stack"><span>{s.met||0} met · {s.partial||0} partial · {s.gap||0} gaps · {s.total||0} controls</span>
    <small>Export the evidence pack for your auditor.</small></div>
    <div className="right row wrap">{["json","csv","md"].map(f=><a key={f} className="button" href={`/api/operations/compliance?format=${f}`} download><Download size={15}/> {f.toUpperCase()}</a>)}</div></article>
@@ -21,7 +23,7 @@ export function Compliance({api}){
   {data.controls.map(c=><article className="comp-control" key={c.id}>
    <div className="comp-row"><strong>{c.id}</strong><span>{c.title}</span>
    <span className="comp-tags"><span className="comp-pill">{c.framework}</span><span className="comp-pill">ISO {c.iso}</span></span>
-   <span className={"comp-pill comp-"+c.status}>{c.status}</span>
+   <span className={"comp-pill comp-"+c.status}>{words(c.status)}</span>
    <small>{c.detail}</small></div>
    {c.attestation&&<small>Attested: {c.attestation.note}</small>}
    {data.admin&&c.status==="gap"&&<details><summary>Add evidence</summary><div className="row wrap">

@@ -317,12 +317,13 @@ export function governance({
       ),
       () => rows(
         `select model,sum(input_tokens) as input,sum(output_tokens) as output
-        from model_usage where team=$1 and created>=date_trunc('month',now()) group by model`,
-        team,
+        from model_usage where team=$1 and created between $2 and $3 group by model`,
+        team, new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),1)), end,
       ),
       () => one("select monthly_tokens from team_budgets where team=$1", team),
     ]);
     const month = {
+      input: 0, output: 0, pricedModels: 0,
       tokens: 0,
       limit: Number(budget?.monthly_tokens || 0),
       usd: 0,
@@ -330,11 +331,14 @@ export function governance({
       unpriced: 0,
     };
     for (const row of monthUsage) {
+      month.input += Number(row.input);
+      month.output += Number(row.output);
       month.tokens += Number(row.input) + Number(row.output);
       const rate = rules.prices.find((p) => p.model === row.model);
-      if (rate)
+      if (rate) {
+        month.pricedModels++;
         month.usd += (row.input * rate.input + row.output * rate.output) / 1e6;
-      else month.unpriced++;
+      } else month.unpriced++;
     }
     const group = (key) => {
       const result = new Map();

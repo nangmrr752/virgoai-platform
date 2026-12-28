@@ -1,4 +1,6 @@
+import { words } from "../text.mjs";
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro } from "./page.jsx";
 import {CheckCircle2,ClipboardCheck,Copy,Download,Rocket,RotateCcw,
  ShieldCheck,Trash2} from "lucide-react";
 import "./ai-defense.css";import "./release-automation.css";
@@ -27,16 +29,15 @@ export function ReleaseAutomation({api}){
  if(!data)return <p>Loading release automation…</p>;
  const admin=data.admin,plans=data.plans||[];
  return <section className="stack alert-noise log-anomaly ai-defense release-auto">
-  <div className="row wrap"><Rocket/><h2>Release automation</h2>
-   <span className="an-badge">dry run · never publishes</span></div>
-  <small>Prepare a release plan — version bump, changelog section,
+  <PageIntro note="dry run · never publishes">Prepare a release plan — version bump, changelog section,
    release notes, QA checklist, screenshot and poster prompts, tag
    dry-run validation and rollback steps. Virgo never tags, pushes or
-   publishes from here; publishing stays a separate owner gate.</small>
+   publishes from here; publishing stays a separate owner gate.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   {!admin&&<small>Administrator required to create or update release plans.</small>}
-  <article className="rel-card">
-   <h3>New release plan</h3>
+  <FormCard title="New release plan" open={!plans.length}>
+   
    <div className="rel-form">
     <label>Current version
      <input value={current} onChange={e=>setCurrent(e.target.value)}
@@ -66,13 +67,13 @@ export function ReleaseAutomation({api}){
      "Release plan created (dry run).")}>
      <ClipboardCheck size={15}/> Create dry-run plan</button>
    </div>
-  </article>
-  {!plans.length&&<p>No release plan yet. Create a dry-run plan above.</p>}
+  </FormCard>
+  {!plans.length&&<p className="card empty-state">No release plan yet. Create a dry-run plan above.</p>}
   {plans.map(row=>{const p=row.plan||{},v=row.validation||{checks:[]};
    return <article key={row.id} className="rel-card">
     <div className="row wrap"><h3>{p.tag||row.version}</h3>
      <span className={"an-pill "+(row.status==="ready"?"an-ok":"")}>
-      {row.status}</span>
+      {words(row.status)}</span>
      <span className="an-pill">{p.current_version} → {p.version}</span>
      {p.prerelease&&<span className="an-pill">pre-release</span>}
      <span className="an-pill"><ShieldCheck size={13}/> dry run</span>

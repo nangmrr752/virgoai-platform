@@ -1,4 +1,5 @@
 import { fmtDate, plural } from "./format.js";
+import { PageIntro } from "./page.jsx";
 import React, { useEffect, useState } from "react";
 import {
   CalendarClock, RefreshCw, ShieldAlert, Snowflake, Sparkles, Link2,
@@ -135,10 +136,7 @@ export function Changes({ api }) {
 
   return (
     <section className="stack chg">
-      <div className="row wrap">
-        <CalendarClock />
-        <h2>Change intelligence</h2>
-        <span className="right row wrap">
+      <PageIntro actions={<>
           <button disabled={busy} onClick={() => act({ action: "sync" })}>
             <RefreshCw /> {busy ? "Working…" : "Sync GitLab / Jenkins"}
           </button>
@@ -149,14 +147,13 @@ export function Changes({ api }) {
             onClick={() => setShowForm(!showForm)}>
             Plan a change
           </button>
-        </span>
-      </div>
-      <small>
+        </>}>
         Every change is scored from diff size, criticality, recent and open
         incidents, SLO budget, on-call coverage, time window, rollback plan
         and tests. Freeze windows block; an admin override needs a reason
         and is audited.
-      </small>
+      </PageIntro>
+      
       {activeFreezes.length > 0 && (
         <div className="card chg-freeze-banner" role="alert">
           <Snowflake />
@@ -197,13 +194,13 @@ export function Changes({ api }) {
             {field("Environment", <input maxLength={60} value={form.environment} onChange={set("environment")} />)}
             {field("Criticality", (
               <select value={form.criticality} onChange={set("criticality")}>
-                {["low", "normal", "high", "critical"].map((x) => <option key={x}>{x}</option>)}
+                {["low", "normal", "high", "critical"].map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
             ))}
             {field("Scheduled", <input type="datetime-local" required value={form.scheduled_at} onChange={set("scheduled_at")} />)}
             {field("Tests", (
               <select value={form.tests_status} onChange={set("tests_status")}>
-                {["passed", "failed", "unknown", "none"].map((x) => <option key={x}>{x}</option>)}
+                {["passed", "failed", "unknown", "none"].map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
             ))}
             {field("Changed files", <input type="number" min="0" value={form.diff_files} onChange={set("diff_files")} placeholder="optional" />)}
@@ -240,7 +237,7 @@ export function Changes({ api }) {
       )}
       {[...byDay.entries()].map(([label, items]) => (
         <div key={label} className="stack">
-          <h3 className="chg-day">{label}</h3>
+          <h2 className="chg-day">{label}</h2>
           {items.map((c) => (
             <article key={c.id} className="card stack chg-item">
               <div className="row wrap">

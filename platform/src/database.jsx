@@ -1,4 +1,5 @@
 import { fmtDate, plural } from "./format.js";
+import { FormCard, PageIntro } from "./page.jsx";
 import React,{useEffect,useState} from "react";
 import {Database,Sparkles,Trash2,Upload} from "lucide-react";
 import "./database.css";
@@ -21,33 +22,30 @@ export function DbHealth({api}){
  if(!data)return <p>Loading database health…</p>;
  const imports=data.imports||[];
  return <section className="stack database">
-  <div className="row wrap"><Database/><h2>Database health &amp; slow-query advisor</h2>
-   <span className="db-badge">Redacted fingerprints · advice only · never connects to your DB</span></div>
-  <small>Paste a pg_stat_statements export (CSV/JSON/psql) or slow-log
+  <PageIntro note="Redacted fingerprints · advice only · never connects to your DB">Paste a pg_stat_statements export (CSV/JSON/psql) or slow-log
    <code> duration: … ms statement:</code> lines. Literals are redacted to
    <code> ?</code> before storage; Virgo ranks fingerprints by share of total
    time, flags risky patterns and drafts indexes to review with
-   EXPLAIN (ANALYZE, BUFFERS). It never connects to or modifies any database.</small>
+   EXPLAIN (ANALYZE, BUFFERS). It never connects to or modifies any database.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <article className="card stack db-card">
-   <strong>Ingest snapshot</strong>
-   <div className="row wrap">
-    <input value={name} onChange={e=>setName(e.target.value)} placeholder="Import name" aria-label="Import name"
-     style={{flex:1,minWidth:180}}/>
+  <FormCard title="Ingest snapshot" open={!imports.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Import name</span><input value={name} onChange={e=>setName(e.target.value)} placeholder="Import name" style={{flex:1,minWidth:180}}/></label>
     <label className="upload"><Upload size={15}/> Upload file
      <input type="file" accept=".csv,.json,.log,.txt"       onChange={async e=>{const f=e.target.files?.[0];if(f)setContent(await f.text());}}/></label>
     <button disabled={busy} onClick={()=>setContent(SAMPLE)}>Sample snapshot</button>
    </div>
-   <textarea value={content} onChange={e=>setContent(e.target.value)}
-    placeholder={"query,calls,total_exec_time,mean_exec_time,max_exec_time,rows\n\"SELECT …\",…"}
-    aria-label="pg_stat_statements or slow log paste"/>
+   <label className="field"><span>Query statistics or slow log</span><textarea value={content} onChange={e=>setContent(e.target.value)}
+    placeholder={"query,calls,total_exec_time,mean_exec_time,max_exec_time,rows\n\"SELECT …\",…"} /></label>
    <div className="row wrap">
     <button className="primary" disabled={busy||!content.trim()}
      onClick={()=>act({action:"ingest",name,content},"Snapshot analysed — literals redacted.")}>
      <Database size={15}/> Analyse snapshot</button>
    </div>
-  </article>
-  {!imports.length&&<article className="card"><strong>No snapshots yet.</strong>
+  </FormCard>
+  {!imports.length&&<article className="card empty-state"><strong>No snapshots yet.</strong>
    <p>Export the top rows from pg_stat_statements, or try the sample.</p></article>}
   {imports.map(imp=>{const s=imp.summary||{},h=s.health||{};
    return <article className="card stack db-card" key={imp.id}>

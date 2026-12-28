@@ -7,6 +7,7 @@
 // append-only and deliberately has no purge target. Table and column
 // names below are a hardcoded allowlist, never user input.
 // See docs/retention-legal-hold.md.
+import { many } from "./text.mjs";
 import {createHash} from "node:crypto";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
@@ -250,7 +251,7 @@ export function installRetention(app,{one,rows,allow,check,event}){
     {trigger:"sample",status:"dry_run",requestedBy:req.user.id});
    await event(req,"Governance",
     "Retention sample policies registered and dry-run counted "+
-    `${num(run.eligible_rows)} eligible row(s); nothing deleted`);
+    `${many(num(run.eligible_rows), "eligible row(s)")}; nothing deleted`);
    return reply({sample:true,run_id:Number(run.id)},201);}
   if(action==="save_policy"){admin();
    const v=validatePolicy(req.body||{});
@@ -320,7 +321,7 @@ export function installRetention(app,{one,rows,allow,check,event}){
     updated_at=now() where id=$1 returning id`,run.id);
    await event(req,"Governance",
     `Retention purge requested (run #${run.id}): `+
-    `${num(run.eligible_rows)-num(run.held_rows)} deletable row(s), `+
+    `${many(num(run.eligible_rows)-num(run.held_rows), "deletable row(s)")}, `+
     `${num(run.held_rows)} held; a different administrator must approve`);
    return reply({run_id:Number(run.id)},201);}
   if(action==="decide_purge"){admin();
@@ -372,7 +373,7 @@ export function installRetention(app,{one,rows,allow,check,event}){
     where id=$5 returning id`,status,deleted,heldNow,
     JSON.stringify({...run.detail,executed:perClass}),run.id);
    await event(req,"Governance",
-    `Retention purge run #${run.id} ${status}: ${deleted} row(s) `+
+    `Retention purge run #${run.id} ${status}: ${many(deleted, "row(s)")} `+
     `deleted, ${heldNow} held by legal hold`);
    return reply({run_id:Number(run.id),status,
     deleted_rows:deleted,held_rows:heldNow});}

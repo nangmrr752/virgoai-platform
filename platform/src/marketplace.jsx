@@ -259,7 +259,7 @@ export function Marketplace({ api, teams, team, fail }) {
         >
           <option value="">All categories</option>
           {[...new Set(catalog.map((c) => c.category))].sort().map((g) => (
-            <option key={g}>{g}</option>
+            <option key={g} value={g}>{g}</option>
           ))}
         </select>
         <select

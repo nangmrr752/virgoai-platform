@@ -1,5 +1,5 @@
 .load-test .load-metrics{display:grid;gap:10px;
  grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
 .load-test .load-metrics>div{display:flex;flex-direction:column;gap:2px;
- padding:10px 12px;border:1px solid var(--border,#2a3350);border-radius:12px}
+ padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-md)}
 .load-test .load-metrics strong{font-size:1.15em}

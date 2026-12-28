@@ -1,6 +1,6 @@
-.cert-ok{color:#17663a;background:rgba(46,160,90,.15)}
-.cert-warning{color:#9a6206;background:rgba(245,176,65,.2)}
-.cert-high{color:#b3540a;background:rgba(245,130,32,.18)}
-.cert-critical,.cert-expired{color:#a11;background:rgba(220,60,60,.14)}
-.cert-unknown{color:#5a6472;background:rgba(120,130,150,.15)}
+.cert-ok{color:var(--ok-text);background:rgba(46,160,90,.15)}
+.cert-warning{color:var(--warn-text);background:rgba(245,176,65,.2)}
+.cert-high{color:var(--warn-text);background:rgba(245,130,32,.18)}
+.cert-critical,.cert-expired{color:var(--bad-text);background:rgba(220,60,60,.14)}
+.cert-unknown{color:var(--muted);background:rgba(120,130,150,.15)}
 .certs input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);vertical-align:-3px}

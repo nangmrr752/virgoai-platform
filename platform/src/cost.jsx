@@ -1,4 +1,5 @@
 import { fmtDate, fmtDay, plural } from "./format.js";
+import { FormCard, PageIntro } from "./page.jsx";
 import React, { useEffect, useState } from "react";
 import { Coins, TriangleAlert, Upload, Sparkles } from "lucide-react";
 import "./cost.css";
@@ -47,18 +48,15 @@ export function Cost({ api }) {
   };
   return (
     <section className="stack cost">
-      <div className="row wrap">
-        <Coins /><h2>Cloud cost optimization</h2>
-        <span className="cost-badge">never modifies cloud</span>
-      </div>
-      <small>
+      <PageIntro note="never modifies cloud">
         Paste or upload an <b>AWS CUR</b>, <b>GCP billing</b> or <b>Azure cost</b> export
         (CSV or JSON). Virgo finds idle, oversized, unattached and old-snapshot
         waste, estimates monthly savings and checks budgets. Add optional{" "}
         <code>cpu_util_percent</code>, <code>status</code> and <code>age_days</code>{" "}
         columns for sharper detection. Recommendations only — Virgo holds no
         cloud credentials and never changes a resource.
-      </small>
+      </PageIntro>
+      
       {error && <p role="alert">{error}</p>}
       {note && <p role="status">{note}</p>}
       {latest && (
@@ -77,7 +75,7 @@ export function Cost({ api }) {
             <small>{plural(data.budgets.length, "budget")} configured</small></div>
         </div>
       )}
-      <form className="card stack cost-form" onSubmit={(e) => {
+      <FormCard title="Import a billing export" open={!imports.length}><form className="stack cost-form" onSubmit={(e) => {
         e.preventDefault();
         act({ action: "ingest", ...form, period_days: Number(form.period_days) },
           "Billing import analysed — review the savings below.")
@@ -109,13 +107,13 @@ export function Cost({ api }) {
             Load sample billing
           </button>
         </div>
-      </form>
-      <form className="card stack" onSubmit={(e) => {
+      </form></FormCard>
+      <FormCard title="Budgets &amp; alerts"><form className="stack" onSubmit={(e) => {
         e.preventDefault();
         act({ action: "budget", ...budget, monthly_limit: Number(budget.monthly_limit),
           threshold_pct: Number(budget.threshold_pct) }, "Budget saved — alerts show on every import.");
       }}>
-        <strong>Budgets &amp; alerts</strong>
+        
         <div className="field-grid">
           <label>Provider
             <select value={budget.provider} onChange={setB("provider")}>
@@ -139,8 +137,8 @@ export function Cost({ api }) {
           </div>
         ))}
         {!data.budgets.length && <small>No budgets yet. Add one and every import is checked against it.</small>}
-      </form>
-      {!imports.length && <p className="card">No billing imports yet. Load the sample or paste your first export above.</p>}
+      </form></FormCard>
+      {!imports.length && <p className="card empty-state">No billing imports yet. Load the sample or paste your first export above.</p>}
       {imports.map((imp) => (
         <article className="card stack cost-import" key={imp.id}>
           <div className="row wrap">

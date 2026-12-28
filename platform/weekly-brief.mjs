@@ -8,6 +8,7 @@
 // Markdown/JSON. The brief only reads records Virgo already holds —
 // it never invents numbers and missing modules say so; see
 // docs/weekly-brief.md.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const num=v=>Number(v)||0;
@@ -28,7 +29,7 @@ export function buildEvidence(data={}){
   const i=data.incidents||{};
   add("Incidents",i.open_critical?"critical":i.open_high?"high":
       i.open?"medium":"ok",
-    `${num(i.opened)} incident(s) opened, ${num(i.resolved)} resolved`,
+    `${many(num(i.opened), "incident(s)")} opened, ${num(i.resolved)} resolved`,
     `${num(i.open)} still open (${num(i.open_critical)} critical, `+
     `${num(i.open_high)} high)`+
     (i.top?.length?`; worst open: ${i.top.slice(0,3).join("; ")}`:""),
@@ -37,7 +38,7 @@ export function buildEvidence(data={}){
   const c=data.changes||{};
   add("Changes",c.failed||c.rolled_back?"high":
       c.upcoming_block?"medium":"ok",
-    `${num(c.deployed)} change(s) deployed, ${num(c.failed)} failed, `+
+    `${many(num(c.deployed), "change(s)")} deployed, ${num(c.failed)} failed, `+
     `${num(c.rolled_back)} rolled back`,
     `${num(c.upcoming)} upcoming (${num(c.upcoming_block)} gate-blocked, `+
     `${num(c.upcoming_caution)} caution)`,
@@ -45,7 +46,7 @@ export function buildEvidence(data={}){
       c.upcoming_block?"Resolve gate-blocked upcoming changes before their window":"");
   const s=data.slo||{};
   add("SLO",s.critical?"critical":s.warning?"medium":"ok",
-    `${num(s.total)} SLO(s) tracked, ${num(s.critical)} critical, `+
+    `${many(num(s.total), "SLO(s)")} tracked, ${num(s.critical)} critical, `+
     `${num(s.warning)} warning`,
     s.names?.length?`At risk: ${s.names.slice(0,4).join(", ")}`:
       "No SLO is burning its error budget in the latest snapshots",
@@ -54,14 +55,14 @@ export function buildEvidence(data={}){
   const checks=num(u.checks)+num(j.checks),down=num(u.down)+num(j.down);
   const pct=checks?Math.round((checks-down)/checks*1000)/10:null;
   add("Synthetics",down&&pct<95?"high":down?"medium":"ok",
-    checks?`${checks} synthetic check(s), ${down} down (${pct}% success)`:
+    checks?`${many(checks, "synthetic check(s)")}, ${down} down (${pct}% success)`:
       "No uptime/journey checks recorded in the window",
-    `${num(u.monitors)} uptime monitor(s), ${num(j.monitors)} journey(s) configured`,
+    `${many(num(u.monitors), "uptime monitor(s)")}, ${many(num(j.monitors), "journey(s)")} configured`,
     down?"Investigate the failing monitors/journeys":"");
   const f=data.findings||{};
   add("Pentest findings",f.open_critical?"critical":f.open_high?"high":
       f.open?"medium":"ok",
-    `${num(f.new)} new finding(s), ${num(f.resolved)} resolved in window`,
+    `${many(num(f.new), "new finding(s)")}, ${num(f.resolved)} resolved in window`,
     `${num(f.open)} open (${num(f.open_critical)} critical, `+
     `${num(f.open_high)} high)`+
     (f.top?.length?`; top: ${f.top.slice(0,3).join("; ")}`:""),
@@ -73,18 +74,18 @@ export function buildEvidence(data={}){
     sb.gate==="caution"||go.gate==="caution"?"medium":"ok",
     `SBOM gate ${sb.gate||"no snapshot"} (risk ${sb.risk??"—"}), `+
     `GitOps gate ${go.gate||"no snapshot"} (risk ${go.risk??"—"})`,
-    `${num(sb.apps)} SBOM app(s), ${num(sb.critical)} critical / `+
-    `${num(sb.high)} high vulnerabilities; ${num(go.apps)} GitOps app(s), `+
+    `${many(num(sb.apps), "SBOM app(s)")}, ${num(sb.critical)} critical / `+
+    `${num(sb.high)} high vulnerabilities; ${many(num(go.apps), "GitOps app(s)")}, `+
     `${num(go.drifted)} drifted, ${num(go.degraded)} degraded`,
     sb.gate==="block"?"Upgrade/replace critically vulnerable dependencies":
       go.degraded?"Fix degraded GitOps applications or roll back":"");
   const sec=data.secrets||{},cert=data.certs||{};
   add("Secrets & certs",sec.overdue||cert.urgent?"high":
       sec.due_soon||cert.warning?"medium":"ok",
-    `${num(sec.overdue)} secret(s) overdue for rotation, `+
-    `${num(cert.urgent)} cert/domain(s) expiring urgently`,
-    `${num(sec.total)} secret(s) tracked (${num(sec.due_soon)} due soon), `+
-    `${num(cert.total)} cert/domain(s) tracked (${num(cert.warning)} warning)`,
+    `${many(num(sec.overdue), "secret(s)")} overdue for rotation, `+
+    `${num(cert.urgent)} certificates or domains expiring urgently`,
+    `${many(num(sec.total), "secret(s)")} tracked (${num(sec.due_soon)} due soon), `+
+    `${num(cert.total)} certificates or domains tracked (${num(cert.warning)} warning)`,
     sec.overdue?"Rotate overdue secrets via the checklist":
       cert.urgent?"Renew urgently expiring certificates/domains":"");
   const cost=data.cost||{};
@@ -110,7 +111,7 @@ export function templateBrief(evidence,windowDays=7){
   const h=healthScore(evidence);
   const worst=evidence.filter(e=>e.level!=="ok").slice(0,3);
   const head=`Operations health ${h.score}/100 (${h.level.replace("_"," ")}) `+
-    `over the last ${windowDays} day(s). `;
+    `over the last ${many(windowDays, "day(s)")}. `;
   if(!worst.length)
     return head+"No module reports a problem in this window: "+
       evidence.slice(0,3).map(e=>`${e.title} [${e.ref}]`).join("; ")+".";
@@ -143,7 +144,7 @@ export function renderMarkdown(brief){
   const lines=[`# Weekly ops brief — ${(brief.created_at instanceof Date?brief.created_at.toISOString():String(brief.created_at||"")).slice(0,10)}`,
     "",`Source: ${brief.source||"template"}`+
     (brief.model?` (${brief.model})`:"")+
-    ` · Window: last ${d.window_days||7} day(s)`+
+    ` · Window: last ${many(d.window_days||7, "day(s)")}`+
     ` · Health: ${d.health?.score}/100 (${d.health?.level})`,"",
     "## Summary","",brief.summary||d.summary||"","","## Evidence",""];
   for(const e of d.evidence||[])

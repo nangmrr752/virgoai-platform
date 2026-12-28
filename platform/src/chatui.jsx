@@ -27,6 +27,7 @@ function Conversation({ t, folders, current, busy, select, save, move }) {
     >
       <button
         className="thread-open"
+        data-no-localize
         disabled={busy}
         title={t.title}
         onClick={() => select(t)}
@@ -56,7 +57,7 @@ function Conversation({ t, folders, current, busy, select, save, move }) {
           >
             <option value="">No folder</option>
             {folders.map((f) => (
-              <option key={f.id} value={f.id}>
+              <option key={f.id} value={f.id} data-no-localize>
                 {f.name}
               </option>
             ))}
@@ -172,6 +173,7 @@ export function Conversations({
               <div className="thread-item thread-folder">
                 <button
                   className="thread-open"
+                  data-no-localize
                   aria-expanded={open}
                   title={f.name}
                   onClick={() => toggle(f.id)}
@@ -248,7 +250,7 @@ export function ThreadList({ create, ...props }) {
         onClick={create}
       >
         <Plus />
-        New {props.label === "Coder sessions" ? "session" : "chat"}
+        {props.label === "Coder sessions" ? "New session" : "New chat"}
       </button>
       <Conversations {...props} />
     </nav>

@@ -133,7 +133,7 @@ export function Access({ api, teams, user, reload }) {
             }}
           >
             {teams.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </label>
@@ -323,12 +323,12 @@ export function Access({ api, teams, user, reload }) {
                 <article key={p.id}>
                   <strong>{p.email}</strong> · {p.role}
                   <div>
-                    {p.role === "disabled"
+                    <span>{p.role === "disabled"
                       ? "Account disabled"
                       : grants.length
                         ? "Additional grants · " +
                           grants.map((k) => labels[k]).join(", ")
-                        : "Base role only"}
+                        : "Base role only"}</span>
                   </div>
                   {p.directory_synced && (
                     <div>

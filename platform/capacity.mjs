@@ -3,6 +3,7 @@
 // exposition text), forecast exhaustion with a linear trend plus
 // day-of-week seasonality, and derive HPA/VPA autoscaling advice.
 // Virgo only advises — it never scales, resizes or touches a cluster.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const DAY=864e5, r2=n=>Math.round(n*100)/100;
 function ts(v){ // epoch s/ms or ISO -> ms
@@ -184,7 +185,7 @@ export function installCapacity(app,{one,rows,allow,check,event}){
           `${s.forecast.headroom_percent}% headroom, trend ${s.forecast.slope_per_day}/day${s.forecast.days_to_exhaustion!=null?`, exhaustion in ~${s.forecast.days_to_exhaustion} days`:""}. See Operations → Capacity.`);
         created++;
       }
-      await event(req,"Operations",`Capacity headroom alerts: ${created} incident(s) created, ${existing} already open`);
+      await event(req,"Operations",`Capacity headroom alerts: ${many(created, "incident(s)")} created, ${existing} already open`);
       return res.json({created,existing,...(await state(req.user.team))});
     }
     bad("Invalid action");

@@ -1,65 +1,5 @@
-/* Admin console: grouped navigation beside the selected section. */
-.admin-console .page-head p {
-  margin-top: 2px;
-}
-.admin-body {
-  display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-.admin-nav {
-  position: sticky;
-  top: calc(var(--header-h) + 96px);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.admin-nav-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.admin-nav-group small {
-  padding: 0 12px 4px;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.admin-nav button {
-  justify-content: flex-start;
-  gap: 10px;
-  min-height: 38px;
-  padding: 7px 12px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--muted);
-  font-weight: 600;
-}
-.admin-nav button svg {
-  width: 17px;
-  height: 17px;
-}
-.admin-nav button:hover:not(:disabled) {
-  transform: none;
-  background: var(--soft);
-  color: var(--text);
-}
-.admin-nav button[aria-current="page"] {
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--accent-text);
-}
-[data-theme="dark"] .admin-nav button[aria-current="page"] {
-  color: var(--bar);
-}
 .admin-main {
   min-width: 0;
-}
-.admin-title {
-  margin: 0;
-  font-size: var(--fs-xl);
 }
 .admin-intro {
   margin: 0;
@@ -180,34 +120,6 @@
   gap: 8px;
   align-items: center;
 }
-@media (max-width: 900px) {
-  .admin-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .admin-nav {
-    position: static;
-    flex-direction: row;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 4px;
-  }
-  .admin-nav-group {
-    flex: none;
-    flex-direction: row;
-    gap: 6px;
-  }
-  .admin-nav-group small {
-    display: none;
-  }
-  .admin-nav button {
-    flex: none;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    min-height: 36px;
-  }
-}
-
 /* Two-step sign-in */
 .code-input {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

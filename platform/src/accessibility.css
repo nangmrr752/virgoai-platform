@@ -92,20 +92,17 @@ label:has(> input[type="radio"]) {
    amber text unreadable on dark surfaces (2.4-3.3:1). Restore state
    colours with AA contrast in both themes. */
 [class*="-pill"][class*="-bad"],
-[class*="-pill"][class*="-critical"] {
-  background: #b3261e;
-  color: #fff;
-}
+[class*="-pill"][class*="-critical"],
 [class*="-pill"][class*="-overdue"] {
-  background: #b34a08;
-  color: #fff;
+  background: #fbe3e1;
+  color:var(--bad-text);
 }
 [class*="-pill"][class*="-warn"] {
-  color: #8a5600;
+  color:var(--warn-text);
 }
 .ca-warn,
 .ca-warn-text {
-  color: #8a5600;
+  color:var(--warn-text);
 }
 [data-theme="dark"] [class*="-pill"][class*="-ok"] {
   color: #7ee2a8;
@@ -120,24 +117,10 @@ label:has(> input[type="radio"]) {
   color: #ffc46b;
 }
 [data-theme="dark"] [class*="-pill"][class*="-bad"],
-[data-theme="dark"] [class*="-pill"][class*="-critical"] {
-  background: #c93a30;
-  color: #fff;
-}
-
-/* Admin page heading was display:none (removed from the a11y tree);
-   keep it visually hidden but announced. */
-.admin-console > .page-head {
-  display: block;
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
+[data-theme="dark"] [class*="-pill"][class*="-critical"],
+[data-theme="dark"] [class*="-pill"][class*="-overdue"] {
+  background: rgb(240 90 80 / 0.2);
+  color: #ffb3ab;
 }
 
 /* Reduced motion: kill animation/transition and smooth scrolling. */

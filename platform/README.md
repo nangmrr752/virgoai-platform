@@ -565,7 +565,7 @@ Open **Operations** and use Refresh for a new snapshot. Platform health and past
 
 ### Infrastructure connections
 
-In **Admin → Infrastructure**, add a named Kubernetes namespace or Jenkins job. Choose its workspace, enter the HTTPS destination and a dedicated read-only token, then save. Use distinct names such as Payments staging and Payments production. Each name is unique within its connection type across the organization. Endpoint URLs, account names and connection names are visible to administrators. Keep credentials in the token field. Set a persistent `SETTINGS_KEY` before saving connections and back it up separately from the database. Re-enter the token if you change the workspace, destination, namespace or account.
+In **Connect → Infrastructure**, add a named Kubernetes namespace or Jenkins job. Choose its workspace, enter the HTTPS destination and a dedicated read-only token, then save. Use distinct names such as Payments staging and Payments production. Each name is unique within its connection type across the organization. Endpoint URLs, account names and connection names are visible to administrators. Keep credentials in the token field. Set a persistent `SETTINGS_KEY` before saving connections and back it up separately from the database. Re-enter the token if you change the workspace, destination, namespace or account.
 
 **Test** checks the saved configuration, including disabled entries. It reads Jenkins history or Kubernetes list endpoints. Partial access means some Kubernetes data is unavailable. A successful test does not verify console or pod log access. Results show the latest manual test time and duration. Saving changes clears that result. Tests, changes and log reads appear in the audit log.
 
@@ -613,7 +613,7 @@ Operations grants history access. Also grant BuildLogs for console reads. Admini
 
 ### GitLab CI/CD
 
-In **Admin → Infrastructure → GitLab CI/CD**, choose a workspace and enter a unique connection name, the HTTPS origin (for example https://gitlab.com), numeric project ID and a dedicated read-only API token. This connection is independent of Coder. GitLab installations under a URL subpath are unsupported. Test checks pipeline listing only.
+In **Connect → Infrastructure → GitLab CI/CD**, choose a workspace and enter a unique connection name, the HTTPS origin (for example https://gitlab.com), numeric project ID and a dedicated read-only API token. This connection is independent of Coder. GitLab installations under a URL subpath are unsupported. Test checks pipeline listing only.
 
 Reopen **Operations → GitLab** and select a project. Each view shows up to 20 recent records. Filters search those records locally. Merge request summaries show open requests, source and target branches, draft status and update time. Deployment filters accept an environment or Git ref. Unavailable sections can indicate missing access or disabled features.
 
@@ -625,7 +625,7 @@ See GitLab's [pipeline retry API](https://docs.gitlab.com/api/pipelines/#retry-j
 
 ### Monitoring
 
-Under **Admin → Infrastructure**, configure Prometheus, Grafana or both. Give each connection a name, workspace, HTTPS origin without a path, and dedicated read-only bearer token. A proxy can provide bearer authentication for Prometheus. Use a source scoped to the intended workspace. All users with Operations access in that workspace can see aggregates, alert names and instances, or dashboard titles visible to the token. Virgo does not apply additional namespace or tenant filters within a source.
+Under **Connect → Infrastructure**, configure Prometheus, Grafana or both. Give each connection a name, workspace, HTTPS origin without a path, and dedicated read-only bearer token. A proxy can provide bearer authentication for Prometheus. Use a source scoped to the intended workspace. All users with Operations access in that workspace can see aggregates, alert names and instances, or dashboard titles visible to the token. Virgo does not apply additional namespace or tenant filters within a source.
 
 **Test** checks a simple Prometheus query or Grafana dashboard search. Reopen **Operations → Monitoring** after changes. Select a source and manually refresh to update readings. Virgo queries the [Prometheus HTTP API](https://prometheus.io/docs/prometheus/latest/querying/api/) for 61 sample times across 1, 6 or 24 hours.
 
@@ -645,7 +645,7 @@ Use the incident number to open **Security → Evidence**. Refresh Monitoring to
 
 ### Centralized log search
 
-In **Admin → Infrastructure → Log Search**, add one connection per provider and workspace. Use an HTTPS origin without a path. Choose Bearer, ApiKey or Basic according to the upstream service and enter only the credential after the scheme. For Basic, supply the base64 encoding of username and password joined with a colon. Restrict the account to read-only access to the selected logs. Existing Elasticsearch entries under Connectors stay inactive.
+In **Connect → Infrastructure → Log Search**, add one connection per provider and workspace. Use an HTTPS origin without a path. Choose Bearer, ApiKey or Basic according to the upstream service and enter only the credential after the scheme. For Basic, supply the base64 encoding of username and password joined with a colon. Restrict the account to read-only access to the selected logs. Existing Elasticsearch entries under Connectors stay inactive.
 
 - For [Elasticsearch](https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-search) or [OpenSearch](https://docs.opensearch.org/latest/api-reference/search-apis/search/), specify an index or pattern with one optional trailing wildcard, such as `logs-app-*`. Searches require an indexed `@timestamp` date and a string `message` in the document source. The optional search phrase uses match_phrase.
 - For [Loki](https://grafana.com/docs/loki/latest/reference/loki-http-api/), specify one exact stream label such as `namespace=payments`. The optional phrase is a case-sensitive line filter. Use a gateway if tenant routing requires extra headers. Search terms are sent to the backend and may appear in upstream request logs. Never enter credentials as search terms.
@@ -743,7 +743,7 @@ Use **Knowledge → Add document** to review extracted text from PDF (up to 100 
 
 New documents default to private in the UI. Owners can share with a role or their team, set an expiry date and review up to 20 prior revisions in **Manage**. Expiry starts at midnight UTC on the selected date. It excludes the document from future retrieval and scheduled refreshes. Prior messages and document history remain available to their respective readers. Reusing an earlier local version copies its text into the editor.
 
-Administrators can configure **Admin → Connectors → Knowledge source** for one HTTPS resource per connector. Use a read-only token and a direct endpoint without redirects. GitLab expects a raw text file and a PRIVATE-TOKEN header. SharePoint expects a text file response and Confluence expects page JSON with body.storage.value. Both use bearer tokens. Responses must fit within 500,000 bytes. Virgo does not crawl directories, renew tokens or copy upstream access permissions.
+Administrators can configure **Connect → Sources → Knowledge source** for one HTTPS resource per connector. Use a read-only token and a direct endpoint without redirects. GitLab expects a raw text file and a PRIVATE-TOKEN header. SharePoint expects a text file response and Confluence expects page JSON with body.storage.value. Both use bearer tokens. Responses must fit within 500,000 bytes. Virgo does not crawl directories, renew tokens or copy upstream access permissions.
 
 Start the first private import in **Knowledge → Sync sources**. The importing admin owns the document. Optional hourly refresh retains its Virgo audience. After a connector change the owner must reconnect manually and the imported document becomes private again.
 
@@ -772,7 +772,7 @@ Monthly totals and P95 latency come from recorded model usage. Projections scale
 
 ### Integration marketplace
 
-Open **Admin → Marketplace** to search the built-in catalog by name, saved connection, provider or category. Configured means a setting exists. Enabled reflects the saved switch. Check the individual connection for its latest test result. Storage-only entries do not activate runtime integrations. The audit panel starts with a text search for the integration family. Narrow it by connection name as needed.
+Open **Connect → Marketplace** to search the built-in catalog by name, saved connection, provider or category. Configured means a setting exists. Enabled reflects the saved switch. Check the individual connection for its latest test result. Storage-only entries do not activate runtime integrations. The audit panel starts with a text search for the integration family. Narrow it by connection name as needed.
 
 The Marketplace uses the existing admin APIs and secrets store. MCP tools still need approval and workspace access. Repository changes and CI actions retain their existing permissions and approval rules. Slack and Jira configuration applies to the administrator's current workspace. Selecting an integration does not install third-party code.
 
@@ -793,3 +793,23 @@ Select **agents.delegate** and choose up to 12 specialists. The server checks bo
 Open Studio → Open canvas and choose **Incident handoff** or **Release readiness**. Select the Agent review node and choose a specialist. Each review uses one of the eight model calls allowed per path. It uses the specialist’s instructions with the workflow model, without agent tools, delegation or private memory. Finish the path with a Model node to return the result. Studio checks access and the saved specialist version at save and run time. If a specialist changes, reselect it, review the task and save a new workflow revision.
 
 HTTP GET and Parallel nodes default to zero retries. Choose up to two retries per source for response header timeouts or HTTP 408, 429, 500, 502, 503 and 504. Retries wait 0.5 seconds and then 1 second. Successful parallel reads are preserved. Exhausting retries stops the workflow.
+
+### Operations command center
+
+Admins can open Overview to compare workspaces or select a single workspace.
+The panel refreshes every minute while visible. My work still lists only
+decisions and requests available to the signed-in person.
+
+- Model discovery counts permitted models listed by the default server across the installation. It does not run inference.
+- Monitor health uses each active monitor’s latest check. Missing checks and results older than two configured intervals plus one minute count as unknown.
+- Open tickets include unresolved requests. Pending reviews combine service desk plans in review with pending Studio runs.
+- Failed Studio runs use the last 24 hours by update time. Studio totals follow the automation owner's current workspace.
+- Monthly usage combines input and output tokens from the start of the database calendar month, including estimates. Teams at or above a configured positive budget count as at limit.
+
+The admin endpoint `GET /api/admin/command-center` returns aggregate counts without individual request or workflow content.
+
+### Workspace cost planning
+
+In Admin → Governance → Dashboard, expand **Month-end forecast and cost comparison**. The forecast scales recorded usage by the fraction of the UTC calendar month elapsed after the first 24 hours. It uses current workspace rates and excludes unpriced models from projected spend. Policy checks flag projected overruns on screen. Changing the reporting period leaves this calendar-month calculation unchanged.
+
+Enter hypothetical cloud input, cloud output and blended local USD rates per million tokens to compare the same month-to-date workload. These temporary inputs do not change billing, routing or budget enforcement.

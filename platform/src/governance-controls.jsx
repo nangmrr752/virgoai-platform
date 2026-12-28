@@ -1,3 +1,5 @@
+import { CostPlan } from "./cost-plan.jsx";
+import { outlook } from "./cost-plan.js";
 import { fmtDate } from "./format.js";
 import React, { useState } from "react";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
@@ -16,6 +18,11 @@ const modelsText = (ids) =>
 export function risks(report) {
   const { month: m, agents } = report;
   const findings = [];
+  const forecast = outlook(m, report.end);
+  if (m.limit && m.tokens < m.limit * 0.8 && forecast?.tokens > m.limit)
+    findings.push("Current usage is projected to exceed the monthly token limit.");
+  if (m.alert && m.usd < m.alert * 0.8 && forecast?.usd > m.alert)
+    findings.push("Priced usage is projected to exceed the monthly USD alert.");
   if (m.limit && m.tokens >= m.limit * 0.8)
     findings.push(
       "Monthly token usage has reached " +
@@ -101,7 +108,7 @@ export function Controls({ r, api, user, models, refresh, money, openPolicy }) {
           </div>
           <div className="gov-outcome">
             <small>Priced usage this month</small>
-            <strong>{money(m.usd)}</strong>
+            <strong>{money(m.unpriced && !m.pricedModels ? null : m.usd)}</strong>
             <small>
               {m.alert ? "Alert at " + money(m.alert) : "No USD alert"}
             </small>
@@ -117,6 +124,7 @@ export function Controls({ r, api, user, models, refresh, money, openPolicy }) {
             <small>Awaiting a decision</small>
           </div>
         </div>
+        <CostPlan report={r} money={money} />
         {findings.map((f) => (
           <div key={f} className="gov-finding">
             <TriangleAlert size={17} />
@@ -203,7 +211,7 @@ export function Controls({ r, api, user, models, refresh, money, openPolicy }) {
                 }}
               >
                 {roles.map((name) => (
-                  <option key={name}>{name}</option>
+                  <option key={name} value={name}>{name}</option>
                 ))}
               </select>
             </label>

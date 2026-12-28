@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import pg from "pg";
 import { setTimeout as wait } from "node:timers/promises";
 // Captured before any test can mock the global.
@@ -42,7 +42,15 @@ test(
     const schema = "test_" + randomUUID().replaceAll("-", "");
     await db.query("create schema " + schema);
     await db.query("set search_path=" + schema);
+    let app;
     t.after(async () => {
+      // Stop background polls before removing their tables.
+      if (app && app.exitCode === null && app.signalCode === null) {
+        await new Promise(resolve => {
+          app.once("exit", resolve);
+          if (!app.kill()) resolve();
+        });
+      }
       await db.query("drop schema " + schema + " cascade");
       await db.end();
     });
@@ -194,7 +202,7 @@ test(
     t.after(() => model.close());
     const origin = "http://127.0.0.1:18859",
       key = randomUUID();
-    const app = spawn(process.execPath, ["api.mjs"], {
+    app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
@@ -222,7 +230,6 @@ test(
         DATABASE_URL: process.env.TEST_DATABASE_URL,
       },
     });
-    t.after(() => app.kill());
     const request = (path, body, cookie = "") =>
       fetch(origin + "/api/" + path, {
         method: body ? "POST" : "GET",
@@ -1262,6 +1269,27 @@ test(
       await ticket("unrelated",{by:me.id});
       await db.query("insert into teams(name) values('Work other') on conflict do nothing");
       await db.query("insert into security_incidents(team,group_key,source,title,severity,assigned_to,status,due_at) values($1,'w1','test','Work mine','high',$2,'open',now()-interval '1 hour'),($1,'w2','test','Work closed','high',$2,'closed',null),($1,'w3','test','Work unassigned','high',null,'open',null),('Work other','w4','test','Work foreign','high',$2,'open',null)",[owner.team,owner.id]);
+      const center = "admin/command-center";
+      assert.equal((await request(center,null,user)).status,403);
+      const monitor = (await db.query("insert into uptime_monitors(team,name) values('Work other','Private name') returning id")).rows[0];
+      await db.query("insert into uptime_checks(team,monitor_id,status,checked_at) values ('Work other',$1,'up',now()-interval '1 minute'),('Work other',$1,'down',now())",[monitor.id]);
+      const snapshot = async () => {
+        const result=await request(center,null,admin);
+        assert.equal(result.status,200);
+        return (await result.json()).teams;
+      };
+      const summary=await snapshot();
+      const current=summary.find(x=>x.team===me.team);
+      assert.ok(current.tickets>=4 && current.overdue>=1 && current.reviews>=2);
+      const other=summary.find(x=>x.team==="Work other");
+      assert.equal(other.tickets,0);
+      assert.equal(other.down,1);
+      assert.ok(!JSON.stringify(summary).includes("Private name"));
+      await db.query("update uptime_checks set checked_at=checked_at-interval '1 hour' where monitor_id=$1",[monitor.id]);
+      const stale=(await snapshot()).find(x=>x.team==="Work other");
+      assert.equal(stale.stale,1);
+      assert.equal(stale.down,0);
+      await db.query("delete from uptime_monitors where id=$1",[monitor.id]);
       const now=await work(admin);
       assert.equal(now.tickets.total-before.tickets.total,3);
       assert.equal(now.tickets.overdue-before.tickets.overdue,1);
@@ -1587,6 +1615,8 @@ test(
     assert.ok(stats.blocks.role_blocks>0);
     assert.ok(stats.blocks.workspace_blocks>0);
     assert.equal(stats.month.alert,10.25);
+    assert.equal(stats.month.input + stats.month.output,stats.month.tokens);
+    assert.ok(stats.month.pricedModels>0);
     assert.ok(stats.month.unpriced>0);
     assert.equal(stats.access[0].id,clearId);
     const agentAccess=stats.agents.find(a=>a.name===childAgent.name);
@@ -8430,7 +8460,7 @@ test("connector devops/apps: vendor adapters, scope ref, metadata-only data heal
 
 test("workflow navigation: registry, permissions, deep links, legacy hashes", async () => {
   const { WORKFLOWS, FEATURES, visibleFeatures, workflowFeatures,
-    featureHash, resolveHash, featureForTab, cleanNavIds } =
+    deskRoute, deskHash, featureHash, resolveHash, featureForTab, cleanNavIds, primaryFeature } =
     await import("./src/navigation.js");
   assert.deepEqual(WORKFLOWS.map(([name]) => name),
     ["Overview", "Connect", "Observe", "Respond", "Deliver", "Govern",
@@ -8472,6 +8502,17 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   const admin = [...member, "Coder", "Studio", "Security", "Operations", "Admin"];
   for (const [name] of WORKFLOWS)
     assert.ok(workflowFeatures(name, admin).length, name);
+  const destinations = visibleFeatures(admin);
+  const screenKeys = destinations.map(item => JSON.stringify([item.page, item.tab]));
+  assert.equal(new Set(screenKeys).size, screenKeys.length);
+  for (const old of FEATURES) {
+    const page = primaryFeature(old);
+    assert.ok(destinations.includes(page));
+    assert.deepEqual([page.page,page.tab,page.module], [old.page,old.tab,old.module]);
+  }
+  assert.deepEqual(cleanNavIds(["admin-marketplace","connect-marketplace","attack-correlation"], admin),
+    ["connect-marketplace","ops-anomaly"]);
+  assert.deepEqual(cleanNavIds(["admin-infrastructure","attack-correlation"],member), []);
   for (const feature of FEATURES)
     assert.equal(resolveHash(featureHash(feature)).id, feature.id, featureHash(feature));
   assert.equal(resolveHash("#Security").id, "incidents");
@@ -8479,6 +8520,13 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Operations/uptime").id, "ops-uptime");
   assert.equal(resolveHash("#Chat").id, "chat");
   assert.equal(resolveHash("#Service%20Desk/12").id, "service-desk");
+  assert.equal(deskHash(), "#Respond/service-desk");
+  assert.deepEqual(deskRoute(deskHash()), { ticket: null });
+  assert.deepEqual(deskRoute(deskHash(12)), { ticket: 12 });
+  assert.deepEqual(deskRoute("#Service%20Desk/12"), { ticket: 12 });
+  assert.deepEqual(deskRoute("#Service%20Desk/9999999999"), { ticket: null });
+  assert.equal(deskRoute("#Respond/incidents"), null);
+  assert.equal(deskRoute("#%zz"), null);
   assert.equal(resolveHash("#Admin").id, "admin-people");
   assert.equal(resolveHash("#nonsense").id, "overview");
   assert.equal(featureForTab("Operations", "connectors").workflow, "Connect");
@@ -8541,9 +8589,88 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
   assert.equal(translatePhrase("km", "No runs yet."), "មិនទាន់មានការរត់នៅឡើយ។");
   assert.equal(translatePhrase("km", "Loading connections…"), "កំពុងផ្ទុកការភ្ជាប់…");
   assert.equal(translatePhrase("km", "  Refresh  "), "  ផ្ទុកឡើងវិញ  "); // whitespace kept
+  // Shared page layout: every field label, form title and button is catalogued.
+  const technical = new Set(["Endpoint", "Bucket", "Token", "Host", "SNMP community",
+    "SDK token", "Kill switch", "Rollback", "Slug", "Header", "Client ID", "Domain"]);
+  for (const name of (await readdir(new URL("./src/", import.meta.url))).filter((x) => x.endsWith(".jsx"))) {
+    const source = await readFile(new URL(`./src/${name}`, import.meta.url), "utf8");
+    const labels = [
+      ...source.matchAll(/className="field"><span>([^<{]+)<\/span>/g),
+      ...source.matchAll(/<FormCard title="([^"]+)"/g),
+      ...(source.includes('/page.jsx"')
+        ? source.matchAll(/<button\b(?:[^>]|=>)*>\s*(?:<[A-Z]\w* [^>]*\/>\s*)?([A-Z][a-z][^<>{}]*?)\s*<\/button>/g)
+        : []),
+    ].map((m) => m[1].trim().replace(/\s+/g, " ").replaceAll("&amp;", "&"));
+    for (const label of labels)
+      if (!technical.has(label))
+        assert.match(translatePhrase("km", label), /[\u1780-\u17ff]/, `${name}: "${label}" needs a Khmer phrase in src/i18n.js`);
+  }
+  assert.equal(translatePhrase("km", "How this works"), "របៀបដំណើរការ");
+  // A phrase is translated whole or not at all.
+  assert.equal(translatePhrase("km", "New unheard-of thing"), "New unheard-of thing");
+  assert.equal(translatePhrase("km", "New journey"), "ដំណើរកម្មវិធីរុករកថ្មី");
+  assert.equal(translatePhrase("km", "Open GitLab"), "បើក GitLab");
   assert.equal(translatePhrase("en", "Refresh"), "Refresh");
   assert.equal(translatePhrase("km", "Some untranslated sentence"), "Some untranslated sentence"); // English fallback
   assert.equal(translatePhrase("km", "123"), "123");
+  // One Khmer word for "ticket": សំណើ.
+  for (const file of ["i18n.js", "i18n-pages.js"])
+    assert.doesNotMatch(await readFile(new URL(`./src/${file}`, import.meta.url), "utf8"), /សំបុត្រ/, file);
+  // The page catalog (loaded only in Khmer): counts, names, lists, fallbacks.
+  const { addPhrases, loadPhrases } = await import("./src/i18n.js");
+  const { PAGES_KM } = await import("./src/i18n-pages.js");
+  const slots = (text) => (text.match(/\{[xn]?\}/g) || []).length;
+  for (const [english, khmer] of Object.entries(PAGES_KM)) {
+    if (!/\{\d\}/.test(khmer)) assert.equal(slots(khmer), slots(english), `"${english}" loses a value in Khmer`);
+    assert.ok(khmer.trim(), english);
+  }
+  try {
+    addPhrases({
+      "{} pods ready": "Pod រួចរាល់ {}", "Role for {x}": "តួនាទីសម្រាប់ {x}",
+      "{} of {} left": "នៅសល់ {1} ក្នុង {2}", "widget(s)": "ធាតុ", "no owner tag": "គ្មានម្ចាស់",
+    });
+    const km = (text) => translatePhrase("km", text);
+    assert.equal(km("1,204 pods ready"), "Pod រួចរាល់ 1,204");
+    assert.equal(km("៣ pods ready"), "Pod រួចរាល់ ៣"); // Khmer digits
+    assert.equal(km("2 of 5 left"), "នៅសល់ 2 ក្នុង 5");
+    assert.equal(km("Role for a$&b@example.org"), "តួនាទីសម្រាប់ a$&b@example.org");
+    assert.equal(km("3 widgets"), "ធាតុ 3");
+    assert.equal(km("· no owner tag (+12)"), "· គ្មានម្ចាស់ (+12)");
+    assert.equal(km("no owner tag · AWS"), "គ្មានម្ចាស់ · AWS");
+    assert.equal(km("no owner tag · something unknown"), "no owner tag · something unknown"); // never half
+    assert.equal(km("constructor"), "constructor");
+    assert.equal(translatePhrase("en", "3 widgets"), "3 widgets");
+    await loadPhrases();
+    assert.match(km("Policy saved."), /[\u1780-\u17ff]/);
+    // Sentences the server builds: whole summaries, amounts and names inside.
+    const { analyzeNoise, parseAlerts, sampleAlerts, templateSummary } = await import("./alert-noise.mjs");
+    const noise = templateSummary(analyzeNoise(parseAlerts(sampleAlerts())));
+    assert.match(noise, /^Alert noise is/);
+    assert.doesNotMatch(km(noise), /episodes|Grouping|First fix|never/);
+    assert.match(km(noise), /CronHeartbeatMissed/);
+    const sizing = "p95 480m → request 552m (p95 +15%); max 610m → limit 763m (max +25%). Review before applying; VPA restarts pods in Auto mode.";
+    assert.match(km(sizing), /^p95 480m .*552m.*763m.*[\u1780-\u17ff]/);
+    // Fixed numbers next to a counted one.
+    assert.match(km("1 incident for this service in the last 7 days"), /^1 [\u1780-\u17ff].* 7 /);
+    // A slot never swallows the next sentence or list item.
+    assert.equal(km("80% of new things · 20% of time is in ≥100ms-mean queries"), "80% of new things · 20% of time is in ≥100ms-mean queries");
+    assert.doesNotMatch(km("[Q1] is 60.2% of total DB time · 1 query averaging ≥1s · 80% of time is in ≥100ms-mean queries"), /total|averaging|time/);
+    assert.equal(km("GitHub returned HTTP 502"), "GitHub ឆ្លើយ HTTP 502");
+    assert.equal(km("Incident not found"), "រកមិនឃើញឧប្បត្តិហេតុ");
+    assert.equal(km("connector_id is required"), "ត្រូវការ connector_id");
+    // What people type is never touched, even when it reads like a message.
+    for (const title of ["Printer not found", "Laptop is missing", "The mouse is required",
+      "Printer configured", "Screen looks wrong", "Login failed (VPN)", "2 phones missing",
+      "Incident printer down", "TLS certificate expired on mail server", "Queue is stuck",
+      "Monitor flickering", "Printer broken. Please help."])
+      assert.equal(km(title), title);
+  } finally {
+    addPhrases({});
+  }
+  // Without a value, a translated <option> would submit its Khmer text.
+  for (const name of (await readdir(new URL("./src/", import.meta.url))).filter((x) => x.endsWith(".jsx")))
+    assert.doesNotMatch(await readFile(new URL(`./src/${name}`, import.meta.url), "utf8"),
+      /<option key=\{(\w+)\}>/, `${name}: give the option a value`);
   // Dates/numbers follow the shell locale; Khmer numerals localize.
   setFormatLocale("en");
   assert.match(fmtDay("2026-12-27"), /Dec 27, 2026/);
@@ -10127,9 +10254,9 @@ test("accessibility: skip link, landmarks, focus, contrast, motion guards", asyn
   for (const needle of [":focus-visible", "prefers-reduced-motion",
     "forced-colors", "min-height: 24px", '[class*="-pill"][class*="-bad"]',
     '[data-theme="dark"] [class*="-pill"][class*="-ok"]',
-    ".admin-console > .page-head"])
+    ".skip-link:focus"])
     assert.ok(css.includes(needle), needle);
-  assert.ok(!/\.admin-console > \.page-head \{[^}]*display: none/.test(css));
+  assert.match(main,/\{headerIsTitle && \(\s*<div className="page-title">[\s\S]{0,80}<h1>\{featureLabel\(locale, feature\)\}<\/h1>/);
   // Dialogs and labelled controls.
   assert.match(onboarding, /aria-modal="true" ref=\{dialogRef\}/);
   assert.match(onboarding, /e\.key === "Escape"/);
@@ -10569,6 +10696,28 @@ test("pentest AI planner: structured plan, citation filter, worker queue policy"
     assert.ok(guide.includes(needle), needle);
 });
 
+test("Cost planning respects UTC months, missing prices and explicit zero rates", async () => {
+  const {outlook, compareCosts} = await import("./src/cost-plan.js");
+  const m = {input:2e6, output:1e6, tokens:3e6, pricedModels:1, usd:7};
+  assert.equal(outlook(m,"2024-02-01T23:00Z"), null);
+  assert.deepEqual(outlook(m,"2024-02-02T00:00Z"), {tokens:87e6,usd:203});
+  assert.equal(outlook({...m,pricedModels:0},"2024-02-02T00:00Z").usd,null);
+  const rates = {input:"2",output:"3",local:"0"};
+  assert.deepEqual(compareCosts(m,rates), {cloud:7,local:0});
+  for(const local of ["","-1","Infinity"]) assert.equal(compareCosts(m,{...rates,local}),null);
+});
+
+test("chat box keeps the cursor while an answer is written", async () => {
+  const source = await readFile(new URL("./src/main.jsx", import.meta.url), "utf8");
+  const form = source.slice(source.indexOf('className="card composer"'));
+  const box = form.slice(form.indexOf("<textarea"), form.indexOf("onKeyDown"));
+  // Disabling a focused box makes the browser drop the cursor.
+  assert.match(box, /disabled=\{talking\}/);
+  assert.doesNotMatch(box, /active/);
+  const send = source.slice(source.indexOf("async function send("), source.indexOf("current.current = null;"));
+  assert.match(send, /ask\(prompt\);\s*if \(!spoken\) \{[^}]*edit\(""\);\s*keepTyping\(\);/);
+  assert.match(send, /edit\(\(next\) => next \|\| prompt\)/); // a failed message comes back
+});
 
 test("pentest evidence + retest: bundle hash, lifecycle, approval-gated retest", async () => {
   const {

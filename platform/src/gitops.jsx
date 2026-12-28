@@ -1,4 +1,7 @@
+import { many, words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {GitBranch,Upload,RefreshCw,Archive,RotateCcw,Undo2,Waypoints} from "lucide-react";
 import "./gitops.css";
 const gateClass=g=>g==="block"?"go-bad":g==="caution"?"go-warn":"go-ok";
@@ -29,46 +32,41 @@ export function Gitops({api}){
   if(!form.name)f("name",file.name.replace(/\.(json|csv|yaml|yml)$/i,""));}
  const visible=showAll?snaps:snaps.slice(0,6);
  return <section className="stack gitops">
-  <div className="row wrap"><GitBranch/><h2>GitOps deploy tracker</h2>
-   <span className="go-badge">Argo CD · Flux · drift + rollback</span></div>
-  <small>Paste or upload an Argo CD Application export
+  <PageIntro note="Argo CD · Flux · drift + rollback">Paste or upload an Argo CD Application export
    (<code>kubectl get applications -n argocd -o json</code>), a Flux
    Kustomization/HelmRelease export, or a generic JSON/CSV list. Virgo scores
    every application for sync, health and drift from Git, diffs each fleet
    snapshot against the previous one (added/removed, revision changes, newly
    drifted/degraded, recovered), opens a deduped incident on
    degraded/missing/failed apps, and drafts rollback guidance per app.
-   Virgo holds no cluster credentials and never syncs or rolls back.</small>
+   Virgo holds no cluster credentials and never syncs or rolls back.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="go-pill">{s.fleets||0} fleet(s)</span>
-   <span className="go-pill">{s.apps||0} application(s)</span>
+  <StatBar>
+   <span className="go-pill">{count(s.fleets||0, "fleet(s)")}</span>
+   <span className="go-pill">{count(s.apps||0, "application(s)")}</span>
    <span className={"go-pill "+(s.drifted?"go-warn":"go-ok")}>{s.drifted||0} drifted</span>
    <span className={"go-pill "+(s.degraded?"go-bad":"go-ok")}>{s.degraded||0} degraded</span>
    <span className={"go-pill "+(s.sync_failed?"go-bad":"go-ok")}>{s.sync_failed||0} sync failed</span>
    <span className="go-pill go-ok">{s.healthy||0} healthy</span>
    <span className="go-pill">worst risk {s.worst_risk??"—"}/100</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
-  <article className="card stack go-card">
-   <strong>Ingest GitOps snapshot</strong>
-   <div className="row wrap">
-    <input value={form.name} placeholder="Fleet / cluster e.g. prod-fleet"
-     aria-label="Fleet name" style={{flex:1,minWidth:180}}
-     onChange={e=>f("name",e.target.value)}/>
-    <input value={form.owner} placeholder="Owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
-    <select value={form.environment} aria-label="Environment"
-     onChange={e=>f("environment",e.target.value)}>
+  </StatBar>
+  <FormCard title="Ingest GitOps snapshot" open={!snaps.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Fleet name</span><input value={form.name} placeholder="Fleet / cluster e.g. prod-fleet" style={{flex:1,minWidth:180}}
+     onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Owner" onChange={e=>f("owner",e.target.value)}/></label>
+    <label className="field"><span>Environment</span><select value={form.environment} onChange={e=>f("environment",e.target.value)}>
      {["production","staging","development"].map(x=>
       <option key={x} value={x}>{x}</option>)}
-    </select>
+    </select></label>
     <label className="go-file"><Upload size={15}/> Upload file
      <input type="file" accept=".json,.csv" hidden onChange={onFile}/></label>
    </div>
-   <textarea value={form.content} rows={6} aria-label="GitOps export content"
-    placeholder={'Paste Argo CD / Flux JSON or CSV…\n{"kind":"ApplicationList","items":[{"metadata":{"name":"web"},"status":{"sync":{"status":"OutOfSync"},"health":{"status":"Degraded"}}}]}'}
-    onChange={e=>f("content",e.target.value)}/>
+   <label className="field"><span>GitOps export content</span><textarea value={form.content} rows={6} placeholder={'Paste Argo CD / Flux JSON or CSV…\n{"kind":"ApplicationList","items":[{"metadata":{"name":"web"},"status":{"sync":{"status":"OutOfSync"},"health":{"status":"Degraded"}}}]}'}
+    onChange={e=>f("content",e.target.value)}/></label>
    <div className="row wrap">
     <button disabled={busy||!form.name||!form.content}
      onClick={async()=>{const r=await act({action:"ingest",...form},
@@ -79,8 +77,8 @@ export function Gitops({api}){
      Sample fleet</button>
     <small>Max 300 KB pasted · up to 1,000 applications · snapshots kept for diffing</small>
    </div>
-  </article>
-  {!snaps.length&&<article className="card"><strong>No GitOps snapshots yet.</strong>
+  </FormCard>
+  {!snaps.length&&<article className="card empty-state"><strong>No GitOps snapshots yet.</strong>
    <p>Ingest one above, or load the sample to see drift scoring and rollback guidance.</p></article>}
   {visible.map(x=>{const sum=x.summary||{},d=x.diff;
    return <article className="card stack go-card" key={x.id}>
@@ -89,13 +87,13 @@ export function Gitops({api}){
      risk {sum.risk}/100 · {String(sum.gate||"").toUpperCase()}</span>
     <span className="go-pill">{x.format}</span>
     <span className="go-pill">{sum.total} apps</span>
-    {!!sum.clusters&&<span className="go-pill">{sum.clusters} cluster(s)</span>}
+    {!!sum.clusters&&<span className="go-pill">{count(sum.clusters, "cluster(s)")}</span>}
     {x.environment&&<span className="go-pill">{x.environment}</span>}
     {x.owner&&<span className="go-pill">owner {x.owner}</span>}
-    {x.status!=="active"&&<span className="go-pill go-off">{x.status}</span>}
-    <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
+    {x.status!=="active"&&<span className="go-pill go-off">{words(x.status)}</span>}
+    <small className="right">{fmtDate(x.created_at)}</small>
    </div>
-   <div className="go-riskbar" aria-label={`Risk ${sum.risk} of 100`}>
+   <div className="go-riskbar" role="img" aria-label={`Risk ${sum.risk} of 100`}>
     <i className={gateClass(sum.gate)} style={{width:(sum.risk||0)+"%"}}/></div>
    <div className="row wrap">
     <span className="go-pill go-ok">{sum.synced||0} synced</span>
@@ -147,7 +145,7 @@ export function Gitops({api}){
         .filter(Boolean).join(" · ")}
        {a.live_revision&&` · live ${String(a.live_revision).slice(0,12)}`}
        {a.previous_revision&&` · prev ${String(a.previous_revision).slice(0,12)}`}
-       {!!a.resources_total&&` · ${a.resources_total} resource(s)`}
+       {!!a.resources_total&&` · ${many(a.resources_total, "resource(s)")}`}
        {!!a.resources_out_of_sync&&` · ${a.resources_out_of_sync} out of sync`}
       </small>}
       {!!(a.reasons||[]).length&&<small>{a.reasons.join(" · ")}</small>}

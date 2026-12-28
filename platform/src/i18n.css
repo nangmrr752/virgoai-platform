@@ -94,44 +94,33 @@ header .crumbs strong {
   }
 }
 
-/* Localized feature intro: workflow, feature name and description in the
-   chosen language above each feature page (chat/coder keep full height). */
-main > .feature-intro {
-  flex: none;
-  width: auto;
-  margin: var(--page-pad) var(--page-pad) calc(-0.45 * var(--page-pad));
-  padding: 16px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
-  border-radius: calc(var(--radius) + 4px);
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
-    var(--surface);
-  box-shadow: var(--shadow-sm, 0 1px 3px rgb(16 36 71 / .08));
-}
-.feature-intro small {
-  display: block;
-  color: var(--accent);
-  font-size: var(--fs-xs, 12px);
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-html[lang="km"] .feature-intro small { letter-spacing: 0; text-transform: none; }
-.feature-intro strong { display: block; font-size: var(--fs-lg); margin-top: 2px; }
-.feature-intro p { margin: 3px 0 0; color: var(--muted); max-width: 72ch; }
-.feature-intro > span {
-  flex: 0 1 340px;
+header .feature-info {
+  margin-inline-start: -6px;
   color: var(--muted);
-  font-size: var(--fs-sm);
-  text-align: end;
+  padding: 6px;
+  min-width: 32px;
+  min-height: 36px;
 }
-@media (max-width: 760px) {
-  main > .feature-intro { align-items: flex-start; flex-direction: column; gap: 8px; }
-  .feature-intro > span { flex: none; text-align: start; }
+header .feature-info[aria-expanded="true"] {
+  background: var(--soft);
+  color: var(--accent-text);
+}
+.feature-help {
+  padding: 12px var(--page-pad);
+  background: var(--surface);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  main > header .language-switch { display: none; }
+  main > header .crumbs strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-sm);
+    line-height: 1.25;
+  }
+  main > header .feature-info { padding-inline: 3px; }
 }
 
 /* Profile language setting (account sheet): premium EN/KM cards with a

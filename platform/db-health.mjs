@@ -5,6 +5,7 @@
 // indexes to review, and scores health. Virgo never connects to, or
 // modifies, any database — suggestions are drafts for a DBA to verify
 // with EXPLAIN (ANALYZE, BUFFERS) before applying.
+import { many } from "./text.mjs";
 import { createHash } from "node:crypto";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
@@ -196,7 +197,7 @@ export function healthScore(queries){
 }
 export function templateSummary(summary,queries){
   const top=queries.slice(0,3).map(q=>`[${q.ref}] ${q.share_pct}% of time, mean ${q.mean_ms}ms over ${q.calls} calls`).join("; ");
-  return `Health ${summary.health.score}/100 (${summary.health.level}) across ${summary.fingerprints} fingerprint(s), `+
+  return `Health ${summary.health.score}/100 (${summary.health.level}) across ${many(summary.fingerprints, "fingerprint(s)")}, `+
     `${summary.calls} calls, ${round(summary.total_ms/1000,1)}s total. Top load: ${top}. `+
     `Fix the top fingerprint first and verify with EXPLAIN (ANALYZE, BUFFERS) before adding any index.`;
 }
@@ -273,7 +274,7 @@ export function installDbHealth(app,{one,rows,allow,check,event,upstream,
       values($1,$2,$3,$4,$5,$6) returning id`,team,name,parsed.format,
       JSON.stringify(summary),JSON.stringify(queries),req.user.id);
     await event(req,"Operations",
-      `Database health import ${name} (${parsed.format}): ${summary.fingerprints} fingerprint(s), `+
+      `Database health import ${name} (${parsed.format}): ${many(summary.fingerprints, "fingerprint(s)")}, `+
       `health ${summary.health.score}/100, top query ${queries[0]?.share_pct??0}% of time`);
     return res.status(201).json({ok:true,id:Number(row.id),...(await state(team))});
   });

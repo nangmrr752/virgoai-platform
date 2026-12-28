@@ -105,6 +105,7 @@
 !backup-dr.mjs
 !plugin-marketplace.mjs
 !vendor-validation.mjs
+!text.mjs
 !onboarding.mjs
 !demo-studio.mjs
 !release-automation.mjs

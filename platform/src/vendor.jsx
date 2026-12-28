@@ -1,4 +1,6 @@
+import { words } from "../text.mjs";
 import { fmtDate, plural } from "./format.js";
+import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import React,{useEffect,useState} from "react";
 import {Building2,ReceiptText,Archive,RotateCcw,Copy} from "lucide-react";
 import "./vendor.css";
@@ -23,15 +25,14 @@ export function Vendors({api}){
  const s=data.summary||{};
  const money=(c,n)=>`${c||"USD"} ${Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2})}`;
  return <section className="stack vendor">
-  <div className="row wrap"><Building2/><h2>Vendor risk &amp; SLA credits</h2>
-   <span className="vendor-badge">Track · calculate · draft · never files claims</span></div>
-  <small>Register vendor contracts with SLA targets and monthly fees, log outages, and
+  <PageIntro note="Track · calculate · draft · never files claims">Register vendor contracts with SLA targets and monthly fees, log outages, and
    Virgo calculates monthly uptime, credit tiers (10/25/50% of fee) and a claim draft.
    Risk score weighs criticality, spend concentration, renewal horizon, exit-plan and
    owner gaps, data sensitivity and SLA breaches. Review contract terms before sending
-   any claim — Virgo never contacts vendors itself.</small>
+   any claim — Virgo never contacts vendors itself.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <article className="card row wrap vendor-card">
+  <StatBar>
    <span className="vendor-pill">{plural(s.total||0,"active vendor")}</span>
    <span className="vendor-pill">{money("USD",s.monthly_fee)}/mo fees</span>
    <span className={"vendor-pill "+(s.breaches?"vendor-breach":"vendor-ok")}>
@@ -41,9 +42,9 @@ export function Vendors({api}){
    <span className="vendor-pill">{plural(s.renewals_90d||0,"renewal")} in 90 days</span>
    <label className="right inline-field">Period <input type="month" value={period}
     onChange={e=>{setPeriod(e.target.value);load(e.target.value);}}/></label>
-  </article>
-  <article className="card stack vendor-card">
-   <strong>Register vendor contract</strong>
+  </StatBar>
+  <FormCard title="Register vendor contract" open={!(data.vendors||[]).length}>
+   
    <div className="field-grid">
     <label>Vendor<input placeholder="Vendor name" value={form.name} onChange={e=>set("name",e.target.value)}/></label>
     <label>Service<input placeholder="Service bought" value={form.service}
@@ -75,8 +76,8 @@ export function Vendors({api}){
      <Building2 size={15}/> Register vendor</button>
     <button disabled={busy} onClick={()=>setForm(SAMPLE)}>Sample vendor</button>
    </div>
-  </article>
-  {!(data.vendors||[]).length&&<article className="card">
+  </FormCard>
+  {!(data.vendors||[]).length&&<article className="card empty-state">
    <strong>No vendors registered yet.</strong>
    <p>Start with your most critical provider — cloud, payments, DNS — and its contracted SLA.</p></article>}
   {(data.vendors||[]).map(v=>{const d=v.detail||{},c=v.credit||{},r=v.risk||{};
@@ -84,7 +85,7 @@ export function Vendors({api}){
    const setO=(k,val)=>setOutage({...outage,[v.id]:{...o,[k]:val}});
    return <article className="card stack vendor-card" key={v.id}>
     <div className="row wrap"><strong>{v.name}</strong><span>{d.service}</span>
-     <span className="vendor-pill">{v.status}</span>
+     <span className="vendor-pill">{words(v.status)}</span>
      <span className={"vendor-pill vendor-"+r.level}>risk {r.score}/100 · {r.level}</span>
      <span className={"vendor-pill "+(c.breach?"vendor-breach":"vendor-ok")}>
       {c.period} uptime {c.uptime_percent}% / SLA {d.sla_target_percent}%
@@ -97,7 +98,7 @@ export function Vendors({api}){
      Risk: {(r.reasons||[]).join(" · ")}</small>
     {(v.outages||[]).length>0&&<small>Outages: {v.outages.slice(-5).map(x=>
      `${fmtDate(x.started_at)} (${x.minutes}m ${x.severity})`).join(" · ")}</small>}
-    {v.status==="active"&&<><div className="field-grid">
+    {v.status==="active"&&<details><summary>Log outage</summary><div className="field-grid">
      <label>Outage start <input type="datetime-local" value={o.started_at||""}
       onChange={e=>setO("started_at",e.target.value)}/></label>
      <label>End <input type="datetime-local" value={o.ended_at||""}
@@ -112,8 +113,8 @@ export function Vendors({api}){
       outage:{started_at:new Date(o.started_at).toISOString(),
        ended_at:new Date(o.ended_at).toISOString(),severity:o.severity||"major",
        summary:o.summary||""}},"Outage logged — uptime and credit recalculated.")}>
-      <ReceiptText size={15}/> Log outage</button>
-    </div></>}
+      <ReceiptText size={15}/> Save outage</button>
+    </div></details>}
     {v.claim&&<details><summary>SLA credit claim draft (review contract terms before sending)</summary>
      <pre className="vendor-claim">{v.claim}</pre>
      <button onClick={()=>navigator.clipboard?.writeText(v.claim)}>

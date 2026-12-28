@@ -1,7 +1,7 @@
 # Kubernetes: multi-cluster operations
 
 Virgo reads Kubernetes clusters read-only. Add **one connection per cluster**
-in Admin → Infrastructure → Kubernetes: a name (for example `prod-eu`),
+in Connect → Infrastructure → Kubernetes: a name (for example `prod-eu`),
 the workspace, the API origin (`https://…:6443`), a **namespace allowlist**
 (comma separated, for example `production, staging`), and a read-only token.
 Tokens are encrypted at rest and never shown again. Operations → Health shows

@@ -10,7 +10,7 @@ scheduled refreshes, history remains), and review/restore up to 20 prior
 revisions in **Manage** (restoring copies text into the editor).
 
 ## Source sync
-Administrators configure **Admin → Connectors → Knowledge source**: one HTTPS
+Administrators configure **Connect → Sources → Knowledge source**: one HTTPS
 resource per connector, read-only token, direct endpoint without redirects,
 ≤500,000-byte responses. GitLab expects a raw text file (`PRIVATE-TOKEN`
 header); SharePoint a text response and Confluence page JSON

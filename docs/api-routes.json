@@ -1,6 +1,6 @@
 {
  "generatedBy": "docs-site/api-reference.mjs",
- "count": 362,
+ "count": 363,
  "routes": [
   {
    "method": "GET",
@@ -238,6 +238,19 @@
    "statuses": [
     400
    ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/command-center",
+   "auth": "session",
+   "module": "Admin",
+   "group": "Admin",
+   "summary": "admin · command center",
+   "source": "platform/my-work.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
   },
   {
    "method": "GET",

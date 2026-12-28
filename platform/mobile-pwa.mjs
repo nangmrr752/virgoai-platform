@@ -10,6 +10,7 @@
 // step-up (attestation "none", ES256/RS256) gates decisions once a
 // credential is registered, or for everyone when policy requires it.
 // See docs/mobile-approval-pwa.md.
+import { many } from "./text.mjs";
 import {createCipheriv,createDecipheriv,createHash,createPrivateKey,
  createPublicKey,createSign,createVerify,diffieHellman,
  generateKeyPairSync,hkdfSync,randomBytes} from "node:crypto";
@@ -259,7 +260,7 @@ async function inbox(db,user){
    Number(r.requested_by)===Number(user.id);
   out.push(item("retention",r,
    `Retention purge run #${r.id} (${r.trigger})`,
-   `${Number(r.eligible_rows)-Number(r.held_rows)} deletable row(s), `+
+   `${many(Number(r.eligible_rows)-Number(r.held_rows), "deletable row(s)")}, `+
    `${r.held_rows} held by legal hold`,
    {severity:"high",expires_at:r.expires_at,link:"#Govern/retention",
     can_decide:!own,blocked_reason:own?

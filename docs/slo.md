@@ -1,7 +1,7 @@
 # SLOs and error budgets
 
 Virgo tracks service-level objectives per workspace from the workspace's
-existing Prometheus connection (Admin → Infrastructure). Open
+existing Prometheus connection (Connect → Infrastructure). Open
 **Operations → Monitoring** and use the **SLOs & error budgets** card:
 workspace administrators define SLOs, everyone with Operations access sees
 the live figures.

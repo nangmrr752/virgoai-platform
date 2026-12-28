@@ -33,8 +33,10 @@ export function Commander({ detail: d, api, user, refresh }) {
       <div className="commander-head">
         <strong>AI incident commander</strong>
         <span className="commander-badge">{b ? "brief v" + data.commander.version : "auto-triage"}</span>
+        <span className="commander-tools">
         <button disabled={busy} onClick={() => act("/generate")}>Regenerate brief</button>
         {b && <button disabled={busy} onClick={speak}>▶ Voice brief</button>}
+        </span>
       </div>
       {error && <p className="error">{error}</p>}
       {!b && !error && <p className="muted">Generating commander brief…</p>}

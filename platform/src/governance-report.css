@@ -149,3 +149,8 @@
     padding: 10px;
   }
 }
+.gov-checks .cost-plan summary {cursor:pointer;padding:12px 0;font-weight:600;color:var(--accent-text)}
+.cost-rates {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.cost-rates label {display:grid;gap:6px;min-width:0}
+.cost-rates input {width:100%;min-width:0}
+.cost-plan output {background:var(--soft);padding:12px;border-radius:var(--radius)}

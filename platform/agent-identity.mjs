@@ -5,6 +5,7 @@
 // block. Sensitive actions need a different operator's exact-call
 // approval, consumed once. Kill revokes every token instantly. Virgo
 // decides; the calling app enforces. See docs/agent-identity.md.
+import { many } from "./text.mjs";
 import {createHash,randomBytes} from "node:crypto";
 import {rateLimiter} from "./rate-limit.mjs";
 import express from "express";
@@ -49,10 +50,10 @@ export function identityRisk(identity={}){
  const sensitive=tools.filter(t=>t.mode==="sensitive"||
   toolRisk(t.name).level==="critical");
  if(sensitive.length)add(Math.min(30,sensitive.length*12),
-  `${sensitive.length} sensitive/critical tool(s)`);
+  `${many(sensitive.length, "sensitive/critical tool(s)")}`);
  const writes=tools.filter(t=>t.mode==="write");
  if(writes.length)add(Math.min(16,writes.length*4),
-  `${writes.length} write tool(s)`);
+  `${many(writes.length, "write tool(s)")}`);
  if(scopes.some(s=>s==="*"||/^(all|prod|production)/i.test(s)))
   add(20,"Broad/production data scope");
  if(!scopes.length)add(6,"No data scope declared");

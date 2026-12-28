@@ -1,17 +1,10 @@
 .agent-page {
-  width: min(1240px, 100%);
+  width: 100%;
 }
 .agent-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px;
-}
-.agent-card {
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-  padding: 20px;
-  min-width: 0;
 }
 .agent-card h2,
 .agent-heading h2 {

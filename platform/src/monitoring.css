@@ -129,9 +129,6 @@
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 14px;
 }
-.slo-card {
-  border-top: 3px solid var(--gold, #c6a15b);
-}
 .slo-card.slo-warning {
   border-top-color: light-dark(#b45309, #ffbf78);
 }

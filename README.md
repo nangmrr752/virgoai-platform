@@ -105,7 +105,7 @@ docker compose up -d --build
 
 Open [localhost:3080](http://localhost:3080) on the Docker host. Enter the setup key from `platform/.env`, an organization name and administrator credentials. Use **Check model server** on the setup screen to confirm the model endpoint is reachable from the application container and pick a model ID from the list it returns; if it cannot connect, the screen explains how to fix it, and you can still create the organization and correct the model later in Admin → Models. Keep the setup key private.
 
-Once you are in, connect your infrastructure in **Admin → Infrastructure**, then point Alertmanager at Virgo so alerts open incidents and notify your team: [docs/alertmanager.md](docs/alertmanager.md).
+Once you are in, connect your infrastructure in **Connect → Infrastructure**, then point Alertmanager at Virgo so alerts open incidents and notify your team: [docs/alertmanager.md](docs/alertmanager.md).
 
 ## Documentation
 

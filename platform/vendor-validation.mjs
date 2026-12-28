@@ -8,6 +8,7 @@
 // probe; anything else is live-reachable, auth-failed, failed, expired
 // or simulated. Simulated evidence never counts as live proof, and no
 // vendor is claimed live without a real endpoint answering.
+import { many } from "./text.mjs";
 import {createHash} from "node:crypto";
 import https from "node:https";
 import http from "node:http";
@@ -380,7 +381,7 @@ export function installVendorValidation(app,{one,rows,allow,check,event}){
     await recordRun(target,result,false);
     results.push({target_id:Number(target.id),proof:result.proof});}
    await event(req,"Connect",
-    `Vendor validation revalidated ${results.length} due target(s)`);
+    `Vendor validation revalidated ${many(results.length, "due target(s)")}`);
    return reply({revalidated:results});}
   if(action==="delete_target"){admin();
    const target=await one(`select * from vendor_validation_targets

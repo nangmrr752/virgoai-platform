@@ -4,6 +4,7 @@
 // rollback plan. Virgo never tags, pushes or publishes from here —
 // publishing stays a separate owner gate on GitHub. Plans are stored
 // per workspace so the checklist survives reloads and hand-offs.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 export const RELEASE_BUMPS=["patch","minor","major","prerelease"];
 export const DEFAULT_CURRENT_VERSION="0.9.0-alpha";
@@ -130,7 +131,7 @@ export function validateReleasePlan(plan){
  add("changelog","Changelog section prepared",
   (plan?.changelog||"").includes(`[${plan?.version}]`));
  add("prs","Merged PRs listed",(plan?.prs||[]).length>0,
-  `${(plan?.prs||[]).length} PR(s)`);
+  `${many((plan?.prs||[]).length, "PR(s)")}`);
  add("secrets","No secret-shaped text in notes or prompts",
   !SECRET_SHAPED.test([plan?.notes,plan?.changelog,
    plan?.screenshot_prompt,plan?.poster_prompt].join("\n")));

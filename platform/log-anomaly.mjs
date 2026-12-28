@@ -2,6 +2,7 @@
 // baselines correlate application/network/security logs; optional AI
 // summary is citation-checked. Response actions are approval-only and
 // never auto-block. See docs/log-anomaly.md.
+import { many } from "./text.mjs";
 import {createHash} from "node:crypto";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
@@ -334,7 +335,7 @@ export function analyzeLogs(input,opts={}){
     signals:[...e.signatures.map(s=>s.label),...e.anomalies.map(a=>a.label)],
    })),
    reasons:[
-    `${list.length} suspicious event(s) across ${kinds.join(", ")} logs`,
+    `${many(list.length, "suspicious event(s)")} across ${kinds.join(", ")} logs`,
     signatures.length?`signatures: ${signatures.map(s=>s.label).join(", ")}`:"",
     anomalies.length?`anomalies: ${anomalies.map(a=>a.label).join(", ")}`:"",
     kinds.length>=2?"cross-source correlation raises confidence":"single-source evidence",
@@ -378,12 +379,12 @@ export function diffChains(prev,curr){
 export function templateSummary(analysis){
  const s=analysis.summary;
  if(!analysis.chains.length)
-  return `Scanned ${s.events} log event(s); no attack chain reached the confidence threshold.`;
- const lines=[`Scanned ${s.events} event(s), found ${s.chains} attack chain(s), `+
+  return `Scanned ${many(s.events, "log event(s)")}; no attack chain reached the confidence threshold.`;
+ const lines=[`Scanned ${many(s.events, "event(s)")}, found ${many(s.chains, "attack chain(s)")}, `+
   `${s.cross_source} cross-source, worst confidence ${s.worst_confidence}/100.`];
  for(const c of analysis.chains.slice(0,3))
   lines.push(`[${c.ref}] ${c.title}: ${c.severity}, confidence ${c.confidence}/100, `+
-   `${c.event_count} event(s) across ${c.kinds.join(", ")}; MITRE ${c.mitre.join(", ")}.`);
+   `${many(c.event_count, "event(s)")} across ${c.kinds.join(", ")}; MITRE ${c.mitre.join(", ")}.`);
  lines.push("Response actions require human approval; Virgo does not auto-block.");
  return lines.join(" ");
 }
@@ -649,9 +650,9 @@ export function installLogAnomaly(app,{one,rows,allow,check,event,notify,
   if(notifications.length&&notify)
    await Promise.resolve(notify(req.user.team,notifications)).catch(()=>{});
   const s=analysis.summary;
-  const summary=`Scanned ${s.events} event(s), ${s.chains} chain(s), `+
+  const summary=`Scanned ${many(s.events, "event(s)")}, ${many(s.chains, "chain(s)")}, `+
    `${s.critical} critical, ${s.cross_source} cross-source, `+
-   `${notifications.length} new incident(s)`;
+   `${many(notifications.length, "new incident(s)")}`;
   if(schedule)await one(`update log_anomaly_schedules
     set last_run_at=now(),last_status='done',last_summary=$1,updated_at=now()
     where id=$2 returning id`,summary,schedule.id).catch(()=>null);
@@ -681,7 +682,7 @@ export function installLogAnomaly(app,{one,rows,allow,check,event,notify,
     action==="sample"?"sample":"");
    const scan=await runScan(req,{trigger:action,use_ai:req.body?.use_ai});
    await event(req,"Security",
-    `Log anomaly ingest "${name}": ${parsed.format}, ${parsed.events.length} event(s), ${inserted} new`);
+    `Log anomaly ingest "${name}": ${parsed.format}, ${many(parsed.events.length, "event(s)")}, ${inserted} new`);
    return reply({created:inserted,format:parsed.format,...scan},201);
   }
   if(action==="run_now"){

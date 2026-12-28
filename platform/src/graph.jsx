@@ -333,7 +333,7 @@ export function Graph({ item, api, close, saved }) {
             Templates
           </option>
           {Object.keys(templates).map((k) => (
-            <option key={k}>{k}</option>
+            <option key={k} value={k}>{k}</option>
           ))}
         </select>
         {item && (
@@ -512,7 +512,7 @@ export function Graph({ item, api, close, saved }) {
               >
                 <option value="">Choose a source</option>
                 {sources.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>{s}</option>
                 ))}
               </select>
               {!sources.length && (
@@ -547,7 +547,7 @@ export function Graph({ item, api, close, saved }) {
                 onChange={(e) => change(current, { repeat: +e.target.value })}
               >
                 {[1, 2, 3].map((n) => (
-                  <option key={n}>{n}</option>
+                  <option key={n} value={n}>{n}</option>
                 ))}
               </select>
             </label>

@@ -2,6 +2,7 @@
 // log-anomaly + Connector Hub events. Triage only — a high score means
 // "behaves like an automated/AI agent attacker", never proof of identity
 // or compromise. Response stays approval-only. See docs/ai-defense.md.
+import { many } from "./text.mjs";
 import {createHash} from "node:crypto";
 import {redactLog} from "./log-anomaly.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
@@ -147,7 +148,7 @@ export function analyzeAiActors(input){
     "T1046 Network Service Discovery","LLM06 Excessive Agency");
   if(authFails.length>=5||users.length>=5&&authFails.length>=3)
    add("credential_testing_burst",
-    `${authFails.length} credential failures across ${users.length} user(s)`,20,
+    `${authFails.length} credential failures across ${many(users.length, "user(s)")}`,20,
     "T1110.004 Credential Stuffing","LLM06 Excessive Agency");
   const promptTemplates=new Set(promptEvents.map(e=>
    e.message.toLowerCase().replace(/\d+/g,"<n>").slice(0,120)));
@@ -358,9 +359,9 @@ export function installAiDefense(app,{one,rows,allow,check,event,notify}){
   if(notifications.length&&notify)
    await Promise.resolve(notify(req.user.team,notifications)).catch(()=>{});
   const s=analysis.summary;
-  const summary=`Scanned ${s.events} event(s), ${s.actors} suspicious actor(s), `+
+  const summary=`Scanned ${many(s.events, "event(s)")}, ${many(s.actors, "suspicious actor(s)")}, `+
    `${s.likely} likely AI agent, worst confidence ${s.worst_confidence}/100, `+
-   `${notifications.length} new incident(s)`;
+   `${many(notifications.length, "new incident(s)")}`;
   if(schedule)await one(`update ai_defense_schedules
     set last_run_at=now(),last_status='done',last_summary=$1,updated_at=now()
     where id=$2 returning id`,summary,schedule.id).catch(()=>null);

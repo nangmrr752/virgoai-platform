@@ -1,4 +1,4 @@
-/* Workflow-first navigation: nine stable workflows, features as tabs/links. */
+/* One expanded workflow at a time. */
 .workflow-nav { gap: 4px; padding-bottom: 8px; }
 .workflow-group { border-radius: var(--radius); }
 .workflow-group.active {
@@ -14,7 +14,7 @@ aside .workflow-button {
 }
 .workflow-button > span { flex: 1; min-width: 0; }
 .workflow-chevron { width: 15px; height: 15px; opacity: .55; transition: transform var(--base) var(--ease-out); }
-.workflow-group.active .workflow-chevron { transform: rotate(90deg); opacity: .9; }
+.workflow-button[aria-expanded=true] .workflow-chevron { transform: rotate(90deg); opacity: .9; }
 .workflow-features, .nav-shortcuts {
   display: flex;
   flex-direction: column;
@@ -23,7 +23,7 @@ aside .workflow-button {
 }
 .nav-shortcuts {
   padding-left: 6px;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   border-bottom: 1px solid rgb(255 255 255 / .09);
 }
 .nav-shortcuts .side-label {
@@ -36,7 +36,7 @@ aside .workflow-button {
   text-align: left; font-size: var(--fs-sm); color: #b9c7de;
 }
 .nav-feature > button:first-child span {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.4;
 }
 .nav-feature > button[aria-current] {
   background: rgb(255 255 255 / .11); color: #fff; font-weight: 650;
@@ -68,4 +68,38 @@ aside .nav-star.active svg { fill: currentColor; }
 }
 @media (prefers-reduced-motion: reduce) {
   .workflow-chevron { transition: none; }
+}
+
+aside .workflow-button[aria-expanded="true"] {
+  color: white;
+  font-weight: 650;
+}
+aside .workflow-features {
+  padding-inline: 21px 4px;
+  margin-left: 17px;
+  border-left: 1px solid rgb(255 255 255 / .14);
+}
+aside .nav-feature > button:first-child {
+  min-height: 34px;
+  padding: 7px 8px;
+  font-size: var(--fs-sm);
+  justify-content: flex-start;
+}
+aside .nav-feature > .nav-star { padding: 5px; }
+@media (hover: hover) {
+  aside .nav-feature:not(:hover):not(:focus-within) .nav-star:not(.active) { opacity: 0; }
+}
+@media (max-width: 760px) {
+  aside .nav-feature > button:first-child { min-height: 44px; }
+}
+@media (min-width: 761px) {
+  .collapsed aside .side-nav > .workflow-group { border-top: none; padding-top: 0; }
+}
+@media (max-width: 600px) {
+  main nav.knowledge-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+  }
+  main nav.knowledge-tabs > button { white-space: normal; }
 }

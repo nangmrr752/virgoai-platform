@@ -3,6 +3,7 @@
 // and preview E2E; no live vendor device is claimed. NETCONF is a
 // fixed read profile with stub transport; SSH fixed profiles run
 // through the isolated ssh-winrm-executor when configured.
+import { many } from "./text.mjs";
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const arr=v=>Array.isArray(v)?v:v&&typeof v==="object"?Object.values(v):[];
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null;};
@@ -125,7 +126,7 @@ function deviceResult(adapter,detail,{name,kind,model,version,serial,interfaces=
   detail:{asset:detail.host||name||"",source:adapter,interface:i.name}});
  outEvents.push({external_id:`network-sync:${adapter}`,severity:"info",
   title:`${meta.label||adapter} inventory read`,
-  summary:`${ifs.length} interface(s), ${vls.length} VLAN(s), ${arps.length} ARP entr(ies), ${rts.length} route(s), ${hints.length} topology hint(s).`,
+  summary:`${many(ifs.length, "interface(s)")}, ${many(vls.length, "VLAN(s)")}, ${many(arps.length, "ARP entr(ies)")}, ${many(rts.length, "route(s)")}, ${many(hints.length, "topology hint(s)")}.`,
   detail:{asset:detail.host||name||"",source:adapter}});
  return {assets:[{external_id:detail.host||name||adapter,
    name:str(name||detail.name||detail.host||meta.label,240),

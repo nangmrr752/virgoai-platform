@@ -34,7 +34,7 @@ overwriting each other.
 
 ## Importing from Jira or ServiceNow
 
-Add **Admin → Connectors → Service desk import** with an HTTPS tenant origin on
+Add **Connect → Sources → Service desk import** with an HTTPS tenant origin on
 `atlassian.net` or `service-now.com` and a least-privilege token. Operators can
 then import one record at a time into an empty draft, by Jira issue key or
 ServiceNow incident `sys_id`.

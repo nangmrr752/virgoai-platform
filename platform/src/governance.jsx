@@ -181,7 +181,7 @@ export function Governance({ api, user, teams, reload, org }) {
             }}
           >
             {teams.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </label>

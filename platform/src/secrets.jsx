@@ -1,4 +1,7 @@
+import { many, words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import {KeyRound,Plus,ShieldCheck,RefreshCw,Archive,RotateCcw,AlertTriangle} from "lucide-react";
 import "./secrets.css";
 const KINDS=["api-key","password","token","database","ssh-key","signing-key","webhook","certificate-key","other"];
@@ -20,22 +23,21 @@ export function Secrets({api}){
   try{const r=await api("operations/secrets",body);
    if(r.secrets&&r.summary)setData(r);
    if(r.pending_approval)say("Rotation done — a different administrator must approve before the date updates.");
-   else if(r.sweep)say(`Sweep: ${r.sweep.checked} checked, ${r.sweep.overdue} overdue, ${r.sweep.incidents} incident(s) raised.`);
+   else if(r.sweep)say(`Sweep: ${r.sweep.checked} checked, ${r.sweep.overdue} overdue, ${many(r.sweep.incidents, "incident(s)")} raised.`);
    else say(msg);return r;}
   catch(e){warn(e.message);}finally{lock(false);}}
  if(!data)return <p>Loading secrets registry…</p>;
  const secrets=data.secrets||[],s=data.summary||{},steps=data.steps||[];
  const f=(k,v)=>setForm({...form,[k]:v});
  return <section className="stack secrets">
-  <div className="row wrap"><KeyRound/><h2>Secrets rotation</h2>
-   <span className="sec-badge">Metadata only — never paste a secret value</span></div>
-  <small>Track every credential your organisation depends on: owner, vault
+  <PageIntro note="Metadata only — never paste a secret value">Track every credential your organisation depends on: owner, vault
    location, consumers, age policy and last rotation. Virgo never receives
    or stores secret values — secret-looking input is rejected. Overdue
    secrets raise deduped incidents; rotation runs through a checklist, and
-   critical production rotations need a second administrator's approval.</small>
+   critical production rotations need a second administrator's approval.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
+  <StatBar>
    <span className="sec-pill">{s.total||0} secrets</span>
    <span className="sec-pill sec-ok">{s.ok||0} ok</span>
    <span className="sec-pill sec-due">{s.due_soon||0} due soon</span>
@@ -46,31 +48,24 @@ export function Secrets({api}){
    <span className="sec-pill sec-due">{s.pending||0} pending approval</span>
    {data.admin&&<button disabled={busy} onClick={()=>act({action:"sweep"},"Sweep done.")}>
     <AlertTriangle size={15}/> Overdue sweep</button>}
-  </div>
-  <article className="card stack sec-card">
-   <strong>Register a secret (metadata only)</strong>
-   <div className="row wrap">
-    <input value={form.name} placeholder="Name e.g. Payments API key" aria-label="Secret name"
-     style={{flex:1,minWidth:180}} onChange={e=>f("name",e.target.value)}/>
-    <select value={form.kind} aria-label="Kind" onChange={e=>f("kind",e.target.value)}>
-     {KINDS.map(k=><option key={k} value={k}>{k}</option>)}</select>
-    <select value={form.environment} aria-label="Environment"
-     onChange={e=>f("environment",e.target.value)}>
-     {ENVS.map(k=><option key={k} value={k}>{k}</option>)}</select>
-    <select value={form.criticality} aria-label="Criticality"
-     onChange={e=>f("criticality",e.target.value)}>
-     {CRIT.map(k=><option key={k} value={k}>{k}</option>)}</select>
+  </StatBar>
+  <FormCard title="Register a secret" note="metadata only" open={!secrets.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Secret name</span><input value={form.name} placeholder="Name e.g. Payments API key" style={{flex:1,minWidth:180}} onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Kind</span><select value={form.kind} onChange={e=>f("kind",e.target.value)}>
+     {KINDS.map(k=><option key={k} value={k}>{k}</option>)}</select></label>
+    <label className="field"><span>Environment</span><select value={form.environment} onChange={e=>f("environment",e.target.value)}>
+     {ENVS.map(k=><option key={k} value={k}>{k}</option>)}</select></label>
+    <label className="field"><span>Criticality</span><select value={form.criticality} onChange={e=>f("criticality",e.target.value)}>
+     {CRIT.map(k=><option key={k} value={k}>{k}</option>)}</select></label>
    </div>
-   <div className="row wrap">
-    <input value={form.system} placeholder="System / provider" aria-label="System"
-     onChange={e=>f("system",e.target.value)}/>
-    <input value={form.owner} placeholder="Owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
-    <input value={form.location} placeholder="Vault location e.g. vault:prod/payments"
-     aria-label="Vault location" style={{flex:1,minWidth:200}}
-     onChange={e=>f("location",e.target.value)}/>
-    <input value={form.consumers} placeholder="Consumers (comma list)" aria-label="Consumers"
-     style={{flex:1,minWidth:160}} onChange={e=>f("consumers",e.target.value)}/>
+   <div className="fields">
+    <label className="field"><span>System</span><input value={form.system} placeholder="System / provider" onChange={e=>f("system",e.target.value)}/></label>
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Owner" onChange={e=>f("owner",e.target.value)}/></label>
+    <label className="field"><span>Vault location</span><input value={form.location} placeholder="Vault location e.g. vault:prod/payments" style={{flex:1,minWidth:200}}
+     onChange={e=>f("location",e.target.value)}/></label>
+    <label className="field"><span>Consumers</span><input value={form.consumers} placeholder="Consumers (comma list)" style={{flex:1,minWidth:160}} onChange={e=>f("consumers",e.target.value)}/></label>
    </div>
    <div className="row wrap">
     <label>Last rotated <input type="date" value={form.last_rotated} aria-label="Last rotated"
@@ -92,15 +87,15 @@ export function Secrets({api}){
       last_rotated:daysAgo(120),policy_days:90,warn_days:14}},
       "Sample registered — overdue, incident raised.")}>Sample (overdue)</button>
    </div>
-  </article>
-  {!secrets.length&&<article className="card"><strong>No secrets registered yet.</strong>
+  </FormCard>
+  {!secrets.length&&<article className="card empty-state"><strong>No secrets registered yet.</strong>
    <p>Register metadata above, or load the sample. Never enter a secret value.</p></article>}
   {secrets.map(x=>{const a=x.assessment,d=x.detail,r=x.rotation;
    const pct=a.age_days==null?0:Math.min(100,Math.round(a.age_days/a.policy_days*100));
    return <article className="card stack sec-card" key={x.id}>
    <div className="row wrap"><strong>{x.name}</strong>
     <span className={"sec-pill "+levelClass(a.level)}>{a.level} · {a.label}</span>
-    <span className="sec-pill">{d.kind}</span>
+    <span className="sec-pill">{words(d.kind)}</span>
     <span className="sec-pill">{d.environment}</span>
     <span className="sec-pill">{d.criticality}</span>
     {d.owner?<span className="sec-pill">owner {d.owner}</span>
@@ -154,7 +149,7 @@ export function Secrets({api}){
       :<><Archive size={14}/> Archive</>}</button>}
    </div>
    {(x.history||[]).length>0&&<small>History: {x.history.slice(-4)
-     .map(h=>`${h.action} by ${h.actor} ${(h.at||"").slice(0,16).replace("T"," ")}`)
+     .map(h=>`${h.action} by ${h.actor} ${fmtDate(h.at||"")}`)
      .join(" · ")}</small>}
   </article>;})}
  </section>;

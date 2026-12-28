@@ -58,7 +58,7 @@ never executed.
 Failed pipelines/builds, degraded GitOps applications, incident-tool
 alerts and data-health degradation normalize with `user`, `asset`
 and `service` detail fields, so the scheduled log-anomaly scan
-(Observe → Log anomaly / Security → Attack correlation) can chain
+(Observe → Log anomaly) can chain
 them with application, network and security logs. Generic OpenAPI
 discovery from Phase 1 remains the path for any other application
 API. Assets enter ARTEX scope only by explicit operator action

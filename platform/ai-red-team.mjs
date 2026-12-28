@@ -5,6 +5,7 @@
 // probes to a scoped own endpoint only under a different operator's
 // unexpired approval. No real secrets, nothing destructive. Findings
 // carry SLA, owner, retest and run diff. See docs/ai-red-team.md.
+import { many } from "./text.mjs";
 import {createHash} from "node:crypto";
 import {evaluateFirewall} from "./prompt-firewall.mjs";
 import {isPrivateIp} from "./pentest.mjs";
@@ -226,7 +227,7 @@ async function runCampaign(deps,campaign,trigger,actor){
    .catch(()=>null);
  }
  if(event&&actor)await event(actor,"Security",
-  `AI red team campaign "${campaign.name}" run: ${results.length-gaps}/${results.length} defended, ${gaps} gap(s)`);
+  `AI red team campaign "${campaign.name}" run: ${results.length-gaps}/${results.length} defended, ${many(gaps, "gap(s)")}`);
  return done;
 }
 export function installAiRedTeam(app,{one,rows,allow,check,event,notify}){

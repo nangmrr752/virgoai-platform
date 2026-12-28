@@ -194,7 +194,7 @@ header button,
   padding: 12px;
 }
 section {
-  width: min(1100px, 100%);
+  width: 100%;
   padding: clamp(14px, 3vw, 42px);
   margin: 0 auto;
   animation: arrive 0.22s ease;

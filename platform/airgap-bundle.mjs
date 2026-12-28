@@ -5,6 +5,7 @@
 // before an update is imported into a disconnected site. Virgo never
 // fetches anything for a bundle and never stores secrets in one.
 // See docs/airgap-bundle.md.
+import { many } from "./text.mjs";
 import {createHash,generateKeyPairSync,createPublicKey,createPrivateKey,
  sign as cryptoSign,verify as cryptoVerify} from "node:crypto";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
@@ -136,14 +137,14 @@ export function readinessChecks(manifest,{signed=false,
   status:ok?"pass":"fail",detail});
  add("images-pinned","All images pinned by digest",
   m.images.every(i=>digest(i.digest)),
-  `${m.images.length} image(s): `+
+  `${many(m.images.length, "image(s)")}: `+
   m.images.map(i=>`${i.name}@${i.digest.slice(0,19)}…`).join(", "));
  add("signature","Manifest signature verifies",signed,
   signed?"Ed25519 signature verified against the bundle public key":
    "Unsigned bundle — sign offline with scripts/airgap-bundle.mjs");
  add("checksums","Bundle files carry SHA-256 checksums",
   m.files.length>0,
-  m.files.length?`${m.files.length} file(s) checksummed`:
+  m.files.length?`${many(m.files.length, "file(s)")} checksummed`:
    "No files listed; run the checksum step before transfer");
  add("pull-policy","Compose/Helm never pull at runtime",
   m.pull_policy==="never",
@@ -186,7 +187,7 @@ export function updatePlan(current,incoming){
   added_images:added,removed_images:removed,
   migration:to.migration!==from.migration?to.migration:"",
   summary:`${from.version} → ${to.version}: ${changed.length} changed, `+
-   `${added.length} added, ${removed.length} removed image(s)`};}
+   `${added.length} added, ${many(removed.length, "removed image(s)")}`};}
 export function sampleBundleManifest(){
  const fake=s=>"sha256:"+sha256("virgo-airgap-sample:"+s);
  return validateBundleManifest({name:"virgo-airgap",version:"0.9.0-alpha",

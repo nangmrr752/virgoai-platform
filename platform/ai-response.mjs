@@ -2,6 +2,7 @@
 // signals. Only low-risk internal actions can auto-run when preapproved;
 // sensitive/external actions require a different operator and remain
 // approved_not_executed. See docs/ai-response.md.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
 export const RESPONSE_SOURCES=["ai_detection","honeypot","prompt_firewall","log_anomaly","ai_red_team","manual"];
@@ -100,7 +101,7 @@ async function createRun(deps,playbook,signal,actorId){
   try{await notify(playbook.team,[{source:"ai-response",
    fingerprint:`ai-response:${run.id}`,severity:severityFor(score),
    title:`AI response triggered: ${str(signal.title,160)||signal.source}`,
-   summary:`Score ${score}; ${planned.length} graduated action(s), status ${status}.`}]);}catch{}
+   summary:`Score ${score}; ${many(planned.length, "graduated action(s)")}, status ${status}.`}]);}catch{}
  if(event&&actorId)await event({user:{id:actorId,team:playbook.team}},
   "Security",`AI response run #${run.id} ${status} (${signal.source}, score ${score})`).catch(()=>null);
  return run;}

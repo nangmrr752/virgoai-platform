@@ -1,5 +1,6 @@
 import { fmtShort as date } from "./format.js";
-import React, { useEffect, useState } from "react";
+import { deskHash, deskRoute } from "./navigation.js";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Plus,
   RefreshCw,
@@ -48,12 +49,52 @@ function Create({ api, data, run, save }) {
     [name, source] = useState(data.connectors[0]?.name),
     [key, record] = useState("");
   return (
-    <div className="card stack">
-      <h2>New ticket</h2>
-      {name && (
-        <details>
-          <summary>Import a draft</summary>
-          <div className="stack">
+    <div className="desk-layout">
+      <form
+        id="new-ticket"
+        className="card stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save("desk", form);
+        }}
+      >
+        <h1>New ticket</h1>
+        <label>
+          Title
+          <input
+            required
+            maxLength={140}
+            value={form.title}
+            onChange={(e) => set({ ...form, title: e.target.value })}
+          />
+        </label>
+        <label>
+          Description
+          <textarea
+            required
+            rows={12}
+            maxLength={8000}
+            placeholder="Describe the impact and what you tried. Leave out credentials."
+            value={form.description}
+            onChange={(e) => set({ ...form, description: e.target.value })}
+          />
+        </label>
+      </form>
+      <div className="stack desk-side">
+        <div className="card stack">
+          <h2>Classification</h2>
+          <Classification {...{ form, set, data }} />
+          <button
+            form="new-ticket"
+            className="primary"
+            disabled={!form.title.trim() || !form.description.trim()}
+          >
+            Create ticket
+          </button>
+        </div>
+        {name && (
+          <div className="card stack">
+            <h2>Import a draft</h2>
             <select
               aria-label="Source"
               value={name}
@@ -85,43 +126,8 @@ function Create({ api, data, run, save }) {
               Import into empty ticket
             </button>
           </div>
-        </details>
-      )}
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save("desk", form);
-        }}
-      >
-        <label>
-          Title
-          <input
-            required
-            maxLength={140}
-            value={form.title}
-            onChange={(e) => set({ ...form, title: e.target.value })}
-          />
-        </label>
-        <label>
-          Description
-          <textarea
-            required
-            rows={6}
-            maxLength={8000}
-            placeholder="Describe the impact and what you tried. Leave out credentials."
-            value={form.description}
-            onChange={(e) => set({ ...form, description: e.target.value })}
-          />
-        </label>
-        <Classification {...{ form, set, data }} />
-        <button
-          className="primary"
-          disabled={!form.title.trim() || !form.description.trim()}
-        >
-          Create ticket
-        </button>
-      </form>
+        )}
+      </div>
     </div>
   );
 }
@@ -164,7 +170,6 @@ function Detail({ api, user, data, t, save, run, handoff }) {
   if (owner && t.status === "Approved") actions.push("Resolve");
   return (
     <div className="desk-layout">
-      <div className="stack">
         <div className="card stack">
           <div className="row wrap">
             <span className="tag">
@@ -175,7 +180,7 @@ function Detail({ api, user, data, t, save, run, handoff }) {
               {t.category} · {t.priority}
             </span>
           </div>
-          <h2>{t.title}</h2>
+          <h1>{t.title}</h1>
           <small>
             Requested by {t.requester_email} · {date(t.created)} ·{" "}
             {t.resolved
@@ -190,33 +195,6 @@ function Detail({ api, user, data, t, save, run, handoff }) {
             </small>
           )}
           <div className="desk-note">{t.description}</div>
-          {assign && (
-            <>
-              <Classification {...{ form, set, data }} />
-              <label>
-                Operator
-                <select
-                  value={form.assignee}
-                  onChange={(e) =>
-                    set({ ...form, assignee: Number(e.target.value) })
-                  }
-                >
-                  {data.operators.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.email}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <small>
-                Deadlines run from creation. Changing priority recalculates the
-                deadline.
-              </small>
-              <button className="primary" onClick={() => act("Assign")}>
-                {t.assignee ? "Update assignment" : "Assign ticket"}
-              </button>
-            </>
-          )}
           {t.status === "Review" && (
             <strong>Waiting for a different operator to review the plan</strong>
           )}
@@ -260,23 +238,38 @@ function Detail({ api, user, data, t, save, run, handoff }) {
             </>
           )}
         </div>
-        <div className="card stack">
-          <h3>Activity</h3>
-          {[...t.history].reverse().map((h) => (
-            <div key={h.revision}>
+      <div className="stack desk-side">
+        {assign && (
+          <div className="card stack">
+            <h2>Assignment</h2>
+              <Classification {...{ form, set, data }} />
+              <label>
+                Operator
+                <select
+                  value={form.assignee}
+                  onChange={(e) =>
+                    set({ ...form, assignee: Number(e.target.value) })
+                  }
+                >
+                  {data.operators.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.email}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <small>
-                {date(h.created)} · {h.actor_email} · {h.action}
+                Deadlines run from creation. Changing priority recalculates the
+                deadline.
               </small>
-              <div className="desk-note">{h.note}</div>
-            </div>
-          ))}
-          <small>Created {date(t.created)}</small>
-        </div>
-      </div>
-      <div className="stack">
+              <button className="primary" onClick={() => act("Assign")}>
+                {t.assignee ? "Update assignment" : "Assign ticket"}
+              </button>
+          </div>
+        )}
         {!t.resolved && (
           <div className="card stack">
-            <h3>AI assistance</h3>
+            <h2>AI assistance</h2>
             <small>
               Triage sends the title and description to your workspace chat
               model. Review its suggestions before use.
@@ -345,7 +338,7 @@ function Detail({ api, user, data, t, save, run, handoff }) {
           </div>
         )}
         <div className="card stack">
-          <h3>Related knowledge</h3>
+          <h2>Related knowledge</h2>
           {!t.hits.length && <small>No matching articles available.</small>}
           {t.hits.map((h, i) => (
             <details key={i}>
@@ -355,6 +348,18 @@ function Detail({ api, user, data, t, save, run, handoff }) {
           ))}
         </div>
       </div>
+        <div className="card stack desk-activity">
+          <h2>Activity</h2>
+          {[...t.history].reverse().map((h) => (
+            <div className="desk-event" key={h.revision}>
+              <small>
+                {date(h.created)} · {h.actor_email} · {h.action}
+              </small>
+              <div className="desk-note">{h.note}</div>
+            </div>
+          ))}
+          <small>Created {date(t.created)}</small>
+        </div>
     </div>
   );
 }
@@ -365,39 +370,43 @@ export function ServiceDesk({ api, user, handoff }) {
     [error, warn] = useState(""),
     [query, search] = useState(""),
     [filter, show] = useState("Active");
+  const sequence = useRef(0);
   async function run(fn) {
+    const request = ++sequence.current;
     lock(true);
     warn("");
     try {
-      await fn();
+      await fn(request);
     } catch (e) {
-      warn(e.message);
+      if (sequence.current === request) warn(e.message);
     } finally {
-      lock(false);
+      if (sequence.current === request) lock(false);
     }
   }
-  async function view(id) {
+  async function view(id, request = sequence.current) {
     const [queue, detail] = await Promise.all([
       api("desk"),
       id ? api("desk/" + id) : null,
     ]);
+    if (sequence.current !== request || !deskRoute(location.hash)) return;
     load(queue);
     open(detail);
-    // Skip this if the user moved to another page while the ticket was loading.
-    if (location.hash.startsWith("#Service%20Desk"))
-      history.replaceState(null, "", "#Service%20Desk" + (id ? "/" + id : ""));
+    const hash = deskHash(id);
+    if (hash !== location.hash) history.pushState(null, "", hash);
     document.querySelector("main")?.scrollTo(0, 0);
   }
   useEffect(() => {
-    // Links in notifications (#Service Desk/12) open that ticket.
     const follow = () => {
-      const [page, id] = location.hash.slice(1).split("/");
-      if (page && decodeURIComponent(page) !== "Service Desk") return;
-      run(async () => {
+      const route = deskRoute(location.hash);
+      if (!route) return;
+      run(async (request) => {
         try {
-          await view(/^\d+$/.test(id) ? id : undefined);
+          await view(route.ticket, request);
         } catch (e) {
-          if (id) await view();
+          if (route.ticket && sequence.current === request) {
+            history.replaceState(null, "", deskHash());
+            await view(null, request);
+          }
           throw e;
         }
       });
@@ -419,13 +428,15 @@ export function ServiceDesk({ api, user, handoff }) {
       60000,
     );
     return () => {
+      sequence.current++;
       clearInterval(timer);
       removeEventListener("hashchange", follow);
     };
   }, []);
   function save(path, body) {
-    run(async () => {
+    run(async (request) => {
       const result = await api(path, body);
+      if (sequence.current !== request) return;
       open(null);
       await view(result.id);
     });
@@ -456,7 +467,7 @@ export function ServiceDesk({ api, user, handoff }) {
             Tickets
           </button>
         ) : (
-          <h1>{data?.manage ? "Service Desk" : "My tickets"}</h1>
+          <h1>{data?.manage ? "Ticket queue" : "My tickets"}</h1>
         )}
         <div className="right row wrap">
           {ticket !== "new" && (
@@ -531,7 +542,7 @@ export function ServiceDesk({ api, user, handoff }) {
                   onChange={(e) => show(e.target.value)}
                 >
                   {Object.keys(filters).map((f) => (
-                    <option key={f}>{f}</option>
+                    <option key={f} value={f}>{f}</option>
                   ))}
                 </select>
               </div>
@@ -542,6 +553,14 @@ export function ServiceDesk({ api, user, handoff }) {
                 </small>
               )}
               <div className="card desk-list">
+                {!!tickets.length && (
+                  <div className="desk-list-head" aria-hidden="true">
+                    <span>Ticket</span>
+                    <span>Priority</span>
+                    <span>Status</span>
+                    <span>Deadline</span>
+                  </div>
+                )}
                 {tickets.map((t) => (
                   <button key={t.id} onClick={() => run(() => view(t.id))}>
                     <span>

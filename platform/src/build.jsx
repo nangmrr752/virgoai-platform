@@ -20,21 +20,21 @@ import { libraryTemplates } from "./templates.js";
 
 const copy = {
   Studio: {
-    title: "Studio",
+    title: "Workflows",
     lead: "Build private prompt workflows, run them on demand or on a schedule.",
     create: "Create workflow",
     run: "Run",
     empty: "No workflows yet. Create one from blank or open the canvas.",
   },
   Bots: {
-    title: "Bots",
+    title: "Assistants",
     lead: "Assistants with fixed instructions, shared with your workspace or a role.",
     create: "Create bot",
     run: "Chat",
     empty: "No bots yet.",
   },
   Knowledge: {
-    title: "Knowledge",
+    title: "Documents",
     lead: "Documents people can search and cite in Chat.",
     create: "Add document",
     run: null,
@@ -187,7 +187,7 @@ export function Library({
             </button>
           )}
           {canWrite && (
-            <button className="primary" onClick={onCreate}>
+            <button className="primary" title={text.create} aria-label={text.create} onClick={onCreate}>
               <Plus /> {text.create}
             </button>
           )}
@@ -211,7 +211,7 @@ export function Library({
             {kind==="Knowledge" && (!!collections.length || collection) &&
               <select className="doc-collection" value={collection} aria-label="Collection" onChange={e=>group(e.target.value)}>
                 <option value="">All collections</option>
-                {collections.map(c=><option key={c}>{c}</option>)}
+                {collections.map(c=><option key={c} value={c}>{c}</option>)}
               </select>}
             <div
               className="build-chips"
@@ -237,21 +237,6 @@ export function Library({
 
       {view!=="Library" ? <KnowledgePanel key={view} view={view} api={api} semantic={semantic} reload={reload}/> : <>
       <div className="build-grid">
-        {canWrite && !items.length && (
-          <button className="build-card build-new" onClick={onCreate}>
-            <span className="build-new-icon">
-              <Plus />
-            </span>
-            <strong>{text.create}</strong>
-            <small>
-              {kind === "Studio"
-                ? "Start from blank steps, or use Open canvas for branches."
-                : kind === "Bots"
-                  ? "Write instructions and choose who can use it."
-                  : "Paste text or attach a file to share."}
-            </small>
-          </button>
-        )}
         {shown.map((x) => {
           const d = describe(kind, x, graphPrefix);
           const mine = canWrite && (owns(x) || user.role === "admin");

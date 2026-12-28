@@ -1,4 +1,7 @@
+import { words } from "../text.mjs";
+import { fmtTime } from "./format.js";
 import React,{useEffect,useState} from "react";
+import { PageIntro, StatBar, count } from "./page.jsx";
 import {Monitor,ShieldCheck,RefreshCw,Play,Pause,Hand,OctagonX,Camera,Check,X,HelpCircle,Scale,Send,Globe,MousePointerClick,Keyboard,TerminalSquare,Link2} from "lucide-react";
 import "./computer-agent.css";
 export function ComputerAgent({api}){
@@ -25,9 +28,7 @@ export function ComputerAgent({api}){
  const kf=(k,v)=>setTask({...task,[k]:v});
  const latestObs=(taskId,surface)=>obs.find(o=>o.task_id===taskId&&o.surface===surface);
  return <section className="stack computer-agent">
-  <div className="row wrap"><Monitor/><h2>Computer agents · NOCA-style</h2>
-   <span className="ca-badge">guarded actions · isolated executor only</span></div>
-  <small>AI Workspace computer tasks on isolated targets, managed from
+  <PageIntro note="guarded actions · isolated executor only">AI Workspace computer tasks on isolated targets, managed from
    Connect. Planner proposes, deterministic policy decides, assessor
    requires evidence. Credentials stay host-side and never enter the
    sandbox; approvals bind to the exact call + observation; unknown
@@ -38,12 +39,13 @@ export function ComputerAgent({api}){
    tools (proof: live-browser), an isolated Xvnc desktop (live-desktop)
    and fixed terminal profiles with no shell (live-terminal); stub mode
    is explicit and labelled simulated;
-   no NVIDIA code is embedded.</small>
+   no NVIDIA code is embedded.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="ca-pill">{s.targets||0} target(s) · {s.active||0} active</span>
-   <span className="ca-pill">{s.tasks||0} task(s) · {s.completed||0} completed</span>
-   <span className="ca-pill">{s.observations||0} observation(s)</span>
+  <StatBar>
+   <span className="ca-pill">{count(s.targets||0, "target(s)")} · {s.active||0} active</span>
+   <span className="ca-pill">{count(s.tasks||0, "task(s)")} · {s.completed||0} completed</span>
+   <span className="ca-pill">{count(s.observations||0, "observation(s)")}</span>
    <span className={"ca-pill "+(s.awaiting?"ca-warn":"ca-ok")}>{s.awaiting||0} awaiting approval</span>
    <span className={"ca-pill "+(s.unknown?"ca-bad":"ca-ok")}>{s.unknown||0} unknown outcome</span>
    <span className="ca-pill ca-ok">{s.executed||0} actions executed</span>
@@ -56,16 +58,16 @@ export function ComputerAgent({api}){
    <button disabled={busy} onClick={()=>act({action:"sample"},"Sample target, task, observations and guarded navigate loaded")}>
     <Play size={15}/> Load sample</button>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
+  </StatBar>
   <div className="ca-controls">{(data.controls||[]).map((c,i)=>
    <span key={c}><ShieldCheck size={14}/> {i+1}. {c}</span>)}</div>
 
-  <article className="card stack ca-card"><h3>Targets</h3>
+  <article className="card stack ca-card"><h2>Targets</h2>
    {!targets.length&&<small>No targets yet — load the sample or register an isolated VM.</small>}
    {targets.map(t=><div key={t.id} className="ca-row">
-    <div><strong>{t.name}</strong> <span className="ca-tag">{t.kind}</span>
+    <div><strong>{t.name}</strong> <span className="ca-tag">{words(t.kind)}</span>
      <span className="ca-tag">{t.executor_kind}</span>
-     <span className={"ca-tag "+(t.status==="active"?"ca-ok":"ca-warn")}>{t.status}</span>
+     <span className={"ca-tag "+(t.status==="active"?"ca-ok":"ca-warn")}>{words(t.status)}</span>
      <div><small>{t.os||"OS not set"} · {t.environment} · owner {t.owner||"—"} ·
       {t.account_privilege} account · credentials host-mediated
       {t.credential_ref?` (${t.credential_ref})`:""}</small></div>
@@ -85,12 +87,12 @@ export function ComputerAgent({api}){
     <div className="ca-form">
      <label>Name<input value={target.name} onChange={e=>tf("name",e.target.value)} placeholder="lab-vm-02"/></label>
      <label>Kind<select value={target.kind} onChange={e=>tf("kind",e.target.value)}>
-      {["vm","cloud_vm","physical","browser","terminal"].map(k=><option key={k}>{k}</option>)}</select></label>
+      {["vm","cloud_vm","physical","browser","terminal"].map(k=><option key={k} value={k}>{k}</option>)}</select></label>
      <label>OS<input value={target.os} onChange={e=>tf("os",e.target.value)}/></label>
      <label>Environment<input value={target.environment} onChange={e=>tf("environment",e.target.value)}/></label>
      <label>Owner<input value={target.owner} onChange={e=>tf("owner",e.target.value)}/></label>
      <label>Account<select value={target.account_privilege} onChange={e=>tf("account_privilege",e.target.value)}>
-      {["least","standard","admin"].map(k=><option key={k}>{k}</option>)}</select></label>
+      {["least","standard","admin"].map(k=><option key={k} value={k}>{k}</option>)}</select></label>
      <label>Executor<select value={target.executor_kind} onChange={e=>tf("executor_kind",e.target.value)}>
       <option value="stub">stub (simulated, explicit)</option>
       <option value="bundled_browser">bundled browser (real Chromium)</option>
@@ -102,21 +104,21 @@ export function ComputerAgent({api}){
      <label>Credential ref (label only)<input value={target.credential_ref} onChange={e=>tf("credential_ref",e.target.value)} placeholder="vault:computer/lab-vm-02"/></label>
      <label>Image digest<input value={target.image_digest} onChange={e=>tf("image_digest",e.target.value)} placeholder="sha256:…"/></label>
      <label>Signature<select value={target.signature_status} onChange={e=>tf("signature_status",e.target.value)}>
-      {["unsigned","unverified","verified"].map(k=><option key={k}>{k}</option>)}</select></label>
+      {["unsigned","unverified","verified"].map(k=><option key={k} value={k}>{k}</option>)}</select></label>
      <label>Signer<input value={target.signer} onChange={e=>tf("signer",e.target.value)}/></label>
     </div>
     <button disabled={busy||!target.name} onClick={()=>act({action:"create_target",...target},"Target registered")}>Register target</button>
    </details>
   </article>
 
-  <article className="card stack ca-card"><h3>Computer tasks</h3>
+  <article className="card stack ca-card"><h2>Computer tasks</h2>
    {!tasks.length&&<small>No tasks yet.</small>}
    {tasks.map(t=>{const tObs=obs.filter(o=>o.task_id===t.id),
      tCalls=calls.filter(c=>c.task_id===t.id),
      tEv=evidence.filter(e=>e.task_id===t.id);
     return <div key={t.id} className="ca-task">
      <div className="row wrap"><strong>#{t.id} {t.goal}</strong>
-      <span className={"ca-tag "+(t.status==="completed"?"ca-ok":"ca-warn")}>{t.status}</span>
+      <span className={"ca-tag "+(t.status==="completed"?"ca-ok":"ca-warn")}>{words(t.status)}</span>
       <small>planner {t.planner_model} · executor {t.executor_model} · assessor {t.assessor_model}</small></div>
      <small>Requirements: {(t.requirements||[]).map((r,i)=>{
        const e=tEv.find(x=>x.requirement===r);
@@ -173,9 +175,9 @@ export function ComputerAgent({api}){
          `Evidence cited ${o.ref}`)}>Cite for “{r.slice(0,28)}…”</button>)}
      </div>)}
      {tCalls.map(c=><div key={c.id} className="ca-call">
-      <strong>{c.tool}</strong> <span className="ca-tag">{c.status}</span>
+      <strong>{c.tool}</strong> <span className="ca-tag">{words(c.status)}</span>
       <small> exact {c.exact_hash.slice(0,12)}… · bound [O{c.observation_id}] ·
-       expires {new Date(c.expires_at).toLocaleTimeString()} · {c.reason}
+       expires {fmtTime(c.expires_at)} · {c.reason}
        {c.outcome?` · ${c.outcome}`:""}
        {c.result?.output?` · ${c.result.output.slice(0,180)}`:""}
        {c.bridge?.incident_id?` · incident #${c.bridge.incident_id}`:""}

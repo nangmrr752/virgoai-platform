@@ -1,7 +1,7 @@
 # Integration Marketplace, ServiceNow and Splunk
 
 ## Where
-**Admin → Marketplace**: search the built-in catalog by name, saved connection,
+**Connect → Marketplace**: search the built-in catalog by name, saved connection,
 provider or category. “Configured” means a setting exists and “Enabled” the
 saved switch — check the individual connection for its latest test result.
 Storage-only entries do not activate runtime integrations, and selecting an

@@ -1,31 +1,31 @@
-.desk {
+.desk.stack {
   container-type: inline-size;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.desk fieldset {
+.desk.stack fieldset {
   margin: 0;
   padding: 0;
   min-width: 0;
   border: none;
 }
-.desk :is(.stack, .card, label, span, select, input, textarea) {
+.desk.stack :is(.stack, .card, label, span, select, input, textarea) {
   min-width: 0;
   max-width: 100%;
 }
-.desk :is(select, input, textarea) {
+.desk.stack :is(select, input, textarea) {
   width: 100%;
 }
-.desk label {
+.desk.stack label {
   display: grid;
   gap: 6px;
 }
-.desk h2,
-.desk h3,
-.desk p {
+.desk.stack h2,
+.desk.stack h3,
+.desk.stack p {
   margin: 0;
 }
-.desk summary {
+.desk.stack summary {
   cursor: pointer;
 }
 .desk-note {
@@ -65,7 +65,7 @@
   grid-column: 1/-1;
   font-size: var(--fs-2xl);
 }
-.desk .desk-list {
+.desk.stack .desk-list {
   padding: 0;
   overflow: hidden;
 }
@@ -73,7 +73,7 @@
   padding: 30px;
   text-align: center;
 }
-.desk .desk-list button {
+.desk.stack .desk-list button {
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 2fr) 90px minmax(0, 1fr) 145px 16px;
@@ -90,10 +90,10 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.desk .desk-list button + button {
+.desk.stack .desk-list button + button {
   border-top: 1px solid var(--line);
 }
-.desk .desk-list button:is(:hover, :focus-visible) {
+.desk.stack .desk-list button:is(:hover, :focus-visible) {
   background: var(--soft);
 }
 .desk-list small,
@@ -130,7 +130,7 @@
   .desk-stats .card {
     padding: 12px;
   }
-  .desk .desk-list button {
+  .desk.stack .desk-list button {
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .desk-list button > svg {
@@ -150,29 +150,32 @@
     gap: 5px;
     font-size: var(--fs-xs);
   }
-  .desk .desk-list button {
+  .desk.stack .desk-list button {
     padding: 12px;
     gap: 8px;
   }
-  .desk .desk-list button span:last-of-type {
+  .desk.stack .desk-list button span:last-of-type {
     max-width: 105px;
   }
+  .desk-list button span:last-of-type small {
+    text-wrap: balance;
+  }
 }
-main > .desk {
+main > .desk.stack {
   flex: 0 0 auto;
   padding: clamp(12px, 2vw, 32px);
 }
 @container (max-width: 400px) {
-  .desk > .row h2 {
+  .desk.stack > .row h1 {
     font-size: var(--fs-lg);
   }
-  .desk > .row .primary {
+  .desk.stack > .row .primary {
     padding-inline: 10px;
   }
-  .desk > .row .primary svg {
+  .desk.stack > .row .primary svg {
     display: none;
   }
-  .desk > .row .right {
+  .desk.stack > .row .right {
     gap: 6px;
   }
 }

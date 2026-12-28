@@ -1,4 +1,7 @@
+import { words } from "../text.mjs";
+import { fmtDate, fmtTime } from "./format.js";
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Activity,Crown,Play,RefreshCw,Server,Trash2} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";
 import "./ai-defense.css";import "./ha-workers.css";
@@ -22,19 +25,18 @@ export function HaWorkers({api}){
  if(!data)return <p>Loading HA workers…</p>;
  const s=data.summary||{},signal=data.signal||{};
  return <section className="stack alert-noise log-anomaly ai-defense ha">
-  <div className="row wrap"><Server/><h2>HA scale-out workers</h2>
-   <span className="an-badge">admin</span></div>
-  <small>Run several Virgo replicas safely: PostgreSQL holds the
+  <PageIntro note="admin">Run several Virgo replicas safely: PostgreSQL holds the
    worker registry, heartbeat, leader lease with fencing token, and
    durable job queue. Jobs are claimed atomically with
    SKIP LOCKED, so two workers never run the same job; a crashed
    worker's lease expires and the job is reclaimed, while fencing
    stops the stale worker completing it. Retries back off, exhausted
-   jobs land in dead-letter. This replica: {data.this_worker}</small>
+   jobs land in dead-letter. This replica: {data.this_worker}</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
+  <StatBar>
    <span className={"an-pill "+(s.active?"an-ok":"an-bad")}>
-    {s.active||0} worker(s) online</span>
+    {count(s.active||0, "worker(s)")} online</span>
    <span className="an-pill"><Crown size={12}/> leader {s.leader||"none"}</span>
    <span className="an-pill">{s.queued||0} queued</span>
    <span className="an-pill">{s.running||0} running</span>
@@ -50,13 +52,9 @@ export function HaWorkers({api}){
    {data.admin&&s.dead>0&&<button disabled={busy}
     onClick={()=>act({action:"purge_dead"},"Dead-letter purged.")}>
     <Trash2 size={14}/> Purge dead</button>}
-  </div>
-  <article className="card stack an-card">
-   <div className="row wrap"><Activity size={16}/>
-    <strong>Autoscaling signal</strong>
-    <span className="an-pill">{signal.action||"steady"}</span>
-    <span className="an-pill">desired {signal.desired_replicas??1} replica(s)</span>
-    <span className="an-pill">active {signal.active??0}</span></div>
+  </StatBar>
+  <FormCard title="Autoscaling signal" note={<>{signal.action||"steady"} · desired {count(signal.desired_replicas??1, "replica(s)")} · active {signal.active??0}</>} pinned>
+   
    <small>{signal.reason}. Feed desired replicas to Kubernetes HPA
     external metrics or your compose scaler; Virgo reports the signal,
     it does not scale your cluster itself.</small>
@@ -70,8 +68,9 @@ export function HaWorkers({api}){
      onClick={()=>act({action:"save_policy",...policy},
       "Scaling policy saved.")}>Save policy</button>
    </div>}
-  </article>
-  <h3>Workers</h3>
+  </FormCard>
+  <h2>Workers</h2>
+  {!(data.workers||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.workers||[]).map(w=><article key={w.worker_id}
    className={"card stack an-card ad-actor ai-"+
     (w.state==="online"?"low":w.state==="draining"?"high":"critical")}>
@@ -85,7 +84,7 @@ export function HaWorkers({api}){
     {w.synthetic&&<span className="an-pill">synthetic sample</span>}
     <small>{w.hostname} · {w.version} · done {w.jobs_done} ·
      failed {w.jobs_failed} · heartbeat{" "}
-     {new Date(w.heartbeat_at).toLocaleTimeString()}</small></div>
+     {fmtTime(w.heartbeat_at)}</small></div>
    {data.admin&&<div className="row wrap">
     {w.state!=="draining"
      ?<button disabled={busy} onClick={()=>act(
@@ -96,7 +95,8 @@ export function HaWorkers({api}){
        "Worker resumed.")}>Resume</button>}
    </div>}
   </article>)}
-  <h3>Leases</h3>
+  <h2>Leases</h2>
+  {!(data.leases||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.leases||[]).map(l=><article key={l.name}
    className="card stack an-card">
    <div className="row wrap"><Crown size={15}/><strong>{l.name}</strong>
@@ -104,23 +104,23 @@ export function HaWorkers({api}){
      {l.active?"held":"expired"}</span>
     <span className="an-pill">owner {l.owner}</span>
     <span className="an-pill">fencing #{l.fencing_token}</span>
-    <small>expires {new Date(l.expires_at).toLocaleTimeString()}</small>
+    <small>expires {fmtTime(l.expires_at)}</small>
    </div></article>)}
-  {data.admin&&<><h3>Enqueue job</h3>
+  {data.admin&&<><h2>Enqueue job</h2>
   <article className="card stack an-card">
    <div className="row wrap ha-form">
-    <select aria-label="Job kind" value={form.kind}
+    <label className="field"><span>Job kind</span><select value={form.kind}
      onChange={e=>setForm({...form,kind:e.target.value})}>
      {(data.kinds||[]).map(k=><option key={k.key} value={k.key}>
       {k.label}</option>)}
-    </select>
-    <input aria-label="Queue" value={form.queue}
-     onChange={e=>setForm({...form,queue:e.target.value})}/>
-    <input aria-label="Text" value={form.text}
-     onChange={e=>setForm({...form,text:e.target.value})}/>
-    <input aria-label="Max attempts" type="number" min="1" max="10"
+    </select></label>
+    <label className="field"><span>Queue</span><input value={form.queue}
+     onChange={e=>setForm({...form,queue:e.target.value})}/></label>
+    <label className="field"><span>Text</span><input value={form.text}
+     onChange={e=>setForm({...form,text:e.target.value})}/></label>
+    <label className="field"><span>Max attempts</span><input type="number" min="1" max="10"
      value={form.max_attempts}
-     onChange={e=>setForm({...form,max_attempts:Number(e.target.value)})}/>
+     onChange={e=>setForm({...form,max_attempts:Number(e.target.value)})}/></label>
     <button disabled={busy} onClick={()=>act({action:"enqueue",
       kind:form.kind,queue:form.queue,max_attempts:form.max_attempts,
       payload:form.kind==="flaky"?{succeed_on_attempt:2}:
@@ -132,18 +132,19 @@ export function HaWorkers({api}){
    <small>Fixed job catalog only — no shell, code, URLs or
     credentials in payloads.</small>
   </article></>}
-  <h3>Jobs</h3>
+  <h2>Jobs</h2>
+  {!(data.jobs||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.jobs||[]).slice(0,30).map(j=><article key={j.id}
    className={"card stack an-card ad-actor ai-"+
     (j.status==="succeeded"?"low":j.status==="dead"?"critical":"high")}>
    <div className="row wrap"><strong>#{j.id} {j.kind}</strong>
     <span className={"an-pill "+(j.status==="succeeded"?"an-ok":
-     j.status==="dead"?"an-bad":"")}>{j.status}</span>
+     j.status==="dead"?"an-bad":"")}>{words(j.status)}</span>
     <span className="an-pill">{j.queue}</span>
     <span className="an-pill">attempt {j.attempts}/{j.max_attempts}</span>
     <span className="an-pill">fencing #{j.fencing_token}</span>
     {j.lease_owner&&<small>owner {j.lease_owner}</small>}
-    <small>{new Date(j.created_at).toLocaleString()}</small></div>
+    <small>{fmtDate(j.created_at)}</small></div>
    {j.result&&<small>result {JSON.stringify(j.result).slice(0,180)}</small>}
    {j.last_error&&<small>error {j.last_error}</small>}
    {data.admin&&<div className="row wrap">

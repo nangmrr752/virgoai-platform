@@ -1,4 +1,6 @@
-import { fmtDate, plural } from "./format.js";
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import React,{useEffect,useState} from "react";
 import {Flag,OctagonX,Play,Plus,ShieldCheck,KeyRound,Copy} from "lucide-react";
 import "./flags.css";
@@ -31,23 +33,22 @@ export function Flags({api}){
  const setEnv=(f,env,patch)=>setEdits({...edits,[f.id]:{...edit(f),
   [env]:{...edit(f)[env],...patch}}});
  return <section className="stack flags">
-  <div className="row wrap"><Flag/><h2>Feature flags &amp; kill switches</h2>
-   <span className="ff-badge">Deterministic rollout · approval-gated production</span></div>
-  <small>Per-environment enablement, percentage rollout (same subject always
+  <PageIntro note="Deterministic rollout · approval-gated production">Per-environment enablement, percentage rollout (same subject always
    lands in the same bucket — raising % only adds people), user/group
    targeting, and an emergency kill switch that overrides everything.
    Production exposure increases need a second administrator's approval;
-   disabling, lowering rollout and killing apply instantly.</small>
+   disabling, lowering rollout and killing apply instantly.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="ff-pill">{plural(s.total||0,"flag")}</span>
+  <StatBar>
+   <span className="ff-pill">{count(s.total||0,"flag(s)")}</span>
    <span className={"ff-pill"+(s.production_on?" ff-on":"")}>{s.production_on||0} on in production</span>
    <span className={"ff-pill"+(s.killed?" ff-killed":"")}>{s.killed||0} killed</span>
    <span className={"ff-pill"+(s.pending?" ff-pending":"")}>{s.pending||0} pending approval</span>
    <span className={"ff-pill"+(s.stale?" ff-stale":"")}>{s.stale||0} stale</span>
-  </div>
-  <article className="card stack ff-card">
-   <strong>New flag</strong>
+  </StatBar>
+  <FormCard title="New flag" open={!flags.length}>
+   
    <div className="field-grid">
     <label>Key<input value={form.key} placeholder="new-checkout"
      onChange={e=>setForm({...form,key:e.target.value})}/></label>
@@ -78,12 +79,12 @@ export function Flags({api}){
        development:{enabled:true,rollout_percent:100}}}},
       "Sample flag created — production pending approval.")}>Sample flag</button>
    </div>
-  </article>
-  {!flags.length&&<article className="card"><strong>No flags yet.</strong>
+  </FormCard>
+  {!flags.length&&<article className="card empty-state"><strong>No flags yet.</strong>
    <p>Create one above, or load the sample.</p></article>}
   {flags.map(f=>{const e=edit(f);return <article className="card stack ff-card" key={f.id}>
    <div className="row wrap"><strong>{f.name}</strong><code>{f.key}</code>
-    <span className="ff-pill">{f.detail.kind}</span>
+    <span className="ff-pill">{words(f.detail.kind)}</span>
     {f.detail.owner&&<span className="ff-pill">owner {f.detail.owner}</span>}
     {f.detail.killed&&<span className="ff-pill ff-killed">KILLED — {f.detail.kill_reason}</span>}
     {f.pending&&<span className="ff-pill ff-pending">pending approval · {f.pending.requested_by}</span>}
@@ -102,7 +103,9 @@ export function Flags({api}){
       onChange={ev=>setEnv(f,env,{rollout_percent:Number(ev.target.value)})}/>
      <strong>{e[env].rollout_percent}%</strong>
     </span>
-    <span className="row wrap ff-targets">
+    <details className="ff-more" open={!!(e[env].allow_users||e[env].allow_groups||e[env].deny_users)||undefined}>
+     <summary>Allow or deny specific users</summary>
+     <span className="row wrap ff-targets">
      <input value={e[env].allow_users} placeholder="Allow users"
       aria-label={env+" allow users"} style={{flex:1,minWidth:140}}
       onChange={ev=>setEnv(f,env,{allow_users:ev.target.value})}/>
@@ -112,9 +115,10 @@ export function Flags({api}){
      <input value={e[env].deny_users} placeholder="Deny users"
       aria-label={env+" deny users"} style={{flex:1,minWidth:120}}
       onChange={ev=>setEnv(f,env,{deny_users:ev.target.value})}/>
-    </span>
+     </span>
+     <small>Separate several users or groups with commas.</small>
+    </details>
    </div>)}
-   <small>Separate several users or groups with commas.</small>
    <div className="row wrap">
     <button className="primary" disabled={busy} onClick={()=>act({action:"update",id:f.id,
       flag:{name:f.name,kind:f.detail.kind,owner:f.detail.owner,
@@ -137,11 +141,11 @@ export function Flags({api}){
      {f.status==="archived"?"Restore":"Archive"}</button>}
    </div>
    {(f.history||[]).length>0&&<small>History: {f.history.slice(-4)
-     .map(h=>`${h.action} by ${h.actor} ${fmtDate(h.at)}`)
+     .map(h=>[h.action.replaceAll("_"," "),h.actor&&"by "+h.actor,h.at&&fmtDate(h.at)].filter(Boolean).join(" "))
      .join(" · ")}</small>}
   </article>;})}
-  <article className="card stack ff-card">
-   <strong>Test a flag</strong>
+  <FormCard title="Test a flag">
+   
    <div className="field-grid">
     <label>Environment<select value={test.environment}
      onChange={e=>setTest({...test,environment:e.target.value})}>
@@ -160,7 +164,7 @@ export function Flags({api}){
     <code>{r.key}</code>
     <span className={"ff-pill "+(r.value?"ff-on":"ff-off")}>{r.value?"ON":"OFF"}</span>
     <small>{r.reason}{r.bucket!=null?` · bucket ${r.bucket}`:""}</small></div>)}
-  </article>
+  </FormCard>
   <article className="card stack ff-card">
    <strong>SDK evaluate API</strong>
    <small>Server-side token for your apps. Shown once when generated;
@@ -174,7 +178,7 @@ export function Flags({api}){
      <Copy size={14}/> Copy snippet</button>
    </div>
    {token&&<code className="ff-code">{token}</code>}
-   <code className="ff-code">{data.sdk}</code>
+   <code className="ff-code" tabIndex={0}>{data.sdk}</code>
   </article>
  </section>;
 }

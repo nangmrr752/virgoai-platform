@@ -237,7 +237,7 @@ export function LogSearch({ api, list, review, openIncident }) {
       <div className="card stack">
         <h2>Centralized logs</h2>
         <p>
-          Ask an administrator to enable Log Search in Admin → Infrastructure
+          Ask an administrator to enable Log Search in Connect → Infrastructure
           and grant Operations and LogSearch for this workspace.
         </p>
       </div>

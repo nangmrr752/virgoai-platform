@@ -3,20 +3,20 @@
 .cost-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .cost-kpi{display:grid;gap:2px;}
 .cost-kpi strong{font-size:var(--fs-2xl);letter-spacing:-.02em}
-.cost-kpi-save strong{color:#17663a}
-.cost-save{color:#17663a;background:rgba(46,160,90,.15)}
+.cost-kpi-save strong{color:var(--ok-text)}
+.cost-save{color:var(--ok-text);background:rgba(46,160,90,.15)}
 .cost-services{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-sm)}
 .cost-findings{display:grid}
 .cost-finding{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
 .cost-finding small{display:block;margin-top:2px}
 .cost-ref{font-weight:800;color:var(--muted);font-size:var(--fs-xs);padding-top:2px}
-.cost-save-amt{margin-left:auto;text-align:right;font-weight:800;color:#17663a;white-space:nowrap}
+.cost-save-amt{margin-left:auto;text-align:right;font-weight:800;color:var(--ok-text);white-space:nowrap}
 .cost-save-amt small{display:block;font-weight:500;color:var(--muted)}
 .cost-budget{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:var(--fs-sm)}
-.cost-status{font-size:var(--fs-xs);font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(46,160,90,.15);color:#17663a;display:inline-flex;gap:4px;align-items:center}
-.cost-warning{color:#9a6206;background:rgba(245,176,65,.2)}
-.cost-exceeded{color:#a11;background:rgba(220,60,60,.14)}
-.cost-bar{flex:1;min-width:90px;height:7px;border-radius:999px;background:rgba(20,40,90,.1);overflow:hidden}
+.cost-status{font-size:var(--fs-xs);font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(46,160,90,.15);color:var(--ok-text);display:inline-flex;gap:4px;align-items:center}
+.cost-warning{color:var(--warn-text);background:rgba(245,176,65,.2)}
+.cost-exceeded{color:var(--bad-text);background:rgba(220,60,60,.14)}
+.cost-bar{flex:1;min-width:90px;height:7px;border-radius:999px;background:var(--line);overflow:hidden}
 .cost-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
-.cost-summary{padding:10px 12px;border-radius:var(--radius);background:rgba(201,162,39,.09);font-size:var(--fs-md)}
+.cost-summary{padding:10px 12px;border-radius:var(--radius);background:var(--soft);font-size:var(--fs-md)}
 @media(max-width:640px){.cost-finding{flex-wrap:wrap}.cost-save-amt{margin-left:0;text-align:left}}

@@ -1,4 +1,7 @@
+import { many, words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
+import { PageIntro, StatBar, count } from "./page.jsx";
 import {Radio,Play,RefreshCw,KeyRound,Power,RotateCcw} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./lan-relay.css";
@@ -17,10 +20,7 @@ export function LanRelay({api}){
  if(!data)return <p>Loading LAN relay…</p>;
  const s=data.summary||{};
  return <section className="stack alert-noise log-anomaly ai-defense lan-relay">
-  <div className="row wrap"><Radio/><h2>LAN connector relay agent</h2>
-   <span className="an-badge">outbound-only</span>
-   <span className="an-badge">real executor · live read</span></div>
-  <small>For branch and office LANs Virgo cannot reach directly: a small
+  <PageIntro note="outbound-only · real executor · live read">For branch and office LANs Virgo cannot reach directly: a small
    relay agent inside the site polls Virgo over outbound HTTPS, heartbeats,
    claims queued jobs and posts results — no inbound ports, no VPN. Jobs are
    fixed connector read profiles (SNMP, HTTPS health, banner, DNS, inventory)
@@ -30,32 +30,33 @@ export function LanRelay({api}){
    banner, DNS) with credentials from its own environment only;
    simulated results happen only with RELAY_EXECUTOR=stub explicitly set
    and are labelled simulated. Results land in Connector Hub as
-   normalized assets and events with a live-read / simulated proof label.</small>
+   normalized assets and events with a live-read / simulated proof label.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   {token&&<p role="status">Enrollment token shown once: <code>{token}</code><br/>
    <small>Set RELAY_TOKEN on the relay agent. Stored hashed; rotate or revoke any time.</small></p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.relays||0} relay(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.relays||0, "relay(s)")}</span>
    <span className={"an-pill "+(s.online?"an-ok":"an-warn")}>{s.online||0} online</span>
    <span className={"an-pill "+(s.killed?"an-bad":"an-ok")}>{s.killed||0} killed</span>
-   <span className="an-pill">{s.targets||0} target(s)</span>
-   <span className="an-pill">{s.queued||0} queued job(s)</span>
+   <span className="an-pill">{count(s.targets||0, "target(s)")}</span>
+   <span className="an-pill">{count(s.queued||0, "queued job(s)")}</span>
    <span className="an-pill an-ok">{s.completed||0} completed</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
    {data.admin&&<button disabled={busy} onClick={()=>act({action:"sample"},
     "Sample relay, target and queued job created.")}>
     <Play size={15}/> Sample relay</button>}
-  </div>
+  </StatBar>
   {(data.relays||[]).map(r=><article key={r.id} className="card stack an-card">
    <div className="row wrap"><strong>{r.name}</strong>
     <span className={"an-pill "+(r.killed?"an-bad":r.online?"an-ok":"an-warn")}>
      {r.killed?"kill switch ON":r.online?"online":"offline"}</span>
     <span className="an-pill">{r.site||"site not set"}</span>
     <span className="an-pill">{r.token_configured?"token enrolled":"no token"}</span>
-    <span className="an-pill">{r.heartbeat_count} heartbeat(s)</span>
+    <span className="an-pill">{count(r.heartbeat_count, "heartbeat(s)")}</span>
     {r.agent_version&&<span className="an-pill">agent {r.agent_version}</span>}
     <small>{r.last_heartbeat_at?
-     `last heartbeat ${new Date(r.last_heartbeat_at).toLocaleString()}`:
+     `last heartbeat ${fmtDate(r.last_heartbeat_at)}`:
      "never heartbeated"}</small></div>
    {(data.targets||[]).filter(t=>t.relay_id===r.id).map(t=>
     <small key={t.id}>Target <strong>{t.name}</strong> · {t.host}
@@ -85,15 +86,15 @@ export function LanRelay({api}){
     (j.status==="failed"?"high":j.status==="completed"?"low":"medium")}>
    <div className="row wrap"><strong>#{j.id} {j.profile} → {j.target_host}:{j.port}</strong>
     <span className={"an-pill "+(j.status==="completed"?"an-ok":
-     j.status==="failed"||j.status==="expired"?"an-bad":"an-warn")}>{j.status}</span>
+     j.status==="failed"||j.status==="expired"?"an-bad":"an-warn")}>{words(j.status)}</span>
     <span className="an-pill">{j.relay_name}</span>
     {j.simulated?<span className="an-pill an-warn">simulated</span>:
      j.proof==="live-read"&&<span className="an-pill an-ok">live read</span>}
-    <small>{new Date(j.created_at).toLocaleString()}</small></div>
+    <small>{fmtDate(j.created_at)}</small></div>
    <small>{j.summary||j.error||
-    `${j.assets_count} asset(s), ${j.events_count} event(s) ingested into Connector Hub`}</small>
+    `${many(j.assets_count, "asset(s)")}, ${many(j.events_count, "event(s)")} ingested into Connector Hub`}</small>
   </article>)}
-  {!(data.relays||[]).length&&<p>No relays enrolled yet. Create the sample
+  {!(data.relays||[]).length&&<p className="card empty-state">No relays enrolled yet. Create the sample
    relay to preview enrollment, allowlisted targets and the job queue, then
    install the bundled relay-agent sidecar inside the site LAN.</p>}
  </section>;

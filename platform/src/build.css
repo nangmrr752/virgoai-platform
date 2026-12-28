@@ -215,33 +215,6 @@
   color: #d74d52;
   border-color: #d74d52 !important;
 }
-.build-new {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  border: 2px dashed color-mix(in srgb, var(--accent) 35%, var(--line));
-  background: color-mix(in srgb, var(--soft) 45%, var(--surface));
-  box-shadow: none;
-  font-weight: 500;
-}
-.build-new:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--soft) 80%, var(--surface));
-}
-.build-new strong {
-  font-size: var(--fs-lg);
-}
-.build-new small {
-  max-width: 230px;
-}
-.build-new-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: white;
-}
 .build-empty {
   padding: 18px 2px;
 }

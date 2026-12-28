@@ -6,7 +6,7 @@ import {
   featureDescription,
 } from "./i18n.js";
 import { localizeDom } from "./localize-dom.js";
-import { setFormatLocale } from "./format.js";
+import { fmtNumber, setFormatLocale } from "./format.js";
 const Routing = lazyNamed(() => import("./routing.jsx"), "Routing");
 const Operations = lazyNamed(() => import("./operations.jsx"), "Operations");
 const Governance = lazyNamed(() => import("./governance.jsx"), "Governance");
@@ -77,20 +77,19 @@ import {
   Scale,
   Sparkles as SparklesIcon,
   Star,
-  Clock3,
+  Info,
 } from "lucide-react";
 import { Palette } from "./palette.jsx";
 import {
   WORKFLOWS, featureById, visibleFeatures, workflowFeatures,
-  defaultFeature, featureHash, featureForPage, resolveHash, featureForTab,
-  cleanNavIds,
+  defaultFeature, deskHash, featureHash, featureForPage, resolveHash, featureForTab,
+  cleanNavIds, primaryFeature,
 } from "./navigation.js";
 import { Notices } from "./notices.jsx";
 import { ThreadList, Conversations, Suggestions, Steps, Typing } from "./chatui.jsx";
 import { Library, Sheet, AUDIENCE_LABEL, describe } from "./build.jsx";
 import { CodeStep, TwoStep, LanguageSetting } from "./account.jsx";
 import {
-  AdminNav,
   Settings as SettingsSection,
   settingsSections,
 } from "./admin.jsx";
@@ -361,13 +360,14 @@ function Login({ setup, sso, reload, locale, setLocale, t }) {
     </main>
   );
 }
-function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow = "Admin" }) {
+function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
   const switchTab = (name) => onTabChange?.(name);
   const [data, set] = useState(),
     [models, list] = useState([]),
     [usage, setUsage] = useState(null),
     [msg, notice] = useState("");
   const load = () => api("admin").then(set).catch(fail);
+  useEffect(() => { notice(""); }, [tab]);
   const loadUsage = () => api("admin/usage").then(setUsage).catch(fail);
   useEffect(() => {
     load();
@@ -388,21 +388,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
   }
   return (
     <section className="admin-console">
-      <div className="page-head">
-        <h1>{workflow}</h1>
-        <p>Organization, AI, access and integrations.</p>
-      </div>
-      <div className="admin-body">
-        <AdminNav
-          tab={tab}
-          go={(name) => {
-            switchTab(name);
-            notice("");
-            if (name === "People") load();
-          }}
-        />
-        <div className="admin-main stack">
-          <h2 className="admin-title">{tab}</h2>
+      <div className="admin-main stack">
           {tab === "Marketplace" && data && (
             <Marketplace api={api} fail={fail} teams={data.teams} team={user.team} />
           )}
@@ -460,7 +446,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
             ) : null}
             <datalist id="models">
               {models.map((m) => (
-                <option key={m}>{m}</option>
+                <option key={m} value={m}>{m}</option>
               ))}
             </datalist>
             <div className="grid">
@@ -547,7 +533,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
                             }
                           >
                             {data.roles.map((r) => (
-                              <option key={r}>{r}</option>
+                              <option key={r} value={r}>{r}</option>
                             ))}
                           </select>
                         </span>
@@ -610,7 +596,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
                         Workspace
                         <select name="team" defaultValue="General">
                           {data.teams.map((t) => (
-                            <option key={t}>{t}</option>
+                            <option key={t} value={t}>{t}</option>
                           ))}
                         </select>
                       </label>
@@ -618,7 +604,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
                         Role
                         <select name="role" defaultValue="member">
                           {data.roles.map((r) => (
-                            <option key={r}>{r}</option>
+                            <option key={r} value={r}>{r}</option>
                           ))}
                         </select>
                       </label>
@@ -651,80 +637,89 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
                   </form>
                 </div>
               </div>
-              <div className="card stack" hidden={tab !== "Usage"}>
-                <div className="row wrap">
-                  <h2>Monthly model usage</h2>
-                  <small className="right">{usage?.month || "Loading…"}</small>
+              <div className="stack" hidden={tab !== "Usage"}>
+                <div className="card stack">
+                  <div className="row wrap">
+                    <h2>Monthly model usage</h2>
+                    <small className="right">{usage?.month || "Loading…"}</small>
+                  </div>
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label="Monthly model usage">
+                    <table className="usage-table">
+                      <thead>
+                        <tr>
+                          <th>Workspace</th>
+                          <th className="num">Input</th>
+                          <th className="num">Output</th>
+                          <th className="num">Used</th>
+                          <th className="num">Monthly limit</th>
+                          <th>Budget used</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(usage?.teams || []).map((team) => {
+                          const used = BigInt(team.used_tokens || 0);
+                          const limit = BigInt(team.monthly_tokens || 0);
+                          const percent =
+                            limit > 0n
+                              ? Math.min(100, Number((used * 100n) / limit))
+                              : 0;
+                          return (
+                            <tr key={team.team}>
+                              <td><strong>{team.team}</strong></td>
+                              <td className="num">{fmtNumber(team.input_tokens || 0)}</td>
+                              <td className="num">{fmtNumber(team.output_tokens || 0)}</td>
+                              <td className="num">{fmtNumber(Number(used))}</td>
+                              <td className="num">{limit > 0n ? fmtNumber(Number(limit)) : "Unlimited"}</td>
+                              <td>
+                                {limit > 0n ? (
+                                  <span className="usage-budget">
+                                    <progress value={percent} max="100"
+                                      aria-label={team.team + " budget usage"} />
+                                    {fmtNumber(percent)}%
+                                  </span>
+                                ) : "—"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <p>
-                  Usage is tracked by workspace. A limit of zero means
-                  unlimited.
-                </p>
-                {(usage?.teams || []).map((team) => {
-                  const used = BigInt(team.used_tokens || 0);
-                  const limit = BigInt(team.monthly_tokens || 0);
-                  const percent =
-                    limit > 0n
-                      ? Math.min(100, Number((used * 100n) / limit))
-                      : 0;
-                  return (
-                    <div className="stack" key={team.team}>
-                      <div className="row wrap">
-                        <strong>{team.team}</strong>
+                <div className="usage-split">
+                  <div className="card stack">
+                    <h2>Usage by model</h2>
+                    {(usage?.byModel || []).length === 0 && (
+                      <small>No model usage recorded yet.</small>
+                    )}
+                    {(usage?.byModel || []).map((item) => (
+                      <div
+                        className="row wrap"
+                        key={item.team + item.module + item.model}
+                      >
+                        <small>
+                          {item.team} · {item.module} · {item.model}
+                        </small>
                         <small className="right">
-                          {Number(used).toLocaleString()} /{" "}
-                          {limit > 0n
-                            ? Number(limit).toLocaleString()
-                            : "Unlimited"}{" "}
-                          tokens
+                          {fmtNumber(item.total_tokens)} tokens ·{" "}
+                          {item.requests} requests
                         </small>
                       </div>
-                      {limit > 0n && (
-                        <progress
-                          value={percent}
-                          max="100"
-                          aria-label={team.team + " budget usage"}
-                        />
-                      )}
-                      <small>
-                        Input {Number(team.input_tokens || 0).toLocaleString()}{" "}
-                        · Output{" "}
-                        {Number(team.output_tokens || 0).toLocaleString()}
-                      </small>
-                    </div>
-                  );
-                })}
-                <h3>Usage by model</h3>
-                {(usage?.byModel || []).length === 0 && (
-                  <small>No model usage recorded yet.</small>
-                )}
-                {(usage?.byModel || []).map((item) => (
-                  <div
-                    className="row wrap"
-                    key={item.team + item.module + item.model}
-                  >
-                    <small>
-                      {item.team} · {item.module} · {item.model}
-                    </small>
-                    <small className="right">
-                      {Number(item.total_tokens).toLocaleString()} tokens ·{" "}
-                      {item.requests} requests
-                    </small>
+                    ))}
                   </div>
-                ))}
                 <form
-                  className="stack"
+                  className="card stack"
                   onSubmit={(e) => {
                     e.preventDefault();
                     save("budget", form(e));
                   }}
                 >
-                  <h3>Set workspace monthly token budget</h3>
+                  <h2>Set workspace monthly token budget</h2>
                   <label>
                     Workspace
                     <select name="team" required>
                       {data.teams.map((team) => (
-                        <option key={team}>{team}</option>
+                        <option key={team} value={team}>{team}</option>
                       ))}
                     </select>
                   </label>
@@ -747,11 +742,11 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
                   </small>
                   <button className="primary">Save budget</button>
                 </form>
+                </div>
               </div>
               {tab === "Audit" && <AuditHistory api={api} />}
             </>
           )}
-        </div>
       </div>
     </section>
   );
@@ -768,6 +763,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
     [draft, edit] = useState(""),
     [active, run] = useState(null),
     [pending, update] = useState(""),
+    [asked, ask] = useState(""), // the message being answered
     [panel, open] = useState(""),
     [step, setStep] = useState(1);
   const [view, changeView] = useState("Chat");
@@ -872,6 +868,12 @@ function Workspace({ page, user, org, fail, target: wanted }) {
     return () => removeEventListener("virgo:ask", ask);
   }, []);
   const composerBox = useRef(null);
+  // Buttons that disappear when pressed (Send, Stop) would take the cursor with
+  // them. On touch screens focus would open the keyboard over the answer.
+  const keepTyping = () => {
+    if (matchMedia("(pointer:fine)").matches)
+      requestAnimationFrame(() => composerBox.current?.focus());
+  };
   useLayoutEffect(() => {
     const box = composerBox.current;
     if (!box) return;
@@ -969,6 +971,12 @@ function Workspace({ page, user, org, fail, target: wanted }) {
     const ctrl = controller || new AbortController();
     current.current = ctrl;
     run(ctrl);
+    ask(prompt);
+    if (!spoken) {
+      // The box is free for the next message while this one is answered.
+      edit("");
+      keepTyping();
+    }
     update("");
     progress([]);
     setLive([]);
@@ -1026,12 +1034,12 @@ function Workspace({ page, user, org, fail, target: wanted }) {
       if (!done) throw Error("Stream interrupted. Try again.");
       outcome("Completed");
       show([...turns, { prompt, answer, ...meta }]);
-      edit("");
       update("");
       recent();
       return answer;
     } catch (e) {
       outcome(ctrl.signal.aborted ? "Stopped" : "Failed");
+      if (!spoken) edit((next) => next || prompt); // to try again
       if (!ctrl.signal.aborted) fail(e);
     } finally {
       current.current = null;
@@ -1311,6 +1319,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
             choose(String(x.id));
             reset();
             goHome(false);
+            keepTyping();
           }}
           onCopy={(x) => creating(x)}
           onRemove={(x) =>
@@ -1695,7 +1704,10 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                     <Answer
                       preview={page === "Coder"}
                       turn={t}
-                      edit={edit}
+                      edit={(text) => {
+                        edit(text);
+                        focusComposer();
+                      }}
                       fail={fail}
                     />
                     {page === "Chat" && org.tts && t.answer.length <= 4096 && (
@@ -1712,7 +1724,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
             ))}
             {active && (
               <article className="turn" aria-busy="true">
-                <pre className="bubble">{prompt}</pre>
+                <pre className="bubble">{asked}</pre>
                 <div className="turn-ai">
                   <span className="avatar" aria-hidden="true">
                     <Sparkles />
@@ -1743,14 +1755,14 @@ function Workspace({ page, user, org, fail, target: wanted }) {
             {draft !== maskedDraft && (
               <div className="row wrap" role="status">
                 <small>Possible credential in draft. Review before sending.</small>
-                <button type="button" disabled={!!active || talking}
+                <button type="button" disabled={talking}
                   onClick={() => { edit(maskedDraft); composerBox.current?.focus(); }}>
                   Mask credentials
                 </button>
               </div>
             )}
             <textarea
-              disabled={!!active || talking}
+              disabled={talking}
               rows="1"
               aria-label="Message"
               ref={composerBox}
@@ -1784,6 +1796,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                       const text = await extract(f, 31999 - prompt.length);
                       if(page==="Chat"&&org.workloadRules?.Documents)setMode("Documents");
                       edit(prompt + "\n" + text);
+                      keepTyping();
                     } catch (err) {
                       fail(err);
                     }
@@ -1872,7 +1885,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                   onChange={(e) => pick(e.target.value)}
                 >
                   {choices.map((m) => (
-                    <option key={m}>{m}</option>
+                    <option key={m} value={m}>{m}</option>
                   ))}
                 </select>
               ) : (
@@ -1884,7 +1897,10 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                   type="button"
                   aria-label="Stop"
                   className="primary send"
-                  onClick={() => active.abort()}
+                  onClick={() => {
+                    active.abort();
+                    keepTyping();
+                  }}
                 >
                   <Square />
                 </button>
@@ -1983,6 +1999,8 @@ function Workspace({ page, user, org, fail, target: wanted }) {
 function App() {
   const [deskDraft, setDeskDraft] = useState(null);
   const [state, set] = useState(),
+    [expanded, expand] = useState("Overview"),
+    [help, explain] = useState(false),
     [feature, setFeature] = useState(() => featureById("overview")),
     [favorites, setFavorites] = useState(() => storedNavIds("virgo.nav.favorites")),
     [recent, setRecent] = useState(() => storedNavIds("virgo.nav.recent")),
@@ -2157,13 +2175,17 @@ function App() {
   }
   function toggleFavorite(id) {
     setFavorites((ids) => {
-      const next = ids.includes(id) ? ids.filter((x) => x !== id) : [id, ...ids].slice(0, 8);
+      const pins = cleanNavIds(ids, state.user.modules);
+      const next = pins.includes(id) ? pins.filter((x) => x !== id) : [id, ...pins].slice(0, 8);
       localStorage.setItem("virgo.nav.favorites", JSON.stringify(next));
       return next;
     });
   }
   function goFeature(next, { draft = null, push = true } = {}) {
     if (!next) return;
+    next = primaryFeature(next);
+    expand(next.workflow);
+    explain(false);
     setDeskDraft(next.page === "Agents" ? draft : null);
     selectIncident(null);
     setTarget(null);
@@ -2171,7 +2193,10 @@ function App() {
     setFeature(next);
     remember(next.id);
     const hash = featureHash(next);
-    if (push && location.hash !== hash) history.pushState(null, "", hash);
+    if (push && location.hash !== hash) {
+      if (next.id === "service-desk" && feature.id === next.id) location.hash = hash;
+      else history.pushState(null, "", hash);
+    }
     else if (!push && !location.hash.startsWith("#Service%20Desk/") && location.hash !== hash)
       history.replaceState(null, "", hash);
     open(false);
@@ -2183,7 +2208,7 @@ function App() {
   }
   function openResult(r) {
     if (r.page === "Service Desk") {
-      const link = "#Service%20Desk/" + r.id;
+      const link = deskHash(r.id);
       if (location.hash === link) dispatchEvent(new HashChangeEvent("hashchange"));
       else location.hash = link;
       return;
@@ -2226,10 +2251,14 @@ function App() {
     );
   const props = { ...state, page, go, reload, fail, target, locale, t };
   const modules = state.user.modules;
-  const favoriteFeatures = cleanNavIds(favorites, modules).map(featureById).filter(Boolean);
-  const recentFeatures = cleanNavIds(recent, modules)
-    .filter((id) => id !== feature.id && !favorites.includes(id))
-    .slice(0, 4).map(featureById).filter(Boolean);
+  const headerIsTitle = ["Admin", "Operations", "Security"].includes(page);
+  const pins = cleanNavIds(favorites, modules);
+  const favoriteFeatures = pins.map(featureById).filter((item) => item.workflow !== expanded);
+  const recentIds = cleanNavIds(recent, modules).filter((id) => id !== feature.id);
+  const palettePages = [
+    ...recentIds.map(featureById),
+    ...visibleFeatures(modules).filter((item) => !recentIds.includes(item.id)),
+  ];
   const featureRow = (item, compactRow = false) => (
     <div className="nav-feature" key={item.id}>
       <button
@@ -2240,9 +2269,9 @@ function App() {
         <span>{compactRow && item.workflow !== item.label ? `${workflowLabel(locale, item.workflow)} · ${featureLabel(locale, item)}` : featureLabel(locale, item)}</span>
       </button>
       <button
-        className={"nav-star" + (favorites.includes(item.id) ? " active" : "")}
-        aria-label={t(favorites.includes(item.id) ? "nav.removeFavorite" : "nav.favorite", { label: featureLabel(locale, item) })}
-        aria-pressed={favorites.includes(item.id)}
+        className={"nav-star" + (pins.includes(item.id) ? " active" : "")}
+        aria-label={t(pins.includes(item.id) ? "nav.removeFavorite" : "nav.favorite", { label: featureLabel(locale, item) })}
+        aria-pressed={pins.includes(item.id)}
         onClick={() => toggleFavorite(item.id)}
       >
         <Star />
@@ -2276,16 +2305,10 @@ function App() {
           {state.org.name} · {state.user.team}
         </small>
         <nav className="side-nav workflow-nav" aria-label={t("nav.workflows")}>
-          {(favoriteFeatures.length > 0 || recentFeatures.length > 0) && (
-            <div className="nav-shortcuts" role="group" aria-label={t("nav.favoritesAndRecent")}>
-              {favoriteFeatures.length > 0 && <>
-                <span className="side-label"><Star /> {t("nav.favorites")}</span>
-                {favoriteFeatures.map((item) => featureRow(item, true))}
-              </>}
-              {recentFeatures.length > 0 && <>
-                <span className="side-label"><Clock3 /> {t("nav.recent")}</span>
-                {recentFeatures.map((item) => featureRow(item, true))}
-              </>}
+          {favoriteFeatures.length > 0 && (
+            <div className="nav-shortcuts" role="group" aria-label={t("nav.favorites")}>
+              <span className="side-label"><Star /> {t("nav.favorites")}</span>
+              {favoriteFeatures.map((item) => featureRow(item, true))}
             </div>
           )}
           {WORKFLOWS.map(([name, description]) => {
@@ -2293,21 +2316,28 @@ function App() {
             if (!items.length) return null;
             const Icon = workflowIcons[name];
             const active = feature.workflow === name;
+            const multiple = items.length > 1;
+            const shown = multiple && expanded === name && (!collapsed || drawer);
             return (
               <div key={name} className={"workflow-group" + (active ? " active" : "")}
                 role="group" aria-label={workflowLabel(locale, name)}>
                 <button
                   className="workflow-button"
                   title={`${workflowLabel(locale, name)} — ${workflowDescription(locale, name, description)}`}
-                  aria-current={active ? "page" : undefined}
-                  aria-expanded={active}
-                  onClick={() => goFeature(active ? feature : defaultFeature(name, modules))}
+                  aria-label={workflowLabel(locale, name)}
+                  aria-current={active && !shown ? "page" : undefined}
+                  aria-expanded={multiple ? shown : undefined}
+                  onClick={() => {
+                    if (!multiple) return goFeature(items[0]);
+                    if (!drawer && collapsed) compact(false);
+                    expand(shown ? null : name);
+                  }}
                 >
                   <Icon />
                   <span>{workflowLabel(locale, name)}</span>
-                  <ChevronRight className="workflow-chevron" />
+                  {multiple && <ChevronRight className="workflow-chevron" />}
                 </button>
-                {active && items.length > 1 && (
+                {shown && (
                   <div className="workflow-features">
                     {items.map((item) => featureRow(item))}
                   </div>
@@ -2372,10 +2402,15 @@ function App() {
           >
             <PanelLeft />
           </button>
-          <span className="crumbs">
-            <span>{workflowLabel(locale, feature.workflow)}</span>
+          <span className="crumbs" data-no-localize>
+            {feature.id !== "overview" && <span>{workflowLabel(locale, feature.workflow)}</span>}
             <strong>{featureLabel(locale, feature)}</strong>
           </span>
+          {feature.id !== "overview" && !headerIsTitle && (
+            <button className="feature-info" title={t("feature.about")}
+              aria-label={t("feature.about")} aria-expanded={help}
+              onClick={() => explain(!help)}><Info size={16} /></button>
+          )}
           <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label={t("nav.searchOrJump")}>
             <Search /> <span>{t("nav.searchOrJump")}</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
           </button>
@@ -2397,24 +2432,28 @@ function App() {
             </button>
           </div>
         )}
-        {feature.id !== "overview" && page !== "Chat" && page !== "Coder" && (
-          <section className="feature-intro" data-no-localize aria-label={t("feature.about")}>
-            <div>
-              <small>{workflowLabel(locale, feature.workflow)}</small>
-              <strong>{featureLabel(locale, feature)}</strong>
+        {headerIsTitle && (
+          <div className="page-title">
+            <div data-no-localize>
+              <h1>{featureLabel(locale, feature)}</h1>
               <p>{featureDescription(locale, feature)}</p>
             </div>
-            {locale !== "en" && <span>{t("feature.localized")}</span>}
-          </section>
+            <div id="page-actions" />
+          </div>
+        )}
+        {help && !headerIsTitle && (
+          <div className="feature-help" data-no-localize>
+            {featureDescription(locale, feature)}
+          </div>
         )}
         <Lazy>
         {page === "Overview" ? (
           <Overview {...props} api={api} icons={icons} openResult={openResult} />
         ) : page === "Admin" ? (
-          <Admin {...props} tab={feature.tab} workflow={feature.workflow}
+          <Admin {...props} tab={feature.tab}
             onTabChange={(tab) => goFeature(featureForTab("Admin", tab, feature.workflow))} />
         ) : page === "Operations" ? (
-          <Operations api={api} org={state.org} tab={feature.tab} workflow={feature.workflow}
+          <Operations api={api} org={state.org} tab={feature.tab}
             onTabChange={(tab) => goFeature(featureForTab("Operations", tab))}
             openIncident={state.user.modules.includes("Security") ? (id) => {
               goFeature(featureById("incidents"));
@@ -2448,9 +2487,10 @@ function App() {
             close={() => setPalette(false)}
             openResult={openResult}
             actions={[
-              ...visibleFeatures(modules).map((item) => ({
+              ...palettePages.map((item) => ({
                 label: featureLabel(locale, item),
-                hint: `${workflowLabel(locale, item.workflow)} · ${item.label} · ${featureDescription(locale, item)} · ${item.keywords}`,
+                hint: workflowLabel(locale, item.workflow),
+                keywords: `${item.label} ${featureDescription(locale, item)} ${item.keywords}`,
                 run: () => goFeature(item),
               })),
               { label: dark ? t("theme.toLight") : t("theme.toDark"), hint: t("theme.appearance"), run: () => theme(!dark) },
