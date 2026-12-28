@@ -83,3 +83,29 @@ populated-data layouts (long tables, many incidents) are covered by
 per-feature previews, not this audit. Khmer deep body copy and
 server messages remain English by design (see
 `docs/khmer-localization.md`).
+
+## Full-page review on 2026-12-28 (evening)
+
+After 14 direct-to-main commits (clean page structure, Security and
+Service Desk layout, admin operations command center on Overview,
+navigation consolidation, AI spend forecast in Governance, header
+actions and stat tiles, and several Khmer translation passes), every
+registered page was swept again on a fresh disposable workspace:
+87 features across the nine workflows (Overview 1, Connect 9,
+Observe 12, Respond 4, Deliver 8, Govern 11, Security 11,
+AI Workspace 6, Admin 25) in five modes — desktop 1440px, mobile
+390px, dark, Khmer, and Khmer mobile.
+
+Results: 87/87 in every mode; horizontal overflow 0, visible alerts
+0, unlabeled controls 0, clipped headings/buttons 0, exactly one
+visible `h1` per page, command palette opens, and an invalid hash
+falls back to Overview. The only console errors were the model-list
+probe (`GET /api/admin/models`, 502) because the preview has no model
+server; the command center shows "Discovery failed" for that tile
+instead of breaking the page. One untranslated string was found and
+fixed: the My work empty state "No open tickets for you." now has a
+Khmer phrase.
+
+Honest limits: fresh empty workspace and no model server, so
+populated-data layouts rely on per-feature previews; the sweep checks
+initial layout and load state, not every dialog or role.
