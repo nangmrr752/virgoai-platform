@@ -38,7 +38,7 @@ export function AgentIdentity({api}){
   
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <StatBar>
-   <span className="an-pill">{s.identities||0} identit{s.identities===1?"y":"ies"}</span>
+   <span className="an-pill">{count(s.identities||0, "identity(ies)")}</span>
    <span className="an-pill an-ok">{s.active||0} active</span>
    <span className={"an-pill "+(s.high_risk?"an-bad":"an-ok")}>{s.high_risk||0} high risk</span>
    <span className="an-pill">{count(s.active_tokens||0, "active token(s)")}</span>

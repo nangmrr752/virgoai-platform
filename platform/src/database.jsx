@@ -37,7 +37,7 @@ export function DbHealth({api}){
      <input type="file" accept=".csv,.json,.log,.txt"       onChange={async e=>{const f=e.target.files?.[0];if(f)setContent(await f.text());}}/></label>
     <button disabled={busy} onClick={()=>setContent(SAMPLE)}>Sample snapshot</button>
    </div>
-   <label className="field"><span>Pg_stat_statements or slow log paste</span><textarea value={content} onChange={e=>setContent(e.target.value)}
+   <label className="field"><span>Query statistics or slow log</span><textarea value={content} onChange={e=>setContent(e.target.value)}
     placeholder={"query,calls,total_exec_time,mean_exec_time,max_exec_time,rows\n\"SELECT …\",…"} /></label>
    <div className="row wrap">
     <button className="primary" disabled={busy||!content.trim()}

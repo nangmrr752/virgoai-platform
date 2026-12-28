@@ -43,7 +43,7 @@ export function LogAnomaly({api}){
    <span className={"an-pill "+(s.high?"an-warn":"an-ok")}>{s.high||0} high</span>
    <span className="an-pill">{s.cross_source||0} cross-source</span>
    <span className="an-pill">worst confidence {s.worst_confidence||0}/100</span>
-   <span className="an-pill">{count(s.schedules||0, "schedule(s)")} on</span>
+   <span className="an-pill">{count(s.schedules||0, "schedule(s) on")}</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
    <button disabled={busy} onClick={()=>act({action:"run_now",use_ai:form.use_ai},"Scan complete.")}>
     <Play size={15}/> Scan now</button>

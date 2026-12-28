@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import pg from "pg";
 import { setTimeout as wait } from "node:timers/promises";
 // Captured before any test can mock the global.
@@ -8589,6 +8589,23 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
   assert.equal(translatePhrase("km", "No runs yet."), "មិនទាន់មានការរត់នៅឡើយ។");
   assert.equal(translatePhrase("km", "Loading connections…"), "កំពុងផ្ទុកការភ្ជាប់…");
   assert.equal(translatePhrase("km", "  Refresh  "), "  ផ្ទុកឡើងវិញ  "); // whitespace kept
+  // Shared page layout: every visible field label and form title is catalogued.
+  const technical = new Set(["Endpoint", "Bucket", "Token", "Host", "SNMP community"]);
+  for (const name of (await readdir(new URL("./src/", import.meta.url))).filter((x) => x.endsWith(".jsx"))) {
+    const source = await readFile(new URL(`./src/${name}`, import.meta.url), "utf8");
+    const labels = [
+      ...source.matchAll(/className="field"><span>([^<{]+)<\/span>/g),
+      ...source.matchAll(/<FormCard title="([^"]+)"/g),
+    ].map((m) => m[1].trim().replaceAll("&amp;", "&"));
+    for (const label of labels)
+      if (!technical.has(label))
+        assert.match(translatePhrase("km", label), /[\u1780-\u17ff]/, `${name}: "${label}" needs a Khmer phrase in src/i18n.js`);
+  }
+  assert.equal(translatePhrase("km", "How this works"), "របៀបដំណើរការ");
+  // A phrase is translated whole or not at all.
+  assert.equal(translatePhrase("km", "New unheard-of thing"), "New unheard-of thing");
+  assert.equal(translatePhrase("km", "New journey"), "ដំណើរកម្មវិធីរុករកថ្មី");
+  assert.equal(translatePhrase("km", "Open GitLab"), "បើក GitLab");
   assert.equal(translatePhrase("en", "Refresh"), "Refresh");
   assert.equal(translatePhrase("km", "Some untranslated sentence"), "Some untranslated sentence"); // English fallback
   assert.equal(translatePhrase("km", "123"), "123");
