@@ -68,6 +68,37 @@ Every brief is delivered in-app on this page with per-person
 unread/read state: new briefs arrive unread, and each person can mark
 one brief or all briefs read without affecting anyone else.
 
+## Delivery channels
+
+Administrators can add **email, Slack, Telegram or webhook** channels
+on the Daily brief page. A channel stores only a destination and a
+`BRIEF_CREDENTIAL_*` server environment-variable reference — credential
+values are refused and never stored, returned or logged. Editing a
+channel resets it to pending, and a **different administrator** must
+approve it before test, manual or scheduled delivery can use it.
+
+- **Email** — destination is 1–10 recipient addresses. The reference
+  names a prefix: set `<REF>_HOST`, `<REF>_FROM` and optionally
+  `<REF>_PORT` (default 587), `<REF>_USER`, `<REF>_SECURITY`
+  (`tls`, `starttls` or `none`) and `<REF>` itself for the SMTP password.
+- **Slack** — destination is `#channel` or a channel id; `<REF>` holds
+  the bot token. Messages are truncated to Slack limits with a note that
+  the full brief stays in Virgo.
+- **Telegram** — destination is a chat id or `@channel`; `<REF>` holds
+  the bot token. Messages are truncated to Telegram limits.
+- **Webhook** — destination is a public HTTPS URL with no credentials,
+  query or fragment; private/reserved destinations are refused.
+  `<REF>` holds the HMAC signing secret and Virgo sends
+  `x-virgo-signature: sha256=…` over the JSON body
+  (`event`, `title`, `language`, `markdown`, `sent_at`).
+
+Each channel has its own English/Khmer language. Approved enabled
+channels receive scheduled briefs automatically; administrators can
+also send a test message or the latest brief manually. Every attempt
+is recorded in delivery history (trigger, status, attempts, response,
+redacted error); failures retry automatically with 1/5/15/60/240-minute
+backoff up to five attempts and can be retried manually.
+
 ## Export
 
 Every brief exports as **Markdown** or **JSON**
@@ -86,8 +117,9 @@ archive/restore briefs; history keeps the last 20.
   heuristics for triage, not an SLA, audit verdict or bill. AI spend
   uses recorded usage and operator-entered prices; unpriced models make
   the cost unknown.
-- Scheduled briefs are template briefs delivered in-app only — there is
-  no email/Slack delivery yet. Times follow the schedule timezone;
+- Scheduled briefs are template briefs. External delivery goes only to
+  approved enabled channels; a channel proves the destination accepted
+  that message, not that a person read it. Times follow the schedule timezone;
   daylight-saving gaps resolve to the nearest valid instant.
 - Evidence titles/details are generated in English; the deterministic
   summary, page and export headings are English/Khmer, and manual AI
@@ -97,7 +129,7 @@ archive/restore briefs; history keeps the last 20.
   checking stops invented refs, not every possible misreading of the
   evidence. The template brief is always available and exact.
 
-Migration `0119_ai_operations_daily_brief` (extends `0074_weekly_brief`).
+Migration `0120_brief_delivery_channels` (extends `0119_ai_operations_daily_brief` and `0074_weekly_brief`).
 
 ## សេចក្តីសង្ខេបជាភាសាខ្មែរ
 
@@ -107,4 +139,7 @@ Migration `0119_ai_operations_daily_brief` (extends `0074_weekly_brief`).
 កំណត់កាលវិភាគប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍តាមតំបន់ម៉ោងរបស់ខ្លួន
 សេចក្តីសង្ខេបតាមកាលវិភាគប្រើគំរូកំណត់ច្បាស់ (មិនហៅម៉ូដែល) ហើយមកដល់
 ក្នុងកម្មវិធីជាសភាពមិនទាន់អានសម្រាប់មនុស្សម្នាក់ៗ។ ការនាំចេញជា
-Markdown/JSON មានជាភាសាអង់គ្លេស និងខ្មែរ។
+Markdown/JSON មានជាភាសាអង់គ្លេស និងខ្មែរ។ អ្នកគ្រប់គ្រងអាចបន្ថែមឆានែល
+Email, Slack, Telegram ឬ Webhook ដោយប្រើតែឯកសារយោងសម្គាល់
+`BRIEF_CREDENTIAL_*` លើម៉ាស៊ីនមេ; អ្នកគ្រប់គ្រងផ្សេងត្រូវអនុម័តមុនពេលផ្ញើ
+ហើយប្រវត្តិដឹកជញ្ជូនកត់ត្រាការព្យាយាម និងការព្យាយាមម្តងទៀត។

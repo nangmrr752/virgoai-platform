@@ -622,6 +622,23 @@ export function featureDescription(locale, feature) {
 // then applies safe patterns (Search/Add/No … yet/Loading …). Anything else
 // falls back to the original English phrase.
 export const PHRASES_KM = {
+  "Delivery channels": "ឆានែលដឹកជញ្ជូន",
+  "Channel name": "ឈ្មោះឆានែល",
+  "Channel kind": "ប្រភេទឆានែល",
+  "Destination": "គោលដៅ",
+  "Channel language": "ភាសាឆានែល",
+  "Add channel": "បន្ថែមឆានែល",
+  "Test delivery": "សាកល្បងការដឹកជញ្ជូន",
+  "Send latest brief": "ផ្ញើសេចក្តីសង្ខេបចុងក្រោយ",
+  "Delivery history": "ប្រវត្តិដឹកជញ្ជូន",
+  "No delivery channels yet.": "មិនទាន់មានឆានែលដឹកជញ្ជូនទេ។",
+  "Administrator manages delivery channels.": "អ្នកគ្រប់គ្រងគ្រប់គ្រងឆានែលដឹកជញ្ជូន។",
+  "Channels use a server credential reference only — never paste a token or password. A different administrator must approve each channel before test, manual or scheduled delivery.": "ឆានែលប្រើតែឯកសារយោងសម្គាល់លើម៉ាស៊ីនមេ — កុំបិទភ្ជាប់ token ឬពាក្យសម្ងាត់។ អ្នកគ្រប់គ្រងផ្សេងត្រូវអនុម័តឆានែលនីមួយៗមុនការសាកល្បង ការផ្ញើដោយដៃ ឬតាមកាលវិភាគ។",
+  "credential set": "បានកំណត់សម្គាល់",
+  "credential missing": "ខ្វះសម្គាល់",
+  "disabled": "បិទ",
+  "sent": "បានផ្ញើ",
+  "sending": "កំពុងផ្ញើ",
   "Documents": "ឯកសារ",
   "Assistants": "ជំនួយការ",
   "Workflows": "លំហូរការងារ",

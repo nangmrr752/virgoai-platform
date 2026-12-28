@@ -12,3 +12,9 @@
 .wb-actions{padding:10px 12px;border-radius:var(--radius-md);background:var(--soft)}
 .wb-actions ul{margin:6px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:4px}
 @media(max-width:640px){.wb-card input,.wb-card select{min-width:0;max-width:100%}.wb-evidence{grid-template-columns:1fr}}
+.wb-bad{color:var(--bad-text,#b3261e);background:rgba(179,38,30,.14)}
+.wb-channels,.wb-deliveries{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.wb-channel,.wb-delivery{padding:10px 12px;border-radius:var(--radius-md);background:var(--soft)}
+.wb-channel{display:flex;flex-direction:column;gap:8px}
+.wb-delivery{align-items:center}
+@media(max-width:640px){.wb-channel .row,.wb-delivery{flex-wrap:wrap}.wb-channel small{overflow-wrap:anywhere}}

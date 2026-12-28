@@ -2,7 +2,7 @@ import { words } from "../text.mjs";
 import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
-import {CalendarRange,RefreshCw,Archive,RotateCcw,Download,Sparkles,CheckCheck,MailOpen} from "lucide-react";
+import {CalendarRange,RefreshCw,Archive,RotateCcw,Download,Sparkles,CheckCheck,MailOpen,Send,Trash2,Check,X} from "lucide-react";
 import "./weekly-brief.css";
 const lvlClass=l=>l==="critical"?"wb-bad":l==="high"||l==="medium"?"wb-warn":
  l==="low"?"wb-pill":"wb-ok";
@@ -12,6 +12,7 @@ export function WeeklyBrief({api}){
   [busy,lock]=useState(false),[showAll,setShowAll]=useState(false),
   [windowDays,setWindowDays]=useState(1),[useAi,setUseAi]=useState(true),
   [language,setLanguage]=useState("en"),
+  [chan,setChan]=useState({name:"",kind:"slack",destination:"#ops",credential_ref:"BRIEF_CREDENTIAL_SLACK_OPS",language:"en",enabled:true}),
   [sched,setSched]=useState({enabled:false,cadence:"daily",weekday:1,hour:8,minute:0,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",language:"en",window_days:1});
  async function load(){try{const r=await api("operations/weekly-brief");
    setData(r);if(r.schedule)setSched(r.schedule);}
@@ -26,12 +27,13 @@ export function WeeklyBrief({api}){
  const briefs=data.briefs||[],latest=briefs.find(b=>b.status==="active");
  const visible=showAll?briefs:briefs.slice(0,4);
  return <section className="stack weekly-brief">
-  <PageIntro note="daily · cross-module · cited [B1] · in-app">One brief across incidents, connectors, AI security, SLOs,
+  <PageIntro note="daily · cross-module · cited [B1] · in-app + approved channels">One brief across incidents, connectors, AI security, SLOs,
    uptime/journeys, pentest findings, SBOM, GitOps, secrets, certs,
    cloud cost and AI spend. Every claim cites its evidence ref — AI
    summaries are citation-checked (invented refs stripped, uncited
    output discarded) and a deterministic template brief is the fallback.
    Schedule it daily or weekly in your timezone; it arrives here unread,
+   can be sent to approved email, Slack, Telegram or webhook channels,
    and exports as Markdown or JSON in English or Khmer.</PageIntro>
   
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
@@ -112,6 +114,45 @@ export function WeeklyBrief({api}){
     {data.schedule?.next_run_at&&<small>Next run {fmtDate(data.schedule.next_run_at)}
      {data.schedule.last_status?` · last ${data.schedule.last_status}`:""}</small>}
    </div>
+  </FormCard>
+  <FormCard title="Delivery channels" open={!!(data.channels||[]).length}>
+   <p>Channels use a server credential reference only — never paste a token or password. A different administrator must approve each channel before test, manual or scheduled delivery.</p>
+   {data.admin&&<div className="fields">
+    <label className="field"><span>Channel name</span><input value={chan.name} aria-label="Channel name" placeholder="Ops Slack" onChange={e=>setChan({...chan,name:e.target.value})}/></label>
+    <label className="field"><span>Channel kind</span><select value={chan.kind} aria-label="Channel kind" onChange={e=>{const kind=e.target.value;setChan({...chan,kind,destination:kind==="slack"?"#ops":kind==="email"?"ops@example.org":kind==="telegram"?"@ops_channel":"https://example.org/virgo-brief",credential_ref:"BRIEF_CREDENTIAL_"+kind.toUpperCase()+"_OPS"});}}>
+     <option value="email">Email</option><option value="slack">Slack</option><option value="telegram">Telegram</option><option value="webhook">Webhook</option></select></label>
+    <label className="field"><span>Destination</span><input value={chan.destination} aria-label="Channel destination" onChange={e=>setChan({...chan,destination:e.target.value})}/></label>
+    <label className="field"><span>Credential reference</span><input value={chan.credential_ref} aria-label="Credential reference" onChange={e=>setChan({...chan,credential_ref:e.target.value})}/></label>
+    <label className="field"><span>Channel language</span><select value={chan.language} aria-label="Channel language" onChange={e=>setChan({...chan,language:e.target.value})}><option value="en">English</option><option value="km">ខ្មែរ</option></select></label>
+    <button className="primary" disabled={busy} onClick={()=>act({action:"channel_create",...chan},"Channel created — pending approval by a different administrator.")}><Send size={15}/> Add channel</button>
+   </div>}
+   {!data.admin&&<small>Administrator manages delivery channels.</small>}
+   <div className="wb-channels">
+   {(data.channels||[]).map(c=><article className="wb-channel" key={c.id}>
+    <div className="row wrap"><strong>{c.name}</strong><span className="wb-pill">{c.kind}</span>
+     <span className={"wb-pill "+(c.status==="approved"?"wb-ok":c.status==="rejected"?"wb-bad":"wb-warn")}>{words(c.status)}</span>
+     <span className="wb-pill">{c.enabled?"enabled":"disabled"}</span>
+     <span className={"wb-pill "+(c.credential_present?"wb-ok":"wb-warn")}>{c.credential_present?"credential set":"credential missing"}</span>
+     <small>{c.destination} · {c.credential_ref} · {c.language==="km"?"ខ្មែរ":"English"}{c.last_test_status?` · test ${c.last_test_status}`:""}</small></div>
+    {data.admin&&<div className="row wrap">
+     {c.status==="pending"&&<><button disabled={busy} onClick={()=>act({action:"channel_approve",channel_id:c.id},"Channel approved.")}><Check size={15}/> Approve</button>
+     <button disabled={busy} onClick={()=>act({action:"channel_reject",channel_id:c.id},"Channel rejected.")}><X size={15}/> Reject</button></>}
+     <button disabled={busy||c.status!=="approved"||!c.enabled} onClick={()=>act({action:"channel_test",channel_id:c.id},"Test delivery recorded.")}>Test delivery</button>
+     {latest&&<button disabled={busy||c.status!=="approved"||!c.enabled} onClick={()=>act({action:"deliver",channel_id:c.id,id:latest.id},"Latest brief delivery recorded.")}><Send size={15}/> Send latest brief</button>}
+     <button disabled={busy} onClick={()=>act({action:"channel_toggle",channel_id:c.id,enabled:!c.enabled},c.enabled?"Channel disabled.":"Channel enabled.")}>{c.enabled?"Disable":"Enable"}</button>
+     <button disabled={busy} onClick={()=>act({action:"channel_delete",channel_id:c.id},"Channel deleted.")}><Trash2 size={15}/> Delete</button>
+    </div>}
+   </article>)}
+   {!(data.channels||[]).length&&<p>No delivery channels yet.</p>}
+   </div>
+   {!!(data.deliveries||[]).length&&<div className="wb-deliveries"><strong>Delivery history</strong>
+    {(data.deliveries||[]).slice(0,10).map(d=><div className="row wrap wb-delivery" key={d.id}>
+     <span className={"wb-pill "+(d.status==="sent"?"wb-ok":d.status==="failed"?"wb-bad":"wb-warn")}>{words(d.status)}</span>
+     <span>#{d.id} {d.channel_name} · {d.kind} · {d.trigger}{d.brief_id?` · brief #${d.brief_id}`:""} · attempts {d.attempts}</span>
+     <small>{fmtDate(d.sent_at||d.created_at)}{d.error?` · ${d.error}`:""}{d.next_retry_at&&d.status==="failed"?` · retry ${fmtDate(d.next_retry_at)}`:""}</small>
+     {data.admin&&d.status==="failed"&&d.attempts<5&&<button disabled={busy} onClick={()=>act({action:"delivery_retry",delivery_id:d.id},"Delivery retried.")}>Retry</button>}
+    </div>)}
+   </div>}
   </FormCard>
   {!briefs.length&&<article className="card empty-state"><strong>No briefs yet.</strong>
    <p>Generate one above — it reads whatever modules already hold records
