@@ -249,7 +249,7 @@ test(
     );
     assert.deepEqual(
       migrationHistory.rows.map((row) => row.version),
-      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner","0116_pentest_evidence_retest","0117_pentest_client_report","0118_connector_health"],
+      ["0001_baseline", "0002_mcp_tools", "0003_mcp_limits", "0004_agent_queue", "0005_agent_approvals", "0006_chat_tools", "0007_shared_admission", "0008_backup_runs", "0009_studio_versions", "0010_automations", "0011_studio_run_cancel", "0012_settings", "0013_notifications", "0014_mfa", "0015_duo", "0016_email", "0017_review_history", "0018_workspace_access", "0019_directory_sessions", "0020_ai_governance","0021_incident_response","0022_runbooks","0023_runbook_execution","0024_runbook_checks","0025_alertmanager_webhook","0026_workspace_notifications","0027_oncall_escalation","0028_incident_postmortem","0029_slo","0030_status_page","0031_pentest","0032_root_cause","0033_pentest_phase2","0034_slack_jira","0035_remediation","0036_change_intelligence","0037_incident_recovery","0038_usage_endpoint","0039_workload_routing","0040_knowledge_lifecycle","0041_data_protection","0042_agent_delegates","0043_incident_commander","0044_iac_drift","0045_cloud_cost","0046_dr_drills","0047_compliance","0048_capacity","0049_chaos","0050_vendor_risk","0051_cert_watch","0052_db_health","0053_feature_flags","0054_agent_workforce","0055_knowledge_review","0056_governance_controls","0057_service_desk","0058_desk_notifications","0059_chat_folders", "0060_notices","0061_secrets_rotation","0062_api_shield","0063_uptime","0064_pentest_loop","0065_pentest_evidence","0066_pentest_tools","0067_recording_proxy","0068_recurring_scans","0069_attack_chain","0070_findings_sla","0071_browser_journeys","0072_sbom_risk","0073_gitops_tracker","0074_weekly_brief","0075_cloud_assets","0076_threat_intel","0077_alert_noise","0078_connector_hub","0079_connector_network","0080_artex_depth","0081_noca_foundation","0082_noca_guarded_actions","0083_log_anomaly","0084_connector_server_security","0085_connector_devops_apps","0086_ai_attacker_detection","0087_prompt_tool_firewall","0088_agent_identity","0089_ai_honeypot","0090_ai_red_team","0091_ai_response_playbook","0092_mcp_security_gateway","0093_ai_output_guard","0094_lan_relay_agent","0095_bundled_browser_executor","0096_executor_provenance","0097_msp_console","0098_airgap_bundle","0099_enterprise_sso_scim","0100_retention_legal_hold","0101_mobile_approval_pwa","0102_ha_scale_workers","0103_backup_restore_dr","0104_plugin_sdk_marketplace","0105_vendor_validation","0106_bundled_desktop_executor", "0107_onboarding_wizard","0108_demo_data_studio","0109_account_locale","0110_release_automation","0111_performance_indexes","0112_load_test_harness","0113_security_audit","0114_pentest_mission_control","0115_pentest_ai_planner","0116_pentest_evidence_retest","0117_pentest_client_report","0118_connector_health","0119_ai_operations_daily_brief"],
     );
     assert.match(migrationHistory.rows[0].checksum, /^[a-f0-9]{64}$/);
     const securityHeaders = await request("state");
@@ -7717,9 +7717,10 @@ test("gitops: Argo/Flux/CSV parse, drift risk, rollback, diff", async () => {
   assert.throws(() => parseGitops("x".repeat(300001)), /too large/);
 });
 
-test("weekly brief: evidence, health, cited AI, schedule, export", async () => {
+test("daily brief: evidence, health, cited AI, schedule, export", async () => {
   const { buildEvidence, healthScore, templateBrief, parseAiBrief,
-    analyzeBrief, renderMarkdown, nextRunAt } =
+    analyzeBrief, renderMarkdown, nextRunAt, nextBriefRun,
+    normalizeBriefSchedule, validTimezone } =
     await import("./weekly-brief.mjs");
   const data = {
     incidents: { opened: 5, resolved: 3, open: 2, open_critical: 1,
@@ -7737,9 +7738,17 @@ test("weekly brief: evidence, health, cited AI, schedule, export", async () => {
     certs: { total: 2, urgent: 0, warning: 1 },
     cost: { name: "aws", monthly_total: 1200, savings_monthly: 300,
       savings_pct: 25 },
+    connectors: { total: 4, live_verified: 2, live_reachable: 0,
+      auth_failed: 1, failed: 0, expired: 0, simulated: 1,
+      unvalidated: 0, open_alerts: 1 },
+    security: { actors_open: 1, actors_critical: 0, actors_high: 1,
+      blocked: 3, pending_approval: 1 },
+    ai_spend: { requests: 10, tokens: 5000, usd: 1.25, unpriced: 0,
+      projected_tokens: 20000, projected_usd: 5,
+      budget_tokens: 100000, alert: 10 },
   };
   const ev = buildEvidence(data);
-  assert.equal(ev.length, 8);
+  assert.equal(ev.length, 11);
   assert.equal(ev[0].level, "critical");
   assert.equal(ev[0].ref, "B1");
   assert.ok(ev.every(e => /^B\d+$/.test(e.ref)));
@@ -7756,7 +7765,7 @@ test("weekly brief: evidence, health, cited AI, schedule, export", async () => {
   const md = renderMarkdown({ id: 7, source: "template",
     created_at: "2026-12-24T00:00:00Z", summary: brief.summary,
     detail: brief });
-  assert.match(md, /# Weekly ops brief/);
+  assert.match(md, /# AI operations daily brief/);
   assert.match(md, /\*\*\[B1\]/);
   assert.match(md, /Recommended actions/);
   // Monday 01:00 UTC from Thursday 2026-12-24 -> Monday 2026-12-28.
@@ -7767,6 +7776,31 @@ test("weekly brief: evidence, health, cited AI, schedule, export", async () => {
     .toISOString(), "2026-12-24T23:00:00.000Z");
   assert.equal(nextRunAt(4, 1, new Date("2026-12-24T12:00:00Z"))
     .toISOString(), "2026-12-31T01:00:00.000Z");
+  // Daily 08:00 Asia/Phnom_Penh (UTC+7) from 2026-12-28 21:22 local
+  // is next morning local = 01:00 UTC.
+  assert.equal(nextBriefRun({ cadence: "daily", hour: 8, minute: 0,
+      timezone: "Asia/Phnom_Penh" }, new Date("2026-12-28T14:22:00Z"))
+    .toISOString(), "2026-12-29T01:00:00.000Z");
+  assert.equal(nextBriefRun({ cadence: "weekly", weekday: 1, hour: 8,
+      minute: 30, timezone: "Asia/Phnom_Penh" },
+      new Date("2026-12-28T14:22:00Z")).toISOString(),
+    "2027-01-04T01:30:00.000Z");
+  assert.equal(validTimezone("Asia/Phnom_Penh"), true);
+  assert.equal(validTimezone("Not/AZone"), false);
+  assert.deepEqual(normalizeBriefSchedule({ enabled: true }),
+    { enabled: true, cadence: "daily", language: "en", timezone: "UTC",
+      weekday: 1, hour: 8, minute: 0, window_days: 1 });
+  assert.throws(() => normalizeBriefSchedule({ timezone: "Nope" }),
+    /Invalid timezone/);
+  assert.throws(() => normalizeBriefSchedule({ language: "fr" }),
+    /Language/);
+  const km = analyzeBrief(data, 1, "km");
+  assert.match(km.summary, /សុខភាពប្រតិបត្តិការ/);
+  assert.match(renderMarkdown({ source: "scheduled", language: "km",
+    created_at: "2026-12-28T01:00:00Z", summary: km.summary, detail: km }),
+    /សេចក្តីសង្ខេបប្រតិបត្តិការប្រចាំថ្ងៃ/);
+  assert.ok(ev.some(e => e.module === "Connectors" && e.level === "high"));
+  assert.ok(ev.some(e => e.module === "AI spend"));
 });
 
 test("cloud assets: AWS/GCP/Azure/CSV parse, exposure + owner risk, diff", async () => {

@@ -3638,7 +3638,8 @@
    "bodyFields": [],
    "queryFields": [
     "format",
-    "id"
+    "id",
+    "language"
    ],
    "params": [],
    "statuses": [
@@ -3655,9 +3656,14 @@
    "source": "platform/weekly-brief.mjs",
    "bodyFields": [
     "action",
+    "cadence",
     "enabled",
+    "hour",
     "hour_utc",
     "id",
+    "language",
+    "minute",
+    "timezone",
     "use_ai",
     "weekday",
     "window_days"

@@ -48,7 +48,7 @@ const CATEGORIES = [
     "vendor-validation", "plugin-sdk-marketplace", "kubernetes",
     "marketplace", "live-validation", "cloudflare-containers"]],
   ["Observe", "សង្កេត", ["alertmanager", "slo", "uptime", "browser-journeys",
-    "alert-noise", "log-anomaly", "capacity", "db-health", "weekly-brief",
+    "alert-noise", "log-anomaly", "capacity", "db-health", "daily-brief",
     "notifications", "status-page", "search"]],
   ["Respond", "ឆ្លើយតប", ["incident-commander", "incident-recovery",
     "root-cause", "remediation", "oncall", "postmortem", "service-desk",

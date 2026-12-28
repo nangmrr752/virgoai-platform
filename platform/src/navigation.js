@@ -61,7 +61,7 @@ export const FEATURES = [
   ops("Observe", "monitoring", "Monitoring", "alertmanager slo on-call notifications slack jira status page"),
   ops("Observe", "uptime", "Uptime", "synthetic http tcp dns checks"),
   ops("Observe", "journeys", "Journeys", "browser synthetic multi-step assertions"),
-  ops("Observe", "brief", "Weekly brief", "ai summary health report"),
+  ops("Observe", "brief", "Daily brief", "ai operations daily weekly summary health report connectors security spend schedule unread"),
   ops("Observe", "search", "Log search", "elasticsearch opensearch loki splunk"),
   ops("Observe", "logs", "Log analysis", "pod build logs ai review"),
   ops("Observe", "capacity", "Capacity", "forecast exhaustion hpa vpa headroom"),
