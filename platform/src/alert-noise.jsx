@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {BellOff,Upload,RefreshCw,Archive,RotateCcw,Search,Sparkles} from "lucide-react";
 import "./alert-noise.css";
 const levelClass=l=>l==="noisy"||l==="very noisy"?"an-bad":
@@ -32,9 +33,7 @@ export function AlertNoise({api}){
   (!query||`${c.name} ${c.service} ${c.template}`
    .toLowerCase().includes(query.toLowerCase()));
  return <section className="stack alert-noise">
-  <div className="row wrap"><BellOff/><h2>AI alert noise reducer</h2>
-   <span className="an-badge">cluster · flap · dedupe</span></div>
-  <small>Paste or upload alert history (Alertmanager webhook payloads,
+  <PageIntro note="cluster · flap · dedupe">Paste or upload alert history (Alertmanager webhook payloads,
    generic JSON/CSV), load the sample, or analyze this workspace's own
    incidents. Virgo clusters near-duplicates by normalized template,
    detects flapping and short auto-resolved episodes, scores noise per
@@ -42,12 +41,13 @@ export function AlertNoise({api}){
    guards and silence candidates with an estimated notification
    reduction. The optional AI summary is citation-checked against the
    clusters; the template summary always works. Virgo never silences,
-   routes or pages anything itself.</small>
+   routes or pages anything itself.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.analyses||0} analysis(es)</span>
-   <span className="an-pill">{s.total||0} episode(s)</span>
-   <span className="an-pill">{s.clusters||0} cluster(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.analyses||0, "analysis(es)")}</span>
+   <span className="an-pill">{count(s.total||0, "episode(s)")}</span>
+   <span className="an-pill">{count(s.clusters||0, "cluster(s)")}</span>
    <span className={"an-pill "+(s.flapping?"an-warn":"an-ok")}>
     {s.flapping||0} flapping</span>
    <span className={"an-pill "+(s.noisy?"an-bad":"an-ok")}>
@@ -56,24 +56,21 @@ export function AlertNoise({api}){
    <span className="an-pill an-ok">
     grouping could cut ~{s.best_reduction??0}%</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
-  <article className="card stack an-card">
-   <strong>Analyze alert history</strong>
-   <div className="row wrap">
-    <input value={form.name} placeholder="Analysis e.g. alert-history"
-     aria-label="Analysis name" style={{flex:1,minWidth:180}}
-     onChange={e=>f("name",e.target.value)}/>
-    <input value={form.owner} placeholder="Owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
+  </StatBar>
+  <FormCard title="Analyze alert history" open={!snaps.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Analysis name</span><input value={form.name} placeholder="Analysis e.g. alert-history" style={{flex:1,minWidth:180}}
+     onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Owner" onChange={e=>f("owner",e.target.value)}/></label>
     <label className="an-file"><Upload size={15}/> Upload file
      <input type="file" accept=".json,.csv" hidden onChange={onFile}/></label>
     <label className="row"><input type="checkbox" checked={form.use_ai}
      onChange={e=>f("use_ai",e.target.checked)}/>
      <Sparkles size={15}/> AI summary</label>
    </div>
-   <textarea value={form.content} rows={6} aria-label="Alert history content"
-    placeholder={'Paste Alertmanager / generic JSON or CSV alert history…\n{"alerts":[{"labels":{"alertname":"DiskAlmostFull","severity":"warning","service":"storage","instance":"node-1"},"status":"resolved","startsAt":"2026-12-24T10:00:00Z","endsAt":"2026-12-24T10:04:00Z","fingerprint":"disk-1"}]}'}
-    onChange={e=>f("content",e.target.value)}/>
+   <label className="field"><span>Alert history content</span><textarea value={form.content} rows={6} placeholder={'Paste Alertmanager / generic JSON or CSV alert history…\n{"alerts":[{"labels":{"alertname":"DiskAlmostFull","severity":"warning","service":"storage","instance":"node-1"},"status":"resolved","startsAt":"2026-12-24T10:00:00Z","endsAt":"2026-12-24T10:04:00Z","fingerprint":"disk-1"}]}'}
+    onChange={e=>f("content",e.target.value)}/></label>
    <div className="row wrap">
     <button disabled={busy||!form.name||!form.content}
      onClick={async()=>{const r=await act({action:"ingest",...form},
@@ -89,7 +86,7 @@ export function AlertNoise({api}){
      "Workspace incidents analyzed.")}>Analyze workspace incidents</button>
     <small>Max 1 MB pasted · up to 5,000 alerts · snapshots kept for diffing</small>
    </div>
-  </article>
+  </FormCard>
   {!!snaps.length&&<div className="row wrap an-filter">
    <Search size={15}/>
    <input value={query} placeholder="Search alert, service…"
@@ -103,7 +100,7 @@ export function AlertNoise({api}){
     <option value="signal">Signal (keep paging)</option>
    </select>
   </div>}
-  {!snaps.length&&<article className="card">
+  {!snaps.length&&<article className="card empty-state">
    <strong>No alert noise analyses yet.</strong>
    <p>Ingest alert history above, load the sample, or analyze workspace
     incidents to see clustering and dedupe suggestions.</p></article>}
@@ -129,7 +126,7 @@ export function AlertNoise({api}){
     {x.status!=="active"&&<span className="an-pill an-off">{x.status}</span>}
     <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
    </div>
-   <div className="an-riskbar" aria-label={`Noise index ${sum.noise_index} of 100`}>
+   <div className="an-riskbar" role="img" aria-label={`Noise index ${sum.noise_index} of 100`}>
     <i className={levelClass(sum.level)}
      style={{width:(sum.noise_index||0)+"%"}}/></div>
    <small>Why: {(sum.reasons||[]).join(" · ")}</small>
@@ -138,7 +135,7 @@ export function AlertNoise({api}){
     <strong>Diff vs previous snapshot</strong>
     <span className="an-pill">noise {d.noise_before} → {d.noise_after}</span>
     <span className="an-pill">episodes {d.total_before} → {d.total_after}</span>
-    <span className="an-pill">+{d.counts.added} new cluster(s)</span>
+    <span className="an-pill">+{count(d.counts.added, "new cluster(s)")}</span>
     <span className="an-pill an-ok">{d.counts.gone} gone</span>
     <span className={"an-pill "+(d.counts.newly_flapping?"an-warn":"an-ok")}>
      {d.counts.newly_flapping} newly flapping</span>
@@ -156,7 +153,7 @@ export function AlertNoise({api}){
        <span className={"an-pill "+kindClass(g.kind)}>{g.kind}</span>
        <strong>{g.title}</strong>
        {g.saving>0&&<span className="an-pill an-ok">
-        saves ~{g.saving} notification(s)</span>}
+        saves ~{count(g.saving, "notification(s)")}</span>}
       </div>
       <small>{g.detail}</small>
      </div>)}
@@ -168,11 +165,11 @@ export function AlertNoise({api}){
        <span className="an-ref">[{c.ref}]</span>
        <strong>{c.name}</strong>
        {c.service&&<span className="an-pill">{c.service}</span>}
-       <span className="an-pill">{c.count} episode(s) · {c.share}%</span>
+       <span className="an-pill">{count(c.count, "episode(s)")} · {c.share}%</span>
        {c.instance_count>1&&<span className="an-pill">
         {c.instance_count} instances</span>}
        {!!c.flaps&&<span className="an-pill an-warn">
-        {c.flaps} flap(s)</span>}
+        {count(c.flaps, "flap(s)")}</span>}
        {!!c.short_episodes&&<span className="an-pill an-warn">
         {c.short_episodes} short (&lt;10m)</span>}
        {c.median_minutes!=null&&<span className="an-pill">

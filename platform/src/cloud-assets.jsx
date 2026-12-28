@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Cloud,Upload,RefreshCw,Archive,RotateCcw,ShieldAlert,Search} from "lucide-react";
 import "./cloud-assets.css";
 const gateClass=g=>g==="block"?"ca-bad":g==="caution"?"ca-warn":"ca-ok";
@@ -29,20 +30,19 @@ export function CloudAssets({api}){
   (!query||`${a.name} ${a.type} ${a.owner} ${a.region} ${a.account}`
    .toLowerCase().includes(query.toLowerCase()));
  return <section className="stack cloud-assets">
-  <div className="row wrap"><Cloud/><h2>Cloud asset inventory</h2>
-   <span className="ca-badge">AWS · GCP · Azure · exposure + owner</span></div>
-  <small>Paste or upload an AWS Config / EC2 / RDS / S3 / Lambda export, a GCP
+  <PageIntro note="AWS · GCP · Azure · exposure + owner">Paste or upload an AWS Config / EC2 / RDS / S3 / Lambda export, a GCP
    Cloud Asset Inventory export, an Azure Resource Graph result, or a generic
    JSON/CSV list. Virgo scores every asset for public exposure, sensitive
    ports open to the world, encryption and owner/environment coverage, diffs
    each inventory snapshot against the previous one (added/removed, changed,
    newly public, exposure resolved, owner assigned), and opens a deduped
    incident on critical exposure. Virgo holds no cloud credentials and never
-   changes a resource.</small>
+   changes a resource.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="ca-pill">{s.inventories||0} inventory(ies)</span>
-   <span className="ca-pill">{s.assets||0} asset(s)</span>
+  <StatBar>
+   <span className="ca-pill">{count(s.inventories||0, "inventory(ies)")}</span>
+   <span className="ca-pill">{count(s.assets||0, "asset(s)")}</span>
    <span className={"ca-pill "+(s.public?"ca-warn":"ca-ok")}>{s.public||0} public</span>
    <span className={"ca-pill "+(s.public_storage?"ca-bad":"ca-ok")}>{s.public_storage||0} public storage</span>
    <span className={"ca-pill "+(s.sensitive_ports?"ca-bad":"ca-ok")}>{s.sensitive_ports||0} sensitive ports</span>
@@ -50,26 +50,22 @@ export function CloudAssets({api}){
    <span className={"ca-pill "+(s.unowned?"ca-warn":"ca-ok")}>{s.unowned||0} unowned</span>
    <span className="ca-pill">worst risk {s.worst_risk??"—"}/100</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
-  <article className="card stack ca-card">
-   <strong>Ingest cloud inventory</strong>
-   <div className="row wrap">
-    <input value={form.name} placeholder="Inventory e.g. prod-cloud"
-     aria-label="Inventory name" style={{flex:1,minWidth:180}}
-     onChange={e=>f("name",e.target.value)}/>
-    <input value={form.owner} placeholder="Inventory owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
-    <select value={form.environment} aria-label="Environment"
-     onChange={e=>f("environment",e.target.value)}>
+  </StatBar>
+  <FormCard title="Ingest cloud inventory" open={!snaps.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Inventory name</span><input value={form.name} placeholder="Inventory e.g. prod-cloud" style={{flex:1,minWidth:180}}
+     onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Inventory owner" onChange={e=>f("owner",e.target.value)}/></label>
+    <label className="field"><span>Environment</span><select value={form.environment} onChange={e=>f("environment",e.target.value)}>
      {["production","staging","development"].map(x=>
       <option key={x} value={x}>{x}</option>)}
-    </select>
+    </select></label>
     <label className="ca-file"><Upload size={15}/> Upload file
      <input type="file" accept=".json,.csv" hidden onChange={onFile}/></label>
    </div>
-   <textarea value={form.content} rows={6} aria-label="Cloud asset export content"
-    placeholder={'Paste AWS / GCP / Azure JSON or CSV…\n{"assets":[{"provider":"aws","name":"uploads","type":"s3/bucket","public":true,"public_storage":true}]}'}
-    onChange={e=>f("content",e.target.value)}/>
+   <label className="field"><span>Cloud asset export content</span><textarea value={form.content} rows={6} placeholder={'Paste AWS / GCP / Azure JSON or CSV…\n{"assets":[{"provider":"aws","name":"uploads","type":"s3/bucket","public":true,"public_storage":true}]}'}
+    onChange={e=>f("content",e.target.value)}/></label>
    <div className="row wrap">
     <button disabled={busy||!form.name||!form.content}
      onClick={async()=>{const r=await act({action:"ingest",...form},
@@ -80,7 +76,7 @@ export function CloudAssets({api}){
      Sample inventory</button>
     <small>Max 500 KB pasted · up to 2,000 assets · snapshots kept for diffing</small>
    </div>
-  </article>
+  </FormCard>
   {!!snaps.length&&<div className="row wrap ca-filter">
    <Search size={15}/>
    <input value={query} placeholder="Search name, type, owner, region…"
@@ -93,7 +89,7 @@ export function CloudAssets({api}){
     <option value="azure">Azure</option><option value="generic">Generic</option>
    </select>
   </div>}
-  {!snaps.length&&<article className="card"><strong>No cloud inventories yet.</strong>
+  {!snaps.length&&<article className="card empty-state"><strong>No cloud inventories yet.</strong>
    <p>Ingest one above, or load the sample to see exposure and owner scoring.</p></article>}
   {visible.map(x=>{const sum=x.summary||{},d=x.diff;
    const assets=(x.assets||[]).filter(matches);
@@ -103,14 +99,14 @@ export function CloudAssets({api}){
      risk {sum.risk}/100 · {String(sum.gate||"").toUpperCase()}</span>
     <span className="ca-pill">{x.format}</span>
     <span className="ca-pill">{sum.total} assets</span>
-    {!!sum.accounts&&<span className="ca-pill">{sum.accounts} account(s)</span>}
-    {!!sum.regions&&<span className="ca-pill">{sum.regions} region(s)</span>}
+    {!!sum.accounts&&<span className="ca-pill">{count(sum.accounts, "account(s)")}</span>}
+    {!!sum.regions&&<span className="ca-pill">{count(sum.regions, "region(s)")}</span>}
     {x.environment&&<span className="ca-pill">{x.environment}</span>}
     {x.owner&&<span className="ca-pill">owner {x.owner}</span>}
     {x.status!=="active"&&<span className="ca-pill ca-off">{x.status}</span>}
     <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
    </div>
-   <div className="ca-riskbar" aria-label={`Risk ${sum.risk} of 100`}>
+   <div className="ca-riskbar" role="img" aria-label={`Risk ${sum.risk} of 100`}>
     <i className={gateClass(sum.gate)} style={{width:(sum.risk||0)+"%"}}/></div>
    <div className="row wrap">
     {!!Object.keys(sum.providers||{}).length&&<span className="ca-pill">

@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { PageIntro, StatBar, count } from "./page.jsx";
 import {Monitor,ShieldCheck,RefreshCw,Play,Pause,Hand,OctagonX,Camera,Check,X,HelpCircle,Scale,Send,Globe,MousePointerClick,Keyboard,TerminalSquare,Link2} from "lucide-react";
 import "./computer-agent.css";
 export function ComputerAgent({api}){
@@ -25,9 +26,7 @@ export function ComputerAgent({api}){
  const kf=(k,v)=>setTask({...task,[k]:v});
  const latestObs=(taskId,surface)=>obs.find(o=>o.task_id===taskId&&o.surface===surface);
  return <section className="stack computer-agent">
-  <div className="row wrap"><Monitor/><h2>Computer agents · NOCA-style</h2>
-   <span className="ca-badge">guarded actions · isolated executor only</span></div>
-  <small>AI Workspace computer tasks on isolated targets, managed from
+  <PageIntro note="guarded actions · isolated executor only">AI Workspace computer tasks on isolated targets, managed from
    Connect. Planner proposes, deterministic policy decides, assessor
    requires evidence. Credentials stay host-side and never enter the
    sandbox; approvals bind to the exact call + observation; unknown
@@ -38,12 +37,13 @@ export function ComputerAgent({api}){
    tools (proof: live-browser), an isolated Xvnc desktop (live-desktop)
    and fixed terminal profiles with no shell (live-terminal); stub mode
    is explicit and labelled simulated;
-   no NVIDIA code is embedded.</small>
+   no NVIDIA code is embedded.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="ca-pill">{s.targets||0} target(s) · {s.active||0} active</span>
-   <span className="ca-pill">{s.tasks||0} task(s) · {s.completed||0} completed</span>
-   <span className="ca-pill">{s.observations||0} observation(s)</span>
+  <StatBar>
+   <span className="ca-pill">{count(s.targets||0, "target(s)")} · {s.active||0} active</span>
+   <span className="ca-pill">{count(s.tasks||0, "task(s)")} · {s.completed||0} completed</span>
+   <span className="ca-pill">{count(s.observations||0, "observation(s)")}</span>
    <span className={"ca-pill "+(s.awaiting?"ca-warn":"ca-ok")}>{s.awaiting||0} awaiting approval</span>
    <span className={"ca-pill "+(s.unknown?"ca-bad":"ca-ok")}>{s.unknown||0} unknown outcome</span>
    <span className="ca-pill ca-ok">{s.executed||0} actions executed</span>
@@ -56,11 +56,11 @@ export function ComputerAgent({api}){
    <button disabled={busy} onClick={()=>act({action:"sample"},"Sample target, task, observations and guarded navigate loaded")}>
     <Play size={15}/> Load sample</button>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
+  </StatBar>
   <div className="ca-controls">{(data.controls||[]).map((c,i)=>
    <span key={c}><ShieldCheck size={14}/> {i+1}. {c}</span>)}</div>
 
-  <article className="card stack ca-card"><h3>Targets</h3>
+  <article className="card stack ca-card"><h2>Targets</h2>
    {!targets.length&&<small>No targets yet — load the sample or register an isolated VM.</small>}
    {targets.map(t=><div key={t.id} className="ca-row">
     <div><strong>{t.name}</strong> <span className="ca-tag">{t.kind}</span>
@@ -109,7 +109,7 @@ export function ComputerAgent({api}){
    </details>
   </article>
 
-  <article className="card stack ca-card"><h3>Computer tasks</h3>
+  <article className="card stack ca-card"><h2>Computer tasks</h2>
    {!tasks.length&&<small>No tasks yet.</small>}
    {tasks.map(t=>{const tObs=obs.filter(o=>o.task_id===t.id),
      tCalls=calls.filter(c=>c.task_id===t.id),

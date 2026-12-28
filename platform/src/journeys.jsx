@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Route,Plus,RefreshCw,Archive,RotateCcw,Pause,Play,Trash2,Check,X,Minus} from "lucide-react";
 import "./journeys.css";
 const METHODS=["GET","POST","PUT","PATCH","DELETE","HEAD"];
@@ -49,9 +50,7 @@ export function Journeys({api}){
   if(r)setForm({...form,name:"",steps:[blankStep()]});
  }
  return <section className="stack journeys">
-  <div className="row wrap"><Route/><h2>Journeys</h2>
-   <span className="jr-badge">Multi-step synthetics · SSRF-safe</span></div>
-  <small>Ordered HTTP journeys (login → browse → checkout-shaped flows)
+  <PageIntro note="Multi-step synthetics · SSRF-safe">Ordered HTTP journeys (login → browse → checkout-shaped flows)
    with per-step assertions — status, body keyword, JSON path value,
    latency budget — variable extraction (<code>{"{{var}}"}</code>) and
    cookie carry-over between steps. A failed step stops the journey;
@@ -59,9 +58,10 @@ export function Journeys({api}){
    failed runs and auto-resolve on recovery while unassigned.
    HTTP-level only: no JavaScript runs, and no credentials are stored —
    use a dedicated synthetic account's public flow or token-free checks.
-   Private/reserved targets are refused.</small>
+   Private/reserved targets are refused.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
+  <StatBar>
    <span className="jr-pill">{s.total||0} journeys</span>
    <span className="jr-pill jr-ok">{s.up||0} up</span>
    <span className="jr-pill jr-bad">{s.down||0} down</span>
@@ -71,22 +71,18 @@ export function Journeys({api}){
    <button disabled={busy} onClick={()=>act({action:"run_all"},"Sweep done.")}>
     <Play size={15}/> Run all now</button>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
-  <article className="card stack jr-card">
-   <strong>New journey</strong>
-   <div className="row wrap">
-    <input value={form.name} placeholder="Name e.g. Storefront checkout"
-     aria-label="Journey name" style={{flex:1,minWidth:180}}
-     onChange={e=>f("name",e.target.value)}/>
-    <input value={form.base_url} aria-label="Base URL"
-     style={{flex:2,minWidth:220}} placeholder="https://app.example.com"
-     onChange={e=>f("base_url",e.target.value)}/>
-    <input value={form.owner} placeholder="Owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
-    <select value={form.criticality} aria-label="Criticality"
-     onChange={e=>f("criticality",e.target.value)}>
+  </StatBar>
+  <FormCard title="New journey" open={!journeys.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Journey name</span><input value={form.name} placeholder="Name e.g. Storefront checkout" style={{flex:1,minWidth:180}}
+     onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Base URL</span><input value={form.base_url} style={{flex:2,minWidth:220}} placeholder="https://app.example.com"
+     onChange={e=>f("base_url",e.target.value)}/></label>
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Owner" onChange={e=>f("owner",e.target.value)}/></label>
+    <label className="field"><span>Criticality</span><select value={form.criticality} onChange={e=>f("criticality",e.target.value)}>
      {["low","medium","high","critical"].map(c=><option key={c} value={c}>{c}</option>)}
-    </select>
+    </select></label>
    </div>
    <div className="row wrap">
     <label>Every <input type="number" min="1" value={form.interval_minutes}
@@ -97,44 +93,41 @@ export function Journeys({api}){
      onChange={e=>f("failure_threshold",Number(e.target.value))}/> failed runs</label>
    </div>
    {form.steps.map((x,i)=><div className="jr-form-step stack" key={i}>
-    <div className="row wrap"><strong>Step {i+1}</strong>
-     <input value={x.name} placeholder="Step name" aria-label={`Step ${i+1} name`}
-      style={{flex:1,minWidth:140}} onChange={e=>sf(i,"name",e.target.value)}/>
-     <select value={x.method} aria-label={`Step ${i+1} method`}
-      onChange={e=>sf(i,"method",e.target.value)}>
-      {METHODS.map(m=><option key={m} value={m}>{m}</option>)}</select>
-     <input value={x.path} aria-label={`Step ${i+1} path`}
-      style={{flex:2,minWidth:180}} placeholder="/login · /api/orders/{{id}}"
-      onChange={e=>sf(i,"path",e.target.value)}/>
-     {form.steps.length>1&&<button disabled={busy} aria-label={`Remove step ${i+1}`}
+    <div className="row"><strong>Step {i+1}</strong>{form.steps.length>1&&<button disabled={busy} aria-label={`Remove step ${i+1}`}
       onClick={()=>setForm({...form,steps:form.steps.filter((_,j)=>j!==i)})}>
-      <Trash2 size={15}/></button>}
-    </div>
-    <div className="row wrap">
-     <input value={x.expect_status} placeholder="Expected HTTP (blank 2xx-3xx)"
-      aria-label={`Step ${i+1} expected status`} style={{width:200}}
-      onChange={e=>sf(i,"expect_status",e.target.value)}/>
-     <input value={x.keyword} placeholder="Keyword in body"
+      <Trash2 size={15}/></button>}</div>
+    <div className="fields">
+     <label className="field"><span>Step name</span><input value={x.name} placeholder="Step name" aria-label={`Step ${i+1} name`}
+       onChange={e=>sf(i,"name",e.target.value)}/></label>
+     <label className="field"><span>Method</span><select value={x.method} aria-label={`Step ${i+1} method`}
+      onChange={e=>sf(i,"method",e.target.value)}>
+      {METHODS.map(m=><option key={m} value={m}>{m}</option>)}</select></label>
+     <label className="field"><span>Path</span><input value={x.path} aria-label={`Step ${i+1} path`}
+       placeholder="/login · /api/orders/{{id}}"
+      onChange={e=>sf(i,"path",e.target.value)}/></label>
+     
+     <label className="field"><span>Expected status</span><input value={x.expect_status} placeholder="Expected HTTP (blank 2xx-3xx)"
+      aria-label={`Step ${i+1} expected status`} 
+      onChange={e=>sf(i,"expect_status",e.target.value)}/></label>
+     <label className="field"><span>Keyword in body</span><input value={x.keyword} placeholder="Keyword in body"
       aria-label={`Step ${i+1} keyword`}
-      onChange={e=>sf(i,"keyword",e.target.value)}/>
-     <input value={x.json_path} placeholder="JSON path e.g. data.id"
+      onChange={e=>sf(i,"keyword",e.target.value)}/></label>
+     <label className="field"><span>JSON path</span><input value={x.json_path} placeholder="JSON path e.g. data.id"
       aria-label={`Step ${i+1} JSON path`}
-      onChange={e=>sf(i,"json_path",e.target.value)}/>
-     <input value={x.expect_value} placeholder="Expected value"
+      onChange={e=>sf(i,"json_path",e.target.value)}/></label>
+     <label className="field"><span>Expected value</span><input value={x.expect_value} placeholder="Expected value"
       aria-label={`Step ${i+1} expected value`}
-      onChange={e=>sf(i,"expect_value",e.target.value)}/>
-     <input value={x.max_latency_ms} placeholder="Max latency ms"
-      aria-label={`Step ${i+1} max latency`} style={{width:140}}
-      onChange={e=>sf(i,"max_latency_ms",e.target.value)}/>
-    </div>
-    <div className="row wrap">
-     <textarea value={x.body} placeholder='Request body (JSON), {{var}} allowed'
-      aria-label={`Step ${i+1} body`} rows={2} style={{flex:2,minWidth:220}}
-      onChange={e=>sf(i,"body",e.target.value)}/>
-     <textarea value={x.extract_text} rows={2} style={{flex:1,minWidth:180}}
+      onChange={e=>sf(i,"expect_value",e.target.value)}/></label>
+     <label className="field"><span>Max latency (ms)</span><input value={x.max_latency_ms} placeholder="Max latency ms"
+      aria-label={`Step ${i+1} max latency`} 
+      onChange={e=>sf(i,"max_latency_ms",e.target.value)}/></label>
+    <label className="field"><span>Request body</span><textarea value={x.body} placeholder='Request body (JSON), {{var}} allowed'
+      aria-label={`Step ${i+1} body`} rows={2} 
+      onChange={e=>sf(i,"body",e.target.value)}/></label>
+     <label className="field"><span>Extract variables</span><textarea value={x.extract_text} rows={2} 
       placeholder={"Extract variables, one per line:\nid = data.id"}
       aria-label={`Step ${i+1} extract`}
-      onChange={e=>sf(i,"extract_text",e.target.value)}/>
+      onChange={e=>sf(i,"extract_text",e.target.value)}/></label>
     </div>
    </div>)}
    <div className="row wrap">
@@ -146,8 +139,8 @@ export function Journeys({api}){
     <button disabled={busy} onClick={()=>act({action:"sample"},
      "Sample journey loaded — run it.")}>Sample journey</button>
    </div>
-  </article>
-  {!journeys.length&&<article className="card"><strong>No journeys yet.</strong>
+  </FormCard>
+  {!journeys.length&&<article className="card empty-state"><strong>No journeys yet.</strong>
    <p>Create one above, or load the sample journey.</p></article>}
   {journeys.map(j=>{const d=j.detail,st=j.stats||{};
    const state=j.status!=="active"?j.status:(j.last?j.last.status:"unchecked");
@@ -156,7 +149,7 @@ export function Journeys({api}){
    <div className="row wrap"><strong>{j.name}</strong>
     <span className={"jr-pill "+(state==="up"?"jr-ok":state==="down"?"jr-bad":
      state==="unchecked"?"jr-warn":"jr-off")}>{state.toUpperCase()}</span>
-    <span className="jr-pill">{d.steps.length} step(s)</span>
+    <span className="jr-pill">{count(d.steps.length, "step(s)")}</span>
     <span className="jr-pill">every {d.interval_minutes}m</span>
     <span className="jr-pill">{d.criticality}</span>
     {d.owner&&<span className="jr-pill">owner {d.owner}</span>}
@@ -166,7 +159,7 @@ export function Journeys({api}){
     {j.last?.detail?.error?` — ${j.last.detail.error}`:""}
     {j.last?` · last run ${String(j.last.checked_at).slice(0,16).replace("T"," ")}`:""}</small>
    <div className="row wrap" style={{alignItems:"center"}}>
-    <div className="jr-spark" aria-label="Recent runs">
+    <div className="jr-spark" role="img" aria-label="Recent runs">
      {(j.spark||[]).map((x,i)=><i key={i} className={x==="down"?"down":""}/>)}
      {!(j.spark||[]).length&&<small>No runs yet</small>}
     </div>

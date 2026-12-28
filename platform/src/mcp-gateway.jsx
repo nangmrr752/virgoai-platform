@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { PageIntro, StatBar, count } from "./page.jsx";
 import {Network,Play,RefreshCw,KeyRound,ShieldCheck} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./mcp-gateway.css";
@@ -19,21 +20,20 @@ export function McpGateway({api}){
  const evaluate=(tool,args,scope,extra={})=>act({action:"evaluate",server:"docs",
   tool,agent_name:"support-copilot",args,data_scope:scope,...extra},"Gateway evaluated.");
  return <section className="stack alert-noise log-anomaly ai-defense mcp-gateway">
-  <div className="row wrap"><Network/><h2>MCP tool security gateway</h2>
-   <span className="an-badge">defense vs AI agents</span></div>
-  <small>Registry and policy decision point for MCP servers and tools.
+  <PageIntro note="defense vs AI agents">Registry and policy decision point for MCP servers and tools.
    Virgo checks schema, agent identity allowlist and scopes, prompt/tool
    firewall, rate and budgets before a call. Sensitive exact calls need a
-   different operator. Virgo never executes the MCP tool.</small>
+   different operator. Virgo never executes the MCP tool.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   {token&&<p role="status">SDK token shown once: <code>{token}</code><br/>
    <small>POST /api/mcp-gateway/evaluate with Bearer token. Store it as a secret.</small></p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.servers||0} server(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.servers||0, "server(s)")}</span>
    <span className="an-pill an-ok">{s.active_servers||0} active</span>
-   <span className="an-pill">{s.tools||0} tool(s)</span>
-   <span className={"an-pill "+(s.high_risk_tools?"an-warn":"an-ok")}>{s.high_risk_tools||0} high-risk tool(s)</span>
-   <span className="an-pill">{s.evaluations||0} evaluation(s)</span>
+   <span className="an-pill">{count(s.tools||0, "tool(s)")}</span>
+   <span className={"an-pill "+(s.high_risk_tools?"an-warn":"an-ok")}>{count(s.high_risk_tools||0, "high-risk tool(s)")}</span>
+   <span className="an-pill">{count(s.evaluations||0, "evaluation(s)")}</span>
    <span className={"an-pill "+(s.pending?"an-warn":"an-ok")}>{s.pending||0} pending approval</span>
    <span className={"an-pill "+(s.blocked?"an-bad":"an-ok")}>{s.blocked||0} blocked</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
@@ -41,7 +41,7 @@ export function McpGateway({api}){
     <Play size={15}/> Sample registry</button>}
    {data.admin&&<button disabled={busy} onClick={()=>act({action:"token"},"SDK token rotated.")}>
     <KeyRound size={15}/> {data.token_configured?"Rotate":"Create"} SDK token</button>}
-  </div>
+  </StatBar>
   {(data.servers||[]).map(server=><article key={server.id} className="card stack an-card">
    <div className="row wrap"><strong>{server.name}</strong>
     <span className="an-pill">{server.status}</span><span className="an-pill">{server.transport}</span>
@@ -82,6 +82,6 @@ export function McpGateway({api}){
     <button disabled={busy} onClick={()=>act({action:"reject",id:e.id},"Rejected.")}>Reject</button>
    </div>}
   </article>)}
-  {!(data.servers||[]).length&&<p>No MCP servers yet. Create the sample registry to preview policy decisions.</p>}
+  {!(data.servers||[]).length&&<p className="card empty-state">No MCP servers yet. Create the sample registry to preview policy decisions.</p>}
  </section>;
 }

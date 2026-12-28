@@ -1,4 +1,5 @@
 import { fmtDate, fmtDay, plural } from "./format.js";
+import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import React,{useEffect,useState} from "react";
 import {ShieldCheck,RefreshCw,Archive,RotateCcw,ClipboardCheck} from "lucide-react";
 import "./certs.css";
@@ -18,15 +19,14 @@ export function Certs({api}){
  if(!data)return <p>Loading certificates…</p>;
  const set=(k,v)=>setForm(f=>({...f,[k]:v})),s=data.summary||{},steps=s.steps||[];
  return <section className="stack certs">
-  <div className="row wrap"><ShieldCheck/><h2>Certificate &amp; domain expiry watchdog</h2>
-   <span className="cert-badge">Observe · warn · incident · never renews for you</span></div>
-  <small>Register public domains and Virgo checks live TLS expiry (SSRF-safe: public
+  <PageIntro note="Observe · warn · incident · never renews for you">Register public domains and Virgo checks live TLS expiry (SSRF-safe: public
    addresses only, connection pinned to a validated IP) plus the domain-registration
    expiry you record. Warning at your threshold, urgent ≤14 days, critical ≤7 or expired —
    expiry raises a deduped incident. Virgo never renews certificates, DNS or registrar
-   records; work the renewal checklist and verify from outside.</small>
+   records; work the renewal checklist and verify from outside.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <article className="card row wrap cert-card">
+  <StatBar>
    <span className="cert-pill">{plural(s.total||0,"domain")} watched</span>
    <span className={"cert-pill"+(s.ok?" cert-ok":"")}>{s.ok||0} healthy</span>
    <span className={"cert-pill"+(s.warning?" cert-warning":"")}>{s.warning||0} warning</span>
@@ -35,9 +35,9 @@ export function Certs({api}){
    <button className="right" disabled={busy}
     onClick={()=>act({action:"check_all"},"Sweep complete.")}>
     <RefreshCw size={15}/> Check all now</button>
-  </article>
-  <article className="card stack cert-card">
-   <strong>Register domain</strong>
+  </StatBar>
+  <FormCard title="Register domain" open={!(data.domains||[]).length}>
+   
    <div className="field-grid">
     <label>Domain<input placeholder="app.example.com" value={form.domain}
      onChange={e=>set("domain",e.target.value)}/></label>
@@ -58,8 +58,8 @@ export function Certs({api}){
      <ShieldCheck size={15}/> Register domain</button>
     <button disabled={busy} onClick={()=>setForm(SAMPLE)}>Sample domain</button>
    </div>
-  </article>
-  {!(data.domains||[]).length&&<article className="card">
+  </FormCard>
+  {!(data.domains||[]).length&&<article className="card empty-state">
    <strong>No domains watched yet.</strong>
    <p>Start with your customer-facing domain — an expired certificate is a full outage.</p></article>}
   {(data.domains||[]).map(d=>{const det=d.detail||{},a=d.assessment||{},c=d.last_check||{};

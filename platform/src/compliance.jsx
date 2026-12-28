@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { PageIntro } from "./page.jsx";
 import {ClipboardCheck,Download,TriangleAlert} from "lucide-react";
 import "./compliance.css";
 export function Compliance({api}){
@@ -9,8 +10,8 @@ export function Compliance({api}){
  if(!data)return <p>Loading compliance evidence…</p>;
  const s=data.summary||{};
  return <section className="stack comp">
-  <div className="row wrap"><ClipboardCheck/><h2>Compliance evidence</h2><span className="comp-badge">SOC 2 · ISO 27001 readiness</span></div>
-  <small>Controls mapped to evidence Virgo already collects — audit trail, incidents, approvals, change/IaC gates, DR drills, pentest, access. Gaps show exactly what to do next.</small>
+  <PageIntro note="SOC 2 · ISO 27001 readiness">Controls mapped to evidence Virgo already collects — audit trail, incidents, approvals, change/IaC gates, DR drills, pentest, access. Gaps show exactly what to do next.</PageIntro>
+  
   <p className="card comp-disclaimer"><TriangleAlert size={15}/> {data.disclaimer||"Readiness evidence only — not certification."}</p>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <article className="card row wrap"><div><div className="comp-score">{s.score}</div><span className={"comp-pill comp-"+s.level}>{s.level}</span></div>

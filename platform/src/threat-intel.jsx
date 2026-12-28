@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Radar,Upload,RefreshCw,Archive,RotateCcw,ShieldAlert,Search} from "lucide-react";
 import "./threat-intel.css";
 const gateClass=g=>g==="block"?"ti-bad":g==="caution"?"ti-warn":"ti-ok";
@@ -34,45 +35,41 @@ export function ThreatIntel({api}){
   (!query||`${e.cve} ${e.vendor} ${e.product} ${e.title}`
    .toLowerCase().includes(query.toLowerCase()));
  return <section className="stack threat-intel">
-  <div className="row wrap"><Radar/><h2>Threat intel CVE watch</h2>
-   <span className="ti-badge">CISA KEV · FIRST EPSS · SBOM match</span></div>
-  <small>Paste or upload a CISA Known Exploited Vulnerabilities catalog, a
+  <PageIntro note="CISA KEV · FIRST EPSS · SBOM match">Paste or upload a CISA Known Exploited Vulnerabilities catalog, a
    FIRST EPSS score export, an NVD-style feed, or a generic JSON/CSV CVE list.
    Virgo scores patch priority from known exploitation, ransomware use, EPSS,
    CVSS and KEV due dates, matches every CVE against your latest SBOM
    snapshots (confirmed = the CVE is reported on a component, possible =
    product-name match to verify), diffs each watch snapshot against the
    previous one, and opens a deduped incident on urgent matches. Virgo
-   fetches no feed itself and never patches anything.</small>
+   fetches no feed itself and never patches anything.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="ti-pill">{s.watches||0} watch(es)</span>
-   <span className="ti-pill">{s.entries||0} CVE(s)</span>
+  <StatBar>
+   <span className="ti-pill">{count(s.watches||0, "watch(es)")}</span>
+   <span className="ti-pill">{count(s.entries||0, "CVE(s)")}</span>
    <span className={"ti-pill "+(s.kev?"ti-warn":"ti-ok")}>{s.kev||0} KEV</span>
    <span className={"ti-pill "+(s.ransomware?"ti-bad":"ti-ok")}>{s.ransomware||0} ransomware</span>
    <span className={"ti-pill "+(s.high_epss?"ti-warn":"ti-ok")}>{s.high_epss||0} EPSS ≥50%</span>
-   <span className={"ti-pill "+(s.matched?"ti-bad":"ti-ok")}>{s.matched||0} SBOM match(es)</span>
+   <span className={"ti-pill "+(s.matched?"ti-bad":"ti-ok")}>{count(s.matched||0, "SBOM match(es)")}</span>
    <span className="ti-pill">{s.confirmed||0} confirmed · {s.possible||0} possible</span>
    <span className="ti-pill">worst priority {s.worst_risk??"—"}/100</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
+  </StatBar>
   <small>{apps.length
    ?`Matching against SBOM: ${apps.map(a=>`${a.app} (${a.components} components)`).join(" · ")}`
    :"No SBOM ingested yet — ingest one under Governance → SBOM so CVEs can match your components."}</small>
-  <article className="card stack ti-card">
-   <strong>Ingest threat intel feed</strong>
-   <div className="row wrap">
-    <input value={form.name} placeholder="Watch e.g. kev-epss-watch"
-     aria-label="Watch name" style={{flex:1,minWidth:180}}
-     onChange={e=>f("name",e.target.value)}/>
-    <input value={form.owner} placeholder="Watch owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
+  <FormCard title="Ingest threat intel feed" open={!snaps.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Watch name</span><input value={form.name} placeholder="Watch e.g. kev-epss-watch" style={{flex:1,minWidth:180}}
+     onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Watch owner" onChange={e=>f("owner",e.target.value)}/></label>
     <label className="ti-file"><Upload size={15}/> Upload file
      <input type="file" accept=".json,.csv" hidden onChange={onFile}/></label>
    </div>
-   <textarea value={form.content} rows={6} aria-label="Threat intel feed content"
-    placeholder={'Paste CISA KEV / FIRST EPSS / NVD JSON or CSV…\n{"vulnerabilities":[{"cveID":"CVE-2021-44228","vendorProject":"Apache","product":"Log4j2","dueDate":"2021-12-24","knownRansomwareCampaignUse":"Known"}]}'}
-    onChange={e=>f("content",e.target.value)}/>
+   <label className="field"><span>Threat intel feed content</span><textarea value={form.content} rows={6} placeholder={'Paste CISA KEV / FIRST EPSS / NVD JSON or CSV…\n{"vulnerabilities":[{"cveID":"CVE-2021-44228","vendorProject":"Apache","product":"Log4j2","dueDate":"2021-12-24","knownRansomwareCampaignUse":"Known"}]}'}
+    onChange={e=>f("content",e.target.value)}/></label>
    <div className="row wrap">
     <button disabled={busy||!form.name||!form.content}
      onClick={async()=>{const r=await act({action:"ingest",...form},
@@ -83,7 +80,7 @@ export function ThreatIntel({api}){
      Sample watch</button>
     <small>Max 1 MB pasted · up to 5,000 CVEs · snapshots kept for diffing</small>
    </div>
-  </article>
+  </FormCard>
   {!!snaps.length&&<div className="row wrap ti-filter">
    <Search size={15}/>
    <input value={query} placeholder="Search CVE, vendor, product…"
@@ -98,7 +95,7 @@ export function ThreatIntel({api}){
     <option value="epss">EPSS ≥50%</option>
    </select>
   </div>}
-  {!snaps.length&&<article className="card"><strong>No threat intel watches yet.</strong>
+  {!snaps.length&&<article className="card empty-state"><strong>No threat intel watches yet.</strong>
    <p>Ingest a KEV/EPSS feed above, or load the sample to see SBOM matching.</p></article>}
   {visible.map(x=>{const sum=x.summary||{},d=x.diff;
    const entries=(x.entries||[]).filter(matches);
@@ -118,7 +115,7 @@ export function ThreatIntel({api}){
     {x.status!=="active"&&<span className="ti-pill ti-off">{x.status}</span>}
     <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
    </div>
-   <div className="ti-riskbar" aria-label={`Priority ${sum.risk} of 100`}>
+   <div className="ti-riskbar" role="img" aria-label={`Priority ${sum.risk} of 100`}>
     <i className={gateClass(sum.gate)} style={{width:(sum.risk||0)+"%"}}/></div>
    <small>Why: {(sum.reasons||[]).join(" · ")}</small>
    {d&&<div className="ti-diff">
@@ -134,7 +131,7 @@ export function ThreatIntel({api}){
      {d.counts.newly_matched} newly matched</span>
     <span className="ti-pill ti-ok">{d.counts.match_resolved} match resolved</span>
     <span className={"ti-pill "+(d.counts.epss_jump?"ti-warn":"ti-ok")}>
-     {d.counts.epss_jump} EPSS jump(s)</span>
+     {count(d.counts.epss_jump, "EPSS jump(s)")}</span>
     {!!(d.newly_kev.length||d.newly_matched.length||d.epss_jump.length||
       d.match_resolved.length)&&
      <small>{[...d.newly_kev.map(v=>"newly KEV: "+v),

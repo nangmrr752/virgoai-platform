@@ -1,4 +1,5 @@
 import { fmtDate, fmtDay, plural } from "./format.js";
+import { FormCard, PageIntro } from "./page.jsx";
 import React,{useEffect,useState} from "react";
 import {ChartLine,Siren,Upload} from "lucide-react";
 import "./capacity.css";
@@ -43,16 +44,15 @@ export function Capacity({api}){
  if(!data)return <p>Loading capacity forecasts…</p>;
  const latest=data.snapshots?.[0];
  return <section className="stack cap">
-  <div className="row wrap"><ChartLine/><h2>Capacity forecasting</h2>
-   <span className="cap-badge">Forecast · HPA/VPA advice · never scales</span></div>
-  <small>Paste or upload metric history — CSV (<code>timestamp,resource,metric,value,capacity</code>),
+  <PageIntro note="Forecast · HPA/VPA advice · never scales">Paste or upload metric history — CSV (<code>timestamp,resource,metric,value,capacity</code>),
    a Prometheus <code>query_range</code> JSON snapshot, or exposition text. Virgo fits a linear trend
-   plus day-of-week seasonality, forecasts the exhaustion date, and drafts autoscaling advice.</small>
+   plus day-of-week seasonality, forecasts the exhaustion date, and drafts autoscaling advice.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <article className="card stack cap-card">
-   <div className="row wrap">
-    <input aria-label="Snapshot name" placeholder="Snapshot name (e.g. prod weekly)" value={name}
-     onChange={e=>setName(e.target.value)} style={{flex:1,minWidth:200}}/>
+  <FormCard title="Import metrics" open={!latest}>
+   <div className="fields">
+    <label className="field"><span>Snapshot name</span><input placeholder="Snapshot name (e.g. prod weekly)" value={name}
+     onChange={e=>setName(e.target.value)} style={{flex:1,minWidth:200}}/></label>
     <label className="inline-field">Replicas <input type="number" min="1" max="1000" value={replicas}
      onChange={e=>setReplicas(e.target.value)} style={{width:70}}/></label>
     <label className="upload"><Upload size={15}/> Upload file
@@ -60,8 +60,8 @@ export function Capacity({api}){
       onChange={async e=>{const f=e.target.files[0];if(f)setInput(await f.text());}}/></label>
     <button onClick={()=>setInput(SAMPLE)}>Sample metrics</button>
    </div>
-   <textarea aria-label="Metric history" placeholder="timestamp,resource,metric,value,capacity&#10;2026-12-01T00:00:00Z,api,cpu_percent,42,100"
-    value={input} onChange={e=>setInput(e.target.value)}/>
+   <label className="field"><span>Metric history</span><textarea placeholder="timestamp,resource,metric,value,capacity&#10;2026-12-01T00:00:00Z,api,cpu_percent,42,100"
+    value={input} onChange={e=>setInput(e.target.value)}/></label>
    <div className="row wrap">
     <button className="primary" disabled={busy||!input.trim()}
      onClick={()=>act({action:"ingest",name,input,replicas:Number(replicas)},"Forecast updated.")}>
@@ -70,8 +70,8 @@ export function Capacity({api}){
      onClick={()=>act({action:"alerts"},"Headroom alerts checked.")}>
      <Siren size={15}/> Raise headroom alerts</button>}
    </div>
-  </article>
-  {!latest&&<article className="card"><strong>No capacity snapshots yet.</strong>
+  </FormCard>
+  {!latest&&<article className="card empty-state"><strong>No capacity snapshots yet.</strong>
    <p>Ingest metric history above — the sample shows CPU, memory and disk trends with a forecast.</p></article>}
   {latest&&<article className="card row wrap cap-card"><strong>{latest.name}</strong>
    <span className={"cap-pill"+(latest.summary.critical?" cap-critical":"")}>{latest.summary.critical} critical</span>

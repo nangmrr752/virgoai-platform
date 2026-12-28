@@ -2373,12 +2373,9 @@ function App() {
           </button>
           <span className="crumbs" data-no-localize>
             {feature.id !== "overview" && <span>{workflowLabel(locale, feature.workflow)}</span>}
-            <strong role={headerIsTitle ? "heading" : undefined}
-              aria-level={headerIsTitle ? 1 : undefined}>
-              {featureLabel(locale, feature)}
-            </strong>
+            <strong>{featureLabel(locale, feature)}</strong>
           </span>
-          {feature.id !== "overview" && (
+          {feature.id !== "overview" && !headerIsTitle && (
             <button className="feature-info" title={t("feature.about")}
               aria-label={t("feature.about")} aria-expanded={help}
               onClick={() => explain(!help)}><Info size={16} /></button>
@@ -2404,7 +2401,13 @@ function App() {
             </button>
           </div>
         )}
-        {help && (
+        {headerIsTitle && (
+          <div className="page-title" data-no-localize>
+            <h1>{featureLabel(locale, feature)}</h1>
+            <p>{featureDescription(locale, feature)}</p>
+          </div>
+        )}
+        {help && !headerIsTitle && (
           <div className="feature-help" data-no-localize>
             {featureDescription(locale, feature)}
           </div>

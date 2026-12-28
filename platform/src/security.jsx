@@ -87,7 +87,7 @@ export function SecurityDashboard({
       }),
     );
     setPane("assistant");
-    if (matchMedia("(max-width: 1500px)").matches) closeIncident();
+    if (matchMedia("(max-width: 1799px)").matches) closeIncident();
   }
   function closeIncident() {
     currentId.current = null;
@@ -505,16 +505,6 @@ export function SecurityDashboard({
           </div>
         </div>
 
-        {assistant && (
-          <div
-            className="sc-pane sc-assistant"
-            role="region"
-            aria-label="Ask Virgo Security"
-          >
-            {assistant}
-          </div>
-        )}
-
         <div className="sc-pane sc-detail" hidden={!selected}>
           {selected && !detail && (
             <p className="muted sc-loading">Loading incident evidence…</p>
@@ -755,6 +745,16 @@ export function SecurityDashboard({
             </>
           )}
         </div>
+
+        {assistant && (
+          <div
+            className="sc-pane sc-assistant"
+            role="region"
+            aria-label="Ask Virgo Security"
+          >
+            {assistant}
+          </div>
+        )}
       </div>
       </>
       )}

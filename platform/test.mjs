@@ -10177,8 +10177,7 @@ test("accessibility: skip link, landmarks, focus, contrast, motion guards", asyn
     '[data-theme="dark"] [class*="-pill"][class*="-ok"]',
     ".skip-link:focus"])
     assert.ok(css.includes(needle), needle);
-  assert.ok(main.includes('role={headerIsTitle ? "heading" : undefined}'));
-  assert.ok(main.includes('aria-level={headerIsTitle ? 1 : undefined}'));
+  assert.match(main,/\{headerIsTitle && \(\s*<div className="page-title"[^>]*>\s*<h1>\{featureLabel\(locale, feature\)\}<\/h1>/);
   // Dialogs and labelled controls.
   assert.match(onboarding, /aria-modal="true" ref=\{dialogRef\}/);
   assert.match(onboarding, /e\.key === "Escape"/);

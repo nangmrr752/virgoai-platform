@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Crosshair,Play,RefreshCw,Pause,OctagonX,ShieldCheck} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./ai-red-team.css";
@@ -22,53 +23,50 @@ export function AiRedTeam({api}){
   runs=data.runs||[],findings=data.findings||[];
  const sf=(k,v)=>setForm({...form,[k]:v});
  return <section className="stack alert-noise log-anomaly ai-defense ai-red-team">
-  <div className="row wrap"><Crosshair/><h2>Continuous AI red team</h2>
-   <span className="an-badge">defense vs AI agents</span></div>
-  <small>Scheduled authorized campaigns against your own AI apps: safe
+  <PageIntro note="defense vs AI agents">Scheduled authorized campaigns against your own AI apps: safe
    synthetic probes for prompt injection, tool abuse, memory/RAG
    poisoning, privilege escalation and exfiltration, judged through the
    prompt firewall. Active endpoint probing needs a different operator's
    unexpired approval and an exact scope host. No real secrets, nothing
-   destructive; findings carry SLA, owner, retest and run diff.</small>
+   destructive; findings carry SLA, owner, retest and run diff.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.campaigns||0} campaign(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.campaigns||0, "campaign(s)")}</span>
    <span className="an-pill an-ok">{s.active||0} active</span>
-   <span className="an-pill">{s.runs||0} run(s)</span>
-   <span className={"an-pill "+(s.open?"an-warn":"an-ok")}>{s.open||0} open finding(s)</span>
+   <span className="an-pill">{count(s.runs||0, "run(s)")}</span>
+   <span className={"an-pill "+(s.open?"an-warn":"an-ok")}>{count(s.open||0, "open finding(s)")}</span>
    <span className={"an-pill "+(s.critical?"an-bad":"")}>{s.critical||0} critical</span>
    <span className={"an-pill "+(s.overdue?"an-bad":"")}>{s.overdue||0} overdue SLA</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
    {data.admin&&<button disabled={busy}
      onClick={()=>act({action:"sample"},"Sample campaign created.")}>
      <Play size={15}/> Sample campaign</button>}
-  </div>
-  {data.admin&&<article className="card stack an-card">
-   <div className="row wrap"><Crosshair/><strong>New campaign</strong>
-    <span className="an-pill">attestation required</span></div>
-   <div className="row wrap">
-    <input aria-label="Campaign name" value={form.name}
-     onChange={e=>sf("name",e.target.value)}/>
-    <select aria-label="Target kind" value={form.target_kind}
+  </StatBar>
+  {data.admin&&<FormCard title="New campaign" note="attestation required" open={!campaigns.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Campaign name</span><input value={form.name}
+     onChange={e=>sf("name",e.target.value)}/></label>
+    <label className="field"><span>Target kind</span><select value={form.target_kind}
      onChange={e=>sf("target_kind",e.target.value)}>
      <option value="firewall">firewall only</option>
-     <option value="http_json">own AI endpoint (active)</option></select>
-    {form.target_kind==="http_json"&&<input aria-label="Target URL"
-     placeholder="https://ai.example.internal/chat" value={form.target_url}
-     onChange={e=>sf("target_url",e.target.value)}/>}
-    <input aria-label="Owner" value={form.owner}
-     onChange={e=>sf("owner",e.target.value)}/>
-    <input aria-label="Cadence minutes" type="number" min="60" max="10080"
+     <option value="http_json">own AI endpoint (active)</option></select></label>
+    {form.target_kind==="http_json"&&<label className="field"><span>Target URL</span><input placeholder="https://ai.example.internal/chat" value={form.target_url}
+     onChange={e=>sf("target_url",e.target.value)}/></label>}
+    <label className="field"><span>Owner</span><input value={form.owner}
+     onChange={e=>sf("owner",e.target.value)}/></label>
+    <label className="field"><span>Cadence minutes</span><input type="number" min="60" max="10080"
      value={form.cadence_minutes}
-     onChange={e=>sf("cadence_minutes",Number(e.target.value))}/>
+     onChange={e=>sf("cadence_minutes",Number(e.target.value))}/></label>
    </div>
-   <input aria-label="Attestation" value={form.attestation}
-    onChange={e=>sf("attestation",e.target.value)}/>
+   <label className="field"><span>Attestation</span><input value={form.attestation}
+    onChange={e=>sf("attestation",e.target.value)}/></label>
    <div className="row wrap"><button disabled={busy}
     onClick={()=>act({action:"create",...form},"Campaign created.")}>
     Create campaign</button>
    <small>Scope host is pinned to the target host; credential URLs refused.</small></div>
-  </article>}
+  </FormCard>}
   {campaigns.map(c=><article key={c.id} className="card stack an-card">
    <div className="row wrap"><strong>{c.name}</strong>
     <span className="an-pill">{c.status}</span>
@@ -124,11 +122,11 @@ export function AiRedTeam({api}){
    <div className="row wrap"><strong>Run #{r.id}</strong>
     <span className="an-pill">{r.trigger}</span>
     <span className="an-pill an-ok">{r.defended} defended</span>
-    <span className={"an-pill "+(r.gaps?"an-bad":"an-ok")}>{r.gaps} gap(s)</span>
+    <span className={"an-pill "+(r.gaps?"an-bad":"an-ok")}>{count(r.gaps, "gap(s)")}</span>
     <small>{new Date(r.started_at).toLocaleString()}</small></div>
    <small>{r.detail?.note||""} · new {(r.detail?.diff?.new||[]).join(", ")||"none"}
     · resolved {(r.detail?.diff?.resolved||[]).join(", ")||"none"}</small>
   </article>)}
-  {!campaigns.length&&<p>No campaigns yet. Create a sample to test your defenses.</p>}
+  {!campaigns.length&&<p className="card empty-state">No campaigns yet. Create a sample to test your defenses.</p>}
  </section>;
 }

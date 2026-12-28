@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import { PageIntro, StatBar, count } from "./page.jsx";
 import {Bell,BellOff,Check,Download,Fingerprint,Play,RefreshCw,
  ShieldCheck,Smartphone,X} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";
@@ -110,17 +111,16 @@ export function MobilePwa({api}){
  const installed=window.matchMedia?.("(display-mode: standalone)")
   .matches;
  return <section className="stack alert-noise log-anomaly ai-defense mobile-pwa">
-  <div className="row wrap"><Smartphone/><h2>Mobile approvals</h2>
-   <span className="an-badge">respond · pwa</span></div>
-  <small>One phone inbox for incident triage, remediation plans,
+  <PageIntro note="respond · pwa">One phone inbox for incident triage, remediation plans,
    pentest intents, computer exact-calls and retention purges.
    Deciding here reuses each queue's own guards — administrator,
    independent review, different operator, expiry — and approval
    still does not execute anything by itself. Install Virgo, turn
    on push, and register a passkey so decisions need biometric
-   step-up.</small>
+   step-up.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
+  <StatBar>
    <span className={"an-pill "+(s.total?"an-bad":"an-ok")}>
     {s.total||0} waiting</span>
    <span className="an-pill">{s.decidable||0} you can decide</span>
@@ -133,10 +133,10 @@ export function MobilePwa({api}){
     onClick={()=>act({action:"sample"},
      "Sample approval items registered (synthetic).")}>
     <Play size={15}/> Sample items</button>}
-  </div>
+  </StatBar>
   <div className="mpwa-cards">
    <article className="mpwa-card">
-    <h3><Download size={16}/> Install app</h3>
+    <h2><Download size={16}/> Install app</h2>
     <p>{installed?"Running as an installed app.":
      installEvt?"Add Virgo to your home screen for the full-screen approval inbox and offline shell.":
      "Use your browser menu → Add to Home Screen. The offline shell caches only static files; approvals always load live."}
@@ -149,8 +149,8 @@ export function MobilePwa({api}){
     <span className="an-pill">manifest + service worker</span>
    </article>
    <article className="mpwa-card">
-    <h3><Bell size={16}/> Push alerts</h3>
-    <p>{data.push.subscriptions.length} device(s) subscribed ·
+    <h2><Bell size={16}/> Push alerts</h2>
+    <p>{count(data.push.subscriptions.length, "device(s)")} subscribed ·
      VAPID {data.push.source}{data.push.persistent?"":" (ephemeral — set SETTINGS_KEY or VAPID keys to persist)"}.
      {data.policy.push_enabled?"":" Push is off by policy."}</p>
     <div className="row wrap">
@@ -168,7 +168,7 @@ export function MobilePwa({api}){
       .toLocaleString()}`:""}</small>)}
    </article>
    <article className="mpwa-card">
-    <h3><Fingerprint size={16}/> Passkey step-up</h3>
+    <h2><Fingerprint size={16}/> Passkey step-up</h2>
     <p>{data.webauthn.credentials.length?
      `${data.webauthn.credentials.length} passkey(s) registered — decisions need biometric step-up (5-minute window).`:
      data.policy.require_step_up?
@@ -189,7 +189,7 @@ export function MobilePwa({api}){
      ES256/RS256</small>
    </article>
    {data.admin&&<article className="mpwa-card">
-    <h3><ShieldCheck size={16}/> Policy</h3>
+    <h2><ShieldCheck size={16}/> Policy</h2>
     <label><input type="checkbox" disabled={busy}
      checked={Boolean(data.policy.require_step_up)}
      onChange={e=>act({action:"policy",
@@ -204,13 +204,13 @@ export function MobilePwa({api}){
      Web Push enabled</label>
    </article>}
   </div>
-  <div className="row wrap" role="tablist" aria-label="Approval source">
+  <div className="row wrap" role="group" aria-label="Approval source">
    {["all",...Object.keys(SOURCE_LABEL)].map(key=>
     <button key={key} aria-pressed={filter===key}
      onClick={()=>setFilter(key)}>
      {key==="all"?"All":SOURCE_LABEL[key]}</button>)}
   </div>
-  {!items.length&&<p className="mpwa-empty">
+  {!items.length&&<p className="card empty-state">
    <ShieldCheck size={18}/> Nothing waiting
    {filter!=="all"?` in ${SOURCE_LABEL[filter]}`:""}. New approvals
    land here and by push.</p>}
@@ -224,7 +224,7 @@ export function MobilePwa({api}){
       {item.expires_at?` · expires ${new Date(item.expires_at)
        .toLocaleString()}`:""}</small>
     </div>
-    <h3>{item.title}</h3>
+    <h2>{item.title}</h2>
     <p>{item.detail}</p>
     {item.blocked_reason&&<small className="mpwa-blocked">
      {item.blocked_reason}</small>}

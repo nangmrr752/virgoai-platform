@@ -688,7 +688,8 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
         </strong>
         <span
           className={
-            ["Overdue", "Missed"].includes(deadline(i, now)) ? "ops-warn" : ""
+            "response-due" +
+            (["Overdue", "Missed"].includes(deadline(i, now)) ? " ops-warn" : "")
           }
         >
           <Clock3 size={15} /> {deadline(i, now)}
@@ -698,7 +699,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
       {message && <small role="status">{message}</small>}
       {admin && !done ? (
         <form
-          className="stack"
+          className="response-assign"
           key={i.updated_at}
           onSubmit={(e) => {
             e.preventDefault();
@@ -735,7 +736,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
             </select>
           </label>
           <label>
-            Resolution deadline (local time)
+            Deadline (local time)
             <input
               type="datetime-local"
               name="due"
@@ -786,6 +787,8 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
           <p>{i.resolution || "No notes recorded."}</p>
         </div>
       )}
+      <div className="response-columns">
+      <div className="stack">
       <RecoveryEvidence runs={d.recovery||[]} refresh={()=>refresh(i.id)}/>
       <Commander detail={d} api={api} user={user} refresh={refresh} />
       <RootCause detail={d} api={api} />
@@ -835,8 +838,10 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
           )}
         </section>
       ))}
+      </div>
+      <div className="stack">
       <form
-        className="stack"
+        className="stack response-panel"
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -925,13 +930,7 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
           </>
         )}
       </form>
-      <button disabled={busy} onClick={() => report(d)}>
-        <Download size={16} />
-        Download report
-      </button>
-      <small>
-        Includes evidence and investigation notes. Review before sharing.
-      </small>
+      <section className="stack response-panel">
       <h3>Investigation timeline</h3>
       {timeline(d).map((x, n) => (
         <div className="response-entry" key={n}>
@@ -951,6 +950,16 @@ export function Response({ detail: d, user, api, refresh, openIncident }) {
           )}
         </div>
       ))}
+      <button disabled={busy} onClick={() => report(d)}>
+        <Download size={16} />
+        Download report
+      </button>
+      <small>
+        Includes evidence and investigation notes. Review before sharing.
+      </small>
+      </section>
+      </div>
+      </div>
     </div>
   );
 }

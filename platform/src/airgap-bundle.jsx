@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Download,PackageCheck,Play,RefreshCw,ShieldCheck,Upload} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./airgap-bundle.css";
@@ -27,18 +28,17 @@ export function AirgapBundle({api}){
  const s=data.summary||{};
  const current=(data.bundles||[])[0];
  return <section className="stack alert-noise log-anomaly ai-defense airgap">
-  <div className="row wrap"><PackageCheck/><h2>Air-gap bundle</h2>
-   <span className="an-badge">offline</span></div>
-  <small>Run Virgo in a disconnected site from a signed bundle: every
+  <PageIntro note="offline">Run Virgo in a disconnected site from a signed bundle: every
    image pinned by digest, bundle files checksummed, compose/Helm set
    to never pull, and a local model (placeholder until the model file
    is transferred). Sign offline with scripts/airgap-bundle.mjs,
    carry the bundle in, verify the signature and checksums here
    before importing an update. Bundles carry no secrets and Virgo
-   fetches nothing for them.</small>
+   fetches nothing for them.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.bundles||0} bundle(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.bundles||0, "bundle(s)")}</span>
    <span className="an-pill an-ok">{s.verified||0} verified</span>
    <span className={"an-pill "+(s.ready?"an-ok":"an-bad")}>
     {s.ready||0} ready</span>
@@ -49,7 +49,7 @@ export function AirgapBundle({api}){
     onClick={()=>act({action:"sample"},
      "Sample bundle registered (synthetic digests, demo signer).")}>
     <Play size={15}/> Sample bundle</button>}
-  </div>
+  </StatBar>
   {current&&<article className="card stack an-card">
    <strong>Readiness — {current.version}</strong>
    {current.readiness.checks.map(c=><div key={c.id} className="row wrap">
@@ -57,11 +57,11 @@ export function AirgapBundle({api}){
      {c.status}</span>
     <span>{c.label}</span><small>{c.detail}</small></div>)}
   </article>}
-  {data.admin&&<article className="card stack an-card">
-   <strong>Import update bundle</strong>
-   <textarea aria-label="Bundle JSON" rows={5} value={paste}
+  {data.admin&&<FormCard title="Import update bundle" open={!(data.bundles||[]).length}>
+   
+   <label className="field"><span>Bundle JSON</span><textarea rows={5} value={paste}
     placeholder="Paste the signed bundle export JSON (manifest + signature + public key). Private keys and secrets are refused."
-    onChange={e=>setPaste(e.target.value)}/>
+    onChange={e=>setPaste(e.target.value)}/></label>
    <div className="row wrap">
     <button disabled={busy||!paste.trim()}
      onClick={()=>act({action:"import",bundle:paste},
@@ -71,7 +71,7 @@ export function AirgapBundle({api}){
      refused. The update plan compares image digests with the
      current bundle.</small>
    </div>
-  </article>}
+  </FormCard>}
   {(data.bundles||[]).map(b=><article key={b.id}
    className={"card stack an-card ad-actor ai-"+
     (b.status==="verified"?"low":"high")}>
@@ -88,7 +88,7 @@ export function AirgapBundle({api}){
      {i.name}@{i.digest.slice(7,19)}… ({i.role})</span>)}
     <span className="an-pill">model {b.manifest.model.name}
      {b.manifest.model.placeholder?" (placeholder)":""}</span>
-    <span className="an-pill">{b.manifest.files.length} file checksum(s)</span>
+    <span className="an-pill">{count(b.manifest.files.length, "file checksum(s)")}</span>
     <span className="an-pill">migration {b.manifest.migration||"—"}</span>
    </div>
    {b.manifest.notes&&<small>{b.manifest.notes}</small>}
@@ -103,6 +103,6 @@ export function AirgapBundle({api}){
      <ShieldCheck size={15}/> Re-verify</button>}
    </div>
   </article>)}
-  {!current&&<p>No bundle yet. Register the sample to see the
+  {!current&&<p className="card empty-state">No bundle yet. Register the sample to see the
    readiness checklist, or import a signed bundle export.</p>}
  </section>;}

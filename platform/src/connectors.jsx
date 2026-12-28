@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, StatBar } from "./page.jsx";
 import {PlugZap,RefreshCw,Play,Pause,Archive,RotateCcw,ShieldCheck,
  Search,Webhook,Network,Server,Wrench} from "lucide-react";
 import "./connectors.css";
@@ -41,17 +42,14 @@ export function Connectors({api}){
  const f=(k,v)=>setForm({...form,[k]:v});
  const instanceName=id=>instances.find(x=>x.id===id)?.name||`#${id}`;
  return <section className="stack connectors">
-  <div className="row wrap">
-   <PlugZap/><h2>Connector Hub</h2>
-   <button className="right" disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
-  <div className="row wrap cn-summary">
+  <StatBar>
    <span>{s.instances ? instances.filter(x=>x.status!=="archived"&&x.last_status==="ok").length+" of "+s.instances+" healthy" : "No active connectors"}</span>
    <span>Assets {s.assets||0}</span><span>Events {s.events||0}</span>
    {!!s.pending_actions&&<span className="cn-pill cn-warn">Pending approvals {s.pending_actions}</span>}
    {!!s.security_events&&<span className="cn-pill cn-warn">High or critical events {s.security_events}</span>}
    {!data.encryption_available&&<span className="cn-pill cn-bad">Credential storage needs SETTINGS_KEY</span>}
-  </div>
+   <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
+  </StatBar>
   <div className="row wrap cn-views" role="group" aria-label="Connector views">
    {pages.map(page=><button key={page} aria-pressed={current===page}
     onClick={()=>show(page)}>{page}</button>)}
@@ -111,98 +109,73 @@ export function Connectors({api}){
    {catalog.length>limit&&<button onClick={()=>setLimit(limit+8)}>Show more</button>}
   </article>
   </>}
-  {data.admin&&current==="Add connector"&&<article className="card stack cn-card cn-form">
-   <strong>Add connector{spec?` — ${spec.label}`:""}</strong>
-   <div className="row wrap">
-    <select value={form.catalog_key} aria-label="Connector type"
-     onChange={e=>f("catalog_key",e.target.value)}>
+  {data.admin&&current==="Add connector"&&<FormCard title={<>Add connector{spec?` — ${spec.label}`:""}</>}>
+   
+   <div className="fields">
+    <label className="field"><span>Connector type</span><select value={form.catalog_key} onChange={e=>f("catalog_key",e.target.value)}>
      {(data.catalog||[]).map(x=><option key={x.key} value={x.key}>
       {x.label} · {x.category} · {x.maturity}</option>)}
-    </select>
-    <input value={form.name} placeholder="Name e.g. core-switch-01"
-     aria-label="Connector name" onChange={e=>f("name",e.target.value)}/>
-    <input value={form.owner} placeholder="Owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
-    <input value={form.environment} placeholder="Environment"
-     aria-label="Environment" onChange={e=>f("environment",e.target.value)}/>
+    </select></label>
+    <label className="field"><span>Connector name</span><input value={form.name} placeholder="Name e.g. core-switch-01" onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Owner" onChange={e=>f("owner",e.target.value)}/></label>
+    <label className="field"><span>Environment</span><input value={form.environment} placeholder="Environment" onChange={e=>f("environment",e.target.value)}/></label>
    </div>
-   {(spec?.protocol==="rest"||spec?.protocol==="openapi")&&<div className="row wrap">
-    <input value={form.endpoint} placeholder="https://tool.example.com"
-     aria-label="Endpoint" style={{flex:1}}
-     onChange={e=>f("endpoint",e.target.value)}/>
-    <input value={form.asset_path} placeholder="Asset JSON path e.g. data.items"
-     aria-label="Asset path" onChange={e=>f("asset_path",e.target.value)}/>
-    <input value={form.event_path} placeholder="Event JSON path e.g. data.events"
-     aria-label="Event path" onChange={e=>f("event_path",e.target.value)}/>
-    <select value={form.auth_type} aria-label="Auth type"
-     onChange={e=>f("auth_type",e.target.value)}>
+   {(spec?.protocol==="rest"||spec?.protocol==="openapi")&&<div className="fields">
+    <label className="field"><span>Endpoint</span><input value={form.endpoint} placeholder="https://tool.example.com" style={{flex:1}}
+     onChange={e=>f("endpoint",e.target.value)}/></label>
+    <label className="field"><span>Asset path</span><input value={form.asset_path} placeholder="Asset JSON path e.g. data.items" onChange={e=>f("asset_path",e.target.value)}/></label>
+    <label className="field"><span>Event path</span><input value={form.event_path} placeholder="Event JSON path e.g. data.events" onChange={e=>f("event_path",e.target.value)}/></label>
+    <label className="field"><span>Auth type</span><select value={form.auth_type} onChange={e=>f("auth_type",e.target.value)}>
      <option value="none">No auth</option><option value="bearer">Bearer token</option>
      <option value="api-key">API key header</option><option value="basic">Basic</option>
-    </select>
-    <input type="password" value={form.token} placeholder="Token / API key (sealed)"
-     aria-label="Token" onChange={e=>f("token",e.target.value)}/>
+    </select></label>
+    <label className="field"><span>Token</span><input type="password" value={form.token} placeholder="Token / API key (sealed)" onChange={e=>f("token",e.target.value)}/></label>
     {spec?.protocol==="rest"&&<>
-     <input value={form.username} placeholder="Username (basic-auth tools)"
-      aria-label="Device username" onChange={e=>f("username",e.target.value)}/>
-     <input type="password" value={form.password}
-      placeholder="Device password / secret (sealed)" aria-label="Device password"
-      onChange={e=>f("password",e.target.value)}/></>}
+     <label className="field"><span>Device username</span><input value={form.username} placeholder="Username (basic-auth tools)" onChange={e=>f("username",e.target.value)}/></label>
+     <label className="field"><span>Device password</span><input type="password" value={form.password}
+      placeholder="Device password / secret (sealed)" onChange={e=>f("password",e.target.value)}/></label></>}
     {form.catalog_key==="cloudflare-waf"&&
-     <input value={form.zone_id} placeholder="Cloudflare zone ID"
-      aria-label="Cloudflare zone ID" onChange={e=>f("zone_id",e.target.value)}/>}
+     <label className="field"><span>Cloudflare zone ID</span><input value={form.zone_id} placeholder="Cloudflare zone ID" onChange={e=>f("zone_id",e.target.value)}/></label>}
     {["suricata","zeek","falco","trivy","grype"].includes(form.catalog_key)&&
-     <input value={form.feed_path} placeholder="Feed/report path e.g. /eve.json"
-      aria-label="Feed path" onChange={e=>f("feed_path",e.target.value)}/>}
+     <label className="field"><span>Feed path</span><input value={form.feed_path} placeholder="Feed/report path e.g. /eve.json" onChange={e=>f("feed_path",e.target.value)}/></label>}
     {(data.devops_apps_adapters||[]).some(a=>a.id===form.catalog_key&&a.scope)&&
-     <input value={form.scope_ref}
+     <label className="field"><span>Scope ref</span><input value={form.scope_ref}
       placeholder={`Scope ref: ${(data.devops_apps_adapters||[])
-       .find(a=>a.id===form.catalog_key)?.scope}`}
-      aria-label="Scope ref" onChange={e=>f("scope_ref",e.target.value)}/>}
+       .find(a=>a.id===form.catalog_key)?.scope}`} onChange={e=>f("scope_ref",e.target.value)}/></label>}
     {["postgres-health","mysql-health","redis-health","kafka-health"]
      .includes(form.catalog_key)&&
-     <input value={form.feed_path}
-      placeholder="Health metadata path e.g. /health"
-      aria-label="Health path" onChange={e=>f("feed_path",e.target.value)}/>}
+     <label className="field"><span>Health path</span><input value={form.feed_path}
+      placeholder="Health metadata path e.g. /health" onChange={e=>f("feed_path",e.target.value)}/></label>}
     {form.catalog_key==="unifi"&&<>
-     <input value={form.site} placeholder="UniFi site" aria-label="UniFi site"
-      onChange={e=>f("site",e.target.value)}/>
-     <select value={form.controller_type} aria-label="UniFi controller type"
-      onChange={e=>f("controller_type",e.target.value)}>
+     <label className="field"><span>UniFi site</span><input value={form.site} placeholder="UniFi site" onChange={e=>f("site",e.target.value)}/></label>
+     <label className="field"><span>UniFi controller type</span><select value={form.controller_type} onChange={e=>f("controller_type",e.target.value)}>
       <option value="network-controller">Network controller</option>
-      <option value="unifi-os">UniFi OS</option></select></>}
+      <option value="unifi-os">UniFi OS</option></select></label></>}
    </div>}
-   {(spec?.protocol==="snmp"||spec?.protocol==="ssh"||spec?.protocol==="netconf"||spec?.protocol==="winrm")&&<div className="row wrap">
-    <input value={form.host} placeholder="Host or IP" aria-label="Host"
-     onChange={e=>f("host",e.target.value)}/>
+   {(spec?.protocol==="snmp"||spec?.protocol==="ssh"||spec?.protocol==="netconf"||spec?.protocol==="winrm")&&<div className="fields">
+    <label className="field"><span>Host</span><input value={form.host} placeholder="Host or IP" onChange={e=>f("host",e.target.value)}/></label>
     {spec.protocol==="snmp"
-     ?<input type="password" value={form.community}
-       placeholder="SNMP community (sealed)" aria-label="SNMP community"
-       onChange={e=>f("community",e.target.value)}/>
-     :<><input value={form.username}
-       placeholder={spec.protocol==="netconf"?"NETCONF username":spec.protocol==="winrm"?"WinRM username":"SSH username"}
-       aria-label="Device username" onChange={e=>f("username",e.target.value)}/>
-      <select value={form.profile} aria-label="Fixed read profile"
-       onChange={e=>f("profile",e.target.value)}>
+     ?<label className="field"><span>SNMP community</span><input type="password" value={form.community}
+       placeholder="SNMP community (sealed)" onChange={e=>f("community",e.target.value)}/></label>
+     :<><label className="field"><span>Device username</span><input value={form.username}
+       placeholder={spec.protocol==="netconf"?"NETCONF username":spec.protocol==="winrm"?"WinRM username":"SSH username"} onChange={e=>f("username",e.target.value)}/></label>
+      <label className="field"><span>Fixed read profile</span><select value={form.profile} onChange={e=>f("profile",e.target.value)}>
        {(spec.protocol==="netconf"?(data.netconf_profiles||[]):
         spec.protocol==="winrm"?(data.winrm_profiles||[]):
         (data.ssh_profiles||[])).map(p=><option key={p.id} value={p.id}>
         {p.label}{p.commands?`: ${p.commands.join("; ")}`:""}</option>)}
-      </select>
+      </select></label>
       {(spec.protocol==="ssh"||spec.protocol==="winrm")&&<>
-       <input value={form.credential_ref}
-        placeholder="Executor credential env ref e.g. SSH_APP_SERVER_KEY"
-        aria-label="Executor credential env ref"
-        onChange={e=>f("credential_ref",e.target.value)}/>
+       <label className="field"><span>Executor credential env ref</span><input value={form.credential_ref}
+        placeholder="Executor credential env ref e.g. SSH_APP_SERVER_KEY" onChange={e=>f("credential_ref",e.target.value)}/></label>
        {spec.protocol==="ssh"
-        ?<input value={form.host_key_fingerprint}
-          placeholder="SSH host key fingerprint SHA256:..."
-          aria-label="SSH host key fingerprint" style={{flex:1,minWidth:260}}
-          onChange={e=>f("host_key_fingerprint",e.target.value)}/>
-        :<select value={form.winrm_auth} aria-label="WinRM auth"
-          onChange={e=>f("winrm_auth",e.target.value)}>
+        ?<label className="field"><span>SSH host key fingerprint</span><input value={form.host_key_fingerprint}
+          placeholder="SSH host key fingerprint SHA256:..." style={{flex:1,minWidth:260}}
+          onChange={e=>f("host_key_fingerprint",e.target.value)}/></label>
+        :<label className="field"><span>WinRM auth</span><select value={form.winrm_auth} onChange={e=>f("winrm_auth",e.target.value)}>
           <option value="ntlm">WinRM HTTPS · NTLM</option>
           <option value="basic">WinRM HTTPS · Basic</option>
-         </select>}
+         </select></label>}
       </>}</>}
    </div>}
    <div className="row wrap">
@@ -226,15 +199,14 @@ export function Connectors({api}){
     arbitrary commands are never accepted; SSH/WinRM credentials live only
     in the isolated executor environment (credential_ref). Self-signed TLS
     is explicit per connector.</small>
-  </article>}
-  {current==="Inventory"&&!!(data.engagements||[]).length&&<div className="row wrap">
+  </FormCard>}
+  {current==="Inventory"&&!!(data.engagements||[]).length&&<div className="fields">
    <ShieldCheck size={15}/><span>ARTEX engagement:</span>
-   <select value={engagement} aria-label="ARTEX engagement"
-    onChange={e=>setEngagement(e.target.value)}>
+   <label className="field"><span>ARTEX engagement</span><select value={engagement} onChange={e=>setEngagement(e.target.value)}>
     <option value="">Choose engagement for explicit scope/finding actions</option>
     {data.engagements.map(e=><option key={e.id} value={e.id}>
      {e.name} · {e.status}</option>)}
-   </select>
+   </select></label>
   </div>}
   {current==="Tools"&&<article className="card stack cn-card">
    <strong>Connected tools</strong>

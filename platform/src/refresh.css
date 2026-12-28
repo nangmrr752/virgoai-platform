@@ -76,7 +76,7 @@ summary:focus-visible {
   box-shadow: 0 3px 10px #14294904;
 }
 section {
-  width: min(1180px, 100%);
+  width: 100%;
   padding: clamp(18px, 2.3vw, 34px);
 }
 .overview h2 {

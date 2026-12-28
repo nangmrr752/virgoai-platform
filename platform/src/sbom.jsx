@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {PackageSearch,Upload,RefreshCw,Archive,RotateCcw,ShieldAlert,Scale} from "lucide-react";
 import "./sbom.css";
 const gateClass=g=>g==="block"?"sb-bad":g==="caution"?"sb-warn":"sb-ok";
@@ -23,9 +24,7 @@ export function Sbom({api}){
   if(!form.name)f("name",file.name.replace(/\.(json|csv|cdx|spdx)$/i,""));}
  const visible=showAll?snaps:snaps.slice(0,6);
  return <section className="stack sbom">
-  <div className="row wrap"><PackageSearch/><h2>SBOM &amp; dependency risk</h2>
-   <span className="sb-badge">Supply chain · vulns + licenses</span></div>
-  <small>Paste or upload a CycloneDX, SPDX, package-lock.json, generic JSON or
+  <PageIntro note="Supply chain · vulns + licenses">Paste or upload a CycloneDX, SPDX, package-lock.json, generic JSON or
    CSV bill of materials. Virgo scores every component for the vulnerabilities
    reported in the SBOM and for license risk (strong copyleft, weak copyleft,
    proprietary, unknown/no license), gives the application a 0–100 risk score
@@ -33,36 +32,33 @@ export function Sbom({api}){
    previous one (added/removed/changed components, new/fixed vulnerabilities).
    Critical/high findings open a deduped incident. Virgo fetches no vulnerability
    feed and never modifies dependencies — generate the SBOM with your scanner
-   (Syft, Trivy, cdxgen…) so vulnerabilities are included.</small>
+   (Syft, Trivy, cdxgen…) so vulnerabilities are included.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="sb-pill">{s.apps||0} application(s)</span>
+  <StatBar>
+   <span className="sb-pill">{count(s.apps||0, "application(s)")}</span>
    <span className="sb-pill">{s.components||0} components</span>
    <span className={"sb-pill "+(s.critical?"sb-bad":"sb-ok")}>{s.critical||0} critical vulns</span>
    <span className={"sb-pill "+(s.high?"sb-warn":"sb-ok")}>{s.high||0} high vulns</span>
    <span className={"sb-pill "+(s.blocked?"sb-bad":"sb-ok")}>{s.blocked||0} blocked</span>
    <span className="sb-pill">worst risk {s.worst_risk??"—"}/100</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
-  <article className="card stack sb-card">
-   <strong>Ingest SBOM</strong>
-   <div className="row wrap">
-    <input value={form.name} placeholder="Application e.g. storefront"
-     aria-label="Application name" style={{flex:1,minWidth:180}}
-     onChange={e=>f("name",e.target.value)}/>
-    <input value={form.owner} placeholder="Owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
-    <select value={form.environment} aria-label="Environment"
-     onChange={e=>f("environment",e.target.value)}>
+  </StatBar>
+  <FormCard title="Ingest SBOM" open={!snaps.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Application name</span><input value={form.name} placeholder="Application e.g. storefront" style={{flex:1,minWidth:180}}
+     onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Owner" onChange={e=>f("owner",e.target.value)}/></label>
+    <label className="field"><span>Environment</span><select value={form.environment} onChange={e=>f("environment",e.target.value)}>
      {["production","staging","development"].map(x=>
       <option key={x} value={x}>{x}</option>)}
-    </select>
+    </select></label>
     <label className="sb-file"><Upload size={15}/> Upload file
      <input type="file" accept=".json,.csv,.cdx,.spdx" hidden onChange={onFile}/></label>
    </div>
-   <textarea value={form.content} rows={6} aria-label="SBOM content"
-    placeholder={'Paste CycloneDX / SPDX / package-lock.json / CSV…\n{"bomFormat":"CycloneDX","components":[{"name":"lodash","version":"4.17.20","licenses":[{"license":{"id":"MIT"}}]}]}'}
-    onChange={e=>f("content",e.target.value)}/>
+   <label className="field"><span>SBOM content</span><textarea value={form.content} rows={6} placeholder={'Paste CycloneDX / SPDX / package-lock.json / CSV…\n{"bomFormat":"CycloneDX","components":[{"name":"lodash","version":"4.17.20","licenses":[{"license":{"id":"MIT"}}]}]}'}
+    onChange={e=>f("content",e.target.value)}/></label>
    <div className="row wrap">
     <button disabled={busy||!form.name||!form.content}
      onClick={async()=>{const r=await act({action:"ingest",...form},
@@ -73,8 +69,8 @@ export function Sbom({api}){
      Sample SBOM</button>
     <small>Max 200 KB pasted · up to 2,000 components · snapshots kept for diffing</small>
    </div>
-  </article>
-  {!snaps.length&&<article className="card"><strong>No SBOM snapshots yet.</strong>
+  </FormCard>
+  {!snaps.length&&<article className="card empty-state"><strong>No SBOM snapshots yet.</strong>
    <p>Ingest one above, or load the sample to see vulnerability + license scoring.</p></article>}
   {visible.map(x=>{const sum=x.summary||{},sev=sum.by_severity||{},
     lic=sum.by_license||{},d=x.diff;
@@ -89,13 +85,13 @@ export function Sbom({api}){
     {x.status!=="active"&&<span className="sb-pill sb-off">{x.status}</span>}
     <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
    </div>
-   <div className="sb-riskbar" aria-label={`Risk ${sum.risk} of 100`}>
+   <div className="sb-riskbar" role="img" aria-label={`Risk ${sum.risk} of 100`}>
     <i className={gateClass(sum.gate)} style={{width:(sum.risk||0)+"%"}}/></div>
    <div className="row wrap">
     {["critical","high","medium","low"].map(k=>
      <span key={k} className={"sb-pill "+(sev[k]?(k==="critical"?"sb-bad":
       k==="high"?"sb-warn":""):"sb-ok")}>{sev[k]||0} {k}</span>)}
-    <span className="sb-pill">{sum.vulnerable_components||0} vulnerable component(s)</span>
+    <span className="sb-pill">{count(sum.vulnerable_components||0, "vulnerable component(s)")}</span>
     <span className="sb-pill">{sum.fixable||0} with fix recorded</span>
     <span className="sb-pill"><Scale size={13}/> {Object.entries(lic)
      .map(([k,v])=>`${v} ${k}`).join(" · ")||"no licenses"}</span>
@@ -110,8 +106,8 @@ export function Sbom({api}){
     <span className="sb-pill">−{d.counts.removed} removed</span>
     <span className="sb-pill">{d.counts.changed} version-changed</span>
     <span className={"sb-pill "+(d.counts.new_vulns?"sb-bad":"sb-ok")}>
-     {d.counts.new_vulns} new vuln(s)</span>
-    <span className="sb-pill sb-ok">{d.counts.fixed_vulns} fixed vuln(s)</span>
+     {count(d.counts.new_vulns, "new vuln(s)")}</span>
+    <span className="sb-pill sb-ok">{count(d.counts.fixed_vulns, "fixed vuln(s)")}</span>
     {!!(d.new_vulns.length||d.fixed_vulns.length||d.changed.length)&&
      <small>{[...d.new_vulns.map(v=>"new: "+v),
       ...d.fixed_vulns.map(v=>"fixed: "+v),

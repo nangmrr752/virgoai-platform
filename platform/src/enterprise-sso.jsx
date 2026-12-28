@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {KeyRound,Play,RefreshCw,ShieldCheck,Users} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./enterprise-sso.css";
@@ -29,23 +30,22 @@ export function EnterpriseSso({api}){
  if(!data)return <p>Loading enterprise SSO…</p>;
  const s=data.summary||{};
  return <section className="stack alert-noise log-anomaly ai-defense sso">
-  <div className="row wrap"><KeyRound/><h2>Enterprise SSO</h2>
-   <span className="an-badge">OIDC · SAML · SCIM</span></div>
-  <small>Connect Entra ID, Okta, Google Workspace or any OIDC/SAML
+  <PageIntro note="OIDC · SAML · SCIM">Connect Entra ID, Okta, Google Workspace or any OIDC/SAML
    identity provider. OIDC uses discovery, authorization code + PKCE
    and JWKS ID-token verification; SAML assertions must be signed.
    SCIM provisions and deprovisions users and groups, group mappings
    set Virgo roles, and a local break-glass admin always keeps
    password sign-in. Client secrets are sealed or referenced by
-   environment-variable name — never shown again.</small>
+   environment-variable name — never shown again.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.providers||0} provider(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.providers||0, "provider(s)")}</span>
    <span className={"an-pill "+(s.enabled?"an-ok":"an-bad")}>
     {s.enabled||0} enabled</span>
-   <span className="an-pill">{s.mappings||0} group mapping(s)</span>
+   <span className="an-pill">{count(s.mappings||0, "group mapping(s)")}</span>
    <span className="an-pill">{s.scim_active||0}/{s.scim_users||0} SCIM users active</span>
-   <span className="an-pill">{s.scim_groups||0} SCIM group(s)</span>
+   <span className="an-pill">{count(s.scim_groups||0, "SCIM group(s)")}</span>
    <span className={"an-pill "+(data.break_glass?.ready?"an-ok":"an-bad")}>
     break-glass {data.break_glass?.ready?"ready":"missing"}</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
@@ -53,7 +53,7 @@ export function EnterpriseSso({api}){
     onClick={()=>act({action:"sample"},
      "Sample provider registered (disabled).")}>
     <Play size={15}/> Sample provider</button>}
-  </div>
+  </StatBar>
   {(data.providers||[]).map(p=><article key={p.id}
    className={"card stack an-card ad-actor ai-"+(p.enabled?"low":"high")}>
    <div className="row wrap"><ShieldCheck size={16}/>
@@ -91,8 +91,8 @@ export function EnterpriseSso({api}){
     <small>SCIM base: /scim/v2 (Users, Groups, ServiceProviderConfig)</small>
    </div>}
   </article>)}
-  {data.admin&&<article className="card stack an-card">
-   <strong>Add / update provider</strong>
+  {data.admin&&<FormCard title="Add / update provider" open={!(data.providers||[]).length}>
+   
    <div className="sso-grid">
     <label>Kind<select value={form.kind}
      onChange={e=>kf("kind",e.target.value)}>
@@ -137,9 +137,9 @@ export function EnterpriseSso({api}){
      Redirect URI to register at the IdP:
      /api/sso/&lt;slug&gt;/callback (OIDC) or /acs (SAML).</small>
    </div>
-  </article>}
-  {data.admin&&<article className="card stack an-card">
-   <strong>Group → role mapping</strong>
+  </FormCard>}
+  {data.admin&&<FormCard title="Group → role mapping">
+   
    <div className="sso-grid">
     <label>Provider<select value={mapForm.provider_id}
      onChange={e=>setMapForm(f=>({...f,provider_id:e.target.value}))}>
@@ -159,9 +159,9 @@ export function EnterpriseSso({api}){
      provider_id:Number(mapForm.provider_id),
      group_name:mapForm.group_name,role:mapForm.role},
      "Mapping saved.")}>Save mapping</button>
-  </article>}
-  {data.admin&&<article className="card stack an-card">
-   <strong>Break-glass &amp; sign-in policy</strong>
+  </FormCard>}
+  {data.admin&&<FormCard title="Break-glass &amp; sign-in policy">
+   
    <small>Local password admins: {(data.break_glass?.local_admins||[])
     .join(", ")||"none — create one before requiring SSO"}.
     The break-glass admin keeps password sign-in even when SSO is
@@ -178,7 +178,7 @@ export function EnterpriseSso({api}){
    <button disabled={busy} onClick={()=>act(
     {action:"save-policy",...policy},"Policy saved.")}>
     Save policy</button>
-  </article>}
+  </FormCard>}
   {(data.scim_users||[]).length>0&&<article className="card stack an-card">
    <strong>SCIM users</strong>
    {data.scim_users.map(u=><div key={u.id} className="row wrap">
@@ -187,6 +187,6 @@ export function EnterpriseSso({api}){
     <span>{u.email}</span><small>{u.role} · {u.external_id}</small>
    </div>)}
   </article>}
-  {!(data.providers||[]).length&&<p>No provider yet. Register the
+  {!(data.providers||[]).length&&<p className="card empty-state">No provider yet. Register the
    sample to see the shape, then add your real IdP.</p>}
  </section>;}

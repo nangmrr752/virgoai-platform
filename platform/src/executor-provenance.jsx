@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { PageIntro, StatBar, count } from "./page.jsx";
 import {BadgeCheck,Play,RefreshCw,ShieldCheck,ShieldX} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./executor-provenance.css";
@@ -20,24 +21,23 @@ export function ExecutorProvenance({api}){
  if(!data)return <p>Loading executor provenance…</p>;
  const s=data.summary||{},chain=data.chain||{};
  return <section className="stack alert-noise log-anomaly ai-defense provenance">
-  <div className="row wrap"><BadgeCheck/><h2>Signed executor provenance</h2>
-   <span className="an-badge">supply-chain trust</span></div>
-  <small>Ed25519-signed manifests bind each executor — pentest, computer,
+  <PageIntro note="supply-chain trust">Ed25519-signed manifests bind each executor — pentest, computer,
    SSH/WinRM and LAN relay — to an image digest, version, capabilities and
    SBOM hash. Dispatch verifies the newest manifest against the trusted
    signer registry: revoked, expired or badly signed manifests always
    block; requiring a manifest per kind is a policy switch. Every
    registration, revocation, policy change and dispatch decision lands in
    a hash-chained transparency log. Private keys never enter Virgo — sign
-   offline, import the signature.</small>
+   offline, import the signature.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.signers||0} active signer(s)</span>
-   <span className="an-pill">{s.manifests||0} manifest(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.signers||0, "active signer(s)")}</span>
+   <span className="an-pill">{count(s.manifests||0, "manifest(s)")}</span>
    <span className="an-pill an-ok">{s.verified||0} verified</span>
    <span className={"an-pill "+(s.blocked?"an-bad":"an-ok")}>
     {s.blocked||0} blocked</span>
-   <span className="an-pill">{s.required||0} kind(s) require signing</span>
+   <span className="an-pill">{count(s.required||0, "kind(s)")} require signing</span>
    <span className={"an-pill "+(chain.ok?"an-ok":"an-bad")}>
     transparency chain {chain.ok?"intact":"BROKEN"} · {chain.entries||0} entries</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
@@ -45,7 +45,7 @@ export function ExecutorProvenance({api}){
     onClick={()=>act({action:"sample"},
      "Sample signer + 4 signed manifests registered.")}>
     <Play size={15}/> Sample signed manifests</button>}
-  </div>
+  </StatBar>
   <div className="row wrap">
    {(data.policies||[]).map(p=><span key={p.executor_kind} className="an-pill">
     {KIND_LABEL[p.executor_kind]||p.executor_kind}: {p.required?"required":"optional"}
@@ -94,7 +94,8 @@ export function ExecutorProvenance({api}){
      <ShieldX size={14}/> Revoke manifest</button>
    </div>}
   </article>)}
-  <h3>Transparency log</h3>
+  <h2>Transparency log</h2>
+  {!(data.log||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.log||[]).slice(0,20).map(e=><article key={e.id}
    className="card stack an-card">
    <div className="row wrap"><strong>#{e.id} {e.action}</strong>

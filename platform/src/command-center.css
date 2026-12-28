@@ -41,7 +41,7 @@
   flex-direction: column;
   gap: 7px;
   padding: 14px;
-  border-radius: 12px;
+  border-radius:var(--radius-md);
   overflow-wrap: anywhere;
   background: var(--soft);
 }

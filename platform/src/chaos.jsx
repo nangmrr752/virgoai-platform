@@ -1,4 +1,5 @@
 import { fmtDate, plural } from "./format.js";
+import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import React,{useEffect,useState} from "react";
 import {Flame,ShieldCheck,CalendarClock,Play,OctagonX,CheckCircle2} from "lucide-react";
 import "./chaos.css";
@@ -26,21 +27,20 @@ export function Chaos({api}){
   if(t)setForm(f=>({...f,kind,hypothesis:t.hypothesis,fault:t.fault,blast_percent:t.blast}));};
  const s=data.summary||{};
  return <section className="stack chaos">
-  <div className="row wrap"><Flame/><h2>Chaos game days</h2>
-   <span className="chaos-badge">Plan · approve · score · never injects faults</span></div>
-  <small>Design experiments with a hypothesis, bounded blast radius, guardrails and abort
+  <PageIntro note="Plan · approve · score · never injects faults">Design experiments with a hypothesis, bounded blast radius, guardrails and abort
    criteria. An administrator approves before scheduling; faults are run by your team with
    your own tooling (Chaos Mesh, Litmus, FIS, tabletop) — Virgo never injects anything.
-   Paste observation evidence afterwards for a resilience score.</small>
+   Paste observation evidence afterwards for a resilience score.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <article className="card row wrap chaos-card">
+  <StatBar>
    <span className="chaos-pill">{plural(s.total||0,"experiment")}</span>
    <span className={"chaos-pill"+(s.scheduled?" chaos-caution":"")}>{s.scheduled||0} approved/scheduled</span>
    <span className={"chaos-pill"+(s.completed?" chaos-ok":"")}>{s.completed||0} completed</span>
    <small className="right">{s.avg_score!=null?`Average resilience ${s.avg_score}/100`:"No scored game day yet"}</small>
-  </article>
-  <article className="card stack chaos-card">
-   <strong>New experiment plan</strong>
+  </StatBar>
+  <FormCard title="New experiment plan" open={!(data.experiments||[]).length}>
+   
    <div className="field-grid">
     <label>Template<select value={form.kind} onChange={e=>pick(e.target.value)}>
      {(data.templates||[]).map(t=><option key={t.kind} value={t.kind}>{t.title}</option>)}
@@ -72,8 +72,8 @@ export function Chaos({api}){
      <ShieldCheck size={15}/> Submit plan for approval</button>
     <button disabled={busy} onClick={()=>setForm(SAMPLE)}>Sample plan</button>
    </div>
-  </article>
-  {!(data.experiments||[]).length&&<article className="card">
+  </FormCard>
+  {!(data.experiments||[]).length&&<article className="card empty-state">
    <strong>No chaos experiments yet.</strong>
    <p>Start with the sample pod-kill plan in staging — small blast radius, clear abort criteria.</p></article>}
   {(data.experiments||[]).map(x=>{const p=x.plan||{},r=x.result||{};

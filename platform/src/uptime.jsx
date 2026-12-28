@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, StatBar } from "./page.jsx";
 import {Activity,Plus,RefreshCw,Archive,RotateCcw,Pause,Play,Globe} from "lucide-react";
 import "./uptime.css";
 const KINDS=["http","tcp","dns"];
@@ -28,11 +29,8 @@ export function Uptime({api}){
  const monitors=data.monitors||[],s=data.summary||{},regions=data.regions||[];
  const f=(k,v)=>setForm({...form,[k]:v});
  return <section className="stack uptime">
-  <div className="row wrap"><Activity/><h2>Uptime</h2>
-   <button className="right" disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
+  <StatBar>
    <span className="up-pill">{s.total||0} monitors</span>
    <span className="up-pill up-ok">{s.up||0} up</span>
    <span className={s.down?"up-pill up-bad":"up-pill"}>{s.down||0} down</span>
@@ -42,25 +40,22 @@ export function Uptime({api}){
    <span className="up-pill"><Globe size={12}/> Regions {s.regions||0}</span>
    <button disabled={busy} onClick={()=>act({action:"check_all"},"Sweep done.")}>
     <Play size={15}/> Check all now</button>
-  </div>
-  <details className="card up-card" open={!monitors.length}>
-   <summary>New monitor</summary>
-   <div className="stack">
+   <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
+  </StatBar>
+  <FormCard title="New monitor" open={!monitors.length}>
    <small>Checks run from this server. Regions are labels. Private and reserved targets are blocked.
     Repeated failures open an incident. Recovery closes unassigned incidents.</small>
-   <div className="row wrap">
-    <input value={form.name} placeholder="Name e.g. Storefront" aria-label="Monitor name"
-     style={{flex:1,minWidth:160}} onChange={e=>f("name",e.target.value)}/>
-    <select value={form.kind} aria-label="Kind" onChange={e=>f("kind",e.target.value)}>
-     {KINDS.map(k=><option key={k} value={k}>{k.toUpperCase()}</option>)}</select>
-    <input value={form.target} aria-label="Target" style={{flex:2,minWidth:220}}
+   <div className="fields">
+    <label className="field"><span>Monitor name</span><input value={form.name} placeholder="Name e.g. Storefront" style={{flex:1,minWidth:160}} onChange={e=>f("name",e.target.value)}/></label>
+    <label className="field"><span>Kind</span><select value={form.kind} onChange={e=>f("kind",e.target.value)}>
+     {KINDS.map(k=><option key={k} value={k}>{k.toUpperCase()}</option>)}</select></label>
+    <label className="field"><span>Target</span><input value={form.target} style={{flex:2,minWidth:220}}
      placeholder="https://app.example.com/health · host:port · domain"
-     onChange={e=>f("target",e.target.value)}/>
-    <select value={form.region} aria-label="Region"
-     onChange={e=>f("region",e.target.value)}>
-     {regions.map(r=><option key={r} value={r}>{r}</option>)}</select>
+     onChange={e=>f("target",e.target.value)}/></label>
+    <label className="field"><span>Region</span><select value={form.region} onChange={e=>f("region",e.target.value)}>
+     {regions.map(r=><option key={r} value={r}>{r}</option>)}</select></label>
    </div>
-   <div className="row wrap">
+   <div className="fields">
     <label>Every <input type="number" min="1" value={form.interval_minutes}
      aria-label="Interval minutes" style={{width:70}}
      onChange={e=>f("interval_minutes",Number(e.target.value))}/> min</label>
@@ -68,26 +63,22 @@ export function Uptime({api}){
      value={form.failure_threshold} aria-label="Failure threshold" style={{width:60}}
      onChange={e=>f("failure_threshold",Number(e.target.value))}/> failures</label>
     {form.kind==="http"&&<>
-     <input value={form.expected_status} placeholder="Expected HTTP (blank 2xx-3xx)"
-      aria-label="Expected status" style={{width:190}}
-      onChange={e=>f("expected_status",e.target.value)}/>
-     <input value={form.keyword} placeholder="Keyword in body (optional)"
-      aria-label="Keyword" onChange={e=>f("keyword",e.target.value)}/></>}
-    <input value={form.owner} placeholder="Owner" aria-label="Owner"
-     onChange={e=>f("owner",e.target.value)}/>
-    <select value={form.criticality} aria-label="Criticality"
-     onChange={e=>f("criticality",e.target.value)}>
+     <label className="field"><span>Expected status</span><input value={form.expected_status} placeholder="Expected HTTP (blank 2xx-3xx)" style={{width:190}}
+      onChange={e=>f("expected_status",e.target.value)}/></label>
+     <label className="field"><span>Keyword</span><input value={form.keyword} placeholder="Keyword in body (optional)" onChange={e=>f("keyword",e.target.value)}/></label></>}
+    <label className="field"><span>Owner</span><input value={form.owner} placeholder="Owner" onChange={e=>f("owner",e.target.value)}/></label>
+    <label className="field"><span>Criticality</span><select value={form.criticality} onChange={e=>f("criticality",e.target.value)}>
      {["low","medium","high","critical"].map(c=><option key={c} value={c}>{c}</option>)}
-    </select>
+    </select></label>
     <button disabled={busy||!form.name}
      onClick={async()=>{await act({action:"create",monitor:form},"Monitor created.");
       setForm({...form,name:""});}}><Plus size={15}/> Create monitor</button>
     <button disabled={busy} onClick={()=>act({action:"sample"},
      "Sample monitors loaded — run Check all.")}>Sample monitors</button>
    </div>
-   </div>
-  </details>
-  {!monitors.length&&<article className="card"><strong>No monitors yet.</strong>
+   
+  </FormCard>
+  {!monitors.length&&<article className="card empty-state"><strong>No monitors yet.</strong>
    <p>Create one above, or load the sample monitors.</p></article>}
   {monitors.map(m=>{const d=m.detail||{},st=m.stats||{};
    const state=m.status!=="active"?m.status:(m.last?m.last.status:"unchecked");
@@ -107,7 +98,7 @@ export function Uptime({api}){
     {m.last?.detail?.error?` — ${m.last.detail.error}`:""}
     {m.last?` · last checked ${String(m.last.checked_at).slice(0,16).replace("T"," ")}`:""}</small>
    <div className="row wrap" style={{alignItems:"center"}}>
-    <div className="up-spark" aria-label="Recent checks">
+    <div className="up-spark" role="img" aria-label="Recent checks">
      {(m.spark||[]).map((x,i)=><i key={i} className={x==="down"?"down":""}/>)}
      {!(m.spark||[]).length&&<small>No checks yet</small>}
     </div>

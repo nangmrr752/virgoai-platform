@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Archive,CloudUpload,Download,FileText,Play,RefreshCw,
  ShieldCheck,Trash2,Upload} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";
@@ -8,6 +9,9 @@ function download(name,body,type="application/json"){
  const a=document.createElement("a");
  a.href=URL.createObjectURL(blob);a.download=name;a.click();
  URL.revokeObjectURL(a.href);}
+const TARGET_LABELS={name:"Target name",endpoint:"Endpoint",bucket:"Bucket",
+ prefix:"Prefix",region:"Region",credential_ref:"Credential reference",
+ base_backup_ref:"Base backup reference",wal_archive_ref:"WAL archive reference"};
 export function BackupDr({api}){
  const [data,setData]=useState(null),[error,warn]=useState(""),
  [note,say]=useState(""),[busy,lock]=useState(false),
@@ -44,28 +48,27 @@ export function BackupDr({api}){
  if(!data)return <p>Loading backup &amp; DR…</p>;
  const s=data.summary||{};
  return <section className="stack alert-noise log-anomaly ai-defense backup-dr">
-  <div className="row wrap"><Archive/><h2>Backup &amp; DR</h2>
-   <span className="an-badge">admin</span></div>
-  <small>Real encrypted workspace backups: logical snapshot sealed
+  <PageIntro note="admin">Real encrypted workspace backups: logical snapshot sealed
    with AES-256-GCM from your passphrase (never stored), export /
    import, S3-compatible upload by env credential reference,
    scheduled backups, PITR metadata, and isolated restore dry-runs
    into TEMP tables in a rolled-back transaction — production is
    never overwritten. PITR beyond the snapshot instant still needs
-   database WAL archiving.</small>
+   database WAL archiving.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
+  <StatBar>
    <span className={"an-pill "+(s.within_rpo?"an-ok":
     s.within_rpo===false?"an-bad":"")}>
     RPO age {s.rpo_age_minutes??"—"}m / target {s.rpo_target_minutes||1440}m</span>
    <span className={"an-pill "+(s.within_rto?"an-ok":
     s.within_rto===false?"an-bad":"")}>
     RTO measured {s.rto_measured_minutes??"—"}m / target {s.rto_target_minutes||240}m</span>
-   <span className="an-pill">{s.succeeded||0} backup(s)</span>
-   <span className="an-pill">{s.targets||0} S3 target(s)</span>
-   <span className="an-pill an-ok">{s.restore_passed||0} restore proof(s)</span>
+   <span className="an-pill">{count(s.succeeded||0, "backup(s)")}</span>
+   <span className="an-pill">{count(s.targets||0, "S3 target(s)")}</span>
+   <span className="an-pill an-ok">{count(s.restore_passed||0, "restore proof(s)")}</span>
    {s.restore_failed>0&&<span className="an-pill an-bad">
-    {s.restore_failed} failed dry-run(s)</span>}
+    {count(s.restore_failed, "failed dry-run(s)")}</span>}
    <button disabled={busy} onClick={load}>
     <RefreshCw size={15}/> Refresh</button>
    <button disabled={busy} onClick={()=>act({action:"sample"},
@@ -74,41 +77,42 @@ export function BackupDr({api}){
    <button disabled={busy} onClick={()=>act(
     {action:"export_evidence"},"Evidence exported and downloaded.")}>
     <FileText size={14}/> Export evidence</button>
-  </div>
-  <article className="card stack an-card">
-   <strong><ShieldCheck size={15}/> Create / import encrypted backup</strong>
-   <div className="row wrap backup-form">
-    <input aria-label="Backup passphrase" type="password"
+  </StatBar>
+  <FormCard title={<><ShieldCheck size={15}/> Create / import encrypted backup</>} open={!(data.targets||[]).length}>
+   
+   <div className="fields">
+    <label className="field"><span>Backup passphrase</span><input type="password"
      placeholder="Passphrase (12+ chars, never stored)" value={pass}
-     onChange={e=>setPass(e.target.value)}/>
-    <select aria-label="Upload target" value={targetId}
+     onChange={e=>setPass(e.target.value)}/></label>
+    <label className="field"><span>Upload target</span><select value={targetId}
      onChange={e=>setTargetId(e.target.value)}>
      <option value="">No S3 upload</option>
      {(data.targets||[]).map(t=>
       <option key={t.id} value={t.id}>{t.name}</option>)}
-    </select>
+    </select></label>
     <button disabled={busy||pass.length<12} onClick={()=>act(
      {action:"create_backup",passphrase:pass,
       target_id:targetId?Number(targetId):null,
       upload:!!targetId},
      "Encrypted backup created and downloaded.")}>
      <Download size={14}/> Create + download</button>
-    <label className="backup-import"><Upload size={14}/> Import bundle
-     <input aria-label="Import backup bundle" type="file"
+    <label className="backup-file"><Upload size={14}/> Import bundle
+     <input hidden aria-label="Import backup bundle" type="file"
       accept=".json,application/json" disabled={busy||pass.length<12}
       onChange={e=>importFile(e.target.files?.[0])}/></label>
    </div>
    <small>Sessions and credential columns are stripped. Logical
     backups cap at 8 MB plaintext; larger databases use the
     pg_dump scripts / Helm CronJob.</small>
-  </article>
-  <h3>S3-compatible targets</h3>
+  </FormCard>
+  <h2>S3-compatible targets</h2>
   <article className="card stack an-card">
-   <div className="row wrap backup-form">
+   <div className="fields">
     {["name","endpoint","bucket","prefix","region","credential_ref",
      "base_backup_ref","wal_archive_ref"].map(k=>
-     <input key={k} aria-label={k} placeholder={k} value={target[k]}
-      onChange={e=>setTarget({...target,[k]:e.target.value})}/>)}
+     <label key={k} className="field"><span>{TARGET_LABELS[k]}</span>
+      <input value={target[k]}
+       onChange={e=>setTarget({...target,[k]:e.target.value})}/></label>)}
     <button disabled={busy} onClick={()=>act(
      {action:"create_target",...target},"S3 target saved.")}>
      Save target</button>
@@ -134,9 +138,9 @@ export function BackupDr({api}){
     {t.base_backup_ref?` · base ${t.base_backup_ref}`:""}
     {t.wal_archive_ref?` · WAL ${t.wal_archive_ref}`:""}</small>
   </article>)}
-  <h3>Schedule &amp; objectives</h3>
+  <h2>Schedule &amp; objectives</h2>
   {policy&&<article className="card stack an-card">
-   <div className="row wrap backup-form">
+   <div className="fields">
     <label><input type="checkbox" checked={!!policy.enabled}
      onChange={e=>setPolicy({...policy,enabled:e.target.checked})}/>
      {" "}scheduled</label>
@@ -146,17 +150,16 @@ export function BackupDr({api}){
       <input type="number" min="1" value={policy[k]}
        onChange={e=>setPolicy({...policy,[k]:Number(e.target.value)})}/>
       </label>)}
-    <input aria-label="Passphrase reference" placeholder="env:BACKUP_PASSPHRASE_MAIN"
+    <label className="field"><span>Passphrase reference</span><input placeholder="env:BACKUP_PASSPHRASE_MAIN"
      value={policy.passphrase_ref||""}
-     onChange={e=>setPolicy({...policy,passphrase_ref:e.target.value})}/>
-    <select aria-label="Schedule target"
-     value={policy.target_id||""}
+     onChange={e=>setPolicy({...policy,passphrase_ref:e.target.value})}/></label>
+    <label className="field"><span>Schedule target</span><select value={policy.target_id||""}
      onChange={e=>setPolicy({...policy,
       target_id:e.target.value?Number(e.target.value):null})}>
      <option value="">Store in Virgo only</option>
      {(data.targets||[]).map(t=>
       <option key={t.id} value={t.id}>{t.name}</option>)}
-    </select>
+    </select></label>
     <button disabled={busy} onClick={()=>act(
      {action:"save_policy",...policy},"Backup schedule saved.")}>
      Save schedule</button>
@@ -169,7 +172,8 @@ export function BackupDr({api}){
     "never from the database."}
     {policy.last_error?" · "+policy.last_error:""}</small>
   </article>}
-  <h3>Artifacts</h3>
+  <h2>Artifacts</h2>
+  {!(data.artifacts||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.artifacts||[]).map(a=><article key={a.id}
    className={"card stack an-card ad-actor ai-"+
     (a.status==="succeeded"?"low":"critical")}>
@@ -206,7 +210,8 @@ export function BackupDr({api}){
       <CloudUpload size={14}/> Upload {t.name}</button>)}
    </div>
   </article>)}
-  <h3>Restore dry-run evidence</h3>
+  <h2>Restore dry-run evidence</h2>
+  {!(data.runs||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.runs||[]).map(r=><article key={r.id}
    className={"card stack an-card ad-actor ai-"+
     (r.status==="passed"?"low":"critical")}>

@@ -1,11 +1,9 @@
-.onboarding-card{display:flex;flex-direction:column;gap:10px}
 .onboarding-card-head{display:flex;align-items:flex-start;gap:12px}
 .onboarding-card-head h2{margin:0}
-.onboarding-badge{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;color:var(--accent,#2563eb);background:color-mix(in srgb,var(--accent,#2563eb) 12%,transparent)}
 .onboarding-progress{height:8px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,currentColor 12%,transparent)}
-.onboarding-progress i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent,#2563eb),#7c3aed);transition:width .3s ease}
+.onboarding-progress i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .3s ease}
 .onboarding-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0;padding:0;list-style:none}
-.onboarding-steps li{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--border,#ddd);border-radius:12px;font-weight:600}
+.onboarding-steps li{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--radius-md);font-weight:600}
 .onboarding-steps li span{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:color-mix(in srgb,currentColor 8%,transparent)}
 .onboarding-steps li svg{width:16px;height:16px}
 .onboarding-steps li[data-state="done"]{border-color:color-mix(in srgb,#16a34a 45%,transparent)}
@@ -13,18 +11,18 @@
 .onboarding-steps li[data-state="skipped"]{opacity:.62}
 .onboarding-steps li small{margin-left:auto;font-weight:500;white-space:nowrap}
 .onboarding-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(8,12,24,.55);backdrop-filter:blur(4px)}
-.onboarding-dialog{display:flex;flex-direction:column;gap:14px;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid var(--border,#ddd);border-radius:20px;background:var(--surface,var(--bg,#fff));box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.onboarding-dialog{display:flex;flex-direction:column;gap:14px;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface,var(--bg,#fff));box-shadow:0 24px 70px rgba(0,0,0,.35)}
 .onboarding-dialog h2{margin:0;font-size:1.55rem}
 .onboarding-dialog p{margin:0;line-height:1.55}
-.onboarding-signal{padding:10px 12px;border-radius:12px;font-weight:700;background:color-mix(in srgb,var(--accent,#2563eb) 10%,transparent)}
+.onboarding-signal{padding:10px 12px;border-radius:var(--radius-md);font-weight:700;background:color-mix(in srgb,var(--accent,#2563eb) 10%,transparent)}
 .onboarding-dots{display:flex;gap:8px;margin:0;padding:0;list-style:none}
 .onboarding-dots li{flex:1}
-.onboarding-dots button{width:100%;height:30px;display:grid;place-items:center;border-radius:999px;border:1px solid var(--border,#ddd);background:transparent;cursor:pointer}
+.onboarding-dots button{width:100%;height:30px;display:grid;place-items:center;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer}
 .onboarding-dots button svg{width:15px;height:15px}
 .onboarding-dots li[data-state="done"] button{background:#16a34a;border-color:#16a34a;color:#fff}
 .onboarding-dots li[data-state="skipped"] button{opacity:.5}
 .onboarding-dots li[data-current] button{outline:2px solid var(--accent,#2563eb);outline-offset:2px}
-.onboarding-actions a.button{display:inline-flex;align-items:center;padding:8px 14px;border:1px solid var(--border,#ddd);border-radius:10px;text-decoration:none;color:inherit;font-weight:600}
+.onboarding-actions a.button{display:inline-flex;align-items:center;padding:8px 14px;border:1px solid var(--line);border-radius:var(--radius-md);text-decoration:none;color:inherit;font-weight:600}
 @media(max-width:640px){.onboarding-card-head{flex-wrap:wrap}.onboarding-card-head .primary{margin-left:0}.onboarding-steps{grid-template-columns:1fr 1fr}.onboarding-dialog{padding:16px}}
 
 .overview .setup-resume {

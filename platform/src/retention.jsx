@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Archive,FileText,Gavel,Play,RefreshCw,Scale,ShieldCheck,
  Trash2} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
@@ -29,24 +30,23 @@ export function Retention({api}){
  if(!data)return <p>Loading retention…</p>;
  const s=data.summary||{};
  return <section className="stack alert-noise log-anomaly ai-defense retention">
-  <div className="row wrap"><Archive/><h2>Retention &amp; legal hold</h2>
-   <span className="an-badge">govern</span></div>
-  <small>Set how long each data class is kept, dry-run the deletion
+  <PageIntro note="govern">Set how long each data class is kept, dry-run the deletion
    count, then let a different administrator approve the exact purge.
    An active legal hold overrides every policy — held rows are never
    deleted, even if the hold was placed after approval. Scheduled
    policies only create a pending-approval run; nothing deletes
-   itself. The audit log is append-only and never purged.</small>
+   itself. The audit log is append-only and never purged.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
+  <StatBar>
    <span className="an-pill">{s.enabled||0}/{s.policies||0} policies on</span>
    <span className="an-pill">{s.scheduled||0} scheduled</span>
    <span className={"an-pill "+(s.active_holds?"an-bad":"an-ok")}>
-    {s.active_holds||0} active hold(s)</span>
+    {count(s.active_holds||0, "active hold(s)")}</span>
    <span className="an-pill">{s.eligible||0} eligible</span>
    <span className="an-pill">{s.held||0} held</span>
    <span className="an-pill">{s.deletable||0} deletable</span>
-   <span className="an-pill">{s.pending_runs||0} pending purge(s)</span>
+   <span className="an-pill">{count(s.pending_runs||0, "pending purge(s)")}</span>
    <span className="an-pill">{s.deleted_total||0} deleted total</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
    {data.admin&&<button disabled={busy}
@@ -65,13 +65,12 @@ export function Retention({api}){
     onClick={()=>act({action:"export_evidence"},
      "Evidence exported and downloaded.")}>
     <FileText size={14}/> Export evidence</button>}
-  </div>
-  <h3>Data classes</h3>
-  {(data.classes||[]).map(c=><article key={c.key}
-   className={"card stack an-card ad-actor ai-"+
-    (c.hold?"critical":c.deletable>0?"high":"low")}>
-   <div className="row wrap"><strong>{c.label}</strong>
-    <span className="an-pill">{c.key}</span>
+  </StatBar>
+  <h2>Data classes</h2>
+  {!(data.classes||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
+  {!!(data.classes||[]).length&&<div className="card setting-list">
+  {(data.classes||[]).map(c=><div key={c.key} className="setting-row">
+   <div><div className="row wrap"><strong>{c.label}</strong>
     {c.hold&&<span className="an-pill an-bad"><Gavel size={12}/> legal hold</span>}
     {c.policy?<span className="an-pill">
      keep {c.policy.keep_days}d{c.policy.enabled?"":" · disabled"}
@@ -81,7 +80,7 @@ export function Retention({api}){
     {c.eligible!=null&&<span className="an-pill">
      {c.eligible} eligible · {c.held} held · {c.deletable} deletable</span>}
    </div>
-   <small>{c.description}</small>
+   <small>{c.description}</small></div>
    {data.admin&&<div className="row wrap retention-form">
     <input aria-label={`Keep days for ${c.label}`} type="number" min="1"
      placeholder={String(c.policy?.keep_days||c.default_days)}
@@ -102,7 +101,8 @@ export function Retention({api}){
       keep_days:c.policy.keep_days,enabled:false},"Policy disabled.")}>
      Disable</button>}
    </div>}
-  </article>)}
+  </div>)}
+  </div>}
   {(data.protected||[]).map(c=><article key={c.key}
    className="card stack an-card">
    <div className="row wrap"><ShieldCheck size={16}/>
@@ -110,25 +110,25 @@ export function Retention({api}){
     <span className="an-pill an-ok">protected · never purged</span></div>
    <small>{c.description}</small>
   </article>)}
-  <h3>Legal holds</h3>
-  {data.admin&&<article className="card stack an-card">
-   <strong><Scale size={15}/> Place legal hold</strong>
+  <h2>Legal holds</h2>
+  {data.admin&&<FormCard title={<><Scale size={15}/> Place legal hold</>} open={!(data.classes||[]).length}>
+   
    <div className="row wrap retention-form">
-    <input aria-label="Matter" placeholder="Matter"
+    <label className="field"><span>Matter</span><input placeholder="Matter"
      value={hold.matter}
-     onChange={e=>setHold({...hold,matter:e.target.value})}/>
-    <input aria-label="Custodian" placeholder="Custodian"
+     onChange={e=>setHold({...hold,matter:e.target.value})}/></label>
+    <label className="field"><span>Custodian</span><input placeholder="Custodian"
      value={hold.custodian}
-     onChange={e=>setHold({...hold,custodian:e.target.value})}/>
-    <select aria-label="Hold data class" value={hold.data_class}
+     onChange={e=>setHold({...hold,custodian:e.target.value})}/></label>
+    <label className="field"><span>Hold data class</span><select value={hold.data_class}
      onChange={e=>setHold({...hold,data_class:e.target.value})}>
      <option value="all">All data classes</option>
      {(data.classes||[]).map(c=>
       <option key={c.key} value={c.key}>{c.label}</option>)}
-    </select>
-    <input aria-label="Hold reason" placeholder="Reason (10+ chars)"
+    </select></label>
+    <label className="field"><span>Hold reason</span><input placeholder="Reason (10+ chars)"
      value={hold.reason}
-     onChange={e=>setHold({...hold,reason:e.target.value})}/>
+     onChange={e=>setHold({...hold,reason:e.target.value})}/></label>
     <button disabled={busy||!hold.matter||hold.reason.length<10}
      onClick={()=>act({action:"place_hold",...hold},
       "Legal hold placed; it overrides every retention policy.")}>
@@ -136,7 +136,7 @@ export function Retention({api}){
    </div>
    <small>Release needs a different administrator and a written
     reason.</small>
-  </article>}
+  </FormCard>}
   {(data.holds||[]).map(h=><article key={h.id}
    className={"card stack an-card ad-actor ai-"+
     (h.status==="active"?"critical":"low")}>
@@ -155,7 +155,8 @@ export function Retention({api}){
       "Legal hold released.")}>Release hold</button>
    </div>}
   </article>)}
-  <h3>Purge runs</h3>
+  <h2>Purge runs</h2>
+  {!(data.runs||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.runs||[]).slice(0,20).map(r=><article key={r.id}
    className="card stack an-card">
    <div className="row wrap"><strong>#{r.id} {r.trigger}</strong>
@@ -181,7 +182,7 @@ export function Retention({api}){
       <Trash2 size={14}/> Execute purge</button>}
    </div>}
   </article>)}
-  {(data.evidence||[]).length>0&&<><h3>Evidence exports</h3>
+  {(data.evidence||[]).length>0&&<><h2>Evidence exports</h2>
    {(data.evidence||[]).map(e=><article key={e.id}
     className="card stack an-card">
     <div className="row wrap"><strong>{e.title}</strong>

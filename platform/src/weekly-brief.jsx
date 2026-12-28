@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from "react";
-import {CalendarRange,RefreshCw,Archive,RotateCcw,Download,Sparkles,Clock} from "lucide-react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
+import {CalendarRange,RefreshCw,Archive,RotateCcw,Download,Sparkles} from "lucide-react";
 import "./weekly-brief.css";
 const lvlClass=l=>l==="critical"?"wb-bad":l==="high"||l==="medium"?"wb-warn":
  l==="low"?"wb-pill":"wb-ok";
@@ -22,17 +23,16 @@ export function WeeklyBrief({api}){
  const briefs=data.briefs||[],latest=briefs.find(b=>b.status==="active");
  const visible=showAll?briefs:briefs.slice(0,4);
  return <section className="stack weekly-brief">
-  <div className="row wrap"><CalendarRange/><h2>AI weekly ops brief</h2>
-   <span className="wb-badge">cross-module · cited [B1] · scheduled</span></div>
-  <small>One brief across incidents, changes, SLOs, uptime/journeys,
+  <PageIntro note="cross-module · cited [B1] · scheduled">One brief across incidents, changes, SLOs, uptime/journeys,
    pentest findings, SBOM, GitOps, secrets, certs and cloud cost. Every
    claim cites its evidence ref — AI summaries are citation-checked
    (invented refs stripped, uncited output discarded) and a deterministic
    template brief is the fallback. Schedule a weekly template brief, and
-   export any brief as Markdown or JSON.</small>
+   export any brief as Markdown or JSON.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="wb-pill">{briefs.length} brief(s)</span>
+  <StatBar>
+   <span className="wb-pill">{count(briefs.length, "brief(s)")}</span>
    {latest&&<span className={"wb-pill "+lvlClass(
      latest.detail?.health?.level==="healthy"?"ok":
      latest.detail?.health?.level==="watch"?"medium":"critical")}>
@@ -41,13 +41,13 @@ export function WeeklyBrief({api}){
      `scheduled ${DAYS[data.schedule.weekday]} ${String(data.schedule.hour_utc).padStart(2,"0")}:00 UTC`:
      "no schedule"}</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
-  </div>
-  <article className="card stack wb-card">
-   <strong>Generate brief</strong>
+  </StatBar>
+  <FormCard title="Generate brief" open={!briefs.length}>
+   
    <div className="row wrap">
     <label>Window <select value={windowDays} aria-label="Window days"
       onChange={e=>setWindowDays(Number(e.target.value))}>
-      {[1,7,14,30].map(d=><option key={d} value={d}>last {d} day(s)</option>)}
+      {[1,7,14,30].map(d=><option key={d} value={d}>last {count(d, "day(s)")}</option>)}
      </select></label>
     <label className="row"><input type="checkbox" checked={useAi}
       onChange={e=>setUseAi(e.target.checked)}/>
@@ -57,18 +57,17 @@ export function WeeklyBrief({api}){
       "Weekly ops brief generated.")}>
      <Sparkles size={15}/> Generate brief</button>
    </div>
-   <div className="row wrap">
-    <Clock size={15}/><strong>Weekly schedule</strong>
-    <label className="row"><input type="checkbox" checked={!!sched.enabled}
+   <div className="fields">
+        <label className="row"><input type="checkbox" checked={!!sched.enabled}
       disabled={!data.admin}
-      onChange={e=>setSched({...sched,enabled:e.target.checked})}/> Enabled</label>
-    <select value={sched.weekday} aria-label="Weekday" disabled={!data.admin}
+      onChange={e=>setSched({...sched,enabled:e.target.checked})}/> Weekly schedule</label>
+    <label className="field"><span>Weekday</span><select value={sched.weekday} disabled={!data.admin}
      onChange={e=>setSched({...sched,weekday:Number(e.target.value)})}>
-     {DAYS.map((d,i)=><option key={d} value={i}>{d}</option>)}</select>
-    <select value={sched.hour_utc} aria-label="Hour UTC" disabled={!data.admin}
+     {DAYS.map((d,i)=><option key={d} value={i}>{d}</option>)}</select></label>
+    <label className="field"><span>Hour UTC</span><select value={sched.hour_utc} disabled={!data.admin}
      onChange={e=>setSched({...sched,hour_utc:Number(e.target.value)})}>
      {Array.from({length:24},(_,h)=>
-      <option key={h} value={h}>{String(h).padStart(2,"0")}:00 UTC</option>)}</select>
+      <option key={h} value={h}>{String(h).padStart(2,"0")}:00 UTC</option>)}</select></label>
     <button disabled={busy||!data.admin} onClick={()=>act(
       {action:"schedule",...sched,window_days:windowDays},
       "Schedule saved — scheduled briefs use the cited template.")}>
@@ -76,8 +75,8 @@ export function WeeklyBrief({api}){
     {!data.admin&&<small>Administrator sets the schedule.</small>}
     {data.schedule?.next_run_at&&<small>Next run {String(data.schedule.next_run_at).slice(0,16).replace("T"," ")} UTC</small>}
    </div>
-  </article>
-  {!briefs.length&&<article className="card"><strong>No briefs yet.</strong>
+  </FormCard>
+  {!briefs.length&&<article className="card empty-state"><strong>No briefs yet.</strong>
    <p>Generate one above — it reads whatever modules already hold records
     and says so where a module is empty.</p></article>}
   {visible.map(b=>{const d=b.detail||{},h=d.health||{};
@@ -87,11 +86,11 @@ export function WeeklyBrief({api}){
       h.level==="watch"?"medium":"critical")}>
      health {h.score}/100 · {String(h.level||"").replace("_"," ")}</span>
     <span className="wb-pill">{b.source}{b.model?` · ${b.model}`:""}</span>
-    <span className="wb-pill">last {b.window_days} day(s)</span>
+    <span className="wb-pill">last {count(b.window_days, "day(s)")}</span>
     {b.status!=="active"&&<span className="wb-pill wb-off">{b.status}</span>}
     <small className="right">{String(b.created_at).slice(0,16).replace("T"," ")}</small>
    </div>
-   <div className="wb-bar" aria-label={`Health ${h.score} of 100`}>
+   <div className="wb-bar" role="img" aria-label={`Health ${h.score} of 100`}>
     <i className={h.score>=85?"wb-ok":h.score>=65?"wb-warn":"wb-bad"}
      style={{width:(h.score||0)+"%"}}/></div>
    <p className="wb-summary">{b.summary}</p>

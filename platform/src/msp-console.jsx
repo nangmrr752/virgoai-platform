@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Building2,FileText,Lock,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./msp-console.css";
@@ -29,52 +30,51 @@ export function MspConsole({api}){
  const s=data.summary||{};
  const tenantName=id=>(data.tenants||[]).find(t=>t.id===id)?.name||`#${id}`;
  return <section className="stack alert-noise log-anomaly ai-defense msp">
-  <div className="row wrap"><Building2/><h2>MSP console</h2>
-   <span className="an-badge">multi-tenant</span></div>
-  <small>Link client workspaces as tenants and see cross-tenant health,
+  <PageIntro note="multi-tenant">Link client workspaces as tenants and see cross-tenant health,
    incidents, findings, SLOs and connectors in one place. Tenant detail
    and client reports stay locked until delegated access is approved by
    a different administrator and unexpired — revoke or let it expire and
    the tenant locks again. Every query is scoped to your operator
-   workspace; no tenant can see another tenant.</small>
+   workspace; no tenant can see another tenant.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.tenants||0} tenant(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.tenants||0, "tenant(s)")}</span>
    <span className="an-pill an-ok">{s.active||0} unlocked</span>
    <span className={"an-pill "+(s.locked?"an-bad":"an-ok")}>
     {s.locked||0} locked</span>
-   <span className="an-pill">{s.pending_grants||0} pending grant(s)</span>
+   <span className="an-pill">{count(s.pending_grants||0, "pending grant(s)")}</span>
    <span className={"an-pill "+(s.at_risk?"an-bad":"an-ok")}>
     {s.at_risk||0} at risk</span>
-   <span className="an-pill">{s.open_incidents||0} open incident(s)</span>
-   <span className="an-pill">{s.open_findings||0} open finding(s)</span>
-   <span className="an-pill">{s.reports||0} report(s)</span>
+   <span className="an-pill">{count(s.open_incidents||0, "open incident(s)")}</span>
+   <span className="an-pill">{count(s.open_findings||0, "open finding(s)")}</span>
+   <span className="an-pill">{count(s.reports||0, "report(s)")}</span>
    <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
    {data.admin&&<button disabled={busy}
     onClick={()=>act({action:"sample"},
      "Sample tenants registered (synthetic client workspaces).")}>
     <Play size={15}/> Sample tenants</button>}
-  </div>
-  {data.admin&&<article className="card stack an-card">
-   <strong>Link client workspace</strong>
+  </StatBar>
+  {data.admin&&<FormCard title="Link client workspace" open={!(data.tenants||[]).length}>
+   
    <div className="row wrap msp-form">
-    <input aria-label="Tenant name" placeholder="Tenant name"
-     value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>
-    <input aria-label="Client workspace" placeholder="Client workspace"
+    <label className="field"><span>Tenant name</span><input placeholder="Tenant name"
+     value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
+    <label className="field"><span>Client workspace</span><input placeholder="Client workspace"
      value={form.client_team} list="msp-workspaces"
-     onChange={e=>setForm({...form,client_team:e.target.value})}/>
+     onChange={e=>setForm({...form,client_team:e.target.value})}/></label>
     <datalist id="msp-workspaces">
      {(data.workspaces||[]).map(w=><option key={w} value={w}/>)}
     </datalist>
-    <select aria-label="Tier" value={form.tier}
+    <label className="field"><span>Tier</span><select value={form.tier}
      onChange={e=>setForm({...form,tier:e.target.value})}>
      <option value="standard">Standard</option>
      <option value="premium">Premium</option>
      <option value="enterprise">Enterprise</option>
-    </select>
-    <input aria-label="Owner email" placeholder="Owner email"
+    </select></label>
+    <label className="field"><span>Owner email</span><input placeholder="Owner email"
      value={form.owner_email}
-     onChange={e=>setForm({...form,owner_email:e.target.value})}/>
+     onChange={e=>setForm({...form,owner_email:e.target.value})}/></label>
     <label><input type="checkbox" checked={form.create_workspace}
      onChange={e=>setForm({...form,create_workspace:e.target.checked})}/>
      create workspace</label>
@@ -85,7 +85,7 @@ export function MspConsole({api}){
    </div>
    <small>Linking never unlocks data by itself: a different
     administrator must approve the delegated-access grant.</small>
-  </article>}
+  </FormCard>}
   {(data.tenants||[]).map(t=><article key={t.id}
    className={"card stack an-card ad-actor ai-"+
     (!t.unlocked?"high":t.metrics?.health?.band==="critical"?"critical":
@@ -134,7 +134,8 @@ export function MspConsole({api}){
       status:"archived"},"Tenant archived.")}>Archive</button>}
    </div>
   </article>)}
-  <h3>Delegated access grants</h3>
+  <h2>Delegated access grants</h2>
+  {!(data.grants||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.grants||[]).slice(0,20).map(g=><article key={g.id}
    className="card stack an-card">
    <div className="row wrap"><strong>#{g.id} {tenantName(g.tenant_id)}</strong>
@@ -159,7 +160,7 @@ export function MspConsole({api}){
       Revoke</button>}
    </div>}
   </article>)}
-  {(data.reports||[]).length>0&&<><h3>Client reports</h3>
+  {(data.reports||[]).length>0&&<><h2>Client reports</h2>
    {(data.reports||[]).slice(0,10).map(r=><article key={r.id}
     className="card stack an-card">
     <div className="row wrap"><strong>{r.title}</strong>

@@ -4,6 +4,10 @@
  * and colour kept for status and the main action.
  */
 :root {
+  /* State text, readable on cards and on its own tint. */
+  --ok-text: #17603a;
+  --warn-text: #7f4e00;
+  --bad-text: #a01a11;
   --bg: #f5f7fa;
   --surface: #fff;
   --text: #182338;
@@ -33,6 +37,9 @@
   --shadow-lg: 0 20px 50px rgb(16 29 54 / 0.24);
 }
 [data-theme="dark"] {
+  --ok-text: #7ee2a8;
+  --warn-text: #ffc46b;
+  --bad-text: #ffaaa1;
   --bg: #0d1422;
   --surface: #151e2f;
   --text: #e8edf7;
@@ -344,7 +351,7 @@ main .row > button[aria-pressed="true"]:hover:not(:disabled) {
   flex: 0 0 auto;
 }
 /* An open incident gets the space; Ask Virgo brings the assistant back. */
-@media (min-width: 861px) and (max-width: 1500px) {
+@media (min-width: 861px) and (max-width: 1799px) {
   .security-console.sc-chat.has-detail .sc-body {
     grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
   }
@@ -1500,5 +1507,535 @@ main > .ops > small {
   }
   .monitor .ops-controls > .row > button {
     flex: 1 1 0;
+  }
+}
+
+/* ---------- Security: the open incident is the main panel ---------- */
+main .security-console section {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+main .security-console .pt-wrap > .pt-main,
+main .security-console .pt-wrap > .pt-side {
+  padding: 18px;
+}
+@media (min-width: 1281px) {
+  .security-console.sc-chat:not(.has-detail) .sc-body,
+  .security-console .pt-wrap {
+    grid-template-columns: clamp(340px, 24vw, 520px) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1800px) {
+  .security-console.sc-chat.has-detail .sc-body {
+    grid-template-columns: 340px minmax(0, 1fr) clamp(340px, 20vw, 520px);
+  }
+}
+.sc-detail {
+  container: incident / inline-size;
+}
+.response-columns,
+.response-columns > .stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.response-panel,
+.security-console .response :is(.commander, .root-cause, .remediation, .response-integrations, .recovery-evidence, .postmortem) {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.response-assign {
+  display: grid;
+  gap: 12px;
+}
+.response-assign > button {
+  justify-self: start;
+}
+@container incident (min-width: 640px) {
+  .response-assign {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) 220px auto;
+    align-items: end;
+  }
+  .security-console .sc-props {
+    grid-template-rows: auto auto;
+    grid-template-columns: none;
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: 2px 32px;
+  }
+}
+@container incident (min-width: 760px) {
+  .response-columns {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+@container incident (min-width: 1200px) {
+  .commander-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Service Desk: the ticket, with its actions beside it ---------- */
+main > .desk,
+main > .desk fieldset > .stack,
+.desk .desk-layout,
+.desk .desk-side,
+.desk .desk-stats {
+  gap: 16px;
+}
+main > .desk .card:not(.desk-list) {
+  padding: 18px;
+}
+.desk .desk-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 26%);
+  grid-template-rows: auto 1fr;
+}
+.desk-layout > .desk-side {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.desk-side .desk-pair {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desk-event {
+  padding-left: 14px;
+  border-left: 2px solid var(--line);
+}
+.desk .desk-list-head,
+.desk .desk-list button {
+  grid-template-columns: minmax(0, 1fr) 110px minmax(160px, 18%) 170px 16px;
+  gap: 16px;
+  padding: 14px 18px;
+}
+.desk-list-head {
+  display: grid;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--soft) 45%, var(--surface));
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.desk .desk-list .desk-list-head {
+  padding-block: 9px;
+}
+@container (max-width: 760px) {
+  .desk .desk-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+  .desk-layout > .desk-side {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .desk-list-head {
+    display: none;
+  }
+  .desk .desk-list button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 14px;
+  }
+}
+.response-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.response-due svg {
+  width: 16px;
+  height: 16px;
+}
+.commander-head .commander-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.commander-tools button {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .commander-head .commander-tools {
+    margin-left: 0;
+  }
+}
+/* The queue stays on screen from here up, so a close button is enough. */
+@media (min-width: 861px) {
+  .sc-detail-bar .sc-back {
+    display: none;
+  }
+  .sc-detail-bar .sc-close {
+    display: inline-flex;
+  }
+}
+main .pt-engagement {
+  justify-items: start;
+  text-align: left;
+}
+main .pt-engagement > :is(span, strong) {
+  display: block;
+}
+main .pt-engagement > span {
+  font-weight: 400;
+}
+.desk-layout :is(h1, h2) {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+/* ---------- Page shell: every feature page has the same title block ---------- */
+.page-title {
+  padding: 18px var(--page-pad) 0;
+}
+.page-title p {
+  margin: 2px 0 0;
+  max-width: 110ch;
+  color: var(--muted);
+}
+.page-title + * {
+  padding-top: 14px;
+}
+
+/* ---------- Feature pages (page.jsx): notes, numbers, forms ---------- */
+.page-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.page-about {
+  flex: 1 1 320px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.page-about > summary {
+  width: fit-content;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.page-about > div {
+  max-width: 110ch;
+  padding: 6px 0 2px;
+  line-height: 1.6;
+}
+.page-about strong::first-letter {
+  text-transform: uppercase;
+}
+.page-about p {
+  margin: 4px 0 0;
+}
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+.stat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.stat-list {
+  display: flex;
+  flex: 1 1 420px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 26px;
+  min-width: 0;
+}
+.stat-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.stat-item strong {
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.stat-item.alert strong {
+  color: #b3261e;
+}
+[data-theme="dark"] .stat-item.alert strong {
+  color: #ff9d94;
+}
+.stat-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+main .card.form-card > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px 10px;
+  width: 100%;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+main .card.form-card > summary::-webkit-details-marker {
+  display: none;
+}
+main .card.form-card > summary::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 2px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform var(--base);
+}
+main .card.form-card[open] > summary::before {
+  transform: rotate(45deg);
+}
+main .card.form-card > summary small {
+  color: var(--muted);
+  font-weight: 400;
+}
+main .card.form-card[open] > summary {
+  margin-bottom: 10px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  align-items: end;
+  gap: 12px 14px;
+}
+main .field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+main .field > :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  font-weight: 400;
+}
+.fields > button,
+.fields > label:not(.field):not(:has(> input:not([type="checkbox"], [type="file"]), > select)) {
+  justify-self: start;
+}
+.fields > :is(small, p, .field:has(> textarea)) {
+  grid-column: 1 / -1;
+}
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 28px 20px;
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--muted);
+  text-align: center;
+}
+main .empty-state strong {
+  color: var(--text);
+}
+main .empty-state :is(p, small) {
+  margin: 0;
+  max-width: 70ch;
+}
+/* Upload buttons and change summaries, shared by the import pages. */
+label[class$="-file"],
+label[class$="-upload"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+[class$="-diff"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--soft);
+}
+.rel-card,
+.demo-card,
+.mpwa-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+main .card.form-card > summary strong {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+/* Page bodies start on the same line and edge as the title above them. */
+.page-title + section,
+.page-title + .ops {
+  padding: 14px var(--page-pad) var(--page-pad);
+}
+/* Admin pages carry a fuller lead of their own; one description is enough. */
+.page-title:has(+ * .admin-lead) > p {
+  display: none;
+}
+.page-title:has(+ * .admin-lead) + * {
+  padding-top: 2px;
+}
+/* Settings that repeat per item: name on the left, control on the right. */
+.setting-list {
+  padding-block: 0;
+}
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.setting-row:first-child {
+  border-top: 0;
+}
+.setting-row > div {
+  min-width: 0;
+}
+.setting-row small {
+  color: var(--muted);
+}
+.setting-row input[type="number"] {
+  width: 96px;
+}
+@media (max-width: 760px) {
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Coloured edges mark what needs attention; healthy rows stay plain. */
+main .ad-actor:not(.critical, .high, .ai-critical, .ai-high) {
+  border-left: 1px solid var(--line);
+}
+main .la-chain:not(.critical, .high),
+main .mpwa-item:not(.critical, .high) {
+  border-left: 1px solid var(--line);
+}
+.demo-studio .demo-records {
+  gap: 0;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.demo-studio .demo-records .demo-record {
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+}
+.demo-studio .demo-record + .demo-record {
+  border-top: 1px solid var(--line);
+}
+.demo-studio .demo-open {
+  min-height: var(--control);
+  border-color: var(--line);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}
+.pt-main > .tabs {
+  margin: 14px 0;
+}
+.pt-wrap .pt-card {
+  border-color: var(--line);
+  background: var(--surface);
+}
+.pt-mission button {
+  padding-inline: 10px;
+  font-size: var(--fs-sm);
+}
+/* Facts are plain text; only a state that has a colour is drawn as a pill. */
+main article [class$="-pill"],
+main article [class$="-pill "],
+main .setting-row [class$="-pill"],
+main .comp-row > .comp-tags > .comp-pill {
+  padding: 0;
+  background: none !important;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+main article .row.wrap:has(> [class*="-pill"]) {
+  column-gap: 14px;
+}
+.pt-side-head {
+  flex-wrap: wrap;
+}
+main .ad-actor:is(.critical, .ai-critical) {
+  border-left: 3px solid #b3261e;
+}
+main .ad-actor:is(.high, .ai-high) {
+  border-left: 3px solid #d98a1f;
+}
+main .pt-mission-blocker,
+main .pt-mission-blockers {
+  color: var(--bad-text);
+}
+main [class$="-off"][class*="-pill"] {
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  color: var(--text);
+}
+.comp-row > .comp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+main > p {
+  padding: 14px var(--page-pad);
+  color: var(--muted);
+}
+main .pt-engagement {
+  justify-content: start;
+}
+@media (min-width: 1281px) {
+  main .pt-mission-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

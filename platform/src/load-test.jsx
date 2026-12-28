@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro } from "./page.jsx";
 import {Copy,Download,Gauge,ShieldCheck,Trash2} from "lucide-react";
 import "./ai-defense.css";import "./release-automation.css";import "./load-test.css";
 export function LoadTest({api}){
@@ -26,18 +27,17 @@ export function LoadTest({api}){
  const admin=data.admin,runs=data.runs||[],caps=data.caps||{};
  const chosen=(data.scenarios||[]).find(s=>s.key===scenario);
  return <section className="stack alert-noise log-anomaly ai-defense release-auto load-test">
-  <div className="row wrap"><Gauge/><h2>Load test harness</h2>
-   <span className="an-badge">local only · bounded · read only</span></div>
-  <small>Run a safe, bounded load check against this server's own fixed
+  <PageIntro note="local only · bounded · read only">Run a safe, bounded load check against this server's own fixed
    local scenarios — health, session state, app shell, executor registry
    and vendor validation APIs. Arbitrary URLs are refused; caps are
    {caps.requests} requests, concurrency {caps.concurrency},
    {caps.rps} rps, {Math.round((caps.duration_ms||0)/1000)}s.
-   This is a local capacity check, not a production load test.</small>
+   This is a local capacity check, not a production load test.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   {!admin&&<small>Administrator required to run or delete load tests.</small>}
-  <article className="rel-card">
-   <h3>Run load test</h3>
+  <FormCard title="Run load test" open={!runs.length}>
+   
    <div className="rel-form">
     <label>Scenario
      <select value={scenario} onChange={e=>setScenario(e.target.value)}>
@@ -70,8 +70,8 @@ export function LoadTest({api}){
      "Load test finished.")}>
      <Gauge size={15}/> {busy?"Running…":"Run load test"}</button>
    </div>
-  </article>
-  {!runs.length&&<p>No load test yet. Run a bounded local scenario above.</p>}
+  </FormCard>
+  {!runs.length&&<p className="card empty-state">No load test yet. Run a bounded local scenario above.</p>}
   {runs.map(run=>{const m=run.metrics||{};
    return <article key={run.id} className="rel-card">
     <div className="row wrap"><h3>{run.scenario}</h3>

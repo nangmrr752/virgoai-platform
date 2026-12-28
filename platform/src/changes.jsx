@@ -1,4 +1,5 @@
 import { fmtDate, plural } from "./format.js";
+import { PageIntro } from "./page.jsx";
 import React, { useEffect, useState } from "react";
 import {
   CalendarClock, RefreshCw, ShieldAlert, Snowflake, Sparkles, Link2,
@@ -135,10 +136,7 @@ export function Changes({ api }) {
 
   return (
     <section className="stack chg">
-      <div className="row wrap">
-        <CalendarClock />
-        <h2>Change intelligence</h2>
-        <span className="right row wrap">
+      <PageIntro actions={<><span className="right row wrap">
           <button disabled={busy} onClick={() => act({ action: "sync" })}>
             <RefreshCw /> {busy ? "Working…" : "Sync GitLab / Jenkins"}
           </button>
@@ -149,14 +147,13 @@ export function Changes({ api }) {
             onClick={() => setShowForm(!showForm)}>
             Plan a change
           </button>
-        </span>
-      </div>
-      <small>
+        </span></>}>
         Every change is scored from diff size, criticality, recent and open
         incidents, SLO budget, on-call coverage, time window, rollback plan
         and tests. Freeze windows block; an admin override needs a reason
         and is audited.
-      </small>
+      </PageIntro>
+      
       {activeFreezes.length > 0 && (
         <div className="card chg-freeze-banner" role="alert">
           <Snowflake />
@@ -192,8 +189,8 @@ export function Changes({ api }) {
         >
           <h3>Plan a change</h3>
           <div className="chg-grid">
-            {field("Title", <input required maxLength={240} value={form.title} onChange={set("title")} placeholder="Deploy checkout API v2.4" />)}
-            {field("Service", <input required maxLength={120} value={form.service} onChange={set("service")} placeholder="checkout-api" />)}
+            {field("Title", <label className="field"><span>Deploy checkout API v2.4</span><input required maxLength={240} value={form.title} onChange={set("title")} placeholder="Deploy checkout API v2.4" /></label>)}
+            {field("Service", <label className="field"><span>Checkout-api</span><input required maxLength={120} value={form.service} onChange={set("service")} placeholder="checkout-api" /></label>)}
             {field("Environment", <input maxLength={60} value={form.environment} onChange={set("environment")} />)}
             {field("Criticality", (
               <select value={form.criticality} onChange={set("criticality")}>
@@ -206,10 +203,10 @@ export function Changes({ api }) {
                 {["passed", "failed", "unknown", "none"].map((x) => <option key={x}>{x}</option>)}
               </select>
             ))}
-            {field("Changed files", <input type="number" min="0" value={form.diff_files} onChange={set("diff_files")} placeholder="optional" />)}
-            {field("Changed lines", <input type="number" min="0" value={form.diff_lines} onChange={set("diff_lines")} placeholder="optional" />)}
+            {field("Changed files", <label className="field"><span>Optional</span><input type="number" min="0" value={form.diff_files} onChange={set("diff_files")} placeholder="optional" /></label>)}
+            {field("Changed lines", <label className="field"><span>Optional</span><input type="number" min="0" value={form.diff_lines} onChange={set("diff_lines")} placeholder="optional" /></label>)}
           </div>
-          {field("Rollback plan", <textarea rows={2} maxLength={2000} value={form.rollback_plan} onChange={set("rollback_plan")} placeholder="How to undo this change, step by step" />)}
+          {field("Rollback plan", <label className="field"><span>How to undo this change, step by step</span><textarea rows={2} maxLength={2000} value={form.rollback_plan} onChange={set("rollback_plan")} placeholder="How to undo this change, step by step" /></label>)}
           <div className="row wrap">
             <button className="primary" disabled={busy}>Score this change</button>
             <button type="button" disabled={busy} onClick={() => setShowForm(false)}>Cancel</button>
@@ -240,7 +237,7 @@ export function Changes({ api }) {
       )}
       {[...byDay.entries()].map(([label, items]) => (
         <div key={label} className="stack">
-          <h3 className="chg-day">{label}</h3>
+          <h2 className="chg-day">{label}</h2>
           {items.map((c) => (
             <article key={c.id} className="card stack chg-item">
               <div className="row wrap">
@@ -381,7 +378,7 @@ export function Changes({ api }) {
             }}
           >
             <div className="chg-grid">
-              {field("Name", <input required maxLength={120} value={freeze.name} onChange={setF("name")} placeholder="Khmer New Year freeze" />)}
+              {field("Name", <label className="field"><span>Khmer New Year freeze</span><input required maxLength={120} value={freeze.name} onChange={setF("name")} placeholder="Khmer New Year freeze" /></label>)}
               {field("Service (blank = all)", <input maxLength={120} value={freeze.service} onChange={setF("service")} />)}
               {field("Starts", <input type="datetime-local" required value={freeze.starts_at} onChange={setF("starts_at")} />)}
               {field("Ends", <input type="datetime-local" required value={freeze.ends_at} onChange={setF("ends_at")} />)}

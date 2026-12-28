@@ -1,4 +1,5 @@
 import { fmtDate } from "./format.js";
+import { FormCard, PageIntro } from "./page.jsx";
 import React, { useEffect, useState } from "react";
 import { Layers, ShieldAlert, GitCompareArrows, Upload } from "lucide-react";
 import "./iac.css";
@@ -43,21 +44,18 @@ export function Iac({ api }) {
   };
   return (
     <section className="stack iac">
-      <div className="row wrap">
-        <Layers /><h2>Terraform / Ansible plans &amp; drift</h2>
-        <span className="iac-badge">never applies</span>
-      </div>
-      <small>
+      <PageIntro note="never applies">
         Paste or upload <code>terraform show -json &lt;planfile&gt;</code> or{" "}
         <code>ansible-playbook --check --diff</code> output. Virgo scores
         destructive, replacement and public-exposure risk, compares with
         the previous snapshot for drift, links the plan to the change
         calendar and records approval. Raw attribute values are never
         stored, and Virgo never runs terraform or ansible.
-      </small>
+      </PageIntro>
+      
       {error && <p role="alert">{error}</p>}
       {note && <p role="status">{note}</p>}
-      <form className="card stack iac-form" onSubmit={(e) => {
+      <FormCard title="Import a plan" open={!plans.length}><form className="stack iac-form" onSubmit={(e) => {
         e.preventDefault();
         act({ action: "ingest", ...form }, "Plan ingested — review the gate, then approve or reject.")
           .then(() => setForm({ ...form, content: "" }));
@@ -87,8 +85,8 @@ export function Iac({ api }) {
               Load sample plan
             </button>}
         </div>
-      </form>
-      {!plans.length && <p className="card">No IaC plans yet. Ingest your first Terraform plan or Ansible check run above.</p>}
+      </form></FormCard>
+      {!plans.length && <p className="card empty-state">No IaC plans yet. Ingest your first Terraform plan or Ansible check run above.</p>}
       {plans.map((p) => (
         <article className="card stack iac-plan" key={p.id}>
           <div className="row wrap">

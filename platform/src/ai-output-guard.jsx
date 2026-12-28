@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { PageIntro, StatBar, count } from "./page.jsx";
 import {ShieldAlert,Play,RefreshCw,KeyRound} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./ai-output-guard.css";
@@ -20,20 +21,19 @@ export function AiOutputGuard({api}){
   source,destination,agent_name:"support-copilot",content,...extra},
   "Output evaluated.");
  return <section className="stack alert-noise log-anomaly ai-defense ai-output-guard">
-  <div className="row wrap"><ShieldAlert/><h2>AI output data-leak guard</h2>
-   <span className="an-badge">defense vs AI agents</span></div>
-  <small>Inspects model, tool and RAG output before it reaches an internal,
+  <PageIntro note="defense vs AI agents">Inspects model, tool and RAG output before it reaches an internal,
    external or public destination — secrets, PII, payment and health data,
    source code, internal documents, canary tokens and system-prompt leakage.
    Classification labels and destination policies decide allow, warn, redact,
    exact approval or block. Raw output is never stored; only a redacted
-   excerpt and content hash are kept.</small>
+   excerpt and content hash are kept.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   {token&&<p role="status">SDK token shown once: <code>{token}</code><br/>
    <small>POST /api/output-guard/evaluate with Bearer token. Store it as a secret.</small></p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.policies||0} policy(ies)</span>
-   <span className="an-pill">{s.evaluations||0} evaluation(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.policies||0, "policy(ies)")}</span>
+   <span className="an-pill">{count(s.evaluations||0, "evaluation(s)")}</span>
    <span className={"an-pill "+(s.pending?"an-warn":"an-ok")}>{s.pending||0} pending approval</span>
    <span className={"an-pill "+(s.blocked?"an-bad":"an-ok")}>{s.blocked||0} blocked</span>
    <span className="an-pill">{s.redacted||0} redacted</span>
@@ -43,7 +43,7 @@ export function AiOutputGuard({api}){
     <Play size={15}/> Sample policies</button>}
    {data.admin&&<button disabled={busy} onClick={()=>act({action:"token"},"SDK token rotated.")}>
     <KeyRound size={15}/> {data.token_configured?"Rotate":"Create"} SDK token</button>}
-  </div>
+  </StatBar>
   {(data.policies||[]).map(p=><article key={p.id} className="card stack an-card">
    <div className="row wrap"><strong>{p.name}</strong>
     <span className="an-pill">{p.destination}</span>
@@ -83,6 +83,6 @@ export function AiOutputGuard({api}){
     <button disabled={busy} onClick={()=>act({action:"reject",id:e.id},"Rejected.")}>Reject</button>
    </div>}
   </article>)}
-  {!(data.policies||[]).length&&<p>No output policies yet. Create the sample policies to preview destination decisions.</p>}
+  {!(data.policies||[]).length&&<p className="card empty-state">No output policies yet. Create the sample policies to preview destination decisions.</p>}
  </section>;
 }

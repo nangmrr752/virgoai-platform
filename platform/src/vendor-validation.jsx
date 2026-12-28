@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {BadgeCheck,Download,Play,PlugZap,RefreshCw,Search,ShieldCheck,
  Trash2} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";
@@ -35,18 +36,17 @@ export function VendorValidation({api}){
  const s=data.summary||{},admin=data.admin;
  const probe=(data.catalog||[]).find(c=>c.key===form.vendor_key);
  return <section className="stack alert-noise log-anomaly ai-defense vendor-validation">
-  <div className="row wrap"><PlugZap/><h2>Live vendor validation</h2>
-   <span className="an-badge">credential-ref · proof expiry</span></div>
-  <small>Read-only identity/health probes for Slack, Jira, ServiceNow,
+  <PageIntro note="credential-ref · proof expiry">Read-only identity/health probes for Slack, Jira, ServiceNow,
    Splunk and cloud/network/security vendors. Credentials are named
    server environment references only — values are never stored or shown.
    <strong> live-verified</strong> means the real vendor endpoint answered
    2xx with the expected shape; simulated evidence never counts as live
-   proof, and proof expires until revalidated.</small>
+   proof, and proof expires until revalidated.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
+  <StatBar>
    <span className="an-pill an-ok">{s.live_verified||0} live-verified</span>
-   <span className="an-pill">{s.targets||0} target(s)</span>
+   <span className="an-pill">{count(s.targets||0, "target(s)")}</span>
    <span className="an-pill">{s.categories||0} categories</span>
    <span className={"an-pill "+(s.due?"an-warn":"")}>{s.due||0} due</span>
    <span className="an-pill an-warn">{s.simulated||0} simulated</span>
@@ -61,7 +61,7 @@ export function VendorValidation({api}){
     <BadgeCheck size={15}/> Revalidate due</button>
    <button disabled={busy} onClick={()=>act({action:"export_evidence"},
     "Evidence pack downloaded.")}><Download size={14}/> Evidence</button>
-  </div>
+  </StatBar>
   {!admin&&<small>Administrator required to add targets or run probes.
    You can inspect proof labels and evidence.</small>}
   <article className="card stack an-card">
@@ -75,8 +75,8 @@ export function VendorValidation({api}){
     <span>Secrets<strong>env refs only, never stored</strong></span>
    </div>
   </article>
-  <article className="card stack an-card">
-   <strong>Add validation target</strong>
+  <FormCard title="Add validation target" open={!(data.targets||[]).length}>
+   
    <div className="row wrap vendor-form">
     <label>Vendor<select value={form.vendor_key} disabled={!admin}
      onChange={e=>setForm({...form,vendor_key:e.target.value,endpoint:"",
@@ -104,7 +104,7 @@ export function VendorValidation({api}){
    </div>
    {probe&&<small>{probe.description} Probe: {probe.method} {probe.probe_path}
     {" "}· auth {probe.auth_type} · expects {probe.expect_keys.join(", ")||"2xx"}</small>}
-  </article>
+  </FormCard>
   <div className="row wrap vendor-tools">
    <label className="vendor-search"><Search size={15}/>
     <input value={query} placeholder="Search targets…" aria-label="Search targets"

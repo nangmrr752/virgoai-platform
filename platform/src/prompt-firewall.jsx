@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Flame,Play,RefreshCw,ShieldCheck,ShieldX,KeyRound} from "lucide-react";
 import "./alert-noise.css";import "./log-anomaly.css";import "./ai-defense.css";
 import "./prompt-firewall.css";
@@ -31,19 +32,18 @@ export function PromptFirewall({api}){
    tool:form.tool_name?{name:form.tool_name,args}:undefined},
    "Evaluated.");};
  return <section className="stack alert-noise log-anomaly ai-defense prompt-firewall">
-  <div className="row wrap"><Flame/><h2>Prompt &amp; tool firewall</h2>
-   <span className="an-badge">defense vs AI agents</span></div>
-  <small>Inspects untrusted content — prompts, RAG documents, webpages,
+  <PageIntro note="defense vs AI agents">Inspects untrusted content — prompts, RAG documents, webpages,
    emails, tickets and tool outputs — plus exact tool calls before an AI
    agent acts. Deterministic signals catch instruction hijack, secret
    extraction, memory/RAG poisoning, tool escalation and exfiltration;
    untrusted sources are amplified. Decisions: allow, warn, require
    approval (exact call bound by hash, different operator, consumed once),
    or block with a deduped incident. Virgo decides; your app enforces via
-   the evaluate API.</small>
+   the evaluate API.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <div className="row wrap">
-   <span className="an-pill">{s.evaluations||0} evaluation(s)</span>
+  <StatBar>
+   <span className="an-pill">{count(s.evaluations||0, "evaluation(s)")}</span>
    <span className={"an-pill "+(s.blocked?"an-bad":"an-ok")}>{s.blocked||0} blocked</span>
    <span className="an-pill an-warn">{s.pending||0} pending approval</span>
    <span className="an-pill">{s.warned||0} warned</span>
@@ -57,51 +57,49 @@ export function PromptFirewall({api}){
    {data.admin&&<button disabled={busy}
      onClick={()=>act({action:"token"},"Evaluate token rotated.")}>
      <KeyRound size={15}/> Rotate evaluate token</button>}
-  </div>
-  <article className="card stack an-card">
-   <div className="row wrap"><ShieldCheck/><strong>Evaluate content / exact tool call</strong>
-    <span className="an-pill">POST /api/prompt-firewall/evaluate</span></div>
-   <div className="row wrap">
-    <select aria-label="Source" value={form.source}
+  </StatBar>
+  <FormCard title="Evaluate content / exact tool call" note="POST /api/prompt-firewall/evaluate" open={!evals.length}>
+   
+   <div className="fields">
+    <label className="field"><span>Source</span><select value={form.source}
      onChange={e=>sf("source",e.target.value)}>
-     {SOURCES.map(x=><option key={x} value={x}>{x}</option>)}</select>
-    <input aria-label="Actor" placeholder="actor (user/ip)" value={form.actor}
-     onChange={e=>sf("actor",e.target.value)}/>
-    <input aria-label="Agent" placeholder="agent name" value={form.agent}
-     onChange={e=>sf("agent",e.target.value)}/>
-    <input aria-label="Tool name" placeholder="tool name (optional)"
-     value={form.tool_name} onChange={e=>sf("tool_name",e.target.value)}/>
-    <input aria-label="Tool args JSON" placeholder='args JSON {"query":"…"}'
-     value={form.args} onChange={e=>sf("args",e.target.value)}/>
+     {SOURCES.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+    <label className="field"><span>Actor</span><input placeholder="actor (user/ip)" value={form.actor}
+     onChange={e=>sf("actor",e.target.value)}/></label>
+    <label className="field"><span>Agent</span><input placeholder="agent name" value={form.agent}
+     onChange={e=>sf("agent",e.target.value)}/></label>
+    <label className="field"><span>Tool name</span><input placeholder="tool name (optional)"
+     value={form.tool_name} onChange={e=>sf("tool_name",e.target.value)}/></label>
+    <label className="field"><span>Tool args JSON</span><input placeholder='args JSON {"query":"…"}'
+     value={form.args} onChange={e=>sf("args",e.target.value)}/></label>
    </div>
-   <textarea aria-label="Content" rows={4} value={form.content}
-    onChange={e=>sf("content",e.target.value)}/>
+   <label className="field"><span>Content</span><textarea rows={4} value={form.content}
+    onChange={e=>sf("content",e.target.value)}/></label>
    <div className="row wrap"><button disabled={busy} onClick={evaluate}>
     <ShieldCheck size={15}/> Evaluate</button>
     <small>Approval binds tool + canonical args + content hash; changing
      any argument invalidates it.</small></div>
-  </article>
-  {data.admin&&<article className="card stack an-card">
-   <div className="row wrap"><ShieldX/><strong>Policies (tighten only)</strong>
-    <span className="an-pill">never loosen defaults</span></div>
-   <div className="row wrap">
-    <input aria-label="Policy name" value={policy.name}
-     onChange={e=>setPolicy({...policy,name:e.target.value})}/>
-    <select aria-label="Policy source" value={policy.source}
+  </FormCard>
+  {data.admin&&<FormCard title="Policies (tighten only)" note="never loosen defaults">
+   
+   <div className="fields">
+    <label className="field"><span>Policy name</span><input value={policy.name}
+     onChange={e=>setPolicy({...policy,name:e.target.value})}/></label>
+    <label className="field"><span>Policy source</span><select value={policy.source}
      onChange={e=>setPolicy({...policy,source:e.target.value})}>
      <option value="any">any source</option>
-     {SOURCES.map(x=><option key={x} value={x}>{x}</option>)}</select>
-    <input aria-label="Tool pattern" placeholder="tool contains…"
+     {SOURCES.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+    <label className="field"><span>Tool pattern</span><input placeholder="tool contains…"
      value={policy.tool_pattern}
-     onChange={e=>setPolicy({...policy,tool_pattern:e.target.value})}/>
+     onChange={e=>setPolicy({...policy,tool_pattern:e.target.value})}/></label>
     <label>Min score <input type="number" min="0" max="100"
      value={policy.min_score}
      onChange={e=>setPolicy({...policy,min_score:Number(e.target.value)})}/></label>
-    <select aria-label="Policy decision" value={policy.decision}
+    <label className="field"><span>Policy decision</span><select value={policy.decision}
      onChange={e=>setPolicy({...policy,decision:e.target.value})}>
      <option value="warn">warn</option>
      <option value="require_approval">require approval</option>
-     <option value="block">block</option></select>
+     <option value="block">block</option></select></label>
     <button disabled={busy}
      onClick={()=>act({action:"policy",...policy},"Policy saved.")}>Save policy</button>
    </div>
@@ -113,7 +111,7 @@ export function PromptFirewall({api}){
     <button disabled={busy}
      onClick={()=>act({action:"policy_toggle",id:p.id},"Policy toggled.")}>
      {p.enabled?"Disable":"Enable"}</button></div>)}
-  </article>}
+  </FormCard>}
   {evals.map(e=><article key={e.id}
     className={"card stack an-card ad-actor pf-"+e.decision}>
    <div className="row wrap"><strong>{e.decision.replaceAll("_"," ")}</strong>
@@ -139,7 +137,7 @@ export function PromptFirewall({api}){
      onClick={()=>act({action:"reject",id:e.id},"Exact call rejected.")}>
      Reject</button></div>}
   </article>)}
-  {!evals.length&&<article className="card stack an-card">
+  {!evals.length&&<article className="card empty-state">
    <strong>No evaluations yet</strong>
    <small>Run the sample attacks or evaluate content above. Wire your AI
     app to POST /api/prompt-firewall/evaluate with the evaluate token

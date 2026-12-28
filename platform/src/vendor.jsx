@@ -1,4 +1,5 @@
 import { fmtDate, plural } from "./format.js";
+import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import React,{useEffect,useState} from "react";
 import {Building2,ReceiptText,Archive,RotateCcw,Copy} from "lucide-react";
 import "./vendor.css";
@@ -23,15 +24,14 @@ export function Vendors({api}){
  const s=data.summary||{};
  const money=(c,n)=>`${c||"USD"} ${Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2})}`;
  return <section className="stack vendor">
-  <div className="row wrap"><Building2/><h2>Vendor risk &amp; SLA credits</h2>
-   <span className="vendor-badge">Track · calculate · draft · never files claims</span></div>
-  <small>Register vendor contracts with SLA targets and monthly fees, log outages, and
+  <PageIntro note="Track · calculate · draft · never files claims">Register vendor contracts with SLA targets and monthly fees, log outages, and
    Virgo calculates monthly uptime, credit tiers (10/25/50% of fee) and a claim draft.
    Risk score weighs criticality, spend concentration, renewal horizon, exit-plan and
    owner gaps, data sensitivity and SLA breaches. Review contract terms before sending
-   any claim — Virgo never contacts vendors itself.</small>
+   any claim — Virgo never contacts vendors itself.</PageIntro>
+  
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  <article className="card row wrap vendor-card">
+  <StatBar>
    <span className="vendor-pill">{plural(s.total||0,"active vendor")}</span>
    <span className="vendor-pill">{money("USD",s.monthly_fee)}/mo fees</span>
    <span className={"vendor-pill "+(s.breaches?"vendor-breach":"vendor-ok")}>
@@ -41,9 +41,9 @@ export function Vendors({api}){
    <span className="vendor-pill">{plural(s.renewals_90d||0,"renewal")} in 90 days</span>
    <label className="right inline-field">Period <input type="month" value={period}
     onChange={e=>{setPeriod(e.target.value);load(e.target.value);}}/></label>
-  </article>
-  <article className="card stack vendor-card">
-   <strong>Register vendor contract</strong>
+  </StatBar>
+  <FormCard title="Register vendor contract" open={!(data.vendors||[]).length}>
+   
    <div className="field-grid">
     <label>Vendor<input placeholder="Vendor name" value={form.name} onChange={e=>set("name",e.target.value)}/></label>
     <label>Service<input placeholder="Service bought" value={form.service}
@@ -75,8 +75,8 @@ export function Vendors({api}){
      <Building2 size={15}/> Register vendor</button>
     <button disabled={busy} onClick={()=>setForm(SAMPLE)}>Sample vendor</button>
    </div>
-  </article>
-  {!(data.vendors||[]).length&&<article className="card">
+  </FormCard>
+  {!(data.vendors||[]).length&&<article className="card empty-state">
    <strong>No vendors registered yet.</strong>
    <p>Start with your most critical provider — cloud, payments, DNS — and its contracted SLA.</p></article>}
   {(data.vendors||[]).map(v=>{const d=v.detail||{},c=v.credit||{},r=v.risk||{};
