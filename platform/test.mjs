@@ -8613,6 +8613,9 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
   assert.equal(translatePhrase("en", "Refresh"), "Refresh");
   assert.equal(translatePhrase("km", "Some untranslated sentence"), "Some untranslated sentence"); // English fallback
   assert.equal(translatePhrase("km", "123"), "123");
+  // One Khmer word for "ticket": សំណើ.
+  for (const file of ["i18n.js", "i18n-pages.js"])
+    assert.doesNotMatch(await readFile(new URL(`./src/${file}`, import.meta.url), "utf8"), /សំបុត្រ/, file);
   // The page catalog (loaded only in Khmer): counts, names, lists, fallbacks.
   const { addPhrases, loadPhrases } = await import("./src/i18n.js");
   const { PAGES_KM } = await import("./src/i18n-pages.js");
