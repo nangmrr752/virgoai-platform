@@ -55,6 +55,8 @@ with sync_playwright() as pw:
                     page.click('[aria-label="Open menu"]')
                 aside.get_by_role("button", name=feature, exact=True).click()
             page.wait_for_selector('header strong:text-is("'+header+'")')
+            if module == "Overview":
+                expect(page.locator(".cc-metric")).to_have_count(6)
             if module == "Service Desk":
                 expect(page.get_by_role("button", name="New ticket", exact=True)).to_be_visible()
                 expect(page.locator(".desk-list")).to_be_visible()

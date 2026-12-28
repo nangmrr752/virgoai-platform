@@ -1,0 +1,129 @@
+.cc-panel {
+  min-width: 0;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.cc-head,
+.cc-controls,
+.cc-links,
+.cc-metric > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cc-head,
+.cc-links {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.cc-head h2,
+.cc-panel p {
+  margin: 0;
+}
+.cc-controls {
+  min-width: 0;
+  max-width: 100%;
+}
+.cc-controls select {
+  width: auto;
+  min-width: 0;
+  max-width: 24ch;
+}
+.cc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.cc-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+}
+.cc-metric > div {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+.cc-metric svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.cc-metric strong {
+  font-size: 1.45rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.cc-metric small {
+  margin-top: auto;
+}
+.cc-metric[data-attention] {
+  box-shadow: inset 3px 0 #d88a20;
+  background: color-mix(in srgb, #e6a446 11%, var(--soft));
+}
+.cc-links {
+  justify-content: flex-start;
+  gap: 8px 20px;
+}
+.cc-links a {
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: 5px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cc-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.cc-table {
+  overflow: auto;
+  max-height: 22rem;
+  margin-top: 10px;
+}
+.cc-panel .cc-table table {
+  display: table;
+  min-width: 680px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.cc-table tr[data-selected] {
+  background: var(--soft);
+}
+.cc-table th {
+  overflow-wrap: anywhere;
+}
+@container (min-width:1100px) {
+  .cc-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@container (max-width:610px) {
+  .cc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cc-metric {
+    padding: 10px;
+  }
+  .cc-controls {
+    width: 100%;
+  }
+  .cc-controls select {
+    flex: 1;
+    max-width: none;
+  }
+  .cc-metric > div {
+    align-items: flex-start;
+    min-height: 2.8em;
+    line-height: 1.4;
+  }
+  .cc-metric strong {
+    font-size: 1.2rem;
+  }
+}

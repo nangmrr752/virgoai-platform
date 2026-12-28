@@ -46,3 +46,52 @@ export function installMyWork({ app, rows }) {
     res.json({ tickets: group(tickets), incidents: group(incidents) });
   });
 }
+
+// Registered after the /api/admin permission gate. Aggregate each source
+// before joining so a monitor with many checks cannot multiply ticket counts.
+export function installCommandCenter({ app, rows }) {
+  app.get("/api/admin/command-center", async (_req, res) => {
+    const teams = await rows(`
+      with latest as (
+        select m.team, c.status,
+          c.checked_at is null or c.checked_at < now() -
+            (2 * coalesce((m.detail->>'interval_minutes')::int, 5) + 1) * interval '1 minute' stale
+        from uptime_monitors m
+        left join lateral (
+          select status, checked_at from uptime_checks
+          where monitor_id=m.id and team=m.team
+          order by checked_at desc, id desc limit 1
+        ) c on true where m.status='active'
+      ), monitors as (
+        select team, count(*)::int monitors,
+          count(*) filter(where stale)::int stale,
+          count(*) filter(where not stale and status='down')::int down
+        from latest group by team
+      ), tickets as (
+        select team, count(*)::int tickets,
+          count(*) filter(where due<now())::int overdue,
+          count(*) filter(where status='Review')::int reviews
+        from desk_tickets where resolved is null group by team
+      ), workflows as (
+        select p.team, count(*) filter(where s.status='pending')::int pending,
+          count(*) filter(where s.status='failed')::int failed
+        from studio_runs s join studio_automations a on a.id=s.automation
+        join people p on p.id=a.person
+        where s.status='pending' or (s.status='failed' and s.updated>=now()-interval '24 hours')
+        group by p.team
+      ), usage as (
+        select team, sum(input_tokens::bigint+output_tokens)::text tokens
+        from model_usage where created>=date_trunc('month',now()) group by team
+      )
+      select t.name team, coalesce(m.monitors,0) monitors, coalesce(m.down,0) down,
+        coalesce(m.stale,0) stale, coalesce(d.tickets,0) tickets,
+        coalesce(d.overdue,0) overdue, coalesce(d.reviews,0) reviews,
+        coalesce(w.pending,0) pending, coalesce(w.failed,0) failed,
+        coalesce(u.tokens,'0') tokens, coalesce(b.monthly_tokens,0)::text budget
+      from teams t left join monitors m on m.team=t.name
+      left join tickets d on d.team=t.name left join workflows w on w.team=t.name
+      left join usage u on u.team=t.name left join team_budgets b on b.team=t.name
+      order by t.name`);
+    res.set("Cache-Control", "no-store").json({ teams, at: new Date() });
+  });
+}

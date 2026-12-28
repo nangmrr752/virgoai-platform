@@ -1,3 +1,4 @@
+import { CommandCenter } from "./command-center.jsx";
 import React, { useEffect, useState } from "react";
 import { Download, Plus } from "lucide-react";
 import { fmtDay, fmtMonthDay, fmtNumber, fmtPercent, plural } from "./format.js";
@@ -68,6 +69,7 @@ export function Overview({ user, org, go, fail, icons, api, openResult, t = (key
         </button>
       </div>
       <Onboarding api={api} t={t} fail={fail} />
+      {user.modules.includes("Admin") && <CommandCenter user={user} api={api} t={t} />}
       <MyWork user={user} api={api} go={go} openResult={openResult} />
       <div className="row wrap page-head">
         <h2>{user.role === "admin" ? t("overview.workspaceActivity") : t("overview.myActivity")}</h2>

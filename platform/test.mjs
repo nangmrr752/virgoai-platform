@@ -42,7 +42,15 @@ test(
     const schema = "test_" + randomUUID().replaceAll("-", "");
     await db.query("create schema " + schema);
     await db.query("set search_path=" + schema);
+    let app;
     t.after(async () => {
+      // Stop background polls before removing their tables.
+      if (app && app.exitCode === null && app.signalCode === null) {
+        await new Promise(resolve => {
+          app.once("exit", resolve);
+          if (!app.kill()) resolve();
+        });
+      }
       await db.query("drop schema " + schema + " cascade");
       await db.end();
     });
@@ -194,7 +202,7 @@ test(
     t.after(() => model.close());
     const origin = "http://127.0.0.1:18859",
       key = randomUUID();
-    const app = spawn(process.execPath, ["api.mjs"], {
+    app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
         ...process.env,
@@ -222,7 +230,6 @@ test(
         DATABASE_URL: process.env.TEST_DATABASE_URL,
       },
     });
-    t.after(() => app.kill());
     const request = (path, body, cookie = "") =>
       fetch(origin + "/api/" + path, {
         method: body ? "POST" : "GET",
@@ -1262,6 +1269,27 @@ test(
       await ticket("unrelated",{by:me.id});
       await db.query("insert into teams(name) values('Work other') on conflict do nothing");
       await db.query("insert into security_incidents(team,group_key,source,title,severity,assigned_to,status,due_at) values($1,'w1','test','Work mine','high',$2,'open',now()-interval '1 hour'),($1,'w2','test','Work closed','high',$2,'closed',null),($1,'w3','test','Work unassigned','high',null,'open',null),('Work other','w4','test','Work foreign','high',$2,'open',null)",[owner.team,owner.id]);
+      const center = "admin/command-center";
+      assert.equal((await request(center,null,user)).status,403);
+      const monitor = (await db.query("insert into uptime_monitors(team,name) values('Work other','Private name') returning id")).rows[0];
+      await db.query("insert into uptime_checks(team,monitor_id,status,checked_at) values ('Work other',$1,'up',now()-interval '1 minute'),('Work other',$1,'down',now())",[monitor.id]);
+      const snapshot = async () => {
+        const result=await request(center,null,admin);
+        assert.equal(result.status,200);
+        return (await result.json()).teams;
+      };
+      const summary=await snapshot();
+      const current=summary.find(x=>x.team===me.team);
+      assert.ok(current.tickets>=4 && current.overdue>=1 && current.reviews>=2);
+      const other=summary.find(x=>x.team==="Work other");
+      assert.equal(other.tickets,0);
+      assert.equal(other.down,1);
+      assert.ok(!JSON.stringify(summary).includes("Private name"));
+      await db.query("update uptime_checks set checked_at=checked_at-interval '1 hour' where monitor_id=$1",[monitor.id]);
+      const stale=(await snapshot()).find(x=>x.team==="Work other");
+      assert.equal(stale.stale,1);
+      assert.equal(stale.down,0);
+      await db.query("delete from uptime_monitors where id=$1",[monitor.id]);
       const now=await work(admin);
       assert.equal(now.tickets.total-before.tickets.total,3);
       assert.equal(now.tickets.overdue-before.tickets.overdue,1);

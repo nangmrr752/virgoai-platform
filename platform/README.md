@@ -793,3 +793,17 @@ Select **agents.delegate** and choose up to 12 specialists. The server checks bo
 Open Studio → Open canvas and choose **Incident handoff** or **Release readiness**. Select the Agent review node and choose a specialist. Each review uses one of the eight model calls allowed per path. It uses the specialist’s instructions with the workflow model, without agent tools, delegation or private memory. Finish the path with a Model node to return the result. Studio checks access and the saved specialist version at save and run time. If a specialist changes, reselect it, review the task and save a new workflow revision.
 
 HTTP GET and Parallel nodes default to zero retries. Choose up to two retries per source for response header timeouts or HTTP 408, 429, 500, 502, 503 and 504. Retries wait 0.5 seconds and then 1 second. Successful parallel reads are preserved. Exhausting retries stops the workflow.
+
+### Operations command center
+
+Admins can open Overview to compare workspaces or select a single workspace.
+The panel refreshes every minute while visible. My work still lists only
+decisions and requests available to the signed-in person.
+
+- Model discovery counts permitted models listed by the default server across the installation. It does not run inference.
+- Monitor health uses each active monitor’s latest check. Missing checks and results older than two configured intervals plus one minute count as unknown.
+- Open tickets include unresolved requests. Pending reviews combine service desk plans in review with pending Studio runs.
+- Failed Studio runs use the last 24 hours by update time. Studio totals follow the automation owner's current workspace.
+- Monthly usage combines input and output tokens from the start of the database calendar month, including estimates. Teams at or above a configured positive budget count as at limit.
+
+The admin endpoint `GET /api/admin/command-center` returns aggregate counts without individual request or workflow content.
