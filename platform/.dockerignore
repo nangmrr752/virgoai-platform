@@ -115,5 +115,8 @@
 !pentest-planner.mjs
 !pentest-evidence.mjs
 !pentest-report.mjs
+!pentest-report-pdf.mjs
+!fonts/
+!fonts/**
 !rate-limit.mjs
 !account-locale.mjs

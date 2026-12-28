@@ -31,6 +31,7 @@
     "nodemailer": "^10.6.7",
     "openid-client": "^6.9.1",
     "pdfjs-dist": "^6.5.438",
+    "pdfkit": "0.17.2",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
