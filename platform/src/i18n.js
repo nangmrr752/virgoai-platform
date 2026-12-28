@@ -2331,7 +2331,9 @@ export function addPhrases(catalog) {
   pages = catalog;
   // The most specific sentence first: "…, trend {x}/day, exhaustion…" before "…, trend {x}/day".
   const size = (key) => key.replace(/\{[xn]?\}/g, "").length;
-  const list = Object.keys(catalog).filter((key) => /\{[xn]\}/.test(key)).sort((a, b) => size(b) - size(a)).map((key) => [
+  // "{} queries averaging ≥1s" also has a fixed number, so it needs a pattern too.
+  const isTemplate = (key) => /\{[xn]\}/.test(key) || (key.includes("{}") && key.replaceAll("{}", "").search(NUMBER) >= 0);
+  const list = Object.keys(catalog).filter(isTemplate).sort((a, b) => size(b) - size(a)).map((key) => [
     new RegExp("^" + key.replace(/[.*+?^$()|[\]\\]/g, "\\$&")
       .replace(/\{x\}/g, "(.+?)").replace(/\{n\}/g, "([\\d០-៩].*?)").replace(/\{\}/g, "([\\d០-៩,.]+)") + "$"),
     catalog[key],
@@ -2455,9 +2457,13 @@ function lookup(text) {
   for (const [pattern, render, pieces] of named.get(text[0]) || named.get("")) {
     if (!text.startsWith(pieces[0]) || !text.endsWith(pieces.at(-1)) || !inOrder(text, pieces)) continue;
     const match = text.match(pattern);
+    if (!match) continue;
     // Counts inside a sentence ("3 clusters") are translated, names are kept.
-    if (match) return fill(render, match.slice(1).map((value) =>
-      known(value) || ((/^[\d០-៩]/.test(value) || value.length > 25) && lookup(value)) || value));
+    const values = match.slice(1).map((value) =>
+      known(value) || ((/^[\d០-៩]/.test(value) || value.length > 25) && lookup(value)) || value);
+    // A slot that swallowed the next sentence or list item is the wrong template.
+    if (values.some((value, n) => value === match[n + 1] && /[a-z]{3}.*( · |[.!?] [A-Z])|( · |[.!?] [A-Z]).*[a-z]{3}/.test(value))) continue;
+    return fill(render, values);
   }
   return null;
 }

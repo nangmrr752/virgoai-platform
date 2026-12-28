@@ -8650,6 +8650,11 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
     assert.match(km(noise), /CronHeartbeatMissed/);
     const sizing = "p95 480m → request 552m (p95 +15%); max 610m → limit 763m (max +25%). Review before applying; VPA restarts pods in Auto mode.";
     assert.match(km(sizing), /^p95 480m .*552m.*763m.*[\u1780-\u17ff]/);
+    // Fixed numbers next to a counted one.
+    assert.match(km("1 incident for this service in the last 7 days"), /^1 [\u1780-\u17ff].* 7 /);
+    // A slot never swallows the next sentence or list item.
+    assert.equal(km("80% of new things · 20% of time is in ≥100ms-mean queries"), "80% of new things · 20% of time is in ≥100ms-mean queries");
+    assert.doesNotMatch(km("[Q1] is 60.2% of total DB time · 1 query averaging ≥1s · 80% of time is in ≥100ms-mean queries"), /total|averaging|time/);
     assert.equal(km("GitHub returned HTTP 502"), "GitHub ឆ្លើយ HTTP 502");
     assert.equal(km("Incident not found"), "រកមិនឃើញឧប្បត្តិហេតុ");
     assert.equal(km("connector_id is required"), "ត្រូវការ connector_id");
