@@ -128,7 +128,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Command palette (**Ctrl/⌘ K** or **?**, also the header search button): fuzzy-jump to any module you can access, switch theme, or open account settings, with arrow-key/Enter navigation and Escape to close.
 
 ### Changed
-- Khmer: **How this works**, form titles, field labels, counts and empty-page hints on the feature pages are translated. Product names and API paths stay in Latin script.
+- Khmer: **How this works**, form titles, field labels, buttons, checklists, counts and empty-page hints are translated. Product names and API paths stay in Latin script.
 - Every Operations, Security and Admin page now opens with the same title and one-line description. Long background text moved behind **How this works**, counts sit in one bar with the page's buttons, and colour is used only for states that need attention.
 - Forms on the feature pages have visible field labels on an aligned grid, and close once the page has data. Admin, Bots, Studio and Knowledge pages use the full width.
 - Security → Pentest splits an engagement into **Plan**, **Run**, **Evidence** and **Findings** views; status and the kill switch stay visible in all of them. The header's duplicate plan buttons were removed; use the ones under **Plan**.

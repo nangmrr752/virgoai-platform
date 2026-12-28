@@ -8589,14 +8589,18 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
   assert.equal(translatePhrase("km", "No runs yet."), "មិនទាន់មានការរត់នៅឡើយ។");
   assert.equal(translatePhrase("km", "Loading connections…"), "កំពុងផ្ទុកការភ្ជាប់…");
   assert.equal(translatePhrase("km", "  Refresh  "), "  ផ្ទុកឡើងវិញ  "); // whitespace kept
-  // Shared page layout: every visible field label and form title is catalogued.
-  const technical = new Set(["Endpoint", "Bucket", "Token", "Host", "SNMP community"]);
+  // Shared page layout: every field label, form title and button is catalogued.
+  const technical = new Set(["Endpoint", "Bucket", "Token", "Host", "SNMP community",
+    "SDK token", "Kill switch", "Rollback", "Slug", "Header", "Client ID", "Domain"]);
   for (const name of (await readdir(new URL("./src/", import.meta.url))).filter((x) => x.endsWith(".jsx"))) {
     const source = await readFile(new URL(`./src/${name}`, import.meta.url), "utf8");
     const labels = [
       ...source.matchAll(/className="field"><span>([^<{]+)<\/span>/g),
       ...source.matchAll(/<FormCard title="([^"]+)"/g),
-    ].map((m) => m[1].trim().replaceAll("&amp;", "&"));
+      ...(source.includes('/page.jsx"')
+        ? source.matchAll(/<button\b(?:[^>]|=>)*>\s*(?:<[A-Z]\w* [^>]*\/>\s*)?([A-Z][a-z][^<>{}]*?)\s*<\/button>/g)
+        : []),
+    ].map((m) => m[1].trim().replace(/\s+/g, " ").replaceAll("&amp;", "&"));
     for (const label of labels)
       if (!technical.has(label))
         assert.match(translatePhrase("km", label), /[\u1780-\u17ff]/, `${name}: "${label}" needs a Khmer phrase in src/i18n.js`);
