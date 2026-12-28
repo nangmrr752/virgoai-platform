@@ -726,7 +726,9 @@
    "bodyFields": [],
    "queryFields": [],
    "params": [],
-   "statuses": []
+   "statuses": [
+    404
+   ]
   },
   {
    "method": "POST",
@@ -784,12 +786,14 @@
    "source": "platform/api.mjs",
    "bodyFields": [
     "email",
+    "platform_admin",
     "team"
    ],
    "queryFields": [],
    "params": [],
    "statuses": [
-    400
+    400,
+    403
    ]
   },
   {
@@ -3577,15 +3581,12 @@
    "summary": "operations · vendor validation",
    "source": "platform/vendor-validation.mjs",
    "bodyFields": [
-    "action",
-    "policy",
-    "target_id"
+    "action"
    ],
    "queryFields": [],
    "params": [],
    "statuses": [
-    403,
-    404
+    403
    ]
   },
   {

@@ -165,77 +165,226 @@ export function samlAuthnRequest({id,issuer,acsUrl,destination,now}){
 export function spMetadata({entityId,acsUrl}){
  const esc=v=>String(v).replace(/&/g,"&amp;").replace(/"/g,"&quot;");
  return `<?xml version="1.0" encoding="UTF-8"?>\n<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${esc(entityId)}"><md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"><md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat><md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${esc(acsUrl)}" index="0" isDefault="true"/></md:SPSSODescriptor></md:EntityDescriptor>`;}
-// Exclusive-canonicalization subset: strip the Signature element, sort
-// attributes, collapse inter-tag whitespace. Fixture-proven; IdPs whose
-// exc-c14n output differs (namespace re-declaration) need a full XML
-// canonicalizer — stated in docs, never silently accepted unsigned.
+// Strict XML parsing for SAML assertions. The previous regex
+// extraction was vulnerable to signature wrapping: claims inserted
+// inside a moved Signature element were read while the digest (which
+// strips Signature) still verified. Claims are now read only from the
+// parsed, signed Assertion subtree outside the Signature element;
+// duplicate claim elements, extra assertions/signatures, unknown
+// Signature children and Reference-URI mismatches all fail closed.
+// Canonicalization remains an exclusive-c14n subset (sorted
+// attributes, whitespace-only inter-tag text dropped): IdPs whose
+// exc-c14n output differs are refused, never accepted unsigned.
+const XML_ENTITIES={amp:"&",lt:"<",gt:">",quot:'"',apos:"'"};
+function xmlDecode(value){
+ return String(value).replace(/&(#x[0-9a-fA-F]+|#\d+|[a-z]+);|&/g,
+  (m,body)=>{
+   if(!body)bad("SAML XML has a bare ampersand",401);
+   if(body[0]==="#"){
+    const code=body[1]==="x"?parseInt(body.slice(2),16):
+     parseInt(body.slice(1),10);
+    if(!Number.isSafeInteger(code)||code<1||code>0x10ffff||
+     (code>=0xd800&&code<=0xdfff))
+     bad("SAML XML has an invalid character reference",401);
+    return String.fromCodePoint(code);}
+   if(!(body in XML_ENTITIES))
+    bad("SAML XML uses an undefined entity",401);
+   return XML_ENTITIES[body];});}
+function parseXml(xml){
+ const s=String(xml);
+ if(/<!DOCTYPE|<!ENTITY|<!\[CDATA\[|<!--/i.test(s))
+  bad("SAML XML with DTD, CDATA or comments refused",401);
+ let i=0,nodes=0,root=null;
+ const stack=[];
+ const addText=(raw)=>{
+  if(!raw)return;
+  const text=xmlDecode(raw);
+  if(!stack.length){
+   if(text.trim())bad("SAML XML has text outside the root element",401);
+   return;}
+  stack.at(-1).text+=text;};
+ while(i<s.length){
+  const lt=s.indexOf("<",i);
+  if(lt<0){addText(s.slice(i));break;}
+  addText(s.slice(i,lt));
+  if(s.startsWith("<?",lt)){
+   const end=s.indexOf("?>",lt+2);
+   if(end<0||lt!==0||!/^<\?xml\s/.test(s.slice(lt,lt+8)))
+    bad("SAML XML processing instructions refused",401);
+   i=end+2;continue;}
+  const gt=s.indexOf(">",lt+1);
+  if(gt<0)bad("SAML XML is truncated",401);
+  let tag=s.slice(lt+1,gt);
+  i=gt+1;
+  if(tag.startsWith("/")){
+   const name=tag.slice(1).trim();
+   const node=stack.pop();
+   if(!node||node.name!==name)
+    bad("SAML XML has mismatched closing tags",401);
+   continue;}
+  const selfClosing=/\/\s*$/.test(tag);
+  if(selfClosing)tag=tag.replace(/\/\s*$/,"");
+  const m=tag.match(/^([A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?)((?:\s+[A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?\s*=\s*"[^"<]*")*)\s*$/);
+  if(!m)bad("SAML XML has a malformed element",401);
+  if(++nodes>5000||stack.length>64)
+   bad("SAML XML is too large or too deep",401);
+  const attrs={};
+  for(const a of m[2].matchAll(/\s+([A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?)\s*=\s*"([^"<]*)"/g)){
+   if(a[1] in attrs)bad("SAML XML has duplicate attributes",401);
+   attrs[a[1]]=xmlDecode(a[2]);}
+  const [prefix,local]=m[1].includes(":")?m[1].split(":"):[ "",m[1]];
+  const node={name:m[1],prefix,local,attrs,children:[],text:"",
+   selfClosing,parent:stack.at(-1)||null};
+  if(stack.length)stack.at(-1).children.push(node);
+  else{
+   if(root)bad("SAML XML has multiple root elements",401);
+   root=node;}
+  if(!selfClosing)stack.push(node);}
+ if(stack.length||!root)bad("SAML XML is incomplete",401);
+ return root;}
+const xmlChildren=(node,local)=>node.children.filter(c=>c.local===local);
+function xmlDescendants(node,local,out=[]){
+ for(const c of node.children){
+  if(c.local===local)out.push(c);
+  xmlDescendants(c,local,out);}
+ return out;}
+const xmlNodeText=node=>node.text.trim();
+const xmlEscapeText=v=>v.replace(/&/g,"&amp;").replace(/</g,"&lt;")
+ .replace(/>/g,"&gt;").replace(/\r/g,"&#xD;");
+const xmlEscapeAttr=v=>xmlEscapeText(v).replace(/"/g,"&quot;")
+ .replace(/\t/g,"&#x9;").replace(/\n/g,"&#xA;");
+function canonicalNode(node,excludeSignature=false){
+ const attrs=Object.keys(node.attrs).sort()
+  .map(k=>` ${k}="${xmlEscapeAttr(node.attrs[k])}"`).join("");
+ const children=node.children.filter(c=>
+  !(excludeSignature&&c.local==="Signature"));
+ const text=children.length&&!node.text.trim()?"":node.text;
+ if(!children.length&&!text&&node.selfClosing)
+  return `<${node.name}${attrs}/>`;
+ return `<${node.name}${attrs}>${xmlEscapeText(text)}`+
+  children.map(c=>canonicalNode(c)).join("")+`</${node.name}>`;}
 export function samlCanonicalize(xml){
- let s=String(xml).replace(
-  /<(?:[\w-]+:)?Signature\b[\s\S]*?<\/(?:[\w-]+:)?Signature>/,"");
- s=s.replace(/>\s+</g,"><").trim();
- s=s.replace(/<([\w:-]+)((?:\s+[\w:-]+="[^"]*")+)(\/?)>/g,
-  (m,tag,attrs,self)=>{
-   const list=[...attrs.matchAll(/\s+([\w:-]+)="([^"]*)"/g)]
-    .map(a=>[a[1],a[2]]).sort((a,b)=>a[0]<b[0]?-1:1);
-   return "<"+tag+list.map(a=>` ${a[0]}="${a[1]}"`).join("")+self+">";});
- return s;}
+ const root=parseXml(xml);
+ return canonicalNode(root,root.local==="Assertion");}
+function exactlyOne(list,label){
+ if(list.length!==1)
+  bad(`SAML assertion must carry exactly one ${label}`,401);
+ return list[0];}
 export function verifySamlAssertion(xml,{entityId,certPem,audience,
  recipient,now=Date.now()}){
- const s=str(xml,300000);
- if(/<!DOCTYPE|<!ENTITY/i.test(s))bad("SAML XML with DTD refused",401);
- const assertion=(s.match(
-  /<(?:[\w-]+:)?Assertion\b[\s\S]*?<\/(?:[\w-]+:)?Assertion>/)||[])[0];
- if(!assertion)bad("SAML response carries no Assertion",401);
- const issuer=xmlText(assertion,"Issuer");
- if(issuer!==entityId)bad("SAML issuer mismatch",401);
- const sig=(assertion.match(
-  /<(?:[\w-]+:)?Signature\b[\s\S]*?<\/(?:[\w-]+:)?Signature>/)||[])[0];
- if(!sig)bad("Unsigned SAML assertion refused",401);
- const digestValue=xmlText(sig,"DigestValue");
- const signatureValue=xmlText(sig,"SignatureValue").replace(/\s+/g,"");
- const signedInfo=(sig.match(
-  /<(?:[\w-]+:)?SignedInfo\b[\s\S]*?<\/(?:[\w-]+:)?SignedInfo>/)||[])[0];
- if(!digestValue||!signatureValue||!signedInfo)
+ const root=parseXml(str(xml,300000));
+ const assertions=root.local==="Assertion"?[root]:
+  xmlDescendants(root,"Assertion");
+ const assertion=exactlyOne(assertions,"Assertion");
+ if(xmlDescendants(assertion,"Assertion").length)
+  bad("Nested SAML assertions refused",401);
+ const assertionId=assertion.attrs.ID||"";
+ if(!assertionId)bad("SAML assertion ID is required",401);
+ if(assertion.attrs.Version&&assertion.attrs.Version!=="2.0")
+  bad("Only SAML 2.0 assertions are accepted",401);
+ // Signature must be a direct child; any other Signature anywhere in
+ // the response is a wrapping attempt and fails closed.
+ const signatures=xmlDescendants(root,"Signature");
+ const sig=exactlyOne(signatures,"Signature");
+ if(sig.parent!==assertion)
+  bad("SAML Signature must be inside the signed Assertion",401);
+ for(const child of sig.children)
+  if(!["SignedInfo","SignatureValue","KeyInfo"].includes(child.local))
+   bad("Unexpected element inside SAML Signature refused",401);
+ const signedInfo=exactlyOne(xmlChildren(sig,"SignedInfo"),"SignedInfo");
+ const signatureValue=xmlNodeText(exactlyOne(
+  xmlChildren(sig,"SignatureValue"),"SignatureValue"))
+  .replace(/\s+/g,"");
+ const c14n=exactlyOne(xmlChildren(signedInfo,"CanonicalizationMethod"),
+  "CanonicalizationMethod");
+ if(c14n.attrs.Algorithm!=="http://www.w3.org/2001/10/xml-exc-c14n#")
+  bad("Only exclusive canonicalization SAML signatures",401);
+ const sigMethod=exactlyOne(xmlChildren(signedInfo,"SignatureMethod"),
+  "SignatureMethod");
+ if(sigMethod.attrs.Algorithm!=="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256")
+  bad("Only RSA-SHA256 SAML signatures",401);
+ const reference=exactlyOne(xmlChildren(signedInfo,"Reference"),
+  "Reference");
+ if(reference.attrs.URI!=="#"+assertionId)
+  bad("SAML Reference URI does not name this Assertion",401);
+ const transforms=xmlChildren(reference,"Transforms");
+ if(transforms.length>1)bad("Duplicate SAML Transforms refused",401);
+ if(transforms.length){
+  const algorithms=xmlChildren(transforms[0],"Transform")
+   .map(t=>t.attrs.Algorithm);
+  const allowed=new Set([
+   "http://www.w3.org/2000/09/xmldsig#enveloped-signature",
+   "http://www.w3.org/2001/10/xml-exc-c14n#"]);
+  if(!algorithms.length||algorithms.some(a=>!allowed.has(a)))
+   bad("Unsupported SAML transform refused",401);}
+ const digestMethod=exactlyOne(xmlChildren(reference,"DigestMethod"),
+  "DigestMethod");
+ if(digestMethod.attrs.Algorithm!=="http://www.w3.org/2001/04/xmlenc#sha256")
+  bad("Only SHA-256 SAML digests",401);
+ const digestValue=xmlNodeText(exactlyOne(
+  xmlChildren(reference,"DigestValue"),"DigestValue")).replace(/\s+/g,"");
+ if(!digestValue||!signatureValue)
   bad("SAML signature is incomplete",401);
- if(!/rsa-sha256/i.test(sig))bad("Only RSA-SHA256 SAML signatures",401);
  const digest=createHash("sha256")
-  .update(samlCanonicalize(assertion)).digest("base64");
- if(digest!==digestValue.replace(/\s+/g,""))
+  .update(canonicalNode(assertion,true)).digest("base64");
+ if(digest!==digestValue)
   bad("SAML assertion digest mismatch (tampered?)",401);
  if(!certPem)bad("No IdP signing certificate configured",401);
- const ok=createVerify("RSA-SHA256")
-  .update(samlCanonicalize(signedInfo))
+ let ok=false;
+ try{ok=createVerify("RSA-SHA256")
+  .update(canonicalNode(signedInfo))
   .verify(createPublicKey(certPem),
-   Buffer.from(signatureValue,"base64"));
+   Buffer.from(signatureValue,"base64"));}
+ catch{ok=false;}
  if(!ok)bad("SAML signature does not verify",401);
- const nameId=xmlText(assertion,"NameID");
+ // Claims: only from the signed subtree, never from Signature, and
+ // duplicates of any claim element are refused outright.
+ for(const local of ["Issuer","NameID","Conditions","Audience",
+  "SubjectConfirmationData"])
+  if(xmlDescendants(assertion,local)
+   .filter(n=>n.parent!==sig).length>1)
+   bad(`Duplicate SAML ${local} refused`,401);
+ const issuer=xmlNodeText(exactlyOne(
+  xmlChildren(assertion,"Issuer"),"Issuer"));
+ if(issuer!==entityId)bad("SAML issuer mismatch",401);
+ const subject=exactlyOne(xmlChildren(assertion,"Subject"),"Subject");
+ const nameId=xmlNodeText(exactlyOne(
+  xmlChildren(subject,"NameID"),"NameID"));
  if(!/^[^@\s]+@[^@\s]+$/.test(nameId))
   bad("SAML NameID must be an email address",401);
- const notBefore=xmlAttr(assertion,"Conditions","NotBefore");
- const notAfter=xmlAttr(assertion,"Conditions","NotOnOrAfter");
+ const confirmation=exactlyOne(
+  xmlChildren(subject,"SubjectConfirmation"),"SubjectConfirmation");
+ const confirmationData=exactlyOne(
+  xmlChildren(confirmation,"SubjectConfirmationData"),
+  "SubjectConfirmationData");
+ const conditions=exactlyOne(
+  xmlChildren(assertion,"Conditions"),"Conditions");
+ const notBefore=conditions.attrs.NotBefore||"";
+ const notAfter=conditions.attrs.NotOnOrAfter||"";
  if(!notAfter||Number.isNaN(Date.parse(notAfter)))
   bad("SAML assertion must carry Conditions NotOnOrAfter",401);
  if(notBefore&&Date.parse(notBefore)>now+60000)
   bad("SAML assertion not yet valid",401);
  if(Date.parse(notAfter)<now-60000)
   bad("SAML assertion expired",401);
- const aud=xmlText(assertion,"Audience");
+ const restrictions=xmlChildren(conditions,"AudienceRestriction");
+ if(restrictions.length>1)
+  bad("Duplicate SAML AudienceRestriction refused",401);
+ const aud=restrictions.length?xmlNodeText(exactlyOne(
+  xmlChildren(restrictions[0],"Audience"),"Audience")):"";
  if(audience&&aud!==audience)bad("SAML audience mismatch",401);
- const recip=xmlAttr(assertion,"SubjectConfirmationData","Recipient");
+ const recip=confirmationData.attrs.Recipient||"";
  if(recipient&&recip!==recipient)
   bad("SAML recipient mismatch",401);
- const assertionId=xmlAttr(assertion,"Assertion","ID");
- if(!assertionId)bad("SAML assertion ID is required",401);
  const groups=[];
- for(const m of assertion.matchAll(
-  /<(?:[\w-]+:)?Attribute\b[^>]*Name="([^"]*)"[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?Attribute>/g)){
-  if(/group/i.test(m[1]))
-   for(const v of m[2].matchAll(
-    /<(?:[\w-]+:)?AttributeValue[^>]*>([^<]*)</g))
-    groups.push(v[1].trim());}
+ for(const statement of xmlChildren(assertion,"AttributeStatement"))
+  for(const attribute of xmlChildren(statement,"Attribute"))
+   if(/group/i.test(attribute.attrs.Name||""))
+    for(const value of xmlChildren(attribute,"AttributeValue"))
+     groups.push(xmlNodeText(value));
  return {email:nameId.toLowerCase(),sub:nameId,groups,
   assertion_id:assertionId,expires_at:new Date(notAfter).toISOString(),
-  in_response_to:xmlAttr(assertion,"SubjectConfirmationData","InResponseTo")};}
+  in_response_to:confirmationData.attrs.InResponseTo||""};}
 // --- mapping / SCIM shapes ---
 export function roleForGroups(groups,mappings){
  const have=new Set(groups||[]);

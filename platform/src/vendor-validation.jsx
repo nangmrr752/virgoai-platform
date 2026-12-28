@@ -17,6 +17,7 @@ const alertKindLabel=k=>({expiring_soon:"proof expiring soon",
  expired:"proof expired",auth_failed:"auth failed",
  repeated_failure:"repeated failure"}[k]||words(k));
 const skipLabel=r=>({simulated:"simulated — skipped, never live",
+ approval_pending:"endpoint approval pending — credential not sent",
  no_credential_ref:"no credential ref — skipped",
  target_disabled:"auto-revalidate off for this target"}[r]||r);
 function HealthPanel({data,admin,busy,act}){
@@ -46,6 +47,8 @@ function HealthPanel({data,admin,busy,act}){
     {`${s.health_open_alerts||0} open alerts`}</span>
    <span className="an-pill an-warn">
     {`${s.health_skipped_simulated||0} simulated skipped`}</span>
+   {!!s.approval_pending&&<span className="an-pill an-bad">
+    {`${s.approval_pending} endpoint approval pending`}</span>}
   </div>
   <small>Scheduled probes re-run the same fixed read-only check for
    targets that already name a credential ref. Simulated targets are
@@ -445,17 +448,28 @@ export function VendorValidation({api}){
      <span className={"an-pill "+proofClass(t.proof)}>{words(t.proof)}</span>
      <span className="an-pill">{t.category}</span>
      {t.due&&<span className="an-pill an-warn">revalidation due</span>}
-     {t.fixture&&<span className="an-pill an-warn">local fixture</span>}</div>
+     {t.fixture&&<span className="an-pill an-warn">local fixture</span>}
+     {t.approval_required&&t.approval_status!=="approved"&&
+      <span className="an-pill an-bad">endpoint approval pending</span>}
+     {t.host_binding==="bound"&&
+      <span className="an-pill an-ok">vendor host bound</span>}</div>
     <small>{t.endpoint} · credential {t.credential_ref||"none"}
      {" "}({t.credential_present?"set in server env":"not set"})
      {" "}· scope {t.scope_ref||"—"} · last http {t.last_status??"—"}
      {" "}· {t.last_latency_ms??"—"} ms · checked {t.last_checked_at?fmtDate(t.last_checked_at):"never"}
      {" "}· expires {t.proof_expires_at?fmtDate(t.proof_expires_at):"n/a"}</small>
     <div className="row wrap">
-     <button disabled={busy||!admin} onClick={()=>act(
+     <button disabled={busy||!admin||
+      (t.approval_required&&t.approval_status!=="approved")}
+      onClick={()=>act(
       {action:"validate",target_id:t.id},
       `Live probe finished for ${t.name}.`)}>
       <BadgeCheck size={14}/> Validate live</button>
+     {t.approval_required&&t.approval_status!=="approved"&&
+      <button disabled={busy||!admin} onClick={()=>act(
+       {action:"approve_target",target_id:t.id},
+       "Endpoint approved by a different administrator.")}>
+       Approve endpoint</button>}
      <button disabled={busy||!admin} onClick={()=>act(
       {action:"simulate",target_id:t.id},
       "Simulated evidence recorded — not live proof.")}>Simulate</button>

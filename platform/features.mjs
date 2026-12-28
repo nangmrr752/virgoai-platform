@@ -1,4 +1,5 @@
 import { labeledText } from "./dlp.mjs";
+import { requirePlatformAdmin } from "./access.mjs";
 // Administrator-defined, read-only sources. No client-controlled URLs or query DSL.
 const feeds = {
   Repository: ["Coder", "REPO_FILE", "text/plain"],
@@ -150,6 +151,7 @@ export function features({
     );
   });
   app.post("/api/admin/probe", allow("Admin"), async (req, res) => {
+    requirePlatformAdmin(check, req.user);
     const model = field(req.body.model),
       start = Date.now();
     const r = await upstream(

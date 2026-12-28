@@ -7,6 +7,20 @@ change; residual limits are stated below, not hidden.
 
 ## Fixed
 
+- **Security batch 1 (2026-12-28 review, migration
+  `0122_security_batch1`):** SAML assertions are strict-XML parsed
+  (signature-wrapping, duplicate-claim, extra-assertion and
+  Reference-URI fixtures refused; claims only from the signed subtree
+  outside Signature); workspace `admin` is scoped to its own
+  workspace and a distinct `platform_admin` flag gates cross-workspace
+  access, global settings/runtime/models/MCP, workspace creation and
+  platform-admin grants (earliest existing admin is backfilled;
+  SSO/SCIM mapping never grants it); vendor endpoint hosts are bound
+  per vendor, unbound/self-hosted endpoints need different-admin
+  approval before any credential is sent, and repointing a target
+  resets proof and approval. **Breaking:** admins who relied on
+  global access need `platform_admin`; custom vendor endpoints stay
+  pending until approved.
 - **Sessions:** expired sessions and disabled accounts no longer
   authenticate (the lookup now checks expiry and role).
 - **Enterprise identity:** SCIM and SSO provisioning are scoped to the
@@ -68,9 +82,10 @@ change; residual limits are stated below, not hidden.
 
 - No real screen-reader, live vendor/tenant, or production load proof
   is claimed by this audit; executor fixes are fixture/unit proven.
-- SAML still uses a regex/exclusive-canonicalization subset, not a
-  full XML parser; IdPs whose canonicalization differs are refused,
-  never silently accepted unsigned.
+- SAML canonicalization is still an exclusive-canonicalization
+  subset over a strict XML parse, not a maintained SAML library;
+  IdPs whose canonicalization differs are refused, never silently
+  accepted unsigned.
 - Rate limiting is in-process per replica; multi-replica deployments
   still need a shared proxy limiter. Computer-browser DNS rebinding
   and WebSocket egress need network-layer enforcement (proxy/firewall)

@@ -1,5 +1,6 @@
 import { providerPool } from "./gateway.mjs";
 import { privateEndpoint } from "./governance.mjs";
+import { assertTeamScope } from "./access.mjs";
 
 const workloads = [
   "Chat",
@@ -51,8 +52,9 @@ export function installRouting({
       )) ?? { revision: 0, rules: {} }
     );
   }
-  async function context(name) {
+  async function context(name, user) {
     const team = field(name, 60);
+    assertTeamScope(check, user, team);
     check(
       await one("select 1 from teams where name=$1", team),
       "Unknown workspace",
@@ -106,7 +108,7 @@ export function installRouting({
     };
   }
   app.get(base, async (req, res) => {
-    const { team, saved, available, models } = await context(req.query.team);
+    const { team, saved, available, models } = await context(req.query.team, req.user);
     res.json({
       team,
       ...saved,
@@ -118,7 +120,7 @@ export function installRouting({
   });
   app.post(base, async (req, res) => {
     const { team, revision, rules, simulate, requested } = req.body;
-    const ctx = await context(team);
+    const ctx = await context(team, req.user);
     check(
       rules &&
         typeof rules === "object" &&

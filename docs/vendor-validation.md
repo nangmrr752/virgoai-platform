@@ -23,6 +23,17 @@ evidence (excerpts are redacted and digested). Credential values in the
 API request are refused. Endpoints must be credential-free public
 https; private endpoints belong behind the LAN relay.
 
+Endpoint hosts are bound to the vendor (for example Slack only
+`slack.com`/`api.slack.com`, Jira only `*.atlassian.net`). Self-hosted
+or generic endpoints (Splunk, FortiGate, PAN-OS, generic HTTPS, or any
+unbound host) start **approval pending**: no credential is sent —
+manually, in the wizard, or on the health schedule — until a
+*different* administrator approves the endpoint. Changing vendor,
+endpoint, credential ref or auth type resets proof to `unvalidated`
+and resets approval for unbound hosts, so stale live-verified proof
+never survives repointing. Migration `0122_security_batch1` backfills
+bound hosts as approved and everything else as pending.
+
 ## Proof labels
 
 - **live-verified** — the real endpoint answered 2xx with the expected

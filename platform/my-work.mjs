@@ -1,6 +1,7 @@
 // "My work" on Overview: open tickets and incidents that involve the signed-in
 // person. Approvals come from the Approvals endpoints, so both pages agree.
 import { canManage } from "./service-desk.mjs";
+import { isPlatformAdmin } from "./access.mjs";
 
 const LIMIT = 4;
 
@@ -50,7 +51,7 @@ export function installMyWork({ app, rows }) {
 // Registered after the /api/admin permission gate. Aggregate each source
 // before joining so a monitor with many checks cannot multiply ticket counts.
 export function installCommandCenter({ app, rows }) {
-  app.get("/api/admin/command-center", async (_req, res) => {
+  app.get("/api/admin/command-center", async (req, res) => {
     const teams = await rows(`
       with latest as (
         select m.team, c.status,
@@ -91,7 +92,8 @@ export function installCommandCenter({ app, rows }) {
       from teams t left join monitors m on m.team=t.name
       left join tickets d on d.team=t.name left join workflows w on w.team=t.name
       left join usage u on u.team=t.name left join team_budgets b on b.team=t.name
-      order by t.name`);
+      where ($1::boolean or t.name=$2)
+      order by t.name`, isPlatformAdmin(req.user), req.user.team);
     res.set("Cache-Control", "no-store").json({ teams, at: new Date() });
   });
 }

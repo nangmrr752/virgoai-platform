@@ -518,6 +518,8 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
                           <span className="people-email">
                             {p.email}
                             {p.id === user.id && <small> · you</small>}
+                            {p.platform_admin &&
+                              <small> · platform admin</small>}
                           </span>
                         </span>
                         <span role="cell" className="people-team">
@@ -537,6 +539,24 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
                             ))}
                           </select>
                         </span>
+                        {data.platform_admin && p.role === "admin" &&
+                          p.id !== user.id && (
+                            <label>
+                              <input
+                                type="checkbox"
+                                aria-label={"Platform admin for " + p.email}
+                                checked={!!p.platform_admin}
+                                onChange={(e) =>
+                                  save("user", {
+                                    id: p.id,
+                                    role: p.role,
+                                    platform_admin: e.target.checked,
+                                  })
+                                }
+                              />{" "}
+                              Platform
+                            </label>
+                          )}
                         <span role="cell" className="people-mfa">
                           {p.mfa ? (
                             <small className="admin-status live">On</small>

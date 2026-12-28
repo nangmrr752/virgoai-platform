@@ -87,6 +87,41 @@ export const VENDOR_PROBES={
   probe_path:"/health",method:"GET",expect_keys:[],
   scope_hint:"tenant",
   description:"Any vendor identity/health endpoint; 2xx JSON shape recorded."}};
+// Endpoint hosts bound to each vendor. A credential is only sent to a
+// bound host automatically; self-hosted/generic endpoints are
+// "custom" and need approval by a different administrator first
+// (approval_status), so one admin cannot point a stored credential
+// ref at an attacker host. Local fixtures bypass binding only when
+// VENDOR_VALIDATION_ALLOW_LOCAL=1 (never in production).
+export const VENDOR_HOST_RULES={
+ slack:{hosts:["slack.com","api.slack.com"]},
+ jira:{suffixes:[".atlassian.net"]},
+ servicenow:{suffixes:[".service-now.com"]},
+ splunk:{custom:true},
+ "aws-cloud":{hosts:["sts.amazonaws.com"],
+  suffixes:[".amazonaws.com"]},
+ "azure-cloud":{hosts:["management.azure.com"]},
+ "gcp-cloud":{hosts:["cloudresourcemanager.googleapis.com"],
+  suffixes:[".googleapis.com"]},
+ fortinet:{custom:true},
+ "palo-alto":{custom:true},
+ crowdstrike:{hosts:["api.crowdstrike.com"],
+  suffixes:[".crowdstrike.com"]},
+ defender:{hosts:["api.security.microsoft.com"]},
+ nessus:{hosts:["cloud.tenable.com"]},
+ "generic-https":{custom:true}};
+export function vendorHostBinding(vendorKey,endpoint){
+ let host="";try{host=new URL(endpoint).hostname.toLowerCase();}
+ catch{return {bound:false,custom:true,host:""};}
+ const rules=VENDOR_HOST_RULES[vendorKey]||{custom:true};
+ const bound=!!(rules.hosts?.includes(host)||
+  rules.suffixes?.some(suffix=>host.endsWith(suffix)&&
+   host.length>suffix.length));
+ return {bound,custom:!bound,host};}
+export function vendorApprovalRequired(target){
+ if(!target||target.auth_type==="none")return false;
+ if(target.detail?.fixture)return false;
+ return !vendorHostBinding(target.vendor_key,target.endpoint).bound;}
 export const PROOF_LABELS=["unvalidated","live-verified","live-reachable",
  "auth-failed","failed","simulated","expired"];
 const CREDENTIAL_KEYS=new Set(["password","api_key","apikey","access_token",
@@ -132,7 +167,11 @@ export function validateVendorTarget(input={}){
  return {vendor_key,category:probe.category,name,
   endpoint:url.toString().replace(/\/$/,""),credential_ref,auth_type,
   scope_ref:str(input.scope_ref,160),revalidate_days:Math.round(days),
-  fixture:local};}
+  fixture:local,
+  host_binding:local?"fixture":
+   vendorHostBinding(vendor_key,url.toString()).bound?"bound":"custom",
+  approval_required:!local&&auth_type!=="none"&&
+   !vendorHostBinding(vendor_key,url.toString()).bound};}
 export function classifyProof({status,bodyText,expectKeys=[]}){
  if(status===401||status===403)return "auth-failed";
  if(status<200||status>=300)return "failed";
@@ -188,6 +227,9 @@ export function healthEligibility(target){
   return {eligible:false,skip_reason:"no_credential_ref"};
  if(target.auto_revalidate===false)
   return {eligible:false,skip_reason:"target_disabled"};
+ if(vendorApprovalRequired(target)&&
+  target.approval_status==="pending")
+  return {eligible:false,skip_reason:"approval_pending"};
  return {eligible:true,skip_reason:null};}
 export function healthIntervalHours(target,policy){
  return target?.health_interval_hours||policy?.interval_hours||24;}
@@ -373,6 +415,21 @@ export async function runVendorProbe(target,{fetchImpl=null,
  env=process.env,timeoutMs=8000}={}){
  const probe=VENDOR_PROBES[target.vendor_key];
  if(!probe)bad("Unknown vendor");
+ // Defense in depth: never send a credential to an unbound host
+ // without different-admin approval, even if a caller bypasses the
+ // route checks or a legacy row predates approval columns.
+ const fixture=!!target.detail?.fixture||
+  (env.VENDOR_VALIDATION_ALLOW_LOCAL==="1"&&
+   ["localhost","127.0.0.1","::1"].includes(
+    (()=>{try{return new URL(target.endpoint).hostname;}
+     catch{return "";}})()));
+ if(!fixture&&target.auth_type!=="none"&&
+  !vendorHostBinding(target.vendor_key,target.endpoint).bound&&
+  target.approval_status!=="approved")
+  return {proof:"failed",http_status:null,latency_ms:0,
+   evidence:{reason:"Endpoint host is not bound to this vendor and has not been approved by a different administrator; credential was not sent",
+    endpoint:target.endpoint,probe_path:probe.probe_path,
+    approval_required:true}};
  const secret=target.credential_ref?env[target.credential_ref]:"";
  if(target.auth_type!=="none"&&!secret)
   return {proof:"failed",http_status:null,latency_ms:0,
@@ -472,6 +529,14 @@ async function vendorState({one,rows},team){
    due:state==="expired"||state==="unvalidated"||
     (t.proof_expires_at&&new Date(t.proof_expires_at)-now<7*864e5),
    fixture:!!t.detail?.fixture,updated_at:t.updated_at,
+   host_binding:t.detail?.fixture?"fixture":
+    vendorHostBinding(t.vendor_key,t.endpoint).bound?"bound":"custom",
+   approval_status:t.approval_status||"pending",
+   approval_required:vendorApprovalRequired(t),
+   approval_requested_by:t.approval_requested_by?
+    Number(t.approval_requested_by):null,
+   approved_by:t.approved_by?Number(t.approved_by):null,
+   approved_at:t.approved_at||null,
    health:{auto_revalidate:t.auto_revalidate!==false,
     interval_hours:t.health_interval_hours||null,
     effective_interval_hours:healthIntervalHours(t,policy),
@@ -540,6 +605,8 @@ async function vendorState({one,rows},team){
     t.health.skip_reason==="simulated").length,
    health_due_now:out.filter(t=>t.health.due_now).length,
    health_open_alerts:openAlerts.length,
+   approval_pending:out.filter(t=>t.approval_required&&
+    t.approval_status!=="approved").length,
    onboarding_open:sessions.filter(s=>s.status==="draft").length,
    onboarding_completed:sessions.filter(s=>
     s.status==="completed").length},
@@ -779,20 +846,138 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
    logFor(team,req.user.email,target_id,act,detail);
   const upsert=async(input)=>{
    const valid=validateVendorTarget(input);
+   // Identity = vendor+endpoint+credential+auth. Changing any of it
+   // resets proof to unvalidated (stale live-verified must never
+   // survive repointing) and, for unbound hosts, resets approval to
+   // pending with this admin as requester. Bound hosts and
+   // credential-free targets are approved automatically.
+   const approval=valid.approval_required?"pending":"approved";
    const row=await one(`insert into vendor_validation_targets
     (team,vendor_key,category,name,endpoint,credential_ref,auth_type,
-     scope_ref,revalidate_days,detail,created_by)
-    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+     scope_ref,revalidate_days,detail,created_by,approval_status,
+     approval_requested_by,approved_by,approved_at)
+    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::int,$12::text,$11::int,
+     case when $12::text='approved' then $11::int end,
+     case when $12::text='approved' then now() end)
     on conflict(team,name) do update set vendor_key=excluded.vendor_key,
      category=excluded.category,endpoint=excluded.endpoint,
      credential_ref=excluded.credential_ref,auth_type=excluded.auth_type,
      scope_ref=excluded.scope_ref,
      revalidate_days=excluded.revalidate_days,detail=excluded.detail,
+     proof=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then 'unvalidated' else vendor_validation_targets.proof end,
+     last_status=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then null else vendor_validation_targets.last_status end,
+     last_latency_ms=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then null else vendor_validation_targets.last_latency_ms end,
+     last_checked_at=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then null else vendor_validation_targets.last_checked_at end,
+     proof_expires_at=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then null else vendor_validation_targets.proof_expires_at end,
+     next_due_at=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then null else vendor_validation_targets.next_due_at end,
+     consecutive_failures=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then 0 else vendor_validation_targets.consecutive_failures end,
+     attempt_count=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then 0 else vendor_validation_targets.attempt_count end,
+     last_success_at=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then null else vendor_validation_targets.last_success_at end,
+     lease_owner=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then null else vendor_validation_targets.lease_owner end,
+     lease_expires_at=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then null else vendor_validation_targets.lease_expires_at end,
+     approval_status=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then excluded.approval_status
+      else vendor_validation_targets.approval_status end,
+     approval_requested_by=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then excluded.approval_requested_by
+      else vendor_validation_targets.approval_requested_by end,
+     approved_by=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then excluded.approved_by
+      else vendor_validation_targets.approved_by end,
+     approved_at=case when (vendor_validation_targets.vendor_key,
+       vendor_validation_targets.endpoint,
+       vendor_validation_targets.credential_ref,
+       vendor_validation_targets.auth_type) is distinct from
+      (excluded.vendor_key,excluded.endpoint,excluded.credential_ref,
+       excluded.auth_type)
+      then excluded.approved_at
+      else vendor_validation_targets.approved_at end,
      updated_at=now() returning *`,
     team,valid.vendor_key,valid.category,valid.name,valid.endpoint,
     valid.credential_ref,valid.auth_type,valid.scope_ref,
     valid.revalidate_days,JSON.stringify({fixture:valid.fixture}),
-    req.user.id);
+    req.user.id,approval);
    return row;};
   if(action==="sample"){admin();
    const created=[];
@@ -810,14 +995,47 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
   if(action==="create_target"){admin();
    const row=await upsert(req.body||{});
    await log(row.id,"target_saved",{vendor_key:row.vendor_key,
+    credential_ref:row.credential_ref,
+    endpoint_host:vendorHostBinding(row.vendor_key,row.endpoint).host,
+    approval_status:row.approval_status});
+   await event(req,"Connect",
+    `Vendor validation target "${row.name}" saved (${row.vendor_key}, credential ref only`+
+    `${row.approval_status==="pending"?
+     ", endpoint approval pending":""})`);
+   return reply({target_id:Number(row.id),
+    approval_status:row.approval_status,
+    approval_required:vendorApprovalRequired(row)},201);}
+  if(action==="approve_target"){admin();
+   const target=await one(`select * from vendor_validation_targets
+    where team=$1 and id=$2`,team,Number(req.body?.target_id)||0);
+   check(target,"Validation target not found",404);
+   check(vendorApprovalRequired(target),
+    "This endpoint host is bound to the vendor; no approval needed",409);
+   check(target.approval_status!=="approved",
+    "Target endpoint is already approved",409);
+   check(Number(target.approval_requested_by||target.created_by)!==
+    Number(req.user.id),
+    "A different administrator must approve this endpoint",403);
+   const row=await one(`update vendor_validation_targets set
+    approval_status='approved',approved_by=$3,approved_at=now(),
+    updated_at=now() where team=$1 and id=$2
+    and approval_status='pending' returning *`,
+    team,target.id,req.user.id);
+   check(row,"Target endpoint approval changed; reload",409);
+   await log(row.id,"target_approved",{vendor_key:row.vendor_key,
+    endpoint_host:vendorHostBinding(row.vendor_key,row.endpoint).host,
     credential_ref:row.credential_ref});
    await event(req,"Connect",
-    `Vendor validation target "${row.name}" saved (${row.vendor_key}, credential ref only)`);
-   return reply({target_id:Number(row.id)},201);}
+    `Vendor endpoint approved for "${row.name}" (${row.vendor_key})`);
+   return reply({target_id:Number(row.id),approval_status:"approved"});}
   if(action==="validate"||action==="simulate"){admin();
    const target=await one(`select * from vendor_validation_targets
     where team=$1 and id=$2`,team,Number(req.body?.target_id)||0);
    check(target,"Validation target not found",404);
+   if(action==="validate")
+    check(!vendorApprovalRequired(target)||
+     target.approval_status==="approved",
+     "Endpoint host is not bound to this vendor; a different administrator must approve it before a credential is sent",403);
    const result=action==="simulate"
     ?{proof:"simulated",http_status:200,latency_ms:42,
       evidence:{endpoint:target.endpoint,
@@ -834,8 +1052,10 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
   if(action==="revalidate_due"){admin();
    const targets=await rows(`select * from vendor_validation_targets
     where team=$1 and proof<>'simulated' order by id`,team);
-   const due=targets.filter(t=>proofState(t)==="expired"||
-    t.proof==="unvalidated"||["failed","auth-failed"].includes(t.proof));
+   const due=targets.filter(t=>
+    (!vendorApprovalRequired(t)||t.approval_status==="approved")&&
+    (proofState(t)==="expired"||
+    t.proof==="unvalidated"||["failed","auth-failed"].includes(t.proof)));
    const results=[];
    for(const target of due.slice(0,20)){
     const result=await runVendorProbe(target);
@@ -980,6 +1200,9 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
     const target=await upsert({...draft,...valid});
     const present=draft.credential_ref
      ?!!process.env[draft.credential_ref]:null;
+    check(!vendorApprovalRequired(target)||
+     target.approval_status==="approved",
+     "Endpoint host is not bound to this vendor; save the target and have a different administrator approve it before probing",403);
     const result=await runVendorProbe(target);
     const {run}=await recordRun(team,target,result,
      {trigger:"manual",actor:req.user.email,actorId:req.user.id});

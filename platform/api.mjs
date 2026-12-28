@@ -65,7 +65,8 @@ import { createIncidentNotifier, installNotificationAdmin } from "./incident-not
 import { createSlackJira, installSlackJiraWebhooks, installSlackJiraAdmin } from "./slack-jira.mjs";
 import { createEscalator } from "./oncall.mjs";
 import { governance, privateEndpoint } from "./governance.mjs";
-import { installAccess } from "./access.mjs";
+import { installAccess, isPlatformAdmin, requirePlatformAdmin,
+  assertTeamScope } from "./access.mjs";
 import { installWorkspace } from "./workspace.mjs";
 import {installAutomations,installWebhook} from "./automations.mjs";
 import { prefix, parseGraph, executeGraph, sourceNames } from "./workflow.mjs";
@@ -404,7 +405,7 @@ app.use("/api", (req, res, next) =>
     req.headers.cookie?.match(/(?:^|; )virgo=([a-f0-9]{64})/)?.[1] || "",
   );
   req.user = await one(
-    "select id,email,role,team,method,access_grants(team,id) grants,hash is not null local,totp_enabled_at is not null mfa_on from people join sessions on person=id where token=$1 and expires>now() and role!='disabled' and expires>now() and role!='disabled'",
+    "select id,email,role,team,platform_admin,method,access_grants(team,id) grants,hash is not null local,totp_enabled_at is not null mfa_on from people join sessions on person=id where token=$1 and expires>now() and role!='disabled' and expires>now() and role!='disabled'",
     req.token,
   );
   if (req.user) {
@@ -547,7 +548,7 @@ app.post("/api/signin", async (req, res) => {
     requireApprovedModel(field(b.model));
     const hash = await password(b.password);
     user = await one(
-      "with created as (insert into org values(1,$1,jsonb_build_object('Chat',$2::text)) on conflict do nothing returning id) insert into people(email,hash,role) select $3,$4,'admin' from created returning id",
+      "with created as (insert into org values(1,$1,jsonb_build_object('Chat',$2::text)) on conflict do nothing returning id) insert into people(email,hash,role,platform_admin) select $3,$4,'admin',true from created returning id",
       field(b.name),
       field(b.model),
       e,
@@ -720,9 +721,10 @@ const notifier = installNotifications({
   readAll: settingsStore.readAll,
   interval: Math.max(1000, Number(process.env.NOTIFY_INTERVAL_MS) || 15000),
 });
-app.get("/api/admin/notifications", async (req, res) =>
-  res.json(await rows("select source,ref_id,title,results,created from notification_log where source not like 'desk%' or results<>'[]' order by created desc limit 30")),
-);
+app.get("/api/admin/notifications", async (req, res) => {
+  requirePlatformAdmin(check, req.user);
+  res.json(await rows("select source,ref_id,title,results,created from notification_log where source not like 'desk%' or results<>'[]' order by created desc limit 30"));
+});
 installMcpRoutes({ app, rows, one, check, event });
 const agentQueue = installAgentRoutes({
   app,
@@ -855,22 +857,38 @@ installSecurityRoutes({
   onIncidentChange:(team,id,kind,opts)=>slackJira.incidentChanged(team,id,kind,opts).catch(()=>{}),
   notifyEscalate:async(team,incident)=>{await incidentNotifier.escalate(team,incident,(incident.escalation_count||0)+1);await slackJira.escalate(team,incident,(incident.escalation_count||0)+1);},
 });
-app.get("/api/admin", async (req, res) =>
+app.get("/api/admin", async (req, res) => {
+  const platform = isPlatformAdmin(req.user);
   res.json({
-    people: await rows("select id,email,role,team,totp_enabled_at is not null mfa from people order by id limit 1000"),
+    platform_admin: platform,
+    people: await rows(
+      `select id,email,role,team,platform_admin,
+       totp_enabled_at is not null mfa from people
+       where ($1::boolean or team=$2) order by id limit 1000`,
+      platform, req.user.team),
     approvedModels: [...approvedModels],
     roles: Object.keys(roles),
-    teams: (await rows("select name from teams order by name")).map(
-      (t) => t.name,
-    ),
+    teams: platform
+      ? (await rows("select name from teams order by name")).map(
+          (t) => t.name,
+        )
+      : [req.user.team],
     events: await rows(
-      "select email,action,created from events join people on people.id=person where module='Admin' order by events.id desc limit 20",
-    ),
+      `select email,action,created from events
+       join people on people.id=person where module='Admin'
+       and ($1::boolean or people.team=$2)
+       order by events.id desc limit 20`,
+      platform, req.user.team),
     audit: await rows(
-      "select coalesce(people.email,'deleted account') email,audit_log.team,audit_log.module,audit_log.action,audit_log.ms,audit_log.created from audit_log left join people on people.id=audit_log.person order by audit_log.id desc limit 50",
-    ),
-  }),
-);
+      `select coalesce(people.email,'deleted account') email,
+       audit_log.team,audit_log.module,audit_log.action,audit_log.ms,
+       audit_log.created from audit_log
+       left join people on people.id=audit_log.person
+       where ($1::boolean or audit_log.team=$2)
+       order by audit_log.id desc limit 50`,
+      platform, req.user.team),
+  });
+});
 
 app.get("/api/admin/usage", async (req, res) => {
   const teams = await rows(
@@ -890,7 +908,9 @@ app.get("/api/admin/usage", async (req, res) => {
        where created >= date_trunc('month',now())
        group by team
      ) u on u.team=t.name
+     where ($1::boolean or t.name=$2)
      order by t.name`,
+    isPlatformAdmin(req.user), req.user.team,
   );
   const byModel = await rows(
     `select team,module,model,sum(input_tokens)::text input_tokens,
@@ -899,8 +919,10 @@ app.get("/api/admin/usage", async (req, res) => {
       count(*)::int requests
      from model_usage
      where created >= date_trunc('month',now())
+       and ($1::boolean or team=$2)
      group by team,module,model
      order by team,module,model`,
+    isPlatformAdmin(req.user), req.user.team,
   );
   res.json({
     teams,
@@ -911,6 +933,7 @@ app.get("/api/admin/usage", async (req, res) => {
 
 app.post("/api/admin/budget", async (req, res) => {
   const team = field(req.body.team, 60);
+  assertTeamScope(check, req.user, team);
   const monthlyTokens = Number(req.body.monthly_tokens);
   check(
     Number.isSafeInteger(monthlyTokens) && monthlyTokens >= 0 && monthlyTokens <= 1_000_000_000_000,
@@ -931,7 +954,7 @@ app.post("/api/admin/budget", async (req, res) => {
   res.json({ ok: true });
 });
 
-function auditRecords(query, limit, csv = false) {
+function auditRecords(query, limit, csv = false, user = null) {
   const { q = "", before, days = csv ? "30" : undefined } = query;
   check(typeof q === "string" && q.length <= 100, "Invalid audit search", 400);
   check(days === undefined || ["7", "30", "90"].includes(days), "Choose 7, 30 or 90 days", 400);
@@ -946,18 +969,20 @@ function auditRecords(query, limit, csv = false) {
        and ($3::bigint is null or a.id < $3)
        and ($4::text = '' or strpos(lower(concat_ws(' ', coalesce(p.email,'deleted account'),
          a.team, a.module, a.action)), lower($4)) > 0)
+       and ($5::boolean or a.team=$6)
      order by a.id desc limit $1`,
     limit, days, before, q.trim(),
+    isPlatformAdmin(user), user?.team || "",
   );
 }
 
 app.get("/api/admin/audit", async (req, res) => {
   const limit = Math.min(500, Math.max(1, Number.parseInt(req.query.limit || "100", 10) || 100));
-  res.json(await auditRecords(req.query, limit));
+  res.json(await auditRecords(req.query, limit, false, req.user));
 });
 
 app.get("/api/admin/audit.csv", async (req, res) => {
-  const records = await auditRecords(req.query, 5000, true);
+  const records = await auditRecords(req.query, 5000, true, req.user);
   const cell = (value) =>
     '"' + String(value ?? "").replace(/^[\s\t]*[=+@-]/, "'$&").replace(/"/g, '""') + '"';
   const csv = [
@@ -967,6 +992,7 @@ app.get("/api/admin/audit.csv", async (req, res) => {
   res.type("text/csv").attachment("virgo-audit.csv").send(csv);
 });
 app.post("/api/admin/team", async (req, res) => {
+  requirePlatformAdmin(check, req.user);
   const name = field(req.body.name, 60);
   check(
     await one(
@@ -982,20 +1008,39 @@ app.post("/api/admin/team", async (req, res) => {
 app.post("/api/admin/user", async (req, res) => {
   const { id, role, password: pass } = req.body;
   check(Object.hasOwn(roles, role));
+  const platform = isPlatformAdmin(req.user);
+  const wantsPlatform = req.body.platform_admin === true;
+  check(!wantsPlatform || platform,
+    "Only a platform administrator can grant platform admin", 403);
+  check(!wantsPlatform || role === "admin",
+    "Platform admin requires the admin role", 400);
   if (id) {
     check(Number.isInteger(id) && id !== req.user.id);
     check(
-      await one("update people set role=$1 where id=$2 returning id", role, id),
+      await one(
+        `update people set role=$1,
+          platform_admin=case when $4::boolean then $5::boolean
+            else platform_admin end
+         where id=$2 and ($3::boolean or team=$6) returning id`,
+        role, id, platform,
+        typeof req.body.platform_admin === "boolean",
+        wantsPlatform, req.user.team),
+      "User not found in your workspace", 404,
     );
     await rows("delete from sessions where person=$1", id);
   } else {
     check(pass || OIDC_ISSUER, "A password is required without SSO", 400);
+    const team = field(req.body.team || req.user.team, 60);
+    assertTeamScope(check, req.user, team);
+    check(await one("select 1 from teams where name=$1", team),
+      "Unknown workspace", 404);
     await rows(
-      "insert into people(email,role,hash,team) values($1,$2,$3,$4)",
+      "insert into people(email,role,hash,team,platform_admin) values($1,$2,$3,$4,$5)",
       email(req.body.email),
       role,
       pass ? await password(pass) : null,
-      field(req.body.team || "General", 60),
+      team,
+      wantsPlatform,
     );
   }
   await event(
@@ -1108,6 +1153,7 @@ async function upstream(path, data, signal, user, privateOnly = false) {
   return response;
 }
 app.post("/api/admin/model-inventory", async (req, res) => {
+  requirePlatformAdmin(check, req.user);
   const name = field(req.body.name, 60);
   const provider = await settingsStore.read("provider", name);
   check(provider?.enabled && providerValid(provider), "Select an enabled compatible provider", 400);
@@ -1133,16 +1179,18 @@ app.post("/api/admin/model-inventory", async (req, res) => {
     approved: permittedModel(id), performance: usage.find(u => u.model === id),
   })) });
 });
-app.get("/api/admin/models", async (req, res) =>
+app.get("/api/admin/models", async (req, res) => {
+  requirePlatformAdmin(check, req.user);
   res.json(
     (
       await (
         await upstream("/models", undefined, AbortSignal.timeout(7000))
       ).json()
     ).data.map((m) => m.id).filter(permittedModel),
-  ),
-);
+  );
+});
 app.post("/api/admin/models", async (req, res) => {
+  requirePlatformAdmin(check, req.user);
   const models = {
     Chat: field(req.body.Chat),
     choices: [
