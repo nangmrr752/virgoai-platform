@@ -4,6 +4,8 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+## [0.11.0-alpha] - 2026-12-28
+
 ### Added
 - Admin operations command center on Overview: AI models discovered, monitors up, open tickets, pending reviews, failed runs and tokens this month as stat tiles with workspace comparison and monitor freshness, refreshing every minute in English/Khmer. Honest limit: tiles reflect records already in Virgo; model discovery shows "Discovery failed" when no model server answers.
 - AI spend forecast in Governance: workspace spend outlook with local-versus-cloud rate comparison, respecting UTC months, missing prices and explicit zero rates. Honest limit: a forecast from recorded usage and operator-entered rates, not a bill.
