@@ -88,3 +88,36 @@ Honest limit: a scheduled probe proves the credential and endpoint
 for that fixed read at that moment only. It does not prove full
 connector coverage or vendor-side data quality, and fixture/stub
 proof never claims a live vendor tenant.
+
+## Live connector onboarding wizard
+
+The **Live connector onboarding** panel on the same page guides an
+administrator through connecting a real vendor in six persisted steps:
+vendor → credential ref → endpoint/scope → live probe → health
+schedule → review. Drafts are stored server-side (migration
+`0121_connector_onboarding_wizard`) and can be resumed or abandoned;
+only one draft is shown at a time, with recent completions listed.
+
+The credential step names the server environment variable
+(`VENDOR_CREDENTIAL_*`) and can check whether it is set — only a
+present/absent answer is returned, never the value, and credential
+values in requests are refused. The probe step runs the same fixed
+read-only identity/health call as manual validation and records the
+honest proof label with plain guidance (verified, reachable,
+auth-failed, credential missing, or failed). Simulated evidence is
+never used in onboarding. Finishing requires a recorded probe attempt;
+it applies the per-target auto-revalidate/interval override and can
+enable the workspace health schedule in the same step. A failed or
+auth-failed proof can still finish — recorded honestly, never dressed
+up as live — so the health schedule keeps retrying and alerting.
+
+សេចក្តីសង្ខេប៖ អ្នកជំនួយរៀបចំឧបករណ៍ភ្ជាប់ពិតនាំអ្នកគ្រប់គ្រងតាម
+៦ ជំហាន — អ្នកលក់, credential ref, endpoint, ការស៊ើបពិត,
+កាលវិភាគសុខភាព និងការពិនិត្យឡើងវិញ។ មានតែឈ្មោះអថេរបរិស្ថាន
+ប៉ុណ្ណោះដែលរក្សាទុក ហើយភស្តុតាង simulated មិនដែលប្រើទេ។
+
+Honest limits: onboarding proves the credential and endpoint for that
+fixed read at probe time only — not full connector coverage or write
+access. No live vendor tenant is claimed from fixture proof; the
+operator still sets the secret on the server and refreshes expiring
+OAuth tokens.

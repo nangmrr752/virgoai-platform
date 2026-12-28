@@ -160,6 +160,179 @@ function HealthPanel({data,admin,busy,act}){
      alerts are deduped — one open alert per target and kind.</small>}
   </div>
  </article>;}
+const WIZARD_STEP_LABELS={vendor:"Vendor",credential:"Credential ref",
+ endpoint:"Endpoint",probe:"Live probe",schedule:"Health schedule",
+ review:"Review"};
+const GUIDANCE_TEXT={
+ proof_verified:"Live proof verified — the vendor answered with the expected shape.",
+ proof_reachable:"Vendor reachable, but the expected shape was not confirmed. Check the endpoint path before trusting this proof.",
+ proof_auth_failed:"The vendor refused the credential (401/403). Check the token behind the credential ref, then probe again.",
+ credential_missing:"The credential ref is not set in the server environment yet. Set it on the server, then check again — never paste the value here.",
+ proof_failed:"The probe did not reach a healthy vendor endpoint. Check the endpoint and network path, then probe again.",
+ credential_present:"Credential ref is set in the server environment. Continue to the endpoint, then run the live probe.",
+ not_probed:"No live probe yet — proof comes from the real vendor endpoint answering, never from a simulation."};
+function WizardPanel({data,admin,busy,act}){
+ const sessions=data.onboarding_sessions||[];
+ const draft=sessions.find(s=>s.status==="draft");
+ const [form,setForm]=useState(null);
+ useEffect(()=>{setForm(draft?{...draft,
+   health_interval_hours:draft.health_interval_hours||""}:null);},
+  [draft?.id,draft?.updated_at]);
+ const probe=(data.catalog||[]).find(c=>c.key===form?.vendor_key);
+ const step=form?.step||"vendor";
+ const steps=Object.keys(WIZARD_STEP_LABELS);
+ const stepIndex=steps.indexOf(step);
+ const body=extra=>({session_id:draft.id,...form,
+  health_interval_hours:form.health_interval_hours===""?null:
+   Number(form.health_interval_hours),
+  revalidate_days:Number(form.revalidate_days)||30,...extra});
+ const saveTo=next=>act(body({action:"wizard_save",step:next}),
+  "Onboarding draft saved — you can resume it any time.");
+ return <article className="card stack an-card wizard-panel"
+  aria-label="Live connector onboarding wizard">
+  <div className="row wrap">
+   <strong><PlugZap size={15}/> Live connector onboarding</strong>
+   <span className="an-pill">{`${data.summary?.onboarding_open||0} draft`}</span>
+   <span className="an-pill an-ok">
+    {`${data.summary?.onboarding_completed||0} completed`}</span>
+   {!draft&&<button disabled={busy||!admin} onClick={()=>act(
+     {action:"wizard_start",vendor_key:"slack"},
+     "Onboarding started — pick a vendor to continue.")}>
+     Start onboarding</button>}
+  </div>
+  <small>Guided setup for a real vendor connection: choose the vendor,
+   name the credential reference, set the endpoint, run the live
+   read-only probe for proof, then schedule health revalidation.
+   Credential values are never entered here — only the server
+   environment variable name.</small>
+  {!draft&&<small>No onboarding draft. Start one to connect a vendor
+   with live proof instead of simulated evidence.</small>}
+  {draft&&form&&<>
+   <ol className="wizard-steps" aria-label="Onboarding steps">
+    {steps.map((s,i)=><li key={s}
+     aria-current={s===step?"step":undefined}
+     className={"wizard-step"+(s===step?" current":
+      (draft.progress?.completed_steps||[]).includes(s)?" done":"")}>
+     <button disabled={busy||!admin} onClick={()=>saveTo(s)}>
+      {i+1}. {WIZARD_STEP_LABELS[s]}</button></li>)}
+   </ol>
+   <div className="wizard-progress" role="progressbar"
+    aria-valuenow={draft.progress?.percent||0} aria-valuemin="0"
+    aria-valuemax="100" aria-label="Onboarding progress">
+    <span style={{width:`${draft.progress?.percent||0}%`}}/></div>
+   <small>{GUIDANCE_TEXT[draft.guidance]||GUIDANCE_TEXT.not_probed}</small>
+   {step==="vendor"&&<div className="row wrap vendor-form">
+    <label>Vendor<select value={form.vendor_key} disabled={!admin}
+     aria-label="Wizard vendor"
+     onChange={e=>setForm({...form,vendor_key:e.target.value,
+      endpoint:"",auth_type:""})}>
+     {(data.catalog||[]).map(c=><option key={c.key} value={c.key}>
+      {c.label} · {c.category}</option>)}</select></label>
+    {probe&&<small>{probe.description} Probe: {probe.method}{" "}
+     {probe.probe_path} · auth {probe.auth_type}</small>}
+   </div>}
+   {step==="credential"&&<div className="stack">
+    <div className="row wrap vendor-form">
+     <label>Credential ref (env name)
+      <input value={form.credential_ref} disabled={!admin}
+       placeholder="VENDOR_CREDENTIAL_SLACK"
+       aria-label="Wizard credential ref"
+       onChange={e=>setForm({...form,credential_ref:e.target.value})}/>
+     </label>
+     <button disabled={busy||!admin||!form.credential_ref}
+      onClick={()=>act(body({action:"wizard_check_credential"}),
+       "Credential ref checked — only presence is reported, never the value.")}>
+      Check credential ref</button>
+     {draft.credential_present===true&&
+      <span className="an-pill an-ok">set in server env</span>}
+     {draft.credential_present===false&&
+      <span className="an-pill an-bad">not set in server env</span>}
+    </div>
+    <small>Set the secret on the server under this exact name, for
+     example in the deployment environment. Virgo reads it only at
+     probe time and never stores or shows it.</small>
+   </div>}
+   {step==="endpoint"&&<div className="row wrap vendor-form">
+    <label>Name<input value={form.name} disabled={!admin}
+     placeholder="Slack workspace prod" aria-label="Wizard name"
+     onChange={e=>setForm({...form,name:e.target.value})}/></label>
+    <label>Endpoint<input value={form.endpoint} disabled={!admin}
+     placeholder={probe?.default_endpoint||"https://…"}
+     aria-label="Wizard endpoint"
+     onChange={e=>setForm({...form,endpoint:e.target.value})}/></label>
+    <label>Scope<input value={form.scope_ref} disabled={!admin}
+     placeholder={probe?.scope_hint||"tenant"} aria-label="Wizard scope"
+     onChange={e=>setForm({...form,scope_ref:e.target.value})}/></label>
+    <label>Revalidate days<input type="number" min="1" max="365"
+     value={form.revalidate_days} disabled={!admin}
+     aria-label="Wizard revalidate days"
+     onChange={e=>setForm({...form,revalidate_days:e.target.value})}/>
+    </label>
+   </div>}
+   {step==="probe"&&<div className="stack">
+    <div className="row wrap">
+     <span>{form.name||"Unnamed target"}</span>
+     <span className="an-pill">{probe?.label||form.vendor_key}</span>
+     {draft.proof&&<span className={"an-pill "+proofClass(draft.proof)}>
+      {words(draft.proof)}</span>}
+     {draft.last_http_status!=null&&
+      <span className="an-pill">http {draft.last_http_status}</span>}
+     <button disabled={busy||!admin} onClick={()=>act(
+       body({action:"wizard_probe"}),
+       "Live probe finished — proof label recorded honestly.")}>
+      <BadgeCheck size={14}/> Run live probe</button>
+    </div>
+    <small>The probe is the fixed read-only identity/health call for
+     this vendor. Simulated evidence is never used in onboarding.</small>
+   </div>}
+   {step==="schedule"&&<div className="row wrap vendor-form">
+    <label className="health-toggle">
+     <input type="checkbox" checked={!!form.auto_revalidate}
+      disabled={!admin} aria-label="Wizard auto-revalidate"
+      onChange={e=>setForm({...form,auto_revalidate:e.target.checked})}/>
+     <span>Auto-revalidate this connector</span></label>
+    <label>Interval hours<input type="number" min="1" max="720"
+     placeholder="24" value={form.health_interval_hours}
+     disabled={!admin} aria-label="Wizard interval hours"
+     onChange={e=>setForm({...form,
+      health_interval_hours:e.target.value})}/></label>
+    <label className="health-toggle">
+     <input type="checkbox" checked={!!form.enable_schedule}
+      disabled={!admin} aria-label="Wizard enable schedule"
+      onChange={e=>setForm({...form,enable_schedule:e.target.checked})}/>
+     <span>Enable workspace health schedule</span></label>
+   </div>}
+   {step==="review"&&<div className="stack">
+    <div className="vendor-grid">
+     <span>Vendor<strong>{probe?.label||form.vendor_key}</strong></span>
+     <span>Name<strong>{form.name||"—"}</strong></span>
+     <span>Endpoint<strong>{form.endpoint||probe?.default_endpoint}</strong></span>
+     <span>Credential ref<strong>{form.credential_ref||"none"}</strong></span>
+     <span>Proof<strong>{draft.proof?words(draft.proof):"not probed"}</strong></span>
+     <span>Health<strong>{form.auto_revalidate?
+      `auto every ${form.health_interval_hours||24}h`:"manual only"}</strong></span>
+    </div>
+    {!draft.proof&&<small>Run the live probe before finishing —
+     onboarding completes with recorded proof, honest either way.</small>}
+   </div>}
+   <div className="row wrap wizard-actions">
+    <button disabled={busy||!admin||stepIndex===0}
+     onClick={()=>saveTo(steps[stepIndex-1])}>Back</button>
+    {stepIndex<steps.length-1&&<button disabled={busy||!admin}
+     onClick={()=>saveTo(steps[stepIndex+1])}>Save and continue</button>}
+    {step==="review"&&<button disabled={busy||!admin||!draft.proof}
+     onClick={()=>act(body({action:"wizard_finish"}),
+      "Connector onboarding completed.")}>
+     Finish onboarding</button>}
+    <button disabled={busy||!admin} onClick={()=>act(
+      {action:"wizard_abandon",session_id:draft.id},
+      "Onboarding draft abandoned.")}>Abandon draft</button>
+   </div>
+  </>}
+  {sessions.filter(s=>s.status==="completed").slice(0,3).map(s=>
+   <small key={s.id}>Completed: {s.label} “{s.name}” —{" "}
+    {s.proof?words(s.proof):"no proof"}</small>)}
+ </article>;}
 export function VendorValidation({api}){
  const [data,setData]=useState(null),[error,warn]=useState(""),
  [note,say]=useState(""),[busy,lock]=useState(false),
@@ -224,6 +397,7 @@ export function VendorValidation({api}){
     <span>Secrets<strong>env refs only, never stored</strong></span>
    </div>
   </article>
+  <WizardPanel data={data} admin={admin} busy={busy} act={act}/>
   <HealthPanel data={data} admin={admin} busy={busy} act={act}/>
   <FormCard title="Add validation target" open={!(data.targets||[]).length}>
    
