@@ -1567,6 +1567,7 @@ export const PAGES_KM = {
   "Failures": "ការបរាជ័យ",
   "Filter activity": "ច្រោះសកម្មភាព",
   "No open incidents assigned to you.": "គ្មានឧប្បត្តិហេតុបើកដែលចាត់មកអ្នក។",
+  "No open tickets for you.": "គ្មានសំណើបើកសម្រាប់អ្នក។",
   "Notifications, {} new": "ការជូនដំណឹង {} ថ្មី",
   "Succeeded": "ជោគជ័យ",
   "Success rate": "អត្រាជោគជ័យ",
