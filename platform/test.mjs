@@ -11164,6 +11164,22 @@ test("pentest client report: snapshot, approval, export, share expiry/revoke", a
   assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.ok(!html.includes("supersecretvalue"));
 
+  // Binary PDF: real A4 document in both languages, metadata + hash,
+  // secrets redacted before drawing.
+  const { renderClientReportPdf } =
+    await import("./pentest-report-pdf.mjs");
+  for (const locale of ["en", "km"]) {
+    const pdf = await renderClientReportPdf(built.snapshot, locale,
+      { contentHash: built.content_hash });
+    assert.ok(Buffer.isBuffer(pdf) && pdf.length > 8000, locale);
+    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+    const raw = pdf.toString("latin1");
+    assert.ok(raw.includes("/Type /Page"), locale);
+    assert.ok(raw.includes("Acme security report"), locale);
+    assert.ok(!raw.includes("supersecretvalue"), locale);
+    assert.ok(!raw.includes("abcdefghijklmnop"), locale);
+  }
+
   // Approval: different administrator only, draft only.
   const draft = { status: "draft", created_by: 1 };
   assert.equal(reportApprovalDecision({ report: draft,
@@ -11198,7 +11214,8 @@ test("pentest client report: snapshot, approval, export, share expiry/revoke", a
   const ui = await read("./src/pentest.jsx");
   for (const needle of ["ClientReportPanel", "Client report pack",
     "Build report draft", "Approve report", "Create share link",
-    "Revoke link", "client-reports", "report-shares/",
+    "Revoke link", "client-reports", "report-shares/", "PDF EN",
+    "PDF KM", "base64",
     '"Report"'])
     assert.ok(ui.includes(needle), needle);
   const i18n = await read("./src/i18n.js");
@@ -11206,21 +11223,27 @@ test("pentest client report: snapshot, approval, export, share expiry/revoke", a
   const server = await read("./pentest.mjs");
   for (const needle of ["/client-reports", "/client-reports/:id/approve",
     "/client-reports/:id/shares", "/report-shares/:id/revoke",
-    "different administrator", "shareTokenHash(token)"])
+    "different administrator", "shareTokenHash(token)",
+    "renderClientReportPdf", "application/pdf"])
     assert.ok(server.includes(needle), needle);
   const api = await read("./api.mjs");
   assert.ok(api.includes("installPentestReportPublic"));
   const docker = await read("./Dockerfile");
   assert.ok(docker.includes("pentest-report.mjs"));
+  assert.ok(docker.includes("pentest-report-pdf.mjs"));
+  assert.ok(docker.includes("fonts"));
   const ignore = await read("./.dockerignore");
   assert.ok(ignore.includes("!pentest-report.mjs"));
+  assert.ok(ignore.includes("!pentest-report-pdf.mjs"));
+  assert.ok(ignore.includes("!fonts/**"));
   const migration = await read(
     "./migrations/0117_pentest_client_report.sql");
   for (const needle of ["pentest_client_reports", "pentest_report_shares",
     "token_hash", "changes_requested", "revoked_at"])
     assert.ok(migration.includes(needle), needle);
   const guide = await read("../docs/pentest-client-report.md");
-  for (const needle of ["different administrator", "print-ready HTML",
+  for (const needle of ["different administrator", "binary A4 PDF",
+    "format=pdf",
     "Honest limits", "សង្ខេបជាខ្មែរ", "never approves"])
     assert.ok(guide.includes(needle), needle);
 });
