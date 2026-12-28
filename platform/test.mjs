@@ -1615,6 +1615,8 @@ test(
     assert.ok(stats.blocks.role_blocks>0);
     assert.ok(stats.blocks.workspace_blocks>0);
     assert.equal(stats.month.alert,10.25);
+    assert.equal(stats.month.input + stats.month.output,stats.month.tokens);
+    assert.ok(stats.month.pricedModels>0);
     assert.ok(stats.month.unpriced>0);
     assert.equal(stats.access[0].id,clearId);
     const agentAccess=stats.agents.find(a=>a.name===childAgent.name);
@@ -10614,4 +10616,15 @@ test("pentest AI planner: structured plan, citation filter, worker queue policy"
   for (const needle of ["Hypothesis", "citation", "Worker roles",
     "Honest limits", "សង្ខេបជាខ្មែរ", "never approves"])
     assert.ok(guide.includes(needle), needle);
+});
+
+test("Cost planning respects UTC months, missing prices and explicit zero rates", async () => {
+  const {outlook, compareCosts} = await import("./src/cost-plan.js");
+  const m = {input:2e6, output:1e6, tokens:3e6, pricedModels:1, usd:7};
+  assert.equal(outlook(m,"2024-02-01T23:00Z"), null);
+  assert.deepEqual(outlook(m,"2024-02-02T00:00Z"), {tokens:87e6,usd:203});
+  assert.equal(outlook({...m,pricedModels:0},"2024-02-02T00:00Z").usd,null);
+  const rates = {input:"2",output:"3",local:"0"};
+  assert.deepEqual(compareCosts(m,rates), {cloud:7,local:0});
+  for(const local of ["","-1","Infinity"]) assert.equal(compareCosts(m,{...rates,local}),null);
 });

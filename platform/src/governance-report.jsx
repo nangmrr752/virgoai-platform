@@ -63,7 +63,7 @@ function summary(r) {
     "Month to date · " +
       number(r.month.tokens) +
       " tokens · " +
-      money(r.month.usd) +
+      money(r.month.unpriced && !r.month.pricedModels ? null : r.month.usd) +
       " priced usage",
     r.agents.filter((a) => !a.reviewed_at).length + " agent reviews due",
     r.access.filter((a) => a.status === "pending").length +

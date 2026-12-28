@@ -807,3 +807,9 @@ decisions and requests available to the signed-in person.
 - Monthly usage combines input and output tokens from the start of the database calendar month, including estimates. Teams at or above a configured positive budget count as at limit.
 
 The admin endpoint `GET /api/admin/command-center` returns aggregate counts without individual request or workflow content.
+
+### Workspace cost planning
+
+In Admin → Governance → Dashboard, expand **Month-end forecast and cost comparison**. The forecast scales recorded usage by the fraction of the UTC calendar month elapsed after the first 24 hours. It uses current workspace rates and excludes unpriced models from projected spend. Policy checks flag projected overruns on screen. Changing the reporting period leaves this calendar-month calculation unchanged.
+
+Enter hypothetical cloud input, cloud output and blended local USD rates per million tokens to compare the same month-to-date workload. These temporary inputs do not change billing, routing or budget enforcement.
