@@ -1570,7 +1570,8 @@ test(
     const decideModels=(id,who,decision="approved",team="General")=>request(rolePath+"/"+id,{team,decision},who);
     assert.equal((await proposeModels([])).status,409);
     assert.equal((await decideModels(roleId,admin)).status,409);
-    assert.equal((await decideModels(roleId,secondAdmin,"approved",other.team)).status,409);
+    // A workspace admin deciding for another workspace is out of scope.
+    assert.equal((await decideModels(roleId,secondAdmin,"approved",other.team)).status,403);
     assert.equal((await decideModels(roleId,secondAdmin)).status,200);
     assert.equal((await decideModels(roleId,secondAdmin)).status,409);
     assert.deepEqual((await (await request("state",null,user)).json()).org.roleModels,["other"]);
