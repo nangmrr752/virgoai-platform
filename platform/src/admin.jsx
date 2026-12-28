@@ -325,7 +325,7 @@ function Entry({ kind, spec, entry, api, fail, reload, cancel, reserved }) {
               {f.label}
               <select name={f.name} defaultValue={value || f.options[0]}>
                 {f.options.map((o) => (
-                  <option key={o}>{o}</option>
+                  <option key={o} value={o}>{o}</option>
                 ))}
               </select>
             </label>

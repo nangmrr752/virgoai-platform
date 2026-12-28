@@ -446,7 +446,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
             ) : null}
             <datalist id="models">
               {models.map((m) => (
-                <option key={m}>{m}</option>
+                <option key={m} value={m}>{m}</option>
               ))}
             </datalist>
             <div className="grid">
@@ -533,7 +533,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
                             }
                           >
                             {data.roles.map((r) => (
-                              <option key={r}>{r}</option>
+                              <option key={r} value={r}>{r}</option>
                             ))}
                           </select>
                         </span>
@@ -596,7 +596,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
                         Workspace
                         <select name="team" defaultValue="General">
                           {data.teams.map((t) => (
-                            <option key={t}>{t}</option>
+                            <option key={t} value={t}>{t}</option>
                           ))}
                         </select>
                       </label>
@@ -604,7 +604,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
                         Role
                         <select name="role" defaultValue="member">
                           {data.roles.map((r) => (
-                            <option key={r}>{r}</option>
+                            <option key={r} value={r}>{r}</option>
                           ))}
                         </select>
                       </label>
@@ -719,7 +719,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
                     Workspace
                     <select name="team" required>
                       {data.teams.map((team) => (
-                        <option key={team}>{team}</option>
+                        <option key={team} value={team}>{team}</option>
                       ))}
                     </select>
                   </label>
@@ -1867,7 +1867,7 @@ function Workspace({ page, user, org, fail, target: wanted }) {
                   onChange={(e) => pick(e.target.value)}
                 >
                   {choices.map((m) => (
-                    <option key={m}>{m}</option>
+                    <option key={m} value={m}>{m}</option>
                   ))}
                 </select>
               ) : (

@@ -114,7 +114,7 @@ export function Overview({ user, org, go, fail, icons, api, openResult, t = (key
             >
               <option value="">All modules</option>
               {modules.map((m) => (
-                <option key={m}>{m}</option>
+                <option key={m} value={m}>{m}</option>
               ))}
             </select>
           </div>

@@ -171,7 +171,7 @@ function Deployments({ api, add, busy }) {
         >
           <option value="">Choose a project</option>
           {choices.map((c) => (
-            <option key={c.name}>{c.name}</option>
+            <option key={c.name} value={c.name}>{c.name}</option>
           ))}
         </select>
       </label>

@@ -9,10 +9,13 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 - Pentest mission control (`docs/pentest-mission-control.md`): Security → Pentest · ARTEX opens each engagement with a clear 8-stage workflow — scope → attest → plan → approve → run → evidence → report → retest — with derived stage gates, mission progress, plain-language blockers and one next action, in English/Khmer. Gate reviews persist as an append-only audit trail (migration `0114_pentest_mission_control`) and never approve an intent, widen scope or run a check; existing human approval, active attestation, budgets, SSRF checks and kill switch are unchanged. Honest limits: derived view plus audit trail only, no new check kinds or execution power; report completion is proven by the recorded gate review, not by detecting a download.
 
 ### Changed
+- Khmer now covers page text as well as labels: explanations, statuses, counts, results, empty states, messages after an action, confirmation questions and the chat sidebar. Names, recorded audit entries, sample data and text written by AI stay as they are. The extra text is downloaded only when the interface is in Khmer.
 - Every feature page: actions now sit beside the page title, summary numbers are tiles, forms open from a button with a clear way to close them, and lists use dividers instead of boxes in boxes. Dates, counts and statuses read as plain text ("1 event", "pending approval").
 - Admin → Usage shows workspace budgets as a table.
 
 ### Fixed
+- Khmer: dropdowns on 21 pages (roles, categories, filters and others) sent the translated word instead of the real value, so saving or filtering could fail.
+- Khmer: placeholders in large text boxes were never translated.
 - Audit log: HA worker, job and policy changes were recorded as "[object Object]"; they now say what changed.
 
 ## [0.10.0-alpha] - 2026-12-27

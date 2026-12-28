@@ -440,7 +440,7 @@ function LogReview({ api, pod, model, build, connection }) {
                 }}
               >
                 {pod.containers.map((name) => (
-                  <option key={name}>{name}</option>
+                  <option key={name} value={name}>{name}</option>
                 ))}
               </select>
             </label>

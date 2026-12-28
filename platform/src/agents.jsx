@@ -328,7 +328,7 @@ export function AgentWorkspace({ user, org, fail, api, draft }) {
                 required
               >
                 {models.map((model) => (
-                  <option key={model}>{model}</option>
+                  <option key={model} value={model}>{model}</option>
                 ))}
               </select>
             </label>

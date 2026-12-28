@@ -8613,6 +8613,39 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
   assert.equal(translatePhrase("en", "Refresh"), "Refresh");
   assert.equal(translatePhrase("km", "Some untranslated sentence"), "Some untranslated sentence"); // English fallback
   assert.equal(translatePhrase("km", "123"), "123");
+  // The page catalog (loaded only in Khmer): counts, names, lists, fallbacks.
+  const { addPhrases, loadPhrases } = await import("./src/i18n.js");
+  const { PAGES_KM } = await import("./src/i18n-pages.js");
+  const slots = (text) => (text.match(/\{x?\}/g) || []).length;
+  for (const [english, khmer] of Object.entries(PAGES_KM)) {
+    if (!/\{\d\}/.test(khmer)) assert.equal(slots(khmer), slots(english), `"${english}" loses a value in Khmer`);
+    assert.ok(khmer.trim(), english);
+  }
+  try {
+    addPhrases({
+      "{} pods ready": "Pod រួចរាល់ {}", "Role for {x}": "តួនាទីសម្រាប់ {x}",
+      "{} of {} left": "នៅសល់ {1} ក្នុង {2}", "widget(s)": "ធាតុ", "no owner tag": "គ្មានម្ចាស់",
+    });
+    const km = (text) => translatePhrase("km", text);
+    assert.equal(km("1,204 pods ready"), "Pod រួចរាល់ 1,204");
+    assert.equal(km("៣ pods ready"), "Pod រួចរាល់ ៣"); // Khmer digits
+    assert.equal(km("2 of 5 left"), "នៅសល់ 2 ក្នុង 5");
+    assert.equal(km("Role for a$&b@example.org"), "តួនាទីសម្រាប់ a$&b@example.org");
+    assert.equal(km("3 widgets"), "ធាតុ 3");
+    assert.equal(km("· no owner tag (+12)"), "· គ្មានម្ចាស់ (+12)");
+    assert.equal(km("no owner tag · AWS"), "គ្មានម្ចាស់ · AWS");
+    assert.equal(km("no owner tag · something unknown"), "no owner tag · something unknown"); // never half
+    assert.equal(km("constructor"), "constructor");
+    assert.equal(translatePhrase("en", "3 widgets"), "3 widgets");
+    await loadPhrases();
+    assert.match(km("Policy saved."), /[\u1780-\u17ff]/);
+  } finally {
+    addPhrases({});
+  }
+  // Without a value, a translated <option> would submit its Khmer text.
+  for (const name of (await readdir(new URL("./src/", import.meta.url))).filter((x) => x.endsWith(".jsx")))
+    assert.doesNotMatch(await readFile(new URL(`./src/${name}`, import.meta.url), "utf8"),
+      /<option key=\{(\w+)\}>/, `${name}: give the option a value`);
   // Dates/numbers follow the shell locale; Khmer numerals localize.
   setFormatLocale("en");
   assert.match(fmtDay("2026-12-27"), /Dec 27, 2026/);

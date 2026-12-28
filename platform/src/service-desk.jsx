@@ -542,7 +542,7 @@ export function ServiceDesk({ api, user, handoff }) {
                   onChange={(e) => show(e.target.value)}
                 >
                   {Object.keys(filters).map((f) => (
-                    <option key={f}>{f}</option>
+                    <option key={f} value={f}>{f}</option>
                   ))}
                 </select>
               </div>

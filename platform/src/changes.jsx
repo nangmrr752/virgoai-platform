@@ -194,13 +194,13 @@ export function Changes({ api }) {
             {field("Environment", <input maxLength={60} value={form.environment} onChange={set("environment")} />)}
             {field("Criticality", (
               <select value={form.criticality} onChange={set("criticality")}>
-                {["low", "normal", "high", "critical"].map((x) => <option key={x}>{x}</option>)}
+                {["low", "normal", "high", "critical"].map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
             ))}
             {field("Scheduled", <input type="datetime-local" required value={form.scheduled_at} onChange={set("scheduled_at")} />)}
             {field("Tests", (
               <select value={form.tests_status} onChange={set("tests_status")}>
-                {["passed", "failed", "unknown", "none"].map((x) => <option key={x}>{x}</option>)}
+                {["passed", "failed", "unknown", "none"].map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
             ))}
             {field("Changed files", <input type="number" min="0" value={form.diff_files} onChange={set("diff_files")} placeholder="optional" />)}

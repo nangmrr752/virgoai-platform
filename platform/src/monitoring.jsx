@@ -1312,7 +1312,7 @@ function SloSection({ api, openIncident }) {
               Prometheus connection
               <select value={form.connection} onChange={set("connection")}>
                 {data.connections.map((name) => (
-                  <option key={name}>{name}</option>
+                  <option key={name} value={name}>{name}</option>
                 ))}
               </select>
             </label>
@@ -1716,7 +1716,7 @@ export function Monitoring({ api, list, model, openIncident }) {
               Prometheus
               <select value={source} onChange={(e) => choose(e.target.value)}>
                 {sources.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>{s}</option>
                 ))}
               </select>
             </label>
@@ -1754,7 +1754,7 @@ export function Monitoring({ api, list, model, openIncident }) {
             Grafana
             <select value={dashboard} onChange={(e) => pick(e.target.value)}>
               {dashboards.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>{s}</option>
               ))}
             </select>
           </label>

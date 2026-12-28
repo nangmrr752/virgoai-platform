@@ -54,7 +54,7 @@ export function Repository({ info, api, fail, edit, draft }) {
             }}
           >
             {info.files.map((f) => (
-              <option key={f}>{f}</option>
+              <option key={f} value={f}>{f}</option>
             ))}
           </select>
           <button

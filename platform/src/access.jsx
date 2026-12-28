@@ -133,7 +133,7 @@ export function Access({ api, teams, user, reload }) {
             }}
           >
             {teams.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </label>

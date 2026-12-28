@@ -188,7 +188,7 @@ export function AiOperations({ api, list, openIncident }) {
                     }}
                   >
                     {sources.map((s) => (
-                      <option key={s.name}>{s.name}</option>
+                      <option key={s.name} value={s.name}>{s.name}</option>
                     ))}
                   </select>
                 </label>

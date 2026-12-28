@@ -5,16 +5,16 @@
 // falls back to the original English. User content is left alone: code,
 // editors, markdown/chat/document bodies and [data-no-localize] subtrees are
 // skipped, and input values are never touched (placeholders only).
-import { normalizeLocale, translatePhrase } from "./i18n.js";
+import { loadPhrases, normalizeLocale, translatePhrase } from "./i18n.js";
 
 const SKIP_SELECTOR =
   "code, pre, kbd, samp, script, style, textarea, [contenteditable='true'], " +
-  ".markdown, .agent-answer, .doc-editor, .ws-editor, .threads, " +
+  ".markdown, .agent-answer, .doc-editor, .ws-editor, " +
   "[data-no-localize]";
 const TEXT_SELECTOR =
-  "h1, h2, h3, h4, h5, h6, button, label, th, option, legend, summary, " +
+  "h1, h2, h3, h4, h5, h6, a, button, label, th, option, legend, summary, " +
   "[role='alert'], [role='status'], [class*='empty'], [class*='error'], " +
-  "[class*='pill'], [class*='badge'], [class*='status'], p, small, span, " +
+  "[class*='pill'], [class*='finding'], [class*='badge'], [class*='status'], p, small, span, " +
   "strong, em, li, td, dt, dd, caption";
 const ATTRS = ["placeholder", "title", "aria-label"];
 
@@ -40,12 +40,18 @@ function localizeTextNode(node, locale) {
   // value is the original to translate from.
   const original = known && current === known.translated ? known.original : current;
   const translated = translatePhrase(locale, original);
-  if (translated !== current) node.nodeValue = translated;
+  if (translated !== current) {
+    // Without a value attribute an option submits its text; keep the original.
+    if (parent.tagName === "OPTION" && !parent.hasAttribute("value"))
+      parent.setAttribute("value", original.trim());
+    node.nodeValue = translated;
+  }
   originalText.set(node, { original, translated });
 }
 
 function localizeAttrs(el, locale) {
-  if (skipped(el)) return;
+  // A text box's content is the user's, but its placeholder is ours.
+  if (skipped(el.tagName === "TEXTAREA" ? el.parentElement : el)) return;
   let known = originalAttrs.get(el);
   for (const attr of ATTRS) {
     const current = el.getAttribute?.(attr);
@@ -56,7 +62,8 @@ function localizeAttrs(el, locale) {
       continue;
     }
     const original = entry && current === entry.translated ? entry.original : current;
-    const translated = translatePhrase(locale, original);
+    // Placeholders may add example data on the following lines.
+    const translated = original.split("\n").map((line) => translatePhrase(locale, line)).join("\n");
     if (translated !== current) el.setAttribute(attr, translated);
     if (!known) originalAttrs.set(el, (known = new Map()));
     known.set(attr, { original, translated });
@@ -122,5 +129,20 @@ export function localizeDom(root, locale) {
     }
   });
   apply(root);
-  return () => observer.disconnect();
+  if (active !== "km") return () => observer.disconnect();
+  let live = true;
+  loadPhrases().then(() => live && apply(root), () => {}); // built-in phrases still work
+  // Questions before a risky action must be readable too.
+  const ask = window.confirm;
+  const askLocalized = (message) => ask.call(window, translatePhrase(active, message));
+  window.confirm = askLocalized;
+  const enter = window.prompt;
+  const enterLocalized = (message, value) => enter.call(window, translatePhrase(active, message), value);
+  window.prompt = enterLocalized;
+  return () => {
+    live = false;
+    if (window.confirm === askLocalized) window.confirm = ask;
+    if (window.prompt === enterLocalized) window.prompt = enter;
+    observer.disconnect();
+  };
 }

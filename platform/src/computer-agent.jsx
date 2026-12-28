@@ -87,12 +87,12 @@ export function ComputerAgent({api}){
     <div className="ca-form">
      <label>Name<input value={target.name} onChange={e=>tf("name",e.target.value)} placeholder="lab-vm-02"/></label>
      <label>Kind<select value={target.kind} onChange={e=>tf("kind",e.target.value)}>
-      {["vm","cloud_vm","physical","browser","terminal"].map(k=><option key={k}>{k}</option>)}</select></label>
+      {["vm","cloud_vm","physical","browser","terminal"].map(k=><option key={k} value={k}>{k}</option>)}</select></label>
      <label>OS<input value={target.os} onChange={e=>tf("os",e.target.value)}/></label>
      <label>Environment<input value={target.environment} onChange={e=>tf("environment",e.target.value)}/></label>
      <label>Owner<input value={target.owner} onChange={e=>tf("owner",e.target.value)}/></label>
      <label>Account<select value={target.account_privilege} onChange={e=>tf("account_privilege",e.target.value)}>
-      {["least","standard","admin"].map(k=><option key={k}>{k}</option>)}</select></label>
+      {["least","standard","admin"].map(k=><option key={k} value={k}>{k}</option>)}</select></label>
      <label>Executor<select value={target.executor_kind} onChange={e=>tf("executor_kind",e.target.value)}>
       <option value="stub">stub (simulated, explicit)</option>
       <option value="bundled_browser">bundled browser (real Chromium)</option>
@@ -104,7 +104,7 @@ export function ComputerAgent({api}){
      <label>Credential ref (label only)<input value={target.credential_ref} onChange={e=>tf("credential_ref",e.target.value)} placeholder="vault:computer/lab-vm-02"/></label>
      <label>Image digest<input value={target.image_digest} onChange={e=>tf("image_digest",e.target.value)} placeholder="sha256:…"/></label>
      <label>Signature<select value={target.signature_status} onChange={e=>tf("signature_status",e.target.value)}>
-      {["unsigned","unverified","verified"].map(k=><option key={k}>{k}</option>)}</select></label>
+      {["unsigned","unverified","verified"].map(k=><option key={k} value={k}>{k}</option>)}</select></label>
      <label>Signer<input value={target.signer} onChange={e=>tf("signer",e.target.value)}/></label>
     </div>
     <button disabled={busy||!target.name} onClick={()=>act({action:"create_target",...target},"Target registered")}>Register target</button>

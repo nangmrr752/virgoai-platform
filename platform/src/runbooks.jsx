@@ -554,7 +554,7 @@ function Execution({ api, user, book, back, incident }) {
                         }}
                       >
                         {data.environments.map((e) => (
-                          <option key={e}>{e}</option>
+                          <option key={e} value={e}>{e}</option>
                         ))}
                       </select>
                     </label>

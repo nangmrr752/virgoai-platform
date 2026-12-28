@@ -211,7 +211,7 @@ export function Controls({ r, api, user, models, refresh, money, openPolicy }) {
                 }}
               >
                 {roles.map((name) => (
-                  <option key={name}>{name}</option>
+                  <option key={name} value={name}>{name}</option>
                 ))}
               </select>
             </label>

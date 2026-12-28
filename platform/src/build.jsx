@@ -211,7 +211,7 @@ export function Library({
             {kind==="Knowledge" && (!!collections.length || collection) &&
               <select className="doc-collection" value={collection} aria-label="Collection" onChange={e=>group(e.target.value)}>
                 <option value="">All collections</option>
-                {collections.map(c=><option key={c}>{c}</option>)}
+                {collections.map(c=><option key={c} value={c}>{c}</option>)}
               </select>}
             <div
               className="build-chips"

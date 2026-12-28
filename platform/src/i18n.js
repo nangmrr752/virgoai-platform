@@ -2320,25 +2320,89 @@ const PHRASE_PATTERNS = [
   [/^Last (.+)$/, (m) => `${translatePhrase("km", m[1])}ចុងក្រោយ`],
   [/^Next (.+)$/, (m) => `${translatePhrase("km", m[1])}បន្ទាប់`],
 ];
-export function translatePhrase(locale, text) {
-  const raw = String(text ?? "");
-  if (normalizeLocale(locale) !== "km") return raw;
-  const trimmed = raw.trim();
-  if (!trimmed || !/[A-Za-z]/.test(trimmed)) return raw;
-  const lead = raw.slice(0, raw.length - raw.trimStart().length);
-  const tail = raw.slice(raw.trimEnd().length);
-  const exact = PHRASES_KM[trimmed] || PHRASES_KM[trimmed.replace(/&amp;/g, "&")];
-  if (exact) return lead + exact + tail;
+// Page texts load only for Khmer (src/i18n-pages.js, see loadPhrases). Keys may
+// hold "{}" for a number ("{} episodes") and "{x}" for a name; the Khmer side
+// repeats them in order, or picks one with {1}, {2}.
+let pages = {};
+let named = [];
+let cache = new Map();
+export function addPhrases(catalog) {
+  pages = catalog;
+  named = Object.keys(catalog).filter((key) => key.includes("{x}")).map((key) => [
+    new RegExp("^" + key.replace(/[.*+?^$()|[\]\\]/g, "\\$&")
+      .replace(/\{x\}/g, "(.+?)").replace(/\{\}/g, "([\\d០-៩,.]+)") + "$"),
+    catalog[key],
+  ]);
+  cache = new Map();
+}
+export async function loadPhrases() {
+  addPhrases((await import("./i18n-pages.js")).PAGES_KM);
+}
+const own = (map, key) => Object.hasOwn(map, key) ? map[key] : undefined;
+const fill = (text, values) => {
+  let next = 0;
+  return text.replace(/\{(\d+|x)?\}/g, (_, n) => values[n > 0 ? n - 1 : next++] ?? "");
+};
+// Counts shown in Khmer digits (fmtNumber) are numbers too.
+const NUMBER = /(?<![A-Za-z\d០-៩.])[\d០-៩]+(?:[,.][\d០-៩]+)*/g;
+// Text that needs no translation: names, codes, numbers, acronyms.
+const neutral = (text) => !/(^|[\s(])[a-z]{3,}(?![\w./:@-])/.test(text);
+
+function lookup(text) {
+  const exact = own(PHRASES_KM, text) || own(pages, text) || own(PHRASES_KM, text.replace(/&amp;/g, "&"));
+  if (exact) return exact;
+  const numbers = text.match(NUMBER);
+  const counted = numbers && own(pages, text.replace(NUMBER, "{}"));
+  if (counted) return fill(counted, numbers);
+  // "3 incidents": Khmer has no plural and puts the number last.
+  const [, amount, noun] = text.match(/^([\d០-៩,.]+) ([a-z].*)$/) || [];
+  if (noun) {
+    const one = noun.replace(/s$/, "");
+    for (const word of [noun, noun + "(s)", one, one + "(s)"]) {
+      const known = own(PHRASES_KM, word) || own(pages, word);
+      if (known) return `${known} ${amount}`;
+    }
+  }
   for (const [pattern, render] of PHRASE_PATTERNS) {
-    const match = trimmed.match(pattern);
+    const match = text.match(pattern);
     if (!match) continue;
     // Never mix languages: if the rest of the phrase is ordinary English
     // without a translation, keep the whole phrase in English. Product names
     // such as GitLab may stay in Latin script.
     match[1] = match[1].replace(/\.$/, "");
-    if (/(^|[\s(])[a-z]{3,}/.test(match[1]) &&
-        !PHRASES_KM[match[1]] && translatePhrase("km", match[1]) === match[1]) return raw;
-    return lead + render(match) + tail;
+    if (/(^|[\s(])[a-z]{3,}/.test(match[1]) && !lookup(match[1])) break;
+    return render(match);
   }
-  return raw;
+  // "· owner", "Confidence:", "no owner tag (+12)"
+  const [, before, core, after] =
+    text.match(/^([\s·—,.;:()[\]…→+]*)(.*?)((?:\s*\([+−-]\d+\))?[\s·—,;:()[\]…→+]*)$/s);
+  if (core && core !== text) {
+    const inner = lookup(core);
+    if (inner) return before + inner + after;
+  }
+  // Lists: every part must be translated or be a name.
+  for (const separator of [" · ", ", ", " + "]) {
+    if (!text.includes(separator)) continue;
+    const parts = text.split(separator).map((part) => lookup(part) || (neutral(part) ? part : null));
+    if (parts.every((part) => part !== null) && parts.join(separator) !== text) return parts.join(separator);
+  }
+  for (const [pattern, render] of named) {
+    const match = text.match(pattern);
+    if (match) return fill(render, match.slice(1).map((value) => own(PHRASES_KM, value) || own(pages, value) || value));
+  }
+  return null;
+}
+
+export function translatePhrase(locale, text) {
+  const raw = String(text ?? "");
+  if (normalizeLocale(locale) !== "km") return raw;
+  const trimmed = raw.trim().replace(/\s+/g, " ");
+  if (!trimmed || !/[A-Za-z]/.test(trimmed)) return raw;
+  let result = cache.get(trimmed);
+  if (result === undefined) {
+    if (cache.size > 5000) cache.clear();
+    cache.set(trimmed, (result = lookup(trimmed)));
+  }
+  if (!result) return raw;
+  return raw.slice(0, raw.length - raw.trimStart().length) + result + raw.slice(raw.trimEnd().length);
 }

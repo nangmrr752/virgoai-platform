@@ -70,9 +70,9 @@ function splitPhrase(node) {
   const text = parts.join("").replace(/\s+/g, " ").trim();
   let m = text.match(/^(\d+d [a-z ]+?) ([\d.,]+%|—)$/);
   if (m) return [m[2], m[1]];
-  m = text.match(/^((?:[A-Z]{3} )?[\d.,]+(?:\/\d+|%)?)(?:\s+(\D.*)|(\/mo .*))$/);
+  m = text.match(/^((?:[A-Z]{3} )?[\d០-៩.,]+(?:\/\d+|%)?)(?:\s+(\D.*)|(\/mo .*))$/);
   if (m) return [m[1], m[2] || m[3]];
-  m = text.match(/^([^\d·]*[^\d·\s])\s+(~?[\d.,]+(?:\/\d+|%)?)$/);
+  m = text.match(/^([^\d·]*[^\d·\s])\s+(~?[\d០-៩.,]+(?:\/\d+|%)?)$/);
   return m && [m[2], m[1]];
 }
 
@@ -81,7 +81,7 @@ function Stat({ node }) {
   if (!pair)
     return <span className="stat-note">{isValidElement(node) ? node.props.children : node}</span>;
   const wide = pair[0].length > 8 ? " wide" : "";
-  const value = Number(pair[0].replace(/[,%]/g, ""));
+  const value = Number(pair[0].replace(/[,%]/g, "").replace(/[០-៩]/g, (d) => "០១២៣៤៥៦៧៨៩".indexOf(d)));
   const tone = value === 0 ? " zero"
     : ALERT.test(node.props.className || "") ? " alert" : "";
   return (

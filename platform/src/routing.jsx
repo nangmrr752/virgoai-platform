@@ -97,7 +97,7 @@ export function Routing({ teams, user, api, reload }) {
             }}
           >
             {teams.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </label>
@@ -156,7 +156,7 @@ export function Routing({ teams, user, api, reload }) {
                   </option>
                 )}
                 {data.available[work].map((m) => (
-                  <option key={m}>{m}</option>
+                  <option key={m} value={m}>{m}</option>
                 ))}
               </select>
             </label>
