@@ -46,7 +46,7 @@ mount/auth type metadata. A sealed Vault raises a critical event.
 
 Security events are normalized with `ip`, `user`, `asset` and
 `service` detail fields, so the scheduled log-anomaly scan
-(Observe → Log anomaly / Security → Attack correlation) can chain a
+(Observe → Log anomaly) can chain a
 Wazuh/CrowdSec/Suricata/Zeek/Falco/Cloudflare event with application
 and network logs from the same attacker IP, user or asset. Virgo
 never auto-blocks; response actions stay approval-only there.

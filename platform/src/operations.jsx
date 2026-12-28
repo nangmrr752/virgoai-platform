@@ -86,7 +86,7 @@ function Workloads({ cluster, logs, open }) {
         <h2>Kubernetes</h2>
         <strong>No cluster connected to this workspace</strong>
         <p>
-          Ask your administrator to enable a Kubernetes connection in Admin →
+          Ask your administrator to enable a Kubernetes connection in Connect →
           Infrastructure. You can still analyze a pasted log excerpt.
         </p>
       </section>
@@ -550,67 +550,7 @@ function ConnectionPicker({ list, kind, value, onChange, disabled }) {
   );
 }
 
-const SECTIONS = {
-  Connect: { connectors: "Connectors", "lan-relay": "LAN relay", computer: "Computer agents", "vendor-validation": "Vendor validation", plugins: "Plugin SDK" },
-  Observe: {
-    health: "Health",
-    ai: "AI services",
-    monitoring: "Monitoring",
-    uptime: "Uptime",
-    journeys: "Journeys",
-    brief: "Weekly brief",
-    search: "Log search",
-    logs: "Log analysis",
-    capacity: "Capacity",
-    database: "Database",
-    noise: "Alert noise",
-    anomaly: "Log anomaly",
-  },
-  Respond: { mobile: "Mobile approvals" },
-  Deliver: {
-    ci: "Builds",
-    gitlab: "GitLab",
-    changes: "Changes",
-    iac: "IaC",
-    flags: "Flags",
-    gitops: "GitOps",
-    dr: "DR",
-    chaos: "Chaos",
-  },
-  Govern: { cost: "Cost", vendors: "Vendors", compliance: "Compliance", secrets: "Secrets", shield: "Shield", sbom: "SBOM", assets: "Assets", intel: "Intel", certs: "Certs", retention: "Retention & legal hold", msp: "MSP console" },
-  Security: { anomaly: "Attack correlation", "ai-defense": "AI defense", "prompt-firewall": "Prompt firewall", "agent-identity": "Agent identity", "ai-honeypot": "AI honeypot", "ai-response": "AI response", "mcp-gateway": "MCP gateway", "output-guard": "Output guard", provenance: "Provenance", "ai-red-team": "AI red team" },
-  Admin: { airgap: "Air-gap bundle", ha: "HA workers", backup: "Backup & DR", sso: "Enterprise SSO", demo: "Demo data", release: "Release", "load-test": "Load test" },
-};
-function SectionNav({ tab, show, workflow }) {
-  const group = SECTIONS[workflow]?.[tab] ? workflow : Object.keys(SECTIONS).find((g) => SECTIONS[g][tab]);
-  return (
-    <nav className="ops-nav" aria-label="Operations sections">
-      <div className="tabs">
-        {Object.keys(SECTIONS).map((g) => (
-          <button
-            key={g}
-            aria-pressed={g === group}
-            onClick={() => g !== group && show(Object.keys(SECTIONS[g])[0])}
-          >
-            {g}
-          </button>
-        ))}
-      </div>
-      <div className="ops-sections">
-        {Object.entries(SECTIONS[group]).map(([key, label]) => (
-          <button
-            key={key}
-            aria-pressed={tab === key}
-            onClick={() => show(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </nav>
-  );
-}
-export function Operations({ api, org, openIncident, tab = "health", onTabChange, workflow = "Observe" }) {
+export function Operations({ api, org, openIncident, tab = "health", onTabChange }) {
   const [list, setList] = useState(null),
     [error, warn] = useState("");
   useEffect(() => {
@@ -622,10 +562,10 @@ export function Operations({ api, org, openIncident, tab = "health", onTabChange
   if (!list) return <p>Loading connections…</p>;
   return (
     <Dashboard openIncident={openIncident} api={api} org={org} list={list}
-      tab={tab} onTabChange={onTabChange} workflow={workflow} />
+      tab={tab} onTabChange={onTabChange} />
   );
 }
-function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow }) {
+function Dashboard({ api, org, list, openIncident, tab, onTabChange }) {
   const [cluster, chooseCluster] = useState(
     list.find((x) => x.kind === "kubernetes")?.name || "",
   );
@@ -667,23 +607,17 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
   return (
     <section className="ops stack">
       <Lazy>
-      <div className="row wrap">
-        <h1>{workflow}</h1>
-        {tab === "health" && (
-          <button className="right" disabled={busy} onClick={() => refresh()}>
-            <RefreshCw />
-            {busy ? "Refreshing…" : "Refresh"}
-          </button>
-        )}
-      </div>
       {error && <span role="alert">{error}</span>}
       {data && (
         <>
-          <small>
-            {data.team} · Health updated{" "}
-            {fmtDate(data.updated)}
-          </small>
-          <SectionNav tab={tab} show={show} workflow={workflow} />
+          {tab === "health" && (
+            <div className="row wrap">
+              <small>{data.team} · Health updated {fmtDate(data.updated)}</small>
+              <button className="right" disabled={busy} onClick={() => refresh()}>
+                <RefreshCw /> {busy ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
+          )}
           {tab === "ai" && <AiOperations api={api} list={list} openIncident={openIncident} />}
           {visitedSearch && (
           <div hidden={tab !== "search"}>
@@ -807,7 +741,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange, workflow })
               <section className="card stack">
                 <h2>Connect GitLab CI/CD</h2>
                 <p>
-                  In Admin → Infrastructure, add a GitLab origin, numeric
+                  In Connect → Infrastructure, add a GitLab origin, numeric
                   project ID and read-only token for this workspace.
                 </p>
               </section>

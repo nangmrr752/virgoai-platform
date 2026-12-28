@@ -1,15 +1,15 @@
 import React,{useEffect,useState} from "react";
 import {PlugZap,RefreshCw,Play,Pause,Archive,RotateCcw,ShieldCheck,
- Search,Webhook,Network,Server,AppWindow,Wrench,MonitorSmartphone} from "lucide-react";
+ Search,Webhook,Network,Server,Wrench} from "lucide-react";
 import "./connectors.css";
-const icons={device:MonitorSmartphone,network:Network,security:ShieldCheck,
- server:Server,devops:Wrench,application:AppWindow};
 const proofClass=p=>["live","live-read","generic-live","vendor-read-stub-proven"].includes(p)?"cn-ok":
  ["stub","generic-stub","profile-stub","executor-read"].includes(p)?"cn-warn":"cn-off";
 export function Connectors({api}){
  const [data,setData]=useState(null),[error,warn]=useState(""),
   [note,say]=useState(""),[busy,lock]=useState(false),
+  [limit,setLimit]=useState(8),
   [query,setQuery]=useState(""),[category,setCategory]=useState("all"),
+  [view,show]=useState(null),
   [engagement,setEngagement]=useState(""),
   [form,setForm]=useState({catalog_key:"generic-rest",name:"",
    endpoint:"",host:"",username:"",profile:"linux-inventory",
@@ -35,42 +35,37 @@ export function Connectors({api}){
    (category==="all"||x.category===category)&&
    (!query||`${x.label} ${x.category} ${x.protocol} ${x.description}`
     .toLowerCase().includes(query.toLowerCase())));
+ const current=view||(instances.length?"Tools":"Catalog");
+ const pages=["Tools","Catalog",...(data.admin?["Add connector"]:[]),"Inventory"];
  const spec=(data.catalog||[]).find(x=>x.key===form.catalog_key);
  const f=(k,v)=>setForm({...form,[k]:v});
  const instanceName=id=>instances.find(x=>x.id===id)?.name||`#${id}`;
  return <section className="stack connectors">
-  <div className="row wrap"><PlugZap/><h2>Connector Hub</h2>
-   <span className="cn-badge">Device · Network · Security · Server · DevOps · Application</span></div>
-  <small>One registry for every tool. Network adapters (MikroTik, UniFi,
-   Cisco, Arista, pfSense, OPNsense), server adapters (Proxmox, VMware,
-   TrueNAS, Redfish/iDRAC/iLO, Docker, Podman) and security adapters
-   (Wazuh, CrowdSec, Suricata, Zeek, Falco, Trivy, Grype, Vault metadata,
-   Cloudflare WAF), DevOps adapters (GitHub Actions, GitLab, Jenkins,
-   Argo CD, Flux, Terraform Cloud, AWX, Harbor/OCI registry, SonarQube)
-   and application adapters (Teams, PagerDuty, Opsgenie, Statuspage,
-   PostgreSQL/MySQL/Redis/RabbitMQ/Kafka health metadata only — no
-   rows, keys or messages) are read-only and stub-proven, not claimed
-   live yet. Events feed log-anomaly correlation. NETCONF is a fixed
-   read profile with transport honestly labelled stub. SSH/WinRM fixed
-   read profiles run only through the isolated SSH/WinRM executor
-   (host-key pinning, HTTPS WinRM, credential env refs) and stay
-   stub-labelled until it is configured. Credentials
-   are sealed and never shown; writes need a different administrator and
-   nothing executes writes. Security assets enter ARTEX scope only by
-   your explicit action.</small>
-  {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <div className="row wrap">
-   <span className="cn-pill">{s.instances||0} connector(s)</span>
-   <span className="cn-pill cn-ok">{s.healthy||0} healthy</span>
-   <span className="cn-pill">{s.assets||0} asset(s)</span>
-   <span className="cn-pill">{s.events||0} event(s)</span>
-   <span className={"cn-pill "+(s.pending_actions?"cn-warn":"cn-ok")}>
-    {s.pending_actions||0} pending write approval(s)</span>
-   <span className={"cn-pill "+(data.encryption_available?"cn-ok":"cn-bad")}>
-    credential sealing {data.encryption_available?"on":"needs SETTINGS_KEY"}</span>
-   <span className={"cn-pill "+(data.ssh_winrm_executor_configured?"cn-ok":"cn-warn")}>
-    SSH/WinRM executor {data.ssh_winrm_executor_configured?"configured":"not configured (stub)"}</span>
-   <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
+   <PlugZap/><h2>Connector Hub</h2>
+   <button className="right" disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
+  </div>
+  <div className="row wrap cn-summary">
+   <span>{s.instances ? instances.filter(x=>x.status!=="archived"&&x.last_status==="ok").length+" of "+s.instances+" healthy" : "No active connectors"}</span>
+   <span>Assets {s.assets||0}</span><span>Events {s.events||0}</span>
+   {!!s.pending_actions&&<span className="cn-pill cn-warn">Pending approvals {s.pending_actions}</span>}
+   {!!s.security_events&&<span className="cn-pill cn-warn">High or critical events {s.security_events}</span>}
+   {!data.encryption_available&&<span className="cn-pill cn-bad">Credential storage needs SETTINGS_KEY</span>}
+  </div>
+  <div className="row wrap cn-views" role="group" aria-label="Connector views">
+   {pages.map(page=><button key={page} aria-pressed={current===page}
+    onClick={()=>show(page)}>{page}</button>)}
+  </div>
+  {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
+  {current==="Catalog"&&<>
+  <details className="cn-options">
+   <summary>Adapter support and permissions</summary>
+   <p>Check the maturity label before use. Stub adapters have only been tested with simulated data.
+    Database and queue adapters read health metadata only. SSH and WinRM require an isolated executor.
+    Writes require a separate administrator’s approval and are recorded without execution.</p>
+   <small>SSH and WinRM executor {data.ssh_winrm_executor_configured?"configured":"not configured"}</small>
+  </details>
+  {data.admin&&<details className="cn-options"><summary>Sample data</summary><div className="row wrap">
    {data.admin&&<button disabled={busy}
     onClick={()=>act({action:"sample"},"Sample connectors loaded (stub data).")}>
     Load sample</button>}
@@ -85,52 +80,38 @@ export function Connectors({api}){
     onClick={()=>act({action:"sample_devops_apps"},
      "DevOps/apps sample loaded (stub data).")}>
     <Wrench size={15}/> Load DevOps/apps sample</button>}
-   <span className="cn-pill">{s.network||0} network connector(s)</span>
-   <span className="cn-pill">{s.server||0} server connector(s)</span>
-   <span className="cn-pill">{s.security||0} security connector(s)</span>
-   <span className="cn-pill">{s.devops||0} DevOps connector(s)</span>
-   <span className="cn-pill">{s.application||0} application connector(s)</span>
-   <span className="cn-pill">{s.topology_hints||0} topology hint(s)</span>
-   <span className={"cn-pill "+(s.security_events?"cn-warn":"cn-ok")}>
-    {s.security_events||0} critical/high security event(s)</span>
-  </div>
-  <div className="cn-grid">
-   {(data.categories||[]).map(c=>{const Icon=icons[c]||PlugZap;
-    return <article className="card cn-card cn-cat" key={c}>
-     <div className="row wrap"><Icon size={18}/><strong>
-      {c[0].toUpperCase()+c.slice(1)}</strong>
-      <span className="cn-pill right">{s.by_category?.[c]||0} connected</span></div>
-     <small>{(data.catalog||[]).filter(x=>x.category===c)
-      .slice(0,5).map(x=>x.label).join(" · ")}</small>
-    </article>;})}
-  </div>
+  </div></details>}
   <article className="card stack cn-card">
-   <strong>Catalog</strong>
-   <div className="row wrap">
-    <Search size={15}/><input value={query} aria-label="Search catalog"
-     placeholder="Search Cisco, EDR, server, DevOps…" style={{flex:1,minWidth:180}}
-     onChange={e=>setQuery(e.target.value)}/>
+   <div className="cn-filters">
+    <label><Search size={16}/><input type="search" value={query} aria-label="Search catalog"
+      placeholder="Search catalog" onChange={e=>{setQuery(e.target.value);setLimit(8)}}/></label>
     <select value={category} aria-label="Category"
-     onChange={e=>setCategory(e.target.value)}>
-     <option value="all">All categories</option>
-     {(data.categories||[]).map(c=><option key={c} value={c}>{c}</option>)}
+      onChange={e=>{setCategory(e.target.value);setLimit(8)}}>
+      <option value="all">All categories</option>
+      {(data.categories||[]).map(c=><option value={c} key={c}>
+        {c} · {s.by_category?.[c]||0} connected
+      </option>)}
     </select>
    </div>
+   <small role="status">{Math.min(limit,catalog.length)} of {catalog.length} integrations</small>
    <div className="cn-list">
-    {catalog.slice(0,40).map(x=><div className="cn-row" key={x.key}>
+    {catalog.slice(0,limit).map(x=><div className="cn-row" key={x.key}>
      <div className="row wrap"><strong>{x.label}</strong>
       <span className="cn-pill">{x.category}</span>
       <span className="cn-pill">{x.protocol}</span>
       <span className={"cn-pill "+proofClass(x.maturity)}>{x.maturity}</span>
-      <button disabled={busy||!data.admin}
-       onClick={()=>f("catalog_key",x.key)}>Use</button></div>
+      {data.admin&&<button disabled={busy}
+       onClick={()=>{f("catalog_key",x.key);show("Add connector");
+         document.querySelector("main")?.scrollTo(0,0);}}>Use</button>}</div>
      <small>{x.description}</small>
-     <small>Capabilities: {x.capabilities.map(c=>
-      `${c.label} (${c.mode})`).join(" · ")}</small>
+     <details><summary>Capabilities</summary><small>{x.capabilities.map(c=>
+      `${c.label} (${c.mode})`).join(" · ")}</small></details>
     </div>)}
    </div>
+   {catalog.length>limit&&<button onClick={()=>setLimit(limit+8)}>Show more</button>}
   </article>
-  {data.admin&&<article className="card stack cn-card cn-form">
+  </>}
+  {data.admin&&current==="Add connector"&&<article className="card stack cn-card cn-form">
    <strong>Add connector{spec?` — ${spec.label}`:""}</strong>
    <div className="row wrap">
     <select value={form.catalog_key} aria-label="Connector type"
@@ -236,8 +217,8 @@ export function Connectors({api}){
      onChange={e=>f("interval_minutes",Number(e.target.value))}/> min</label>
     <button disabled={busy||!form.name}
      onClick={async()=>{const r=await act({action:"create",...form},
-      "Connector created read-only.");if(r)setForm({...form,name:"",
-      token:"",community:"",password:""});}}>
+      "Connector created read-only.");if(r){show("Tools");setForm({...form,name:"",
+      token:"",community:"",password:""});}}}>
      <PlugZap size={15}/> Create connector</button>
    </div>
    <small>Private addresses are refused unless you opt in per connector.
@@ -246,7 +227,7 @@ export function Connectors({api}){
     in the isolated executor environment (credential_ref). Self-signed TLS
     is explicit per connector.</small>
   </article>}
-  {!!(data.engagements||[]).length&&<div className="row wrap">
+  {current==="Inventory"&&!!(data.engagements||[]).length&&<div className="row wrap">
    <ShieldCheck size={15}/><span>ARTEX engagement:</span>
    <select value={engagement} aria-label="ARTEX engagement"
     onChange={e=>setEngagement(e.target.value)}>
@@ -255,9 +236,9 @@ export function Connectors({api}){
      {e.name} · {e.status}</option>)}
    </select>
   </div>}
-  <article className="card stack cn-card">
+  {current==="Tools"&&<article className="card stack cn-card">
    <strong>Connected tools</strong>
-   {!instances.length&&<small>No connectors yet. Load the sample or add one above.</small>}
+   {!instances.length&&<small>No connectors yet. Browse the catalog to get started.</small>}
    <div className="cn-list">{instances.map(x=><div className="cn-row" key={x.id}>
     <div className="row wrap"><strong>{x.name}</strong>
      <span className="cn-pill">{x.category}</span>
@@ -296,7 +277,9 @@ export function Connectors({api}){
       Propose write</button>
     </div>}
    </div>)}</div>
-  </article>
+  </article>}
+  {current==="Inventory"&&<>
+  <small>Topology hints {s.topology_hints||0}</small>
   <article className="card stack cn-card cn-network">
    <div className="row wrap"><Network size={18}/><strong>Network topology hints</strong>
     <span className="cn-pill">interfaces · VLANs · ARP · routes</span></div>
@@ -394,7 +377,8 @@ export function Connectors({api}){
      </div>)}</div>
    </article>
   </div>
-  {!!(data.actions||[]).length&&<article className="card stack cn-card">
+  </>}
+  {current==="Tools"&&!!(data.actions||[]).length&&<article className="card stack cn-card">
    <strong>Write approval queue</strong>
    <div className="cn-list">{data.actions.map(a=><div className="cn-row" key={a.id}>
     <div className="row wrap"><strong>{a.title}</strong>

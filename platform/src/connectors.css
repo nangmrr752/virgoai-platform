@@ -18,3 +18,19 @@
 .connectors .cn-link em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.06em;opacity:.65}
 .connectors .cn-network .cn-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .connectors .cn-link{overflow-wrap:anywhere}
+.connectors .cn-filters {display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,28%);gap:10px}
+.connectors .cn-filters label {display:flex;min-width:0;align-items:center;gap:8px}
+.connectors .cn-filters input {width:100%;min-width:0}
+.connectors .cn-filters select {width:100%;min-width:0;max-width:100%}
+@media(max-width:680px){
+  .connectors .cn-filters {grid-template-columns:minmax(0,1fr)}
+  .ops .connectors .cn-views {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .ops .connectors .cn-views button {white-space:normal;min-width:0}
+}
+.connectors .cn-summary {color:var(--muted);font-size:var(--fs-sm);gap:8px 18px}
+.connectors .cn-options summary {padding-block:5px}
+.connectors .cn-options[open] summary {margin-bottom:8px}
+.connectors .cn-card {background:var(--surface);box-shadow:none;border-radius:var(--radius)}
+.connectors .cn-row {background:var(--soft);padding:14px}
+.connectors .cn-row small {line-height:1.55}
+.connectors .cn-list > .cn-row > .row button {margin-left:auto}

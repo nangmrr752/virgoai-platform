@@ -29,27 +29,25 @@ export function Uptime({api}){
  const f=(k,v)=>setForm({...form,[k]:v});
  return <section className="stack uptime">
   <div className="row wrap"><Activity/><h2>Uptime</h2>
-   <span className="up-badge">Synthetic checks · SSRF-safe</span></div>
-  <small>HTTP, TCP and DNS monitors checked from this Virgo server on
-   their interval, with latency history, 24h/7d/30d uptime and deduped
-   incidents after consecutive failures (auto-resolved on recovery
-   while unassigned). Region is an operator label for grouping until
-   external runners exist. Private/reserved targets are refused.</small>
+   <button className="right" disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
+  </div>
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <div className="row wrap">
    <span className="up-pill">{s.total||0} monitors</span>
    <span className="up-pill up-ok">{s.up||0} up</span>
-   <span className="up-pill up-bad">{s.down||0} down</span>
-   <span className="up-pill up-warn">{s.unknown||0} unchecked</span>
-   <span className="up-pill up-off">{s.paused||0} paused</span>
+   <span className={s.down?"up-pill up-bad":"up-pill"}>{s.down||0} down</span>
+   {!!s.unknown&&<span className="up-pill up-warn">{s.unknown} unchecked</span>}
+   {!!s.paused&&<span className="up-pill up-off">{s.paused} paused</span>}
    <span className="up-pill">7d uptime {pct(s.avg_uptime_7d)}</span>
-   <span className="up-pill"><Globe size={12}/> {s.regions||0} region(s)</span>
+   <span className="up-pill"><Globe size={12}/> Regions {s.regions||0}</span>
    <button disabled={busy} onClick={()=>act({action:"check_all"},"Sweep done.")}>
     <Play size={15}/> Check all now</button>
-   <button disabled={busy} onClick={load}><RefreshCw size={15}/> Refresh</button>
   </div>
-  <article className="card stack up-card">
-   <strong>New monitor</strong>
+  <details className="card up-card" open={!monitors.length}>
+   <summary>New monitor</summary>
+   <div className="stack">
+   <small>Checks run from this server. Regions are labels. Private and reserved targets are blocked.
+    Repeated failures open an incident. Recovery closes unassigned incidents.</small>
    <div className="row wrap">
     <input value={form.name} placeholder="Name e.g. Storefront" aria-label="Monitor name"
      style={{flex:1,minWidth:160}} onChange={e=>f("name",e.target.value)}/>
@@ -87,19 +85,20 @@ export function Uptime({api}){
     <button disabled={busy} onClick={()=>act({action:"sample"},
      "Sample monitors loaded — run Check all.")}>Sample monitors</button>
    </div>
-  </article>
+   </div>
+  </details>
   {!monitors.length&&<article className="card"><strong>No monitors yet.</strong>
    <p>Create one above, or load the sample monitors.</p></article>}
-  {monitors.map(m=>{const d=m.detail,st=m.stats||{};
+  {monitors.map(m=>{const d=m.detail||{},st=m.stats||{};
    const state=m.status!=="active"?m.status:(m.last?m.last.status:"unchecked");
    return <article className="card stack up-card" key={m.id}>
    <div className="row wrap"><strong>{m.name}</strong>
     <span className={"up-pill "+(state==="up"?"up-ok":state==="down"?"up-bad":
      state==="unchecked"?"up-warn":"up-off")}>{state.toUpperCase()}</span>
-    <span className="up-pill">{d.kind.toUpperCase()}</span>
-    <span className="up-pill"><Globe size={12}/> {d.region}</span>
-    <span className="up-pill">every {d.interval_minutes}m</span>
-    <span className="up-pill">{d.criticality}</span>
+    <span className="up-pill">{d.kind?.toUpperCase()||"Unknown"}</span>
+    {d.region&&<span className="up-pill"><Globe size={12}/> {d.region}</span>}
+    {d.interval_minutes&&<span className="up-pill">every {d.interval_minutes}m</span>}
+    {d.criticality&&<span className="up-pill">{d.criticality}</span>}
     {d.owner&&<span className="up-pill">owner {d.owner}</span>}
     {m.last&&<span className="up-pill">{m.last.latency_ms??"—"}ms
      {m.last.source==="manual"?" · manual":""}</span>}

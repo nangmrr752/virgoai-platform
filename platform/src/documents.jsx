@@ -158,7 +158,7 @@ export function Imports({ api, reload }) {
   return (
     <div className="doc-editor stack">
       <p>
-        Configure a page or file in Admin → Connectors. New imports start
+        Configure a page or file in Connect → Sources. New imports start
         private. Review the text before sharing it.
       </p>
       <small>

@@ -1177,20 +1177,21 @@ function SloSection({ api, openIncident }) {
           )}
         </span>
       </div>
-      <p>
-        Each SLO runs one PromQL ratio query (good / total, 0–1) against this
+      <details>
+        <summary>How SLO queries and alerting work</summary>
+        <p>Each SLO runs one PromQL ratio query (good / total, 0–1) against this
         workspace&apos;s Prometheus connection. Put <code>{"{{window}}"}</code>{" "}
         where the range belongs: Virgo substitutes the SLO window for the
         budget and 6h for the burn rate. With alerting on, a budget below its
         threshold or a critical burn rate opens one Security incident and
         notifies the workspace channels; it auto-resolves on recovery while
-        unassigned.
-      </p>
+        unassigned.</p>
+      </details>
       {error && <span role="alert">{error}</span>}
       {note && <small>{note}</small>}
       {data && !data.connections.length && (
         <small>
-          Add a Prometheus connection for this workspace in Admin →
+          Add a Prometheus connection for this workspace in Connect →
           Infrastructure first, then define SLOs against it.
         </small>
       )}
@@ -1662,16 +1663,22 @@ function StatusPageCard({ api }) {
 
 function SetupCards({ api }) {
   return (
-    <div className="ops-halves">
-      <div className="stack">
+    <div className="stack monitor-settings">
+      <details><summary>Notifications and on-call escalation</summary>
         <NotificationsCard api={api} />
-        <AlertmanagerCard api={api} />
-        <StatusPageCard api={api} />
-      </div>
-      <div className="stack">
+      </details>
+      <details><summary>On-call rotation</summary>
         <RotationCard api={api} />
+      </details>
+      <details><summary>Alertmanager</summary>
+        <AlertmanagerCard api={api} />
+      </details>
+      <details><summary>Slack and Jira</summary>
         <SlackJiraCards api={api} />
-      </div>
+      </details>
+      <details><summary>Public status page</summary>
+        <StatusPageCard api={api} />
+      </details>
     </div>
   );
 }
@@ -1692,7 +1699,7 @@ export function Monitoring({ api, list, model, openIncident }) {
             <Activity /> Connect monitoring
           </h2>
           <p>
-            In Admin → Infrastructure, add a Prometheus or Grafana connection
+            In Connect → Infrastructure, add a Prometheus or Grafana connection
             for this workspace. Use a dedicated read-only service token.
           </p>
         </section>

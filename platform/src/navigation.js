@@ -142,8 +142,18 @@ export const FEATURES = [
 ];
 
 export const featureById = (id) => FEATURES.find((f) => f.id === id) || null;
+// Keep previous URLs and saved shortcuts valid, with one menu entry per screen.
+const aliases = new Map([
+  ["admin-infrastructure", "connect-infrastructure"],
+  ["admin-marketplace", "connect-marketplace"],
+  ["admin-mcp-tools", "connect-mcp"],
+  ["admin-connectors", "connect-knowledge-sources"],
+  ["attack-correlation", "ops-anomaly"],
+]);
+export const primaryFeature = (item) =>
+  aliases.has(item?.id) ? featureById(aliases.get(item.id)) : item;
 export const visibleFeatures = (modules = []) =>
-  FEATURES.filter((f) => !f.module || modules.includes(f.module));
+  FEATURES.filter((f) => !aliases.has(f.id) && (!f.module || modules.includes(f.module)));
 export const workflowFeatures = (workflow, modules = []) =>
   visibleFeatures(modules).filter((f) => f.workflow === workflow);
 export const defaultFeature = (workflow, modules = []) =>
@@ -217,5 +227,5 @@ export function featureForTab(pageName, tab, workflow = null) {
 
 export function cleanNavIds(ids, modules = []) {
   const visible = new Set(visibleFeatures(modules).map((f) => f.id));
-  return [...new Set(Array.isArray(ids) ? ids.filter((id) => visible.has(id)) : [])].slice(0, 8);
+  return [...new Set(Array.isArray(ids) ? ids.map((id) => aliases.get(id) || id).filter((id) => visible.has(id)) : [])].slice(0, 8);
 }

@@ -622,6 +622,21 @@ export function featureDescription(locale, feature) {
 // then applies safe patterns (Search/Add/No … yet/Loading …). Anything else
 // falls back to the original English phrase.
 export const PHRASES_KM = {
+  "Documents": "ឯកសារ",
+  "Assistants": "ជំនួយការ",
+  "Workflows": "លំហូរការងារ",
+  "Catalog": "កាតាឡុក",
+  "Inventory": "បញ្ជីសារពើភណ្ឌ",
+  "Add connector": "បន្ថែមឧបករណ៍ភ្ជាប់",
+  "Connected tools": "ឧបករណ៍ដែលបានភ្ជាប់",
+  "Capabilities": "សមត្ថភាព",
+  "Sample data": "ទិន្នន័យគំរូ",
+  "Show more": "បង្ហាញបន្ថែម",
+  "New monitor": "បង្កើតការត្រួតពិនិត្យថ្មី",
+  "Notifications and on-call escalation": "ការជូនដំណឹង និងការបញ្ជូនបន្តទៅអ្នកប្រចាំការ",
+  "How SLO queries and alerting work": "របៀបដំណើរការនៃសំណួរ SLO និងការជូនដំណឹង",
+  "Adapter support and permissions": "ការគាំទ្រ និងសិទ្ធិឧបករណ៍ភ្ជាប់",
+  "Slack and Jira": "Slack និង Jira",
   "AI planner + workers": "អ្នករៀបចំផែនការ AI + កម្មករ",
   "Build structured plan": "បង្កើតផែនការមានរចនាសម្ព័ន្ធ",
   "AI hybrid plan": "ផែនការ AI រួម",

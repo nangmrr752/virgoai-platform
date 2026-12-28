@@ -59,10 +59,8 @@ export function Overview({ user, org, go, fail, icons, api, openResult, t = (key
     <section className="overview stack">
       <div className="overview-head">
         <div>
-          <h1>{t("overview.title")}</h1>
-          <small>
-            {org.name} · {user.team}
-          </small>
+          <h1>{org.name}</h1>
+          <small>{user.team}</small>
         </div>
         <button className="primary" onClick={() => go("Chat")}>
           <Plus /> {t("overview.newChat")}

@@ -65,7 +65,7 @@ export function Palette({ actions, api, initial = "", openResult, close, t = (ke
     };
   }, [q]);
   const pages = actions.filter((i) =>
-    (i.label + " " + i.hint).toLowerCase().includes(q.toLowerCase()),
+    (i.label + " " + i.hint + " " + (i.keywords || "")).toLowerCase().includes(q.toLowerCase()),
   );
   // Earlier results stay until the new ones arrive, so the list does not flicker.
   const results = q.length >= 2 && !failed ? found.results : [];

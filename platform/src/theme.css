@@ -58,7 +58,6 @@ body {
 
 /* ---------- Titles ---------- */
 main h1,
-.admin-title,
 .sc-head h1,
 .build-title h1,
 .ops h1 {
@@ -326,27 +325,6 @@ main :is(.tabs, .pt-view-tabs) > button[aria-selected="true"]:hover:not(:disable
 main :is(.tabs, .pt-view-tabs, .view-tabs, .knowledge-tabs) > button:focus-visible {
   outline-offset: -2px;
 }
-.ops-sections {
-  gap: 4px;
-}
-main .ops-sections > button,
-main .ops-sections > button:hover:not(:disabled) {
-  min-height: 32px;
-  padding: 0 12px;
-  background: none;
-  box-shadow: none;
-  color: var(--muted);
-  font-weight: 550;
-  transform: none;
-}
-main .ops-sections > button:hover:not(:disabled) {
-  background: var(--soft);
-}
-main .ops-sections > button[aria-pressed="true"],
-main .ops-sections > button[aria-pressed="true"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--accent-text);
-}
 /* Filters that switch on and off use the same selected look. */
 main .row > button[aria-pressed="true"],
 main .row > button[aria-pressed="true"]:hover:not(:disabled) {
@@ -354,27 +332,9 @@ main .row > button[aria-pressed="true"]:hover:not(:disabled) {
   color: var(--accent-text);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-text) 35%, transparent);
 }
-@media (max-width: 760px) {
-  .ops-sections {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  main .ops-sections > button {
-    flex: none;
-    min-height: 40px;
-  }
-}
-/* Security: title, counters, feeds and actions share one line above the tabs. */
 .security-console .sc-head {
   display: flex;
   gap: 8px 18px;
-}
-.security-console .sc-head .pt-view-tabs {
-  order: 1;
-  flex: 1 0 100%;
-  grid-column: 1 / -1;
-  width: 100%;
 }
 .security-console.sc-chat .sc-chips {
   flex-wrap: wrap;
@@ -453,33 +413,10 @@ section > .page-head:first-child {
 .build-templates {
   padding-inline: 0;
 }
-.build-grid:not(:has(> .build-card:not(.build-new))),
+.build-grid:empty, .agent-card-grid:empty { display: none; }
 .agent-card-grid:has(> .agent-empty) {
   display: block;
   padding: 0;
-}
-.build-grid:not(:has(> .build-card:not(.build-new))) > .build-new {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  justify-content: start;
-  justify-items: start;
-  align-items: center;
-  gap: 0 14px;
-  width: 100%;
-  min-height: 0;
-  padding: 14px 18px;
-  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
-  border-radius: var(--radius);
-  background: var(--surface);
-  text-align: left;
-}
-.build-new .build-new-icon {
-  grid-row: 1 / 3;
-  width: 34px;
-  height: 34px;
-}
-.build-new small {
-  max-width: none;
 }
 .agent-card-grid:has(> .agent-empty) {
   width: 100%;
@@ -659,20 +596,6 @@ main .ops-summary > button[aria-pressed="true"]:hover:not(:disabled) {
 }
 .gateway-guide {
   margin-bottom: 14px;
-}
-
-/* ---------- Admin menu keeps its own scroll ---------- */
-@media (min-width: 1025px) {
-  .admin-nav {
-    top: calc(var(--header-h) + 12px);
-    max-height: calc(100dvh - var(--header-h) - 24px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-}
-.admin-nav button {
-  min-height: 34px;
-  border-radius: var(--radius-sm);
 }
 
 /* ---------- Security queue: the title gets the full row ---------- */

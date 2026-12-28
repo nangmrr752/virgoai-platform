@@ -77,20 +77,19 @@ import {
   Scale,
   Sparkles as SparklesIcon,
   Star,
-  Clock3,
+  Info,
 } from "lucide-react";
 import { Palette } from "./palette.jsx";
 import {
   WORKFLOWS, featureById, visibleFeatures, workflowFeatures,
   defaultFeature, deskHash, featureHash, featureForPage, resolveHash, featureForTab,
-  cleanNavIds,
+  cleanNavIds, primaryFeature,
 } from "./navigation.js";
 import { Notices } from "./notices.jsx";
 import { ThreadList, Conversations, Suggestions, Steps, Typing } from "./chatui.jsx";
 import { Library, Sheet, AUDIENCE_LABEL, describe } from "./build.jsx";
 import { CodeStep, TwoStep, LanguageSetting } from "./account.jsx";
 import {
-  AdminNav,
   Settings as SettingsSection,
   settingsSections,
 } from "./admin.jsx";
@@ -361,13 +360,14 @@ function Login({ setup, sso, reload, locale, setLocale, t }) {
     </main>
   );
 }
-function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow = "Admin" }) {
+function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
   const switchTab = (name) => onTabChange?.(name);
   const [data, set] = useState(),
     [models, list] = useState([]),
     [usage, setUsage] = useState(null),
     [msg, notice] = useState("");
   const load = () => api("admin").then(set).catch(fail);
+  useEffect(() => { notice(""); }, [tab]);
   const loadUsage = () => api("admin/usage").then(setUsage).catch(fail);
   useEffect(() => {
     load();
@@ -388,21 +388,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
   }
   return (
     <section className="admin-console">
-      <div className="page-head">
-        <h1>{workflow}</h1>
-        <p>Organization, AI, access and integrations.</p>
-      </div>
-      <div className="admin-body">
-        <AdminNav
-          tab={tab}
-          go={(name) => {
-            switchTab(name);
-            notice("");
-            if (name === "People") load();
-          }}
-        />
-        <div className="admin-main stack">
-          <h2 className="admin-title">{tab}</h2>
+      <div className="admin-main stack">
           {tab === "Marketplace" && data && (
             <Marketplace api={api} fail={fail} teams={data.teams} team={user.team} />
           )}
@@ -751,7 +737,6 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange, workflow 
               {tab === "Audit" && <AuditHistory api={api} />}
             </>
           )}
-        </div>
       </div>
     </section>
   );
@@ -1983,6 +1968,8 @@ function Workspace({ page, user, org, fail, target: wanted }) {
 function App() {
   const [deskDraft, setDeskDraft] = useState(null);
   const [state, set] = useState(),
+    [expanded, expand] = useState("Overview"),
+    [help, explain] = useState(false),
     [feature, setFeature] = useState(() => featureById("overview")),
     [favorites, setFavorites] = useState(() => storedNavIds("virgo.nav.favorites")),
     [recent, setRecent] = useState(() => storedNavIds("virgo.nav.recent")),
@@ -2157,13 +2144,17 @@ function App() {
   }
   function toggleFavorite(id) {
     setFavorites((ids) => {
-      const next = ids.includes(id) ? ids.filter((x) => x !== id) : [id, ...ids].slice(0, 8);
+      const pins = cleanNavIds(ids, state.user.modules);
+      const next = pins.includes(id) ? pins.filter((x) => x !== id) : [id, ...pins].slice(0, 8);
       localStorage.setItem("virgo.nav.favorites", JSON.stringify(next));
       return next;
     });
   }
   function goFeature(next, { draft = null, push = true } = {}) {
     if (!next) return;
+    next = primaryFeature(next);
+    expand(next.workflow);
+    explain(false);
     setDeskDraft(next.page === "Agents" ? draft : null);
     selectIncident(null);
     setTarget(null);
@@ -2229,10 +2220,14 @@ function App() {
     );
   const props = { ...state, page, go, reload, fail, target, locale, t };
   const modules = state.user.modules;
-  const favoriteFeatures = cleanNavIds(favorites, modules).map(featureById).filter(Boolean);
-  const recentFeatures = cleanNavIds(recent, modules)
-    .filter((id) => id !== feature.id && !favorites.includes(id))
-    .slice(0, 4).map(featureById).filter(Boolean);
+  const headerIsTitle = ["Admin", "Operations", "Security"].includes(page);
+  const pins = cleanNavIds(favorites, modules);
+  const favoriteFeatures = pins.map(featureById).filter((item) => item.workflow !== expanded);
+  const recentIds = cleanNavIds(recent, modules).filter((id) => id !== feature.id);
+  const palettePages = [
+    ...recentIds.map(featureById),
+    ...visibleFeatures(modules).filter((item) => !recentIds.includes(item.id)),
+  ];
   const featureRow = (item, compactRow = false) => (
     <div className="nav-feature" key={item.id}>
       <button
@@ -2243,9 +2238,9 @@ function App() {
         <span>{compactRow && item.workflow !== item.label ? `${workflowLabel(locale, item.workflow)} · ${featureLabel(locale, item)}` : featureLabel(locale, item)}</span>
       </button>
       <button
-        className={"nav-star" + (favorites.includes(item.id) ? " active" : "")}
-        aria-label={t(favorites.includes(item.id) ? "nav.removeFavorite" : "nav.favorite", { label: featureLabel(locale, item) })}
-        aria-pressed={favorites.includes(item.id)}
+        className={"nav-star" + (pins.includes(item.id) ? " active" : "")}
+        aria-label={t(pins.includes(item.id) ? "nav.removeFavorite" : "nav.favorite", { label: featureLabel(locale, item) })}
+        aria-pressed={pins.includes(item.id)}
         onClick={() => toggleFavorite(item.id)}
       >
         <Star />
@@ -2279,16 +2274,10 @@ function App() {
           {state.org.name} · {state.user.team}
         </small>
         <nav className="side-nav workflow-nav" aria-label={t("nav.workflows")}>
-          {(favoriteFeatures.length > 0 || recentFeatures.length > 0) && (
-            <div className="nav-shortcuts" role="group" aria-label={t("nav.favoritesAndRecent")}>
-              {favoriteFeatures.length > 0 && <>
-                <span className="side-label"><Star /> {t("nav.favorites")}</span>
-                {favoriteFeatures.map((item) => featureRow(item, true))}
-              </>}
-              {recentFeatures.length > 0 && <>
-                <span className="side-label"><Clock3 /> {t("nav.recent")}</span>
-                {recentFeatures.map((item) => featureRow(item, true))}
-              </>}
+          {favoriteFeatures.length > 0 && (
+            <div className="nav-shortcuts" role="group" aria-label={t("nav.favorites")}>
+              <span className="side-label"><Star /> {t("nav.favorites")}</span>
+              {favoriteFeatures.map((item) => featureRow(item, true))}
             </div>
           )}
           {WORKFLOWS.map(([name, description]) => {
@@ -2296,21 +2285,28 @@ function App() {
             if (!items.length) return null;
             const Icon = workflowIcons[name];
             const active = feature.workflow === name;
+            const multiple = items.length > 1;
+            const shown = multiple && expanded === name && (!collapsed || drawer);
             return (
               <div key={name} className={"workflow-group" + (active ? " active" : "")}
                 role="group" aria-label={workflowLabel(locale, name)}>
                 <button
                   className="workflow-button"
                   title={`${workflowLabel(locale, name)} — ${workflowDescription(locale, name, description)}`}
-                  aria-current={active ? "page" : undefined}
-                  aria-expanded={active}
-                  onClick={() => goFeature(active ? feature : defaultFeature(name, modules))}
+                  aria-label={workflowLabel(locale, name)}
+                  aria-current={active && !shown ? "page" : undefined}
+                  aria-expanded={multiple ? shown : undefined}
+                  onClick={() => {
+                    if (!multiple) return goFeature(items[0]);
+                    if (!drawer && collapsed) compact(false);
+                    expand(shown ? null : name);
+                  }}
                 >
                   <Icon />
                   <span>{workflowLabel(locale, name)}</span>
-                  <ChevronRight className="workflow-chevron" />
+                  {multiple && <ChevronRight className="workflow-chevron" />}
                 </button>
-                {active && items.length > 1 && (
+                {shown && (
                   <div className="workflow-features">
                     {items.map((item) => featureRow(item))}
                   </div>
@@ -2375,10 +2371,18 @@ function App() {
           >
             <PanelLeft />
           </button>
-          <span className="crumbs">
-            <span>{workflowLabel(locale, feature.workflow)}</span>
-            <strong>{featureLabel(locale, feature)}</strong>
+          <span className="crumbs" data-no-localize>
+            {feature.id !== "overview" && <span>{workflowLabel(locale, feature.workflow)}</span>}
+            <strong role={headerIsTitle ? "heading" : undefined}
+              aria-level={headerIsTitle ? 1 : undefined}>
+              {featureLabel(locale, feature)}
+            </strong>
           </span>
+          {feature.id !== "overview" && (
+            <button className="feature-info" title={t("feature.about")}
+              aria-label={t("feature.about")} aria-expanded={help}
+              onClick={() => explain(!help)}><Info size={16} /></button>
+          )}
           <button className="palette-trigger right" onClick={() => { setQuery(""); setPalette(true); }} aria-label={t("nav.searchOrJump")}>
             <Search /> <span>{t("nav.searchOrJump")}</span> <kbd>{navigator.platform.includes("Mac") ? "⌘K" : "Ctrl K"}</kbd>
           </button>
@@ -2400,24 +2404,19 @@ function App() {
             </button>
           </div>
         )}
-        {feature.id !== "overview" && page !== "Chat" && page !== "Coder" && (
-          <section className="feature-intro" data-no-localize aria-label={t("feature.about")}>
-            <div>
-              <small>{workflowLabel(locale, feature.workflow)}</small>
-              <strong>{featureLabel(locale, feature)}</strong>
-              <p>{featureDescription(locale, feature)}</p>
-            </div>
-            {locale !== "en" && <span>{t("feature.localized")}</span>}
-          </section>
+        {help && (
+          <div className="feature-help" data-no-localize>
+            {featureDescription(locale, feature)}
+          </div>
         )}
         <Lazy>
         {page === "Overview" ? (
           <Overview {...props} api={api} icons={icons} openResult={openResult} />
         ) : page === "Admin" ? (
-          <Admin {...props} tab={feature.tab} workflow={feature.workflow}
+          <Admin {...props} tab={feature.tab}
             onTabChange={(tab) => goFeature(featureForTab("Admin", tab, feature.workflow))} />
         ) : page === "Operations" ? (
-          <Operations api={api} org={state.org} tab={feature.tab} workflow={feature.workflow}
+          <Operations api={api} org={state.org} tab={feature.tab}
             onTabChange={(tab) => goFeature(featureForTab("Operations", tab))}
             openIncident={state.user.modules.includes("Security") ? (id) => {
               goFeature(featureById("incidents"));
@@ -2451,9 +2450,10 @@ function App() {
             close={() => setPalette(false)}
             openResult={openResult}
             actions={[
-              ...visibleFeatures(modules).map((item) => ({
+              ...palettePages.map((item) => ({
                 label: featureLabel(locale, item),
-                hint: `${workflowLabel(locale, item.workflow)} · ${item.label} · ${featureDescription(locale, item)} · ${item.keywords}`,
+                hint: workflowLabel(locale, item.workflow),
+                keywords: `${item.label} ${featureDescription(locale, item)} ${item.keywords}`,
                 run: () => goFeature(item),
               })),
               { label: dark ? t("theme.toLight") : t("theme.toDark"), hint: t("theme.appearance"), run: () => theme(!dark) },

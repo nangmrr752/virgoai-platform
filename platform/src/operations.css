@@ -10,25 +10,6 @@
   padding: 0;
   width: 100%;
 }
-.ops-nav {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-.ops-sections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-@media (max-width: 760px) {
-  .ops-nav .tabs button {
-    padding-inline: 4px;
-    font-size: var(--fs-sm);
-  }
-  .ops-sections button {
-    padding-inline: 12px;
-  }
-}
 .ops-metrics,
 .ops-workload {
   display: grid;
@@ -246,3 +227,11 @@
 .gateway-notice svg { flex: none; color: #d97706; }
 .gateway-notice p { margin: 4px 0 0; font-size: var(--fs-md); }
 .gateway-status summary { padding: 10px 0; font-weight: 600; }
+.ops .monitor-settings {gap:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.ops .monitor-settings details + details {border-top:1px solid var(--line)}
+.ops .monitor-settings > details > summary {width:100%;padding:15px;color:var(--text)}
+.ops .monitor-settings > details[open] {padding-bottom:12px}
+.ops .monitor-settings > details[open] > :not(summary) {margin-inline:auto;width:calc(100% - 24px)}
+.ops .uptime details.up-card {padding:14px 18px}
+.ops .uptime details.up-card[open] > summary {margin-bottom:12px}
+.ops .uptime .up-card {background:var(--surface);box-shadow:none;border-radius:var(--radius)}

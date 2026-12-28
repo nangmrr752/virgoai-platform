@@ -8458,7 +8458,7 @@ test("connector devops/apps: vendor adapters, scope ref, metadata-only data heal
 
 test("workflow navigation: registry, permissions, deep links, legacy hashes", async () => {
   const { WORKFLOWS, FEATURES, visibleFeatures, workflowFeatures,
-    deskRoute, deskHash, featureHash, resolveHash, featureForTab, cleanNavIds } =
+    deskRoute, deskHash, featureHash, resolveHash, featureForTab, cleanNavIds, primaryFeature } =
     await import("./src/navigation.js");
   assert.deepEqual(WORKFLOWS.map(([name]) => name),
     ["Overview", "Connect", "Observe", "Respond", "Deliver", "Govern",
@@ -8500,6 +8500,17 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   const admin = [...member, "Coder", "Studio", "Security", "Operations", "Admin"];
   for (const [name] of WORKFLOWS)
     assert.ok(workflowFeatures(name, admin).length, name);
+  const destinations = visibleFeatures(admin);
+  const screenKeys = destinations.map(item => JSON.stringify([item.page, item.tab]));
+  assert.equal(new Set(screenKeys).size, screenKeys.length);
+  for (const old of FEATURES) {
+    const page = primaryFeature(old);
+    assert.ok(destinations.includes(page));
+    assert.deepEqual([page.page,page.tab,page.module], [old.page,old.tab,old.module]);
+  }
+  assert.deepEqual(cleanNavIds(["admin-marketplace","connect-marketplace","attack-correlation"], admin),
+    ["connect-marketplace","ops-anomaly"]);
+  assert.deepEqual(cleanNavIds(["admin-infrastructure","attack-correlation"],member), []);
   for (const feature of FEATURES)
     assert.equal(resolveHash(featureHash(feature)).id, feature.id, featureHash(feature));
   assert.equal(resolveHash("#Security").id, "incidents");
@@ -10162,9 +10173,10 @@ test("accessibility: skip link, landmarks, focus, contrast, motion guards", asyn
   for (const needle of [":focus-visible", "prefers-reduced-motion",
     "forced-colors", "min-height: 24px", '[class*="-pill"][class*="-bad"]',
     '[data-theme="dark"] [class*="-pill"][class*="-ok"]',
-    ".admin-console > .page-head"])
+    ".skip-link:focus"])
     assert.ok(css.includes(needle), needle);
-  assert.ok(!/\.admin-console > \.page-head \{[^}]*display: none/.test(css));
+  assert.ok(main.includes('role={headerIsTitle ? "heading" : undefined}'));
+  assert.ok(main.includes('aria-level={headerIsTitle ? 1 : undefined}'));
   // Dialogs and labelled controls.
   assert.match(onboarding, /aria-modal="true" ref=\{dialogRef\}/);
   assert.match(onboarding, /e\.key === "Escape"/);

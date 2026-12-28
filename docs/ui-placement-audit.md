@@ -1,9 +1,26 @@
 # UI placement audit
 
-Every registered feature page is checked for correct placement in its
-workflow, not just that it renders.
+## Navigation review on 2026-12-28
 
-## Scope
+The navigation registry has 87 URLs for 82 distinct screens across nine workflows. Open a workflow in the sidebar or phone drawer to choose a page. The group expands in place. Starred pages appear as shortcuts when their group is closed. Recently opened destinations appear first in search. The information button beside the header shows the page description.
+
+| Previous menu entry | Current destination |
+| --- | --- |
+| Admin → Infrastructure | Connect → Infrastructure |
+| Admin → Marketplace | Connect → Marketplace |
+| Admin → MCP tools | Connect → MCP tools |
+| Admin → Connectors | Connect → Sources |
+| Security → Attack correlation | Observe → Log anomaly |
+
+Old hashes and saved favorites resolve to the same underlying screen with the same module permission. The feature registry tests check this mapping and reject duplicate destinations. Operations, Admin and the incident workspace use the shared navigation. Tabs inside a page switch views of that task.
+
+Connector Hub separates connected tools, catalog, setup and inventory. Uptime puts the new monitor form behind a disclosure when monitors already exist. Monitoring groups configuration by task. Dismissing guided setup leaves a resume link on Overview.
+
+The Chromium review covers registered routes with a disposable admin workspace, sample records and simulated model discovery. Desktop and phone checks use 1440 × 900 and 390 × 844 viewports. The smoke test also exercises 320px and 768px widths. These checks cover initial layouts and selected interactions. They do not certify every dialog, role, data volume or live integration.
+
+## Previous audit on 2026-12-27
+
+### Scope
 
 - Inventory: all features in `platform/src/navigation.js` (84 across the
   nine workflows: Overview 1, Connect 9, Observe 12, Respond 4,
@@ -24,7 +41,7 @@ Visibility uses `checkVisibility()`: content inside closed `<details>`
 forms and the sticky in-flow mobile dock otherwise produce false
 overlap reports.
 
-## Findings fixed (2026-12-27)
+### Findings fixed
 
 1. **Admin → Governance 502 on load (critical).** The report endpoint
    fired 12 parallel queries; small connection pools (embedded
@@ -49,7 +66,7 @@ overlap reports.
    actions, forms and status follow your language." showed on every
    English page; it now shows only when a non-English locale is active.
 
-## Verified clean
+### Results at that revision
 
 No horizontal overflow, clipped controls, overlapping interactive
 elements, unlabeled buttons, dead `#` links or page errors on any of
@@ -59,7 +76,7 @@ both Connect and Admin (same page, two entry points), and Log anomaly
 (Observe) / Attack correlation (Security) share one analysis page with
 workflow-correct tabs.
 
-## Limits
+### Limits
 
 The sweep runs against a fresh empty workspace with no model server;
 populated-data layouts (long tables, many incidents) are covered by

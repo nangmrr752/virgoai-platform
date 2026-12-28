@@ -49,10 +49,10 @@ with sync_playwright() as pw:
             if width <= 760:
                 page.click('[aria-label="Open menu"]')
             aside = page.locator("aside")
-            aside.get_by_role("button", name=workflow, exact=True).click()
+            group = aside.get_by_role("button", name=workflow, exact=True)
+            if not feature or group.get_attribute("aria-expanded") != "true":
+                group.click()
             if feature:
-                if width <= 760:
-                    page.click('[aria-label="Open menu"]')
                 aside.get_by_role("button", name=feature, exact=True).click()
             page.wait_for_selector('header strong:text-is("'+header+'")')
             if module == "Overview":
@@ -61,7 +61,6 @@ with sync_playwright() as pw:
                 expect(page.get_by_role("button", name="New ticket", exact=True)).to_be_visible()
                 expect(page.locator(".desk-list")).to_be_visible()
             if module == "Admin":
-                page.locator("main").get_by_role("button",name="People", exact=True).click()
                 page.wait_for_selector('input[name=email]')
             page.wait_for_timeout(250)
             assert not page.locator('[role=alert]').count(), module
@@ -73,6 +72,10 @@ with sync_playwright() as pw:
                 expect(page.locator('.composer')).to_be_hidden()
                 tabs.get_by_text('Chat', exact=True).click()
                 expect(page.locator('.composer')).to_be_visible()
+            create_action = {"Studio": "Create workflow", "Knowledge": "Add document",
+                             "Agents": "Create agent", "Bots": "Create bot"}.get(module)
+            if create_action:
+                expect(page.get_by_role("button", name=create_action, exact=True)).to_have_count(1)
             if module == 'Studio':
                 page.get_by_role("button", name="Open canvas", exact=True).click()
                 expect(page.locator(".vg-card")).to_have_count(5)

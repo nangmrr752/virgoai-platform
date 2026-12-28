@@ -572,11 +572,7 @@ section.security-console .sc-detail .tabs {
 }
 
 /* ---------- Build library (Studio, Bots, Agents, Knowledge) ---------- */
-/* One create button: the header's. The dashed tile only shows when empty. */
-:is(.build-grid, .agent-card-grid):has(> .build-card:not(.build-new))
-  > .build-new {
-  display: none;
-}
+
 .build-card {
   box-shadow: none;
   border-color: color-mix(in srgb, var(--line) 75%, transparent);
@@ -584,7 +580,7 @@ section.security-console .sc-detail .tabs {
     border-color 0.15s,
     box-shadow 0.15s;
 }
-.build-card:not(.build-new):hover {
+.build-card:hover {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
   box-shadow: 0 6px 20px rgb(20 30 50 / 0.07);
   transform: none;
@@ -1135,9 +1131,6 @@ section.security-console .sc-detail .tabs {
 
 /* ---------- Admin: one heading, integrations as one grouped list ---------- */
 /* The header bar already names the page */
-.admin-console > .page-head {
-  display: none;
-}
 .admin-console :has(> .admin-kind) {
   gap: 0;
 }
@@ -1199,20 +1192,7 @@ section.security-console .sc-detail .tabs {
   vertical-align: 2px;
 }
 
-/* ---------- Overview: calmer banner, chart and shortcuts ---------- */
-.admin-console .admin-body {
-  margin-top: 0;
-  padding-top: 0;
-}
-.admin-console .admin-nav {
-  margin-top: 0;
-  padding-top: 4px;
-}
-.admin-console .admin-nav {
-  top: calc(var(--header-h, 65px) + 24px);
-}
-
-/* ---------- Coder workspace: files ---------- */
+/* Coder workspace files */
 .ws-tabs {
   display: flex;
   gap: 2px;

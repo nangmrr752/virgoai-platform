@@ -26,3 +26,15 @@
 .onboarding-dots li[data-current] button{outline:2px solid var(--accent,#2563eb);outline-offset:2px}
 .onboarding-actions a.button{display:inline-flex;align-items:center;padding:8px 14px;border:1px solid var(--border,#ddd);border-radius:10px;text-decoration:none;color:inherit;font-weight:600}
 @media(max-width:640px){.onboarding-card-head{flex-wrap:wrap}.onboarding-card-head .primary{margin-left:0}.onboarding-steps{grid-template-columns:1fr 1fr}.onboarding-dialog{padding:16px}}
+
+.overview .setup-resume {
+  align-self: flex-start;
+  background: transparent;
+  padding: 6px 0;
+  border: 0;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  flex-wrap: wrap;
+}
+.overview .setup-resume small {color: var(--accent-text); text-decoration: underline;}

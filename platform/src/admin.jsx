@@ -1,66 +1,7 @@
 import { fmtDate } from "./format.js";
 import React, { useEffect, useState } from "react";
-import {
-  SlidersHorizontal,
-  LayoutGrid,
-  Monitor,
-  Users,
-  BarChart3,
-  ScrollText,
-  Cpu,
-  KeyRound,
-  LogIn,
-  ShieldCheck,
-  Bell,
-  GitBranch,
-  Plug,
-  Wrench,
-  Plus,
-  Trash2,
-  Send,
-  Lock,
-} from "lucide-react";
+import { Plus, Trash2, Send, Lock, Plug } from "lucide-react";
 
-export const adminGroups = [
-  {
-    title: "Organization",
-    items: [
-      ["People", Users],
-      ["Roles & groups", Lock],
-      ["Usage", BarChart3],
-      ["Audit", ScrollText],
-    ],
-  },
-  {
-    title: "AI",
-    items: [
-      ["Models", Cpu],
-      ["Governance", SlidersHorizontal],
-      ["AI secrets", Lock],
-      ["Providers", KeyRound],
-      ["Routing", GitBranch],
-    ],
-  },
-  {
-    title: "Access",
-    items: [
-      ["Sessions", Monitor],
-      ["Sign-in", LogIn],
-      ["Two-step", ShieldCheck],
-    ],
-  },
-  {
-    title: "Integrations",
-    items: [
-      ["Marketplace", LayoutGrid],
-      ["Infrastructure", Monitor],
-      ["Notifications", Bell],
-      ["Source control", GitBranch],
-      ["Connectors", Plug],
-      ["MCP tools", Wrench],
-    ],
-  },
-];
 export const settingsSections = [
   "AI secrets",
   "Providers",
@@ -71,45 +12,6 @@ export const settingsSections = [
   "Source control",
   "Connectors",
 ];
-
-export function AdminNav({ tab, go }) {
-  const navigation = React.useRef(null);
-  // Start each section at its title, however far the menu was scrolled.
-  useEffect(() => {
-    document.querySelector("main")?.scrollTo(0, 0);
-  }, [tab]);
-  useEffect(() => {
-    const nav = navigation.current;
-    function reveal() {
-      const current = nav.querySelector("[aria-current]");
-      if (!current || nav.scrollWidth <= nav.clientWidth) return;
-      const left = current.getBoundingClientRect().left - nav.getBoundingClientRect().left;
-      nav.scrollLeft += left + (current.offsetWidth - nav.clientWidth) / 2;
-    }
-    reveal();
-    const observer = new ResizeObserver(reveal);
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, [tab]);
-  return (
-    <nav ref={navigation} className="admin-nav" aria-label="Settings sections">
-      {adminGroups.map((g) => (
-        <div className="admin-nav-group" key={g.title}>
-          <small>{g.title}</small>
-          {g.items.map(([name, Icon]) => (
-            <button
-              key={name}
-              aria-current={tab === name ? "page" : undefined}
-              onClick={() => go(name)}
-            >
-              <Icon /> {name}
-            </button>
-          ))}
-        </div>
-      ))}
-    </nav>
-  );
-}
 
 const intro = {
   Infrastructure:

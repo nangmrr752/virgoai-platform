@@ -103,7 +103,7 @@ docker compose up -d --build
 
 បើក [localhost:3080](http://localhost:3080) នៅលើ Docker host។ បញ្ចូល setup key ពី `platform/.env` ឈ្មោះអង្គការ និងព័ត៌មានសម្ងាត់អ្នកគ្រប់គ្រង។ ប្រើ **Check model server** នៅលើអេក្រង់រៀបចំដើម្បីបញ្ជាក់ model endpoint អាចទៅដល់ពី application container ហើយជ្រើសរើស model ID ពីបញ្ជីដែលវាត្រឡប់; ប្រសិនបើវាមិនអាចភ្ជាប់បាន អេក្រង់ពន្យល់របៀបកែ ហើយអ្នកនៅអាចបង្កើតអង្គការ និងកែ model ក្រោយក្នុង Admin → Models។ រក្សា setup key ឱ្យឯកជន។
 
-នៅពេលអ្នកចូលហើយ ភ្ជាប់ហេដ្ឋារចនាសម្ព័ន្ធរបស់អ្នកក្នុង **Admin → Infrastructure** បន្ទាប់មកចង្អុល Alertmanager ទៅ Virgo ដូច្នេះការជូនដំណឹងបើកឧប្បត្តិហេតុ និងជូនដំណឹងក្រុមរបស់អ្នក៖ [docs/alertmanager.md](../alertmanager.md)។
+នៅពេលអ្នកចូលហើយ ភ្ជាប់ហេដ្ឋារចនាសម្ព័ន្ធរបស់អ្នកក្នុង **Connect → Infrastructure** បន្ទាប់មកចង្អុល Alertmanager ទៅ Virgo ដូច្នេះការជូនដំណឹងបើកឧប្បត្តិហេតុ និងជូនដំណឹងក្រុមរបស់អ្នក៖ [docs/alertmanager.md](../alertmanager.md)។
 
 ## ឯកសារ
 

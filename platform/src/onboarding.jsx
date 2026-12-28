@@ -65,6 +65,7 @@ export function Onboarding({ api, t = (key) => key, fail }) {
     } catch (e) { fail?.(e); return null; }
     finally { setBusy(false); }
   };
+  const compact = ["completed", "dismissed"].includes(data.status);
   const steps = data.steps || [];
   const current = steps.find((s) => s.id === data.current_step) || steps[0];
   const index = Math.max(0, steps.indexOf(current));
@@ -81,23 +82,23 @@ export function Onboarding({ api, t = (key) => key, fail }) {
   };
   return (
     <>
+      {compact ? (
+        <button className="setup-resume" data-no-localize disabled={busy} onClick={openWizard}>
+          <Sparkles size={16} /> {t("onboarding.title")}
+          <small>{data.status === "completed" ? t("onboarding.restart") : t("onboarding.resume")}</small>
+        </button>
+      ) : (
       <section className="card onboarding-card" data-no-localize
         aria-label={t("onboarding.title")}>
         <div className="onboarding-card-head">
           <span className="onboarding-badge"><Sparkles /></span>
           <div>
             <h2>{t("onboarding.title")}</h2>
-            <small>{data.status === "completed"
-              ? t("onboarding.completed")
-              : data.status === "dismissed"
-                ? t("onboarding.dismissed")
-                : t("onboarding.subtitle")}</small>
+            <small>{t("onboarding.subtitle")}</small>
           </div>
           <button className="primary right" disabled={busy}
             onClick={openWizard}>
-            {data.status === "completed" ? t("onboarding.restart")
-              : data.done > 0 || data.status === "in_progress"
-                ? t("onboarding.resume") : t("onboarding.start")}
+            {data.done > 0 || data.status === "in_progress" ? t("onboarding.resume") : t("onboarding.start")}
           </button>
         </div>
         <div className="onboarding-progress" role="progressbar"
@@ -122,7 +123,7 @@ export function Onboarding({ api, t = (key) => key, fail }) {
               </li>);
           })}
         </ol>
-      </section>
+      </section>)}
       {open && current && (
         <div className="onboarding-overlay" role="dialog" aria-modal="true" ref={dialogRef}
           aria-label={t("onboarding.title")} data-no-localize>

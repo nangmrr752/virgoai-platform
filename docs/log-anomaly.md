@@ -1,7 +1,6 @@
 # AI log anomaly & attack correlation
 
-Observe → Log anomaly (also Security → Attack correlation,
-`#Observe/anomaly` / `#Security/anomaly`) auto-scans application,
+Observe → Log anomaly (`#Observe/anomaly`, formerly also available through `#Security/anomaly`) auto-scans application,
 network and security-tool logs for abnormal behaviour and attacker
 exploitation attempts, then correlates evidence across sources.
 

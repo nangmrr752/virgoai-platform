@@ -274,9 +274,8 @@ export function SecurityDashboard({
         pane
       }
     >
-      <div className="page-head sc-head">
+      {view === "incidents" && <div className="page-head sc-head">
         <div className="sc-title">
-          <h1>{view === "pentest" ? "Security · ARTEX" : "Incidents"}</h1>
           <div className="sc-stats" aria-label="Summary">
             <span>
               <Activity /> <strong>{dashboard ? openCount : "…"}</strong> active
@@ -323,12 +322,6 @@ export function SecurityDashboard({
             </span>
           )}
         </div>
-        <div className="pt-view-tabs" role="tablist" aria-label="Security section">
-          {[["incidents", "Incidents"], ["pentest", "Pentest"]].map(([value, name]) => (
-            <button key={value} role="tab" aria-selected={view === value}
-              onClick={() => setView(value)}>{name}</button>
-          ))}
-        </div>
         <div className="row sc-actions">
           {isAdmin && (
             <button
@@ -358,7 +351,7 @@ export function SecurityDashboard({
             <RefreshCw />
           </button>
         </div>
-      </div>
+      </div>}
 
       {notice && (
         <div className="security-notice" role="status">
