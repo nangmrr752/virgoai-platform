@@ -10198,7 +10198,7 @@ test("accessibility: skip link, landmarks, focus, contrast, motion guards", asyn
     '[data-theme="dark"] [class*="-pill"][class*="-ok"]',
     ".skip-link:focus"])
     assert.ok(css.includes(needle), needle);
-  assert.match(main,/\{headerIsTitle && \(\s*<div className="page-title"[^>]*>\s*<h1>\{featureLabel\(locale, feature\)\}<\/h1>/);
+  assert.match(main,/\{headerIsTitle && \(\s*<div className="page-title">[\s\S]{0,80}<h1>\{featureLabel\(locale, feature\)\}<\/h1>/);
   // Dialogs and labelled controls.
   assert.match(onboarding, /aria-modal="true" ref=\{dialogRef\}/);
   assert.match(onboarding, /e\.key === "Escape"/);

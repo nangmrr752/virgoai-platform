@@ -1,3 +1,4 @@
+import { words } from "../text.mjs";
 import { fmtDate } from "./format.js";
 import { FormCard, PageIntro } from "./page.jsx";
 import React, { useEffect, useState } from "react";
@@ -117,7 +118,7 @@ export function Iac({ api }) {
               {p.resources.map((r, i) => (
                 <div key={i} className="iac-resource">
                   <code>{r.address}</code>
-                  <span className={"iac-action iac-act-" + r.action}>{r.action}</span>
+                  <span className={"iac-action iac-act-" + r.action}>{words(r.action)}</span>
                   {r.public_exposure && <span className="iac-warn">public</span>}
                   {r.destructive && <span className="iac-warn">destructive</span>}
                   <small>{(r.changed_attrs || []).join(", ")}</small>

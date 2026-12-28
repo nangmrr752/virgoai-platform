@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtTime } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { PageIntro, StatBar, count } from "./page.jsx";
 import {Monitor,ShieldCheck,RefreshCw,Play,Pause,Hand,OctagonX,Camera,Check,X,HelpCircle,Scale,Send,Globe,MousePointerClick,Keyboard,TerminalSquare,Link2} from "lucide-react";
@@ -63,9 +65,9 @@ export function ComputerAgent({api}){
   <article className="card stack ca-card"><h2>Targets</h2>
    {!targets.length&&<small>No targets yet — load the sample or register an isolated VM.</small>}
    {targets.map(t=><div key={t.id} className="ca-row">
-    <div><strong>{t.name}</strong> <span className="ca-tag">{t.kind}</span>
+    <div><strong>{t.name}</strong> <span className="ca-tag">{words(t.kind)}</span>
      <span className="ca-tag">{t.executor_kind}</span>
-     <span className={"ca-tag "+(t.status==="active"?"ca-ok":"ca-warn")}>{t.status}</span>
+     <span className={"ca-tag "+(t.status==="active"?"ca-ok":"ca-warn")}>{words(t.status)}</span>
      <div><small>{t.os||"OS not set"} · {t.environment} · owner {t.owner||"—"} ·
       {t.account_privilege} account · credentials host-mediated
       {t.credential_ref?` (${t.credential_ref})`:""}</small></div>
@@ -116,7 +118,7 @@ export function ComputerAgent({api}){
      tEv=evidence.filter(e=>e.task_id===t.id);
     return <div key={t.id} className="ca-task">
      <div className="row wrap"><strong>#{t.id} {t.goal}</strong>
-      <span className={"ca-tag "+(t.status==="completed"?"ca-ok":"ca-warn")}>{t.status}</span>
+      <span className={"ca-tag "+(t.status==="completed"?"ca-ok":"ca-warn")}>{words(t.status)}</span>
       <small>planner {t.planner_model} · executor {t.executor_model} · assessor {t.assessor_model}</small></div>
      <small>Requirements: {(t.requirements||[]).map((r,i)=>{
        const e=tEv.find(x=>x.requirement===r);
@@ -173,9 +175,9 @@ export function ComputerAgent({api}){
          `Evidence cited ${o.ref}`)}>Cite for “{r.slice(0,28)}…”</button>)}
      </div>)}
      {tCalls.map(c=><div key={c.id} className="ca-call">
-      <strong>{c.tool}</strong> <span className="ca-tag">{c.status}</span>
+      <strong>{c.tool}</strong> <span className="ca-tag">{words(c.status)}</span>
       <small> exact {c.exact_hash.slice(0,12)}… · bound [O{c.observation_id}] ·
-       expires {new Date(c.expires_at).toLocaleTimeString()} · {c.reason}
+       expires {fmtTime(c.expires_at)} · {c.reason}
        {c.outcome?` · ${c.outcome}`:""}
        {c.result?.output?` · ${c.result.output.slice(0,180)}`:""}
        {c.bridge?.incident_id?` · incident #${c.bridge.incident_id}`:""}

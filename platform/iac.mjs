@@ -9,6 +9,7 @@
 // actions, changed attribute names and risk flags, so secrets in a
 // plan file do not land in the database.
 
+import { many } from "./text.mjs";
 const MAX_RESOURCES = 1000;
 const MAX_CONTENT = 200000;
 const SENSITIVE = /(password|secret|token|private_key|credential|api_key)/i;
@@ -259,7 +260,7 @@ export function installIac(app, { one, rows, allow, check, event }) {
       if (changeId) await rows("update iac_plans set change_id=$2 where id=$1", plan.id, changeId);
     }
     await event(req, "Operations",
-      `Ingested ${kind} plan ${name}: ${scored.counts.total} change(s), risk ${scored.score} (${scored.gate})` +
+      `Ingested ${kind} plan ${name}: ${many(scored.counts.total, "change(s)")}, risk ${scored.score} (${scored.gate})` +
       (drift ? `, drift vs previous snapshot: ${drift.drifted}` : ""));
     return res.status(201).json({ ok: true, id: Number(plan.id), change_id: changeId ? Number(changeId) : null,
       plans: await list(team) });

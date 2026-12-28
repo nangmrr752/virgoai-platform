@@ -1,3 +1,5 @@
+import { many, words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import {KeyRound,Plus,ShieldCheck,RefreshCw,Archive,RotateCcw,AlertTriangle} from "lucide-react";
@@ -21,7 +23,7 @@ export function Secrets({api}){
   try{const r=await api("operations/secrets",body);
    if(r.secrets&&r.summary)setData(r);
    if(r.pending_approval)say("Rotation done — a different administrator must approve before the date updates.");
-   else if(r.sweep)say(`Sweep: ${r.sweep.checked} checked, ${r.sweep.overdue} overdue, ${r.sweep.incidents} incident(s) raised.`);
+   else if(r.sweep)say(`Sweep: ${r.sweep.checked} checked, ${r.sweep.overdue} overdue, ${many(r.sweep.incidents, "incident(s)")} raised.`);
    else say(msg);return r;}
   catch(e){warn(e.message);}finally{lock(false);}}
  if(!data)return <p>Loading secrets registry…</p>;
@@ -47,7 +49,7 @@ export function Secrets({api}){
    {data.admin&&<button disabled={busy} onClick={()=>act({action:"sweep"},"Sweep done.")}>
     <AlertTriangle size={15}/> Overdue sweep</button>}
   </StatBar>
-  <FormCard title="Register a secret (metadata only)" open={!secrets.length}>
+  <FormCard title="Register a secret" note="metadata only" open={!secrets.length}>
    
    <div className="fields">
     <label className="field"><span>Secret name</span><input value={form.name} placeholder="Name e.g. Payments API key" style={{flex:1,minWidth:180}} onChange={e=>f("name",e.target.value)}/></label>
@@ -93,7 +95,7 @@ export function Secrets({api}){
    return <article className="card stack sec-card" key={x.id}>
    <div className="row wrap"><strong>{x.name}</strong>
     <span className={"sec-pill "+levelClass(a.level)}>{a.level} · {a.label}</span>
-    <span className="sec-pill">{d.kind}</span>
+    <span className="sec-pill">{words(d.kind)}</span>
     <span className="sec-pill">{d.environment}</span>
     <span className="sec-pill">{d.criticality}</span>
     {d.owner?<span className="sec-pill">owner {d.owner}</span>
@@ -147,7 +149,7 @@ export function Secrets({api}){
       :<><Archive size={14}/> Archive</>}</button>}
    </div>
    {(x.history||[]).length>0&&<small>History: {x.history.slice(-4)
-     .map(h=>`${h.action} by ${h.actor} ${(h.at||"").slice(0,16).replace("T"," ")}`)
+     .map(h=>`${h.action} by ${h.actor} ${fmtDate(h.at||"")}`)
      .join(" · ")}</small>}
   </article>;})}
  </section>;

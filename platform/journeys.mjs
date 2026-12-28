@@ -6,6 +6,7 @@
 // connection pinned to a validated IP with Host/SNI, redirects not
 // followed. No JavaScript is executed — this is an HTTP-level journey,
 // not a real browser; see docs/browser-journeys.md.
+import { many } from "./text.mjs";
 import http from "node:http";
 import https from "node:https";
 import { lookup } from "node:dns/promises";
@@ -257,7 +258,7 @@ export function installJourneys(app,{one,rows,allow,check,event}){
           journey.detail.criticality==="critical"?"critical":
             journey.detail.criticality==="low"?"medium":"high",
           `${journey.detail.steps.length}-step journey on ${journey.detail.base_url} `+
-          `failed ${stats.consecutive_failures} consecutive run(s): `+
+          `failed ${many(stats.consecutive_failures, "consecutive run(s)")}: `+
           `${result.error||"down"}. Owner: ${journey.detail.owner||"unassigned"}. `+
           `See Operations → Journeys.`).catch(()=>null);
         incident=ins?1:0;
@@ -301,9 +302,9 @@ export function installJourneys(app,{one,rows,allow,check,event}){
         values($1,$2,'active',$3,$4) returning *`,team,detail.name,
         JSON.stringify(detail),req.user.id);
       await event(req,"Operations",
-        `Journey "${detail.name}" created: ${detail.steps.length} step(s) on `+
+        `Journey "${detail.name}" created: ${many(detail.steps.length, "step(s)")} on `+
         `${detail.base_url} (every ${detail.interval_minutes}m, incident after `+
-        `${detail.failure_threshold} failure(s))`);
+        `${many(detail.failure_threshold, "failure(s)")})`);
       return res.status(201).json({...await state(team),
         admin:req.user.role==="admin"});
     }
@@ -336,7 +337,7 @@ export function installJourneys(app,{one,rows,allow,check,event}){
         }
       }
       await event(req,"Operations",
-        `Journey sweep: ${up} up, ${down} down, ${incidents} incident(s) raised, `+
+        `Journey sweep: ${up} up, ${down} down, ${many(incidents, "incident(s)")} raised, `+
         `${resolved} auto-resolved`);
       return reply({ok:true,up,down,incidents_created:incidents,resolved});
     }

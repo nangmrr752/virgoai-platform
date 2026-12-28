@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Bug,Play,RefreshCw,KeyRound,Pause,OctagonX} from "lucide-react";
@@ -79,20 +81,20 @@ export function AiHoneypot({api}){
     <span className="an-pill">{count(a.hits, "hit(s)")}</span>
     {a.tactics.map(t=><span key={t} className="an-pill">
      {t.replaceAll("_"," ")}</span>)}
-    <span className="an-pill">first {new Date(a.first_seen).toLocaleString()}</span>
-    <span className="an-pill">last {new Date(a.last_seen).toLocaleString()}</span>
+    <span className="an-pill">first {fmtDate(a.first_seen)}</span>
+    <span className="an-pill">last {fmtDate(a.last_seen)}</span>
    </div>
   </article>)}
   {decoys.map(d=><article key={d.id}
     className={"card stack an-card ad-actor ai-"+
      (d.status!=="active"?"medium":d.hits?"high":"medium")}>
    <div className="row wrap"><strong>{d.name}</strong>
-    <span className="an-pill">{d.kind}</span>
-    <span className="an-pill">{d.status}</span>
+    <span className="an-pill">{words(d.kind)}</span>
+    <span className="an-pill">{words(d.status)}</span>
     <span className={"an-pill "+(d.hits?"an-warn":"an-ok")}>{count(d.hits, "hit(s)")}</span>
     {d.label&&<span className="an-pill">{d.label}</span>}
     {d.last_hit_at&&<span className="an-pill">last hit{" "}
-     {new Date(d.last_hit_at).toLocaleString()}</span>}
+     {fmtDate(d.last_hit_at)}</span>}
    </div>
    {d.canaries.map(c=><div key={c.id} className="row wrap">
     <span className="an-pill">canary #{c.id} {c.label} · {c.status} · {count(c.hits, "use(s)")}</span>
@@ -128,7 +130,7 @@ export function AiHoneypot({api}){
     {h.decoy_name&&<span className="an-pill">decoy {h.decoy_name}</span>}
     {h.simulated&&<span className="an-pill">simulated</span>}
     {h.incident_id&&<span className="an-pill an-bad">incident #{h.incident_id}</span>}
-    <span className="an-pill">{new Date(h.created_at).toLocaleString()}</span>
+    <span className="an-pill">{fmtDate(h.created_at)}</span>
    </div>
    <small>{h.label} · {h.mitre} · {h.owasp}</small>
    {h.body_excerpt&&<small>Captured (redacted): {h.body_excerpt}</small>}

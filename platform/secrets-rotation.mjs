@@ -4,6 +4,7 @@
 // Virgo NEVER stores, receives or displays a secret value: inputs that
 // look like secret material are rejected, and only names, owners,
 // locations (vault references), dates and policy are kept.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
 const num=(v,lo,hi,dflt)=>{const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,Math.round(n))):dflt;};
@@ -176,7 +177,7 @@ export function installSecrets(app,{one,rows,allow,check,event}){
       for(const r of listRows){const s=pub(r);
         if(s.assessment.alert){overdue++;incidents+=await raiseIncident(team,s);}}
       await event(req,"Operations",
-        `Secrets overdue sweep by ${req.user.email}: ${overdue} overdue, ${incidents} incident(s) raised`);
+        `Secrets overdue sweep by ${req.user.email}: ${overdue} overdue, ${many(incidents, "incident(s)")} raised`);
       return res.json(await state(team,{admin,sweep:{checked:listRows.length,overdue,incidents}}));
     }
     const row=await one("select * from secret_registry where team=$1 and id=$2",

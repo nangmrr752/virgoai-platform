@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Radar,Upload,RefreshCw,Archive,RotateCcw,ShieldAlert,Search} from "lucide-react";
@@ -112,8 +114,8 @@ export function ThreatIntel({api}){
      {sum.matched||0} matched ({sum.confirmed||0} confirmed · {sum.possible||0} possible)</span>
     {!!sum.overdue&&<span className="ti-pill ti-warn">{sum.overdue} KEV overdue</span>}
     {x.owner&&<span className="ti-pill">owner {x.owner}</span>}
-    {x.status!=="active"&&<span className="ti-pill ti-off">{x.status}</span>}
-    <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
+    {x.status!=="active"&&<span className="ti-pill ti-off">{words(x.status)}</span>}
+    <small className="right">{fmtDate(x.created_at)}</small>
    </div>
    <div className="ti-riskbar" role="img" aria-label={`Priority ${sum.risk} of 100`}>
     <i className={gateClass(sum.gate)} style={{width:(sum.risk||0)+"%"}}/></div>

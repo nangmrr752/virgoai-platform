@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Flame,Play,RefreshCw,ShieldCheck,ShieldX,KeyRound} from "lucide-react";
@@ -58,7 +59,7 @@ export function PromptFirewall({api}){
      onClick={()=>act({action:"token"},"Evaluate token rotated.")}>
      <KeyRound size={15}/> Rotate evaluate token</button>}
   </StatBar>
-  <FormCard title="Evaluate content / exact tool call" note="POST /api/prompt-firewall/evaluate" open={!evals.length}>
+  <FormCard title="Evaluate content" note="POST /api/prompt-firewall/evaluate" open={!evals.length}>
    
    <div className="fields">
     <label className="field"><span>Source</span><select value={form.source}
@@ -80,7 +81,7 @@ export function PromptFirewall({api}){
     <small>Approval binds tool + canonical args + content hash; changing
      any argument invalidates it.</small></div>
   </FormCard>
-  {data.admin&&<FormCard title="Policies (tighten only)" note="never loosen defaults">
+  {data.admin&&<FormCard title="Policies" note="never loosen defaults">
    
    <div className="fields">
     <label className="field"><span>Policy name</span><input value={policy.name}
@@ -129,7 +130,7 @@ export function PromptFirewall({api}){
    </div>
    {e.status==="pending_approval"&&<div className="row wrap">
     <small>Exact call approval — a different operator must decide;
-     expires {e.expires_at?new Date(e.expires_at).toLocaleString():""}.</small>
+     expires {e.expires_at?fmtDate(e.expires_at):""}.</small>
     <button disabled={busy}
      onClick={()=>act({action:"approve",id:e.id},"Exact call approved.")}>
      Approve exact call</button>

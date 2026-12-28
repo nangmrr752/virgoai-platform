@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate, fmtDay } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Bot,Play,RefreshCw,ShieldCheck,KeyRound,OctagonX,Pause,RotateCcw} from "lucide-react";
@@ -111,7 +113,7 @@ export function AgentIdentity({api}){
     <span className="an-pill">budget {i.budget_used}/{i.budget_daily}</span>
     {i.owner&&<span className="an-pill">owner {i.owner}</span>}
     {i.anomaly_linked&&<span className="an-pill an-bad">
-     anomaly actor {i.anomaly_linked.actor} · {i.anomaly_linked.classification}
+     anomaly actor {i.anomaly_linked.actor} · {words(i.anomaly_linked.classification)}
      {" "}{i.anomaly_linked.confidence}/100</span>}
     <span className="ad-meter"><i style={{width:i.risk_score+"%"}}/></span></div>
    {i.purpose&&<small>{i.purpose}</small>}
@@ -119,11 +121,11 @@ export function AgentIdentity({api}){
     {i.tools.map(t=><span key={t.name} className="an-pill">{t.name}:{t.mode}</span>)}
     {i.data_scopes.map(d=><span key={d} className="an-pill">data {d}</span>)}
     <span className="an-pill">expires {i.expires_at?
-     new Date(i.expires_at).toLocaleDateString():"never"}</span>
+     fmtDay(i.expires_at):"never"}</span>
    </div>
    {i.tokens.filter(t=>t.active).map(t=><div key={t.id} className="row wrap">
     <span className="an-pill">token #{t.id} {t.label} · expires{" "}
-     {new Date(t.expires_at).toLocaleString()}</span>
+     {fmtDate(t.expires_at)}</span>
     {data.admin&&<button disabled={busy}
       onClick={()=>act({action:"revoke_token",id:t.id},"Token revoked.")}>
       Revoke</button>}</div>)}
@@ -164,7 +166,7 @@ export function AgentIdentity({api}){
     <span key={j} className="an-pill an-warn">{r}</span>)}</div>
    {e.status==="pending_approval"&&<div className="row wrap">
     <small>Exact call approval — a different operator must decide;
-     expires {e.expires_at?new Date(e.expires_at).toLocaleString():""}.</small>
+     expires {e.expires_at?fmtDate(e.expires_at):""}.</small>
     <button disabled={busy}
      onClick={()=>act({action:"approve",id:e.id},"Exact call approved.")}>
      Approve exact call</button>

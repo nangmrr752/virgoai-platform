@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate, fmtStamp } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Bot,Clock3,Play,RefreshCw,Search,ShieldAlert} from "lucide-react";
@@ -69,7 +71,7 @@ export function AiDefense({api}){
     <strong>{x.name}</strong>
     <span className={"an-pill "+(x.enabled?"an-ok":"an-off")}>{x.enabled?"enabled":"disabled"}</span>
     <span className="an-pill">every {x.cadence_minutes}m</span>
-    <span className="an-pill">next {String(x.next_run_at||"").slice(0,16).replace("T"," ")}</span>
+    <span className="an-pill">next {fmtDate(x.next_run_at||"")}</span>
     {x.last_summary&&<small>{x.last_summary}</small>}
     <button disabled={busy} onClick={()=>act({action:"schedule_run",id:x.id},
       "Scheduled scan run complete.")}>Run</button>
@@ -108,7 +110,7 @@ export function AiDefense({api}){
     <span className={"an-pill "+(a.severity==="critical"?"an-bad":
       a.severity==="high"?"an-warn":"an-ok")}>{a.severity}</span>
     <span className="an-pill">{label(a.classification)}</span>
-    <span className="an-pill">{a.status}</span>
+    <span className="an-pill">{words(a.status)}</span>
     {a.incident_id&&<span className="an-pill">incident #{a.incident_id}</span>}
    </div>
    <div className="row wrap"><span>Confidence {a.confidence}/100</span>
@@ -118,8 +120,8 @@ export function AiDefense({api}){
     {a.median_gap_ms!=null&&<span className="an-pill">median gap {a.median_gap_ms}ms</span>}
     <span className="an-pill">{count(a.distinct_paths, "path(s)")}</span>
     <span className="an-pill">{(a.kinds||[]).join(" + ")}</span></div>
-   <small>Fingerprint <code>{a.fingerprint}</code> · first {String(a.first_seen).slice(0,16).replace("T"," ")}
-    · last {String(a.last_seen).slice(0,16).replace("T"," ")}</small>
+   <small>Fingerprint <code>{a.fingerprint}</code> · first {fmtDate(a.first_seen)}
+    · last {fmtDate(a.last_seen)}</small>
    <div className="row wrap">{(a.reasons||[]).map(r=>
     <span className="an-pill an-warn" key={r}>{r}</span>)}</div>
    <div className="stack">
@@ -136,8 +138,8 @@ export function AiDefense({api}){
    {!!a.timeline?.length&&<details><summary>Timeline ({a.timeline.length})</summary>
     <div className="la-timeline">{a.timeline.map((e,i)=>
      <div className="la-event" key={i}>
-      <span>{String(e.at).slice(0,19).replace("T"," ")}</span>
-      <span className="an-pill">{e.kind}</span>
+      <span>{fmtStamp(e.at)}</span>
+      <span className="an-pill">{words(e.kind)}</span>
       <code>{e.path?e.path+" · ":""}{e.message}
        {e.signals?.length?` [${e.signals.join(", ")}]`:""}</code>
      </div>)}</div></details>}

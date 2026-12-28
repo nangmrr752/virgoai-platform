@@ -8,6 +8,7 @@
 // product-name possible match). Virgo fetches no feed itself and
 // never patches anything — it watches what you paste/upload; see
 // docs/threat-intel.md.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const MAX_CONTENT=1000000,MAX_ENTRIES=5000;
@@ -243,15 +244,15 @@ export function analyzeThreatIntel(parsed,sbomApps=[],now=new Date()){
     matched.length?"caution":"proceed";
   summary.reasons=[];
   if(summary.matched_kev)
-    summary.reasons.push(`${summary.matched_kev} known-exploited CVE(s) match your SBOM`);
+    summary.reasons.push(`${many(summary.matched_kev, "known-exploited CVE(s)")} match your SBOM`);
   if(summary.matched_ransomware)
-    summary.reasons.push(`${summary.matched_ransomware} matched CVE(s) used in ransomware campaigns`);
+    summary.reasons.push(`${many(summary.matched_ransomware, "matched CVE(s)")} used in ransomware campaigns`);
   if(summary.confirmed)
-    summary.reasons.push(`${summary.confirmed} CVE(s) confirmed on SBOM components`);
+    summary.reasons.push(`${many(summary.confirmed, "CVE(s)")} confirmed on SBOM components`);
   if(summary.possible)
-    summary.reasons.push(`${summary.possible} possible product-name match(es) to verify`);
+    summary.reasons.push(`${many(summary.possible, "possible product-name match(es)")} to verify`);
   if(summary.overdue)
-    summary.reasons.push(`${summary.overdue} KEV due date(s) passed`);
+    summary.reasons.push(`${many(summary.overdue, "KEV due date(s)")} passed`);
   if(!summary.reasons.length)
     summary.reasons.push(summary.apps?
       "no feed CVE matches your SBOM components":
@@ -385,7 +386,7 @@ export function installThreatIntel(app,{one,rows,allow,check,event}){
           `Threat intel match: ${watch}`,
           s.matched_kev||s.matched_ransomware?"critical":"high",
           `${analysis.format} feed for ${watch} (${s.total} CVEs) matches `+
-          `${s.matched} SBOM component(s) across ${s.apps} app(s): ${worst}. `+
+          `${many(s.matched, "SBOM component(s)")} across ${many(s.apps, "app(s)")}: ${worst}. `+
           `Patch priority ${s.risk}/100 (${s.gate}). Watch owner: `+
           `${detail.owner||"unassigned"}. See Operations → Intel.`)
           .catch(()=>null);
@@ -407,14 +408,14 @@ export function installThreatIntel(app,{one,rows,allow,check,event}){
     await event(req,"Operations",
       `Threat intel snapshot ingested for "${watch}": ${analysis.format}, `+
       `${s.total} CVEs, ${s.kev} KEV / ${s.ransomware} ransomware / `+
-      `${s.high_epss} EPSS≥50%, ${s.matched} SBOM match(es) `+
+      `${s.high_epss} EPSS≥50%, ${many(s.matched, "SBOM match(es)")} `+
       `(${s.confirmed} confirmed, ${s.possible} possible), `+
       `priority ${s.risk}/100 (${s.gate})`+
       (diff?`, diff +${diff.counts.added}/-${diff.counts.removed}, `+
         `${diff.counts.newly_kev} newly KEV, `+
         `${diff.counts.newly_matched} newly matched, `+
         `${diff.counts.match_resolved} match resolved, `+
-        `${diff.counts.epss_jump} EPSS jump(s)`:"")+
+        `${many(diff.counts.epss_jump, "EPSS jump(s)")}`:"")+
       (incident?", incident raised":"")+(resolved?", incident auto-resolved":""));
     return {row,incident,resolved};
   }

@@ -5,6 +5,7 @@
 // one, and draft rollback guidance. Virgo holds no cluster credentials,
 // never syncs, prunes or rolls anything back — it tracks what you
 // paste/upload; see docs/gitops-tracker.md.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const MAX_CONTENT=300000,MAX_APPS=1000;
@@ -41,12 +42,12 @@ export function scoreApp(a){
   else if(a.sync==="unknown")add(8,"sync status unknown");
   if(a.resources_out_of_sync>0)
     add(Math.min(20,a.resources_out_of_sync*2),
-      `${a.resources_out_of_sync} resource(s) out of sync`);
+      `${many(a.resources_out_of_sync, "resource(s)")} out of sync`);
   if(a.resources_degraded>0)
     add(Math.min(20,a.resources_degraded*5),
-      `${a.resources_degraded} degraded resource(s)`);
+      `${many(a.resources_degraded, "degraded resource(s)")}`);
   if(a.conditions?.length)add(Math.min(15,a.conditions.length*5),
-    `${a.conditions.length} error condition(s)`);
+    `${many(a.conditions.length, "error condition(s)")}`);
   if(a.desired_revision&&a.live_revision&&
      a.desired_revision!==a.live_revision)
     add(15,`live revision ${shortRev(a.live_revision)} != desired ${shortRev(a.desired_revision)}`);
@@ -246,10 +247,10 @@ export function analyzeGitops(parsed){
     risk:apps.length?Math.max(...apps.map(a=>a.risk)):0};
   summary.gate=summary.risk>=70?"block":summary.risk>=40?"caution":"proceed";
   summary.reasons=[];
-  if(summary.degraded)summary.reasons.push(`${summary.degraded} degraded application(s)`);
-  if(summary.sync_failed)summary.reasons.push(`${summary.sync_failed} failed sync(s)`);
-  if(summary.drifted)summary.reasons.push(`${summary.drifted} drifted / out-of-sync application(s)`);
-  if(summary.missing)summary.reasons.push(`${summary.missing} application(s) with missing resources`);
+  if(summary.degraded)summary.reasons.push(`${many(summary.degraded, "degraded application(s)")}`);
+  if(summary.sync_failed)summary.reasons.push(`${many(summary.sync_failed, "failed sync(s)")}`);
+  if(summary.drifted)summary.reasons.push(many(summary.drifted, "drifted or out-of-sync application(s)"));
+  if(summary.missing)summary.reasons.push(`${many(summary.missing, "application(s)")} with missing resources`);
   if(!summary.reasons.length)
     summary.reasons.push("all applications synced and healthy in this snapshot");
   return {format:parsed.format,apps,summary};
@@ -365,7 +366,7 @@ export function installGitops(app,{one,rows,allow,check,event}){
           `GitOps deploy unhealthy: ${fleet}`,
           s.risk>=70?"critical":"high",
           `${analysis.format} snapshot for ${fleet} (${s.total} applications) reports `+
-          `${s.degraded} degraded, ${s.sync_failed} failed sync(s), `+
+          `${s.degraded} degraded, ${many(s.sync_failed, "failed sync(s)")}, `+
           `${s.drifted} drifted: ${worst}. Risk ${s.risk}/100 (${s.gate}). `+
           `Owner: ${detail.owner||"unassigned"}. See Operations → GitOps for rollback guidance.`)
           .catch(()=>null);

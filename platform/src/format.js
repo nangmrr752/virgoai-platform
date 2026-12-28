@@ -53,6 +53,14 @@ export const fmtDay = (value) =>
   !value ? "—" : isKm() ? kmDay(parse(value)) : format(value, { dateStyle: "medium" });
 export const fmtTime = (value) =>
   !value ? "—" : isKm() ? kmTime(parse(value)) : format(value, { timeStyle: "short" });
+// Log and evidence lines, where seconds matter.
+export const fmtStamp = (value) => {
+  if (!value) return "—";
+  if (!isKm()) return format(value, { dateStyle: "medium", timeStyle: "medium" });
+  const d = parse(value), [clock, half] = kmTime(d).split(" ");
+  return kmDay(d) + ", " + clock + ":" +
+    khmerDigits(String(d.getSeconds()).padStart(2, "0")) + " " + half;
+};
 // Short form for lists, where the year adds nothing.
 export const fmtShort = (value) => {
   if (!value) return "—";

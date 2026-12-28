@@ -9,6 +9,7 @@
 // simulates); the platform host never drives
 // desktop/browser/terminal itself. No NVIDIA code is embedded. See
 // docs/computer-agent.md.
+import { many } from "./text.mjs";
 import { createHash } from "node:crypto";
 import {verifyDispatchProvenance} from "./executor-provenance.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
@@ -284,7 +285,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       JSON.stringify({warnings:v.warnings}),req.user.id);
     await event(req,"Operations",
       `Computer target "${v.name}" registered (${v.kind}, ${v.executor_kind}, `+
-      `${v.account_privilege} account, egress ${v.egress_allowlist.length} host(s), `+
+      `${v.account_privilege} account, egress ${many(v.egress_allowlist.length, "host(s)")}, `+
       `credentials host-mediated, provenance ${v.signature_status})`);
     return row;
   }
@@ -306,7 +307,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       JSON.stringify(requirements),JSON.stringify(plan),req.user.id);
     await event(req,"Operations",
       `Computer task planned on "${target.name}": ${goal} `+
-      `(${requirements.length} requirement(s), read-only foundation)`);
+      `(${many(requirements.length, "requirement(s)")}, read-only foundation)`);
     return row;
   }
   async function observe(req,task,surface){
@@ -700,7 +701,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
         evidence,calls});
       check(verdict.complete,
         `Evidence gate blocked: missing ${verdict.missing.length} `+
-        `requirement(s), unresolved ${verdict.unresolved.length} call(s)`,409);
+        `requirement(s), unresolved ${many(verdict.unresolved.length, "call(s)")}`,409);
       await one(`update computer_tasks set status='completed',verdict=$2,
         completed_at=now(),updated_at=now() where id=$1`,task.id,
         JSON.stringify({assessor:task.assessor_model,complete:true,

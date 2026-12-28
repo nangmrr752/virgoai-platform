@@ -1,3 +1,4 @@
+import { words } from "../text.mjs";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Download,PackageCheck,Play,RefreshCw,ShieldCheck,Upload} from "lucide-react";
@@ -54,7 +55,7 @@ export function AirgapBundle({api}){
    <strong>Readiness — {current.version}</strong>
    {current.readiness.checks.map(c=><div key={c.id} className="row wrap">
     <span className={"an-pill "+(c.status==="pass"?"an-ok":"an-bad")}>
-     {c.status}</span>
+     {words(c.status)}</span>
     <span>{c.label}</span><small>{c.detail}</small></div>)}
   </article>}
   {data.admin&&<FormCard title="Import update bundle" open={!(data.bundles||[]).length}>
@@ -78,7 +79,7 @@ export function AirgapBundle({api}){
    <div className="row wrap">
     <ShieldCheck size={16}/><strong>{b.name} {b.version}</strong>
     <span className={"an-pill "+(b.status==="verified"?"an-ok":"an-bad")}>
-     {b.status}</span>
+     {words(b.status)}</span>
     <span className="an-pill">readiness {b.readiness.score}/100</span>
     <small>{b.digest.slice(0,26)}…{b.signer?" · "+b.signer:""}
      {b.fingerprint?" · "+b.fingerprint.slice(0,26)+"…":""}</small>

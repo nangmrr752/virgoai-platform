@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate, fmtDay } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Building2,FileText,Lock,Play,RefreshCw,ShieldCheck} from "lucide-react";
@@ -94,7 +96,7 @@ export function MspConsole({api}){
     {t.unlocked?<ShieldCheck size={16}/>:<Lock size={16}/>}
     <strong>{t.name}</strong>
     <span className="an-pill">{t.tier}</span>
-    <span className="an-pill">{t.status}</span>
+    <span className="an-pill">{words(t.status)}</span>
     <span className={"an-pill "+(t.unlocked?"an-ok":"an-bad")}>
      {t.unlocked?`health ${t.metrics?.health?.score}/100 · `+
       t.metrics?.health?.band:"locked · "+t.access}</span>
@@ -141,8 +143,8 @@ export function MspConsole({api}){
    <div className="row wrap"><strong>#{g.id} {tenantName(g.tenant_id)}</strong>
     <span className="an-pill">{g.scope}</span>
     <span className={"an-pill "+(g.status==="active"?"an-ok":
-     g.status==="pending"?"":"an-bad")}>{g.status}</span>
-    <small>expires {new Date(g.expires_at).toLocaleDateString()}</small>
+     g.status==="pending"?"":"an-bad")}>{words(g.status)}</span>
+    <small>expires {fmtDay(g.expires_at)}</small>
    </div>
    <small>{g.reason}</small>
    {data.admin&&<div className="row wrap">
@@ -164,7 +166,7 @@ export function MspConsole({api}){
    {(data.reports||[]).slice(0,10).map(r=><article key={r.id}
     className="card stack an-card">
     <div className="row wrap"><strong>{r.title}</strong>
-     <small>{new Date(r.created_at).toLocaleString()} · health
+     <small>{fmtDate(r.created_at)} · health
       {" "}{r.metrics?.health?.score}/100</small></div>
    </article>)}</>}
  </section>;}

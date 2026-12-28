@@ -1,3 +1,4 @@
+import { words } from "../text.mjs";
 import React,{useEffect,useState} from "react";
 import { FormCard, StatBar } from "./page.jsx";
 import {PlugZap,RefreshCw,Play,Pause,Archive,RotateCcw,ShieldCheck,
@@ -219,7 +220,7 @@ export function Connectors({api}){
       {x.detail?.proof||x.detail?.maturity}</span>
      <span className={"cn-pill "+(x.last_status==="ok"?"cn-ok":
       x.last_status==="error"?"cn-bad":"cn-off")}>{x.last_status||"not synced"}</span>
-     <span className="cn-pill">{x.status}</span>
+     <span className="cn-pill">{words(x.status)}</span>
      {x.has_credentials&&<span className="cn-pill cn-ok">credentials sealed</span>}
      {x.detail?.allow_private&&<span className="cn-pill cn-warn">LAN opt-in</span>}
     </div>
@@ -263,7 +264,7 @@ export function Connectors({api}){
      return <div className="cn-row" key={"net-"+a.id}>
       <div className="row wrap"><strong>{a.name}</strong>
        <span className="cn-pill">{a.detail.adapter||a.kind}</span>
-       <span className={"cn-pill "+(a.status==="up"?"cn-ok":"cn-warn")}>{a.status}</span></div>
+       <span className={"cn-pill "+(a.status==="up"?"cn-ok":"cn-warn")}>{words(a.status)}</span></div>
       <small>{c.interfaces||0} interfaces · {c.vlans||0} VLANs · {c.arp||0} ARP · {c.routes||0} routes</small>
       <div className="cn-topology">{(n.topology||[]).slice(0,6).map((h,i)=>
        <span key={i} className="cn-link">{h.from} → {h.to}<em>{h.type}</em></span>)}
@@ -289,7 +290,7 @@ export function Connectors({api}){
       return <div className="cn-row" key={"ss-"+a.id}>
        <div className="row wrap"><strong>{a.name}</strong>
         <span className="cn-pill">{a.detail.adapter||a.kind}</span>
-        <span className={"cn-pill "+(["up","running","protected"].includes(a.status)?"cn-ok":"cn-warn")}>{a.status}</span></div>
+        <span className={"cn-pill "+(["up","running","protected"].includes(a.status)?"cn-ok":"cn-warn")}>{words(a.status)}</span></div>
        <small>{a.kind} · {a.address}
         {Object.keys(c).length?` · ${Object.entries(c).map(([k,v])=>`${v} ${k}`).join(" · ")}`:""}</small>
       </div>;})}
@@ -311,7 +312,7 @@ export function Connectors({api}){
       return <div className="cn-row" key={"da-"+a.id}>
        <div className="row wrap"><strong>{a.name}</strong>
         <span className="cn-pill">{a.detail.adapter||a.kind}</span>
-        <span className={"cn-pill "+(["up","active","ready","running","operational"].includes(a.status)?"cn-ok":"cn-warn")}>{a.status}</span></div>
+        <span className={"cn-pill "+(["up","active","ready","running","operational"].includes(a.status)?"cn-ok":"cn-warn")}>{words(a.status)}</span></div>
        <small>{a.kind} · {a.address}
         {Object.keys(c).length?` · ${Object.entries(c).map(([k,v])=>`${v} ${k}`).join(" · ")}`:""}</small>
       </div>;})}
@@ -324,8 +325,8 @@ export function Connectors({api}){
     <div className="cn-list">{(data.assets||[]).slice(0,20).map(a=>
      <div className="cn-row" key={a.id}>
       <div className="row wrap"><strong>{a.name}</strong>
-       <span className="cn-pill">{a.kind}</span>
-       <span className="cn-pill">{a.status}</span></div>
+       <span className="cn-pill">{words(a.kind)}</span>
+       <span className="cn-pill">{words(a.status)}</span></div>
       <small>{a.address} · via {instanceName(a.instance_id)}</small>
       <button disabled={busy||!engagement}
        onClick={()=>act({action:"add_to_pentest",asset_id:a.id,
@@ -356,7 +357,7 @@ export function Connectors({api}){
     <div className="row wrap"><strong>{a.title}</strong>
      <span className="cn-pill">{instanceName(a.instance_id)}</span>
      <span className={"cn-pill "+(a.status==="pending"?"cn-warn":"cn-off")}>
-      {a.status}</span></div>
+      {words(a.status)}</span></div>
     <small>{a.reason} · {a.detail?.dry_run}</small>
     {data.admin&&a.status==="pending"&&<div className="row wrap">
      <button disabled={busy} onClick={()=>act({action:"approve_action",id:a.id},

@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Archive,CloudUpload,Download,FileText,Play,RefreshCw,
@@ -129,7 +131,7 @@ export function BackupDr({api}){
     <span className="an-pill">{t.region}</span>
     <span className="an-pill">{t.credential_ref}</span>
     {t.last_upload_at&&<small>last upload{" "}
-     {new Date(t.last_upload_at).toLocaleString()}</small>}
+     {fmtDate(t.last_upload_at)}</small>}
     {t.last_error&&<span className="an-pill an-bad">{t.last_error}</span>}
     <button disabled={busy} onClick={()=>act(
      {action:"delete_target",target_id:t.id},"Target deleted.")}>
@@ -166,7 +168,7 @@ export function BackupDr({api}){
    </div>
    <small>{policy.enabled?
     `Next run ${policy.next_run_at?
-     new Date(policy.next_run_at).toLocaleString():"pending"} · `+
+     fmtDate(policy.next_run_at):"pending"} · `+
     `last ${policy.last_status||"never"}`:
     "Schedule disabled. Passphrase comes from the env reference, "+
     "never from the database."}
@@ -179,14 +181,13 @@ export function BackupDr({api}){
     (a.status==="succeeded"?"low":"critical")}>
    <div className="row wrap"><strong>#{a.id} {a.name}</strong>
     <span className={"an-pill "+(a.status==="succeeded"?"an-ok":"an-bad")}>
-     {a.status}</span>
+     {words(a.status)}</span>
     <span className="an-pill">{a.source}</span>
     <span className="an-pill">{a.table_count} tables · {a.row_count} rows</span>
     <span className="an-pill">{Math.round(a.size_bytes/1024)} KB</span>
     {a.object_key&&<span className="an-pill an-ok">
      S3 {a.object_key}</span>}
-    <small>captured {new Date(a.captured_at||a.created_at)
-     .toLocaleString()} · sha256 {a.plaintext_sha256.slice(0,16)}…</small>
+    <small>captured {fmtDate(a.captured_at||a.created_at)} · sha256 {a.plaintext_sha256.slice(0,16)}…</small>
    </div>
    {a.manifest?.pitr&&<small>PITR target{" "}
     {a.manifest.pitr.recovery_target_time}
@@ -217,14 +218,14 @@ export function BackupDr({api}){
     (r.status==="passed"?"low":"critical")}>
    <div className="row wrap"><strong>#{r.id} artifact {r.artifact_id}</strong>
     <span className={"an-pill "+(r.status==="passed"?"an-ok":"an-bad")}>
-     {r.status}</span>
+     {words(r.status)}</span>
     <span className="an-pill">{r.duration_ms}ms</span>
     <span className="an-pill">{r.table_count} tables · {r.row_count} rows</span>
     <span className="an-pill">RPO {r.within_rpo==null?"—":
      r.within_rpo?"within":"missed"}</span>
     <span className="an-pill">RTO {r.within_rto==null?"—":
      r.within_rto?"within":"missed"}</span>
-    <small>{new Date(r.created_at).toLocaleString()}</small></div>
+    <small>{fmtDate(r.created_at)}</small></div>
    {r.detail?.skipped?.length>0&&<small>Skipped:{" "}
     {r.detail.skipped.map(x=>x.table).join(", ")}</small>}
    {r.error&&<small>{r.error}</small>}

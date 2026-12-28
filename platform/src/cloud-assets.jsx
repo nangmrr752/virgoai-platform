@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Cloud,Upload,RefreshCw,Archive,RotateCcw,ShieldAlert,Search} from "lucide-react";
@@ -103,8 +105,8 @@ export function CloudAssets({api}){
     {!!sum.regions&&<span className="ca-pill">{count(sum.regions, "region(s)")}</span>}
     {x.environment&&<span className="ca-pill">{x.environment}</span>}
     {x.owner&&<span className="ca-pill">owner {x.owner}</span>}
-    {x.status!=="active"&&<span className="ca-pill ca-off">{x.status}</span>}
-    <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
+    {x.status!=="active"&&<span className="ca-pill ca-off">{words(x.status)}</span>}
+    <small className="right">{fmtDate(x.created_at)}</small>
    </div>
    <div className="ca-riskbar" role="img" aria-label={`Risk ${sum.risk} of 100`}>
     <i className={gateClass(sum.gate)} style={{width:(sum.risk||0)+"%"}}/></div>

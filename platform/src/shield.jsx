@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import {Shield,Plus,RefreshCw,Archive,RotateCcw,AlertTriangle,Ban,Play} from "lucide-react";
@@ -77,7 +79,7 @@ export function ShieldPage({api}){
   {policies.map(p=>{const d=p.detail;return <article className="card stack sh-card" key={p.id}>
    <div className="row wrap"><strong>{p.name}</strong>
     <span className={"sh-pill "+(d.enabled?"sh-ok":"sh-off")}>{d.enabled?"enabled":"disabled"}</span>
-    <span className={"sh-pill "+(d.mode==="enforce"?"sh-bad":"sh-warn")}>{d.mode}</span>
+    <span className={"sh-pill "+(d.mode==="enforce"?"sh-bad":"sh-warn")}>{words(d.mode)}</span>
     <span className="sh-pill">{d.method} {d.route}</span>
     <span className="sh-pill">per {d.dimension}</span>
     <span className="sh-pill">{d.capacity} burst · {d.refill_per_minute}/min</span>
@@ -122,7 +124,7 @@ export function ShieldPage({api}){
   {!!signals.length&&<article className="card stack sh-card">
    <strong><AlertTriangle size={15}/> Abuse signals</strong>
    {signals.map((x,i)=><p key={i}><span className={"sh-pill "+
-     (x.level==="critical"||x.level==="high"?"sh-bad":"sh-warn")}>{x.level}</span>{" "}
+     (x.level==="critical"||x.level==="high"?"sh-bad":"sh-warn")}>{words(x.level)}</span>{" "}
     {x.subject} — {x.detail}</p>)}
   </article>}
   {!!buckets.length&&<article className="card stack sh-card">
@@ -146,9 +148,9 @@ export function ShieldPage({api}){
    </div>
    {blocks.map(x=><div className="row wrap" key={x.id}>
     <span className={"sh-pill "+(x.status==="active"?"sh-bad":
-     x.status==="pending"?"sh-warn":"sh-off")}>{x.status}</span>
+     x.status==="pending"?"sh-warn":"sh-off")}>{words(x.status)}</span>
     <span>{x.detail.subject_type} {x.detail.subject}</span>
-    <small>{x.detail.reason} · until {String(x.detail.expires_at).slice(0,16).replace("T"," ")}
+    <small>{x.detail.reason} · until {fmtDate(x.detail.expires_at)}
      {" "}· requested by {x.requested_by}</small>
     {data.admin&&x.status==="pending"&&<>
      <button disabled={busy} onClick={()=>act({action:"decide-block",id:x.id,

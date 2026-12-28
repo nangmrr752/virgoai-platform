@@ -5,6 +5,7 @@
 // against the previous one. Virgo holds no cloud credentials and never
 // changes a resource — it inventories what you paste/upload; see
 // docs/cloud-assets.md.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const MAX_CONTENT=500000,MAX_ASSETS=2000;
@@ -71,9 +72,9 @@ export function scoreAsset(a){
     ["storage","database"].includes(a.category))
     add(10,"exposure unknown for a data resource");
   if(a.sensitive_ports.length)
-    add(38,`sensitive port(s) open to the world: ${a.sensitive_ports.join(", ")}`);
+    add(38,`sensitive ports open to the world: ${a.sensitive_ports.join(", ")}`);
   else if(a.open_ports.length)
-    add(14,`port(s) open to the world: ${a.open_ports.slice(0,8).join(", ")}`);
+    add(14,`ports open to the world: ${a.open_ports.slice(0,8).join(", ")}`);
   if(a.encrypted===false)add(22,"encryption reported off");
   if(!a.owner)add(12,"no owner tag");
   if(!a.environment)add(8,"no environment tag");
@@ -358,15 +359,15 @@ export function analyzeCloudAssets(parsed){
   summary.gate=summary.risk>=70?"block":summary.risk>=40?"caution":"proceed";
   summary.reasons=[];
   if(summary.public_storage)
-    summary.reasons.push(`${summary.public_storage} publicly readable storage asset(s)`);
+    summary.reasons.push(`${many(summary.public_storage, "publicly readable storage asset(s)")}`);
   if(summary.sensitive_ports)
-    summary.reasons.push(`${summary.sensitive_ports} asset(s) with sensitive ports open to the world`);
+    summary.reasons.push(`${many(summary.sensitive_ports, "asset(s)")} with sensitive ports open to the world`);
   if(summary.public)
-    summary.reasons.push(`${summary.public} publicly reachable asset(s)`);
+    summary.reasons.push(`${many(summary.public, "publicly reachable asset(s)")}`);
   if(summary.unencrypted)
-    summary.reasons.push(`${summary.unencrypted} asset(s) with encryption reported off`);
+    summary.reasons.push(`${many(summary.unencrypted, "asset(s)")} with encryption reported off`);
   if(summary.unowned)
-    summary.reasons.push(`${summary.unowned} asset(s) without an owner`);
+    summary.reasons.push(`${many(summary.unowned, "asset(s)")} without an owner`);
   if(!summary.reasons.length)
     summary.reasons.push("no public exposure, sensitive ports or owner gaps in this snapshot");
   return {format:parsed.format,assets,summary};

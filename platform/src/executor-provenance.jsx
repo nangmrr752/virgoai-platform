@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate, fmtDay } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { PageIntro, StatBar, count } from "./page.jsx";
 import {BadgeCheck,Play,RefreshCw,ShieldCheck,ShieldX} from "lucide-react";
@@ -65,9 +67,9 @@ export function ExecutorProvenance({api}){
    <div className="row wrap"><ShieldCheck size={16}/>
     <strong>{sg.signer_id}</strong><span>{sg.name}</span>
     <span className={"an-pill "+(sg.status==="active"?"an-ok":"an-bad")}>
-     {sg.status}</span>
+     {words(sg.status)}</span>
     <small>{sg.fingerprint?.slice(0,26)}…</small>
-    {sg.expires_at&&<small>expires {new Date(sg.expires_at).toLocaleDateString()}</small>}
+    {sg.expires_at&&<small>expires {fmtDay(sg.expires_at)}</small>}
     {data.admin&&sg.status==="active"&&<button disabled={busy}
      onClick={()=>act({action:"revoke_signer",signer_id:sg.signer_id,
       reason:"Revoked from provenance console"},"Signer revoked.")}>
@@ -81,8 +83,8 @@ export function ExecutorProvenance({api}){
     <strong>{KIND_LABEL[m.executor_kind]||m.executor_kind} · {m.name} {m.version}</strong>
     <span className={"an-pill "+(m.verification==="verified"?"an-ok":"an-bad")}>
      {m.verification}</span>
-    <span className="an-pill">{m.status}</span>
-    <small>signed by {m.signer_id} · expires {new Date(m.expires_at).toLocaleDateString()}</small>
+    <span className="an-pill">{words(m.status)}</span>
+    <small>signed by {m.signer_id} · expires {fmtDay(m.expires_at)}</small>
    </div>
    <small>Image {m.image_digest.slice(0,26)}… · SBOM {m.sbom_hash.slice(0,26)}… ·
     capabilities {(m.capabilities||[]).join(", ")}</small>
@@ -98,9 +100,9 @@ export function ExecutorProvenance({api}){
   {!(data.log||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.log||[]).slice(0,20).map(e=><article key={e.id}
    className="card stack an-card">
-   <div className="row wrap"><strong>#{e.id} {e.action}</strong>
+   <div className="row wrap"><strong>#{e.id} {words(e.action)}</strong>
     <span>{e.subject}</span>
-    <small>{new Date(e.created_at).toLocaleString()}</small></div>
+    <small>{fmtDate(e.created_at)}</small></div>
    <small>hash {String(e.entry_hash).slice(0,20)}… ← prev {String(e.prev_hash).slice(0,20)}…</small>
   </article>)}
  </section>;}

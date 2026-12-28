@@ -6,7 +6,7 @@ import {
   featureDescription,
 } from "./i18n.js";
 import { localizeDom } from "./localize-dom.js";
-import { setFormatLocale } from "./format.js";
+import { fmtNumber, setFormatLocale } from "./format.js";
 const Routing = lazyNamed(() => import("./routing.jsx"), "Routing");
 const Operations = lazyNamed(() => import("./operations.jsx"), "Operations");
 const Governance = lazyNamed(() => import("./governance.jsx"), "Governance");
@@ -637,75 +637,84 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
                   </form>
                 </div>
               </div>
-              <div className="card stack" hidden={tab !== "Usage"}>
-                <div className="row wrap">
-                  <h2>Monthly model usage</h2>
-                  <small className="right">{usage?.month || "Loading…"}</small>
+              <div className="stack" hidden={tab !== "Usage"}>
+                <div className="card stack">
+                  <div className="row wrap">
+                    <h2>Monthly model usage</h2>
+                    <small className="right">{usage?.month || "Loading…"}</small>
+                  </div>
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label="Monthly model usage">
+                    <table className="usage-table">
+                      <thead>
+                        <tr>
+                          <th>Workspace</th>
+                          <th className="num">Input</th>
+                          <th className="num">Output</th>
+                          <th className="num">Used</th>
+                          <th className="num">Monthly limit</th>
+                          <th>Budget used</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(usage?.teams || []).map((team) => {
+                          const used = BigInt(team.used_tokens || 0);
+                          const limit = BigInt(team.monthly_tokens || 0);
+                          const percent =
+                            limit > 0n
+                              ? Math.min(100, Number((used * 100n) / limit))
+                              : 0;
+                          return (
+                            <tr key={team.team}>
+                              <td><strong>{team.team}</strong></td>
+                              <td className="num">{fmtNumber(team.input_tokens || 0)}</td>
+                              <td className="num">{fmtNumber(team.output_tokens || 0)}</td>
+                              <td className="num">{fmtNumber(Number(used))}</td>
+                              <td className="num">{limit > 0n ? fmtNumber(Number(limit)) : "Unlimited"}</td>
+                              <td>
+                                {limit > 0n ? (
+                                  <span className="usage-budget">
+                                    <progress value={percent} max="100"
+                                      aria-label={team.team + " budget usage"} />
+                                    {fmtNumber(percent)}%
+                                  </span>
+                                ) : "—"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <p>
-                  Usage is tracked by workspace. A limit of zero means
-                  unlimited.
-                </p>
-                {(usage?.teams || []).map((team) => {
-                  const used = BigInt(team.used_tokens || 0);
-                  const limit = BigInt(team.monthly_tokens || 0);
-                  const percent =
-                    limit > 0n
-                      ? Math.min(100, Number((used * 100n) / limit))
-                      : 0;
-                  return (
-                    <div className="stack" key={team.team}>
-                      <div className="row wrap">
-                        <strong>{team.team}</strong>
+                <div className="usage-split">
+                  <div className="card stack">
+                    <h2>Usage by model</h2>
+                    {(usage?.byModel || []).length === 0 && (
+                      <small>No model usage recorded yet.</small>
+                    )}
+                    {(usage?.byModel || []).map((item) => (
+                      <div
+                        className="row wrap"
+                        key={item.team + item.module + item.model}
+                      >
+                        <small>
+                          {item.team} · {item.module} · {item.model}
+                        </small>
                         <small className="right">
-                          {Number(used).toLocaleString()} /{" "}
-                          {limit > 0n
-                            ? Number(limit).toLocaleString()
-                            : "Unlimited"}{" "}
-                          tokens
+                          {fmtNumber(item.total_tokens)} tokens ·{" "}
+                          {item.requests} requests
                         </small>
                       </div>
-                      {limit > 0n && (
-                        <progress
-                          value={percent}
-                          max="100"
-                          aria-label={team.team + " budget usage"}
-                        />
-                      )}
-                      <small>
-                        Input {Number(team.input_tokens || 0).toLocaleString()}{" "}
-                        · Output{" "}
-                        {Number(team.output_tokens || 0).toLocaleString()}
-                      </small>
-                    </div>
-                  );
-                })}
-                <h3>Usage by model</h3>
-                {(usage?.byModel || []).length === 0 && (
-                  <small>No model usage recorded yet.</small>
-                )}
-                {(usage?.byModel || []).map((item) => (
-                  <div
-                    className="row wrap"
-                    key={item.team + item.module + item.model}
-                  >
-                    <small>
-                      {item.team} · {item.module} · {item.model}
-                    </small>
-                    <small className="right">
-                      {Number(item.total_tokens).toLocaleString()} tokens ·{" "}
-                      {item.requests} requests
-                    </small>
+                    ))}
                   </div>
-                ))}
                 <form
-                  className="stack"
+                  className="card stack"
                   onSubmit={(e) => {
                     e.preventDefault();
                     save("budget", form(e));
                   }}
                 >
-                  <h3>Set workspace monthly token budget</h3>
+                  <h2>Set workspace monthly token budget</h2>
                   <label>
                     Workspace
                     <select name="team" required>
@@ -733,6 +742,7 @@ function Admin({ user, org, reload, fail, tab = "People", onTabChange }) {
                   </small>
                   <button className="primary">Save budget</button>
                 </form>
+                </div>
               </div>
               {tab === "Audit" && <AuditHistory api={api} />}
             </>
@@ -2402,9 +2412,12 @@ function App() {
           </div>
         )}
         {headerIsTitle && (
-          <div className="page-title" data-no-localize>
-            <h1>{featureLabel(locale, feature)}</h1>
-            <p>{featureDescription(locale, feature)}</p>
+          <div className="page-title">
+            <div data-no-localize>
+              <h1>{featureLabel(locale, feature)}</h1>
+              <p>{featureDescription(locale, feature)}</p>
+            </div>
+            <div id="page-actions" />
           </div>
         )}
         {help && !headerIsTitle && (

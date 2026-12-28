@@ -11,6 +11,7 @@
 // never executed. Normalized events carry user/asset/service so the
 // log-anomaly correlation scan can chain them with app/network/
 // security logs.
+import { many } from "./text.mjs";
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const arr=v=>Array.isArray(v)?v:v&&typeof v==="object"?Object.values(v):[];
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null;};
@@ -97,7 +98,7 @@ function result(adapter,detail,{assets=[],events=[],note=""}={}){
   detail:{source:adapter,asset:detail.host||"",...(e.detail||{})}}));
  outEvents.push({external_id:`${group}-sync:${adapter}`,severity:"info",
   title:`${meta.label||adapter} inventory read`,
-  summary:note||`${outAssets.length} asset(s), ${outEvents.length} event(s).`,
+  summary:note||`${many(outAssets.length, "asset(s)")}, ${many(outEvents.length, "event(s)")}.`,
   detail:{source:adapter,asset:detail.host||""}});
  return {assets:outAssets,events:outEvents.slice(0,200),
   note:note||`${meta.label||adapter} read-only sync: ${outAssets.length} assets`};
@@ -130,7 +131,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    str(`${r.head_branch||""} ${r.head_sha?.slice(0,7)||""} ${r.html_url||""}`,1000),
    {asset:scope,user:str(r.actor?.login,120),service:"github-actions"}));
   return result(adapter,detail,{assets,events,
-   note:`GitHub Actions read: ${workflows.length} workflow(s), ${runs.length} run(s), ${failed.length} failed`});
+   note:`GitHub Actions read: ${many(workflows.length, "workflow(s)")}, ${many(runs.length, "run(s)")}, ${failed.length} failed`});
  }
  if(adapter==="gitlab"){
   const projects=list(payloads.projects);
@@ -150,7 +151,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    str(`${p.ref||""} ${p.sha?.slice(0,7)||""} ${p.web_url||""}`,1000),
    {asset:scope||host,user:str(p.user?.username,120),service:"gitlab-ci"}));
   return result(adapter,detail,{assets,events,
-   note:`GitLab read: ${projects.length} project(s), ${pipelines.length} pipeline(s), ${failed.length} failed`});
+   note:`GitLab read: ${many(projects.length, "project(s)")}, ${many(pipelines.length, "pipeline(s)")}, ${failed.length} failed`});
  }
  if(adapter==="jenkins"){
   const jobs=list(payloads.jobs,"jobs");
@@ -172,7 +173,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    str(`${j.url||""} last build ${j.lastBuild?.number||""} ${j.lastBuild?.result||j.color||""}`,1000),
    {asset:j.name,service:"jenkins"}));
   return result(adapter,detail,{assets,events,
-   note:`Jenkins read: ${jobs.length} job(s), ${failed.length} failing`});
+   note:`Jenkins read: ${many(jobs.length, "job(s)")}, ${failed.length} failing`});
  }
  if(adapter==="argocd"){
   const apps=list(payloads.apps,"items");
@@ -196,7 +197,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    "Application is degraded or out of sync. Virgo never syncs or rolls back.",
    {asset:str(a.metadata?.name,160),service:"argocd"}));
   return result(adapter,detail,{assets,events,
-   note:`Argo CD read: ${apps.length} application(s), ${bad.length} degraded/out-of-sync`});
+   note:`Argo CD read: ${many(apps.length, "application(s)")}, ${bad.length} degraded/out-of-sync`});
  }
  if(adapter==="flux"){
   const kust=list(payloads.kustomizations,"items");
@@ -224,7 +225,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
     "Ready condition is not True. Virgo never reconciles.",1000),
    {asset:str(x.metadata?.name,160),service:"flux"}));
   return result(adapter,detail,{assets,events,
-   note:`Flux read: ${kust.length} kustomization(s), ${helm.length} helmrelease(s), ${bad.length} not ready`});
+   note:`Flux read: ${many(kust.length, "kustomization(s)")}, ${many(helm.length, "helmrelease(s)")}, ${bad.length} not ready`});
  }
  if(adapter==="terraform-cloud"){
   const workspaces=list(payloads.workspaces,"data");
@@ -246,7 +247,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    "Latest run status is errored. Virgo never applies.",
    {asset:str(w.attributes?.name,160),service:"terraform-cloud"}));
   return result(adapter,detail,{assets,events,
-   note:`Terraform Cloud read: ${workspaces.length} workspace(s), ${bad.length} errored`});
+   note:`Terraform Cloud read: ${many(workspaces.length, "workspace(s)")}, ${bad.length} errored`});
  }
  if(adapter==="ansible-awx"){
   const templates=list(payloads.templates,"results");
@@ -266,7 +267,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    str(`status ${j.status} finished ${j.finished||""}. Virgo never launches jobs.`,1000),
    {asset:str(j.name,160),service:"ansible-awx"}));
   return result(adapter,detail,{assets,events,
-   note:`AWX read: ${templates.length} template(s), ${jobs.length} job(s), ${failed.length} failed`});
+   note:`AWX read: ${many(templates.length, "template(s)")}, ${many(jobs.length, "job(s)")}, ${failed.length} failed`});
  }
  if(adapter==="harbor"){
   const projects=list(payloads.projects);
@@ -289,7 +290,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
     "Public registry project — verify this is intended.",
     {asset:str(p.name,160),service:"harbor"}));
   return result(adapter,detail,{assets,events,
-   note:`Harbor read: ${projects.length} project(s), ${repos.length} repositor(ies)`});
+   note:`Harbor read: ${many(projects.length, "project(s)")}, ${many(repos.length, "repositor(ies)")}`});
  }
  if(adapter==="oci-registry"){
   const repos=list(payloads.catalog,"repositories");
@@ -300,7 +301,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
   for(const r of repos.slice(0,200))assets.push(asset(`repo:${r}`,r,
    "repository",host,"active",{devops:{}}));
   return result(adapter,detail,{assets,events:[],
-   note:`OCI registry read: ${repos.length} repositor(ies), metadata only`});
+   note:`OCI registry read: ${many(repos.length, "repositor(ies)")}, metadata only`});
  }
  if(adapter==="sonarqube"){
   const projects=list(payloads.projects,"components");
@@ -323,7 +324,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
      str(`${i.rule||""} ${i.component||""}`,1000),
      {asset:str(i.component||scope||host,200),service:"sonarqube"}))];
   return result(adapter,detail,{assets,events,
-   note:`SonarQube read: ${projects.length} project(s), gate ${gate.status||"unknown"}, ${issues.length} blocker/critical issue(s)`});
+   note:`SonarQube read: ${many(projects.length, "project(s)")}, gate ${gate.status||"unknown"}, ${many(issues.length, "blocker/critical issue(s)")}`});
  }
  if(adapter==="microsoft-teams"){
   const teams=list(payloads.teams,"value");
@@ -338,7 +339,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    c.displayName,"channel",host,"active",
    {application:{membership:str(c.membershipType,40)}}));
   return result(adapter,detail,{assets,events:[],
-   note:`Teams read: ${teams.length} team(s), ${channels.length} channel(s); sending is approval-only, never executed`});
+   note:`Teams read: ${many(teams.length, "team(s)")}, ${many(channels.length, "channel(s)")}; sending is approval-only, never executed`});
  }
  if(adapter==="pagerduty"){
   const incidents=list(payloads.incidents,"incidents");
@@ -359,7 +360,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
     user:str(i.assignments?.[0]?.assignee?.summary,120),
     service:"pagerduty"}));
   return result(adapter,detail,{assets,events,
-   note:`PagerDuty read: ${services.length} service(s), ${open.length} open incident(s)`});
+   note:`PagerDuty read: ${many(services.length, "service(s)")}, ${many(open.length, "open incident(s)")}`});
  }
  if(adapter==="opsgenie"){
   const alerts=list(payloads.alerts,"data");
@@ -375,7 +376,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    {asset:str(a.entity||host,160),user:str(a.owner,120),
     service:"opsgenie"}));
   return result(adapter,detail,{assets,events,
-   note:`Opsgenie read: ${teams.length} team(s), ${open.length} open alert(s)`});
+   note:`Opsgenie read: ${many(teams.length, "team(s)")}, ${many(open.length, "open alert(s)")}`});
  }
  if(adapter==="statuspage"){
   const page=payloads.page||{};
@@ -400,7 +401,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
      `Component ${c.name} ${c.status}`,"Component is not operational.",
      {asset:str(c.name,160),service:"statuspage"}))];
   return result(adapter,detail,{assets,events,
-   note:`Statuspage read: ${components.length} component(s), ${incidents.length} unresolved incident(s)`});
+   note:`Statuspage read: ${many(components.length, "component(s)")}, ${many(incidents.length, "unresolved incident(s)")}`});
  }
  if(["postgres-health","mysql-health","redis-health","kafka-health"]
    .includes(adapter)){
@@ -458,7 +459,7 @@ export function normalizeDevOpsAppsPayload(adapter,payloads={},detail={}){
    `${num(q.messages_ready)} messages ready (count only; messages never read).`,
    {asset:str(q.name,160),service:"rabbitmq"}));
   return result(adapter,detail,{assets,events,
-   note:`RabbitMQ metadata read: ${nodes.length} node(s), ${queues.length} queue(s); messages never read`});
+   note:`RabbitMQ metadata read: ${many(nodes.length, "node(s)")}, ${many(queues.length, "queue(s)")}; messages never read`});
  }
  throw Object.assign(Error(`Unsupported DevOps/apps adapter ${adapter}`),
   {status:400,public:true});

@@ -1,3 +1,5 @@
+import { many } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Route,Plus,RefreshCw,Archive,RotateCcw,Pause,Play,Trash2,Check,X,Minus} from "lucide-react";
@@ -31,7 +33,7 @@ export function Journeys({api}){
     (r.incidents_created?" · incident raised":"")+
     (r.resolved?" · incident auto-resolved":""));
    else if(body.action==="run_all")say(`Sweep: ${r.up} up, ${r.down} down`+
-    (r.incidents_created?`, ${r.incidents_created} incident(s) raised`:"")+
+    (r.incidents_created?`, ${many(r.incidents_created, "incident(s)")} raised`:"")+
     (r.resolved?`, ${r.resolved} auto-resolved`:""));
    else say(msg);return r;}
   catch(e){warn(e.message);}finally{lock(false);}}
@@ -157,7 +159,7 @@ export function Journeys({api}){
    </div>
    <small style={{wordBreak:"break-all"}}>{d.base_url}
     {j.last?.detail?.error?` — ${j.last.detail.error}`:""}
-    {j.last?` · last run ${String(j.last.checked_at).slice(0,16).replace("T"," ")}`:""}</small>
+    {j.last?` · last run ${fmtDate(j.last.checked_at)}`:""}</small>
    <div className="row wrap" style={{alignItems:"center"}}>
     <div className="jr-spark" role="img" aria-label="Recent runs">
      {(j.spark||[]).map((x,i)=><i key={i} className={x==="down"?"down":""}/>)}
@@ -166,7 +168,7 @@ export function Journeys({api}){
     <small>24h {pct(st.h24?.uptime_pct)} · 7d {pct(st.d7?.uptime_pct)} ·
      {" "}30d {pct(st.d30?.uptime_pct)} · avg {st.avg_latency_ms??"—"}ms ·
      {" "}p95 {st.p95_latency_ms??"—"}ms · {st.total||0} runs
-     {st.consecutive_failures?` · ${st.consecutive_failures} consecutive failure(s)`:""}</small>
+     {st.consecutive_failures?` · ${many(st.consecutive_failures, "consecutive failure(s)")}`:""}</small>
    </div>
    {!!lastSteps.length&&<div className="jr-steps">
     {lastSteps.map((x,i)=><div className={"jr-step "+x.status} key={i}>

@@ -6,6 +6,7 @@
 // the previous one. Virgo never fetches a vulnerability feed and
 // never modifies dependencies — it scores what you paste/upload;
 // see docs/sbom-risk.md.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const MAX_CONTENT=200000,MAX_COMPONENTS=2000;
@@ -210,12 +211,12 @@ export function analyzeSbom(parsed){
     bySeverity.high>=3?55:bySeverity.high?40:0)));
   const gate=risk>=70?"block":risk>=40?"caution":"proceed";
   const reasons=[];
-  if(bySeverity.critical)reasons.push(`${bySeverity.critical} critical vulnerability(ies)`);
-  if(bySeverity.high)reasons.push(`${bySeverity.high} high vulnerability(ies)`);
+  if(bySeverity.critical)reasons.push(`${many(bySeverity.critical, "critical vulnerability(ies)")}`);
+  if(bySeverity.high)reasons.push(`${many(bySeverity.high, "high vulnerability(ies)")}`);
   if(byLicense["strong-copyleft"])
-    reasons.push(`${byLicense["strong-copyleft"]} strong-copyleft component(s)`);
+    reasons.push(`${many(byLicense["strong-copyleft"], "strong-copyleft component(s)")}`);
   if(byLicense.unknown)
-    reasons.push(`${byLicense.unknown} component(s) with unknown/no license`);
+    reasons.push(`${many(byLicense.unknown, "component(s)")} with unknown/no license`);
   if(!reasons.length)reasons.push("no critical/high vulnerabilities or license flags in this SBOM");
   return {format:parsed.format,root:parsed.root||"",components,vulns,
     summary:{total:components.length,vuln_total:vulns.length,by_severity:bySeverity,
@@ -327,7 +328,7 @@ export function installSbom(app,{one,rows,allow,check,event}){
           s.by_severity.critical?"critical":"high",
           `SBOM for ${appName} (${analysis.format}, ${s.total} components) reports `+
           `${s.by_severity.critical} critical and ${s.by_severity.high} high `+
-          `vulnerability(ies): ${worst}. Risk ${s.risk}/100 (${s.gate}). `+
+          `vulnerabilities: ${worst}. Risk ${s.risk}/100 (${s.gate}). `+
           `Owner: ${detail.owner||"unassigned"}. See Operations → SBOM.`)
           .catch(()=>null);
         incident=ins?1:0;
@@ -350,7 +351,7 @@ export function installSbom(app,{one,rows,allow,check,event}){
       `${s.by_severity.critical} critical / ${s.by_severity.high} high vulns, `+
       `risk ${s.risk}/100 (${s.gate})`+
       (diff?`, diff +${diff.counts.added}/-${diff.counts.removed}/`+
-        `${diff.counts.changed} changed, ${diff.counts.new_vulns} new vuln(s)`:"")+
+        `${diff.counts.changed} changed, ${many(diff.counts.new_vulns, "new vuln(s)")}`:"")+
       (incident?", incident raised":"")+(resolved?", incident auto-resolved":""));
     return {row,incident,resolved};
   }

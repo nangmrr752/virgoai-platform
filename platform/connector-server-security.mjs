@@ -7,6 +7,7 @@
 // never requested, returned or stored. Normalized security events
 // carry ip/user/asset/service so the log-anomaly correlation scan can
 // chain them with application and network logs.
+import { many } from "./text.mjs";
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const arr=v=>Array.isArray(v)?v:v&&typeof v==="object"?Object.values(v):[];
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null;};
@@ -85,7 +86,7 @@ function result(adapter,detail,{assets=[],events=[],note=""}={}){
   detail:{source:adapter,asset:detail.host||"",...(e.detail||{})}}));
  outEvents.push({external_id:`${group}-sync:${adapter}`,severity:"info",
   title:`${meta.label||adapter} inventory read`,
-  summary:note||`${outAssets.length} asset(s), ${outEvents.length} event(s).`,
+  summary:note||`${many(outAssets.length, "asset(s)")}, ${many(outEvents.length, "event(s)")}.`,
   detail:{source:adapter,asset:detail.host||""}});
  return {assets:outAssets,events:outEvents.slice(0,200),
   note:note||`${meta.label||adapter} read-only sync: ${outAssets.length} assets`};
@@ -123,7 +124,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
     `proxmox-node-down:${n.node}`,"high",`Proxmox node ${n.node} ${n.status}`,
     `Node ${n.node} reports status ${n.status}.`,{asset:n.node}));
   return result(adapter,detail,{assets,events,
-   note:`Proxmox read: ${nodes.length} node(s), ${guests.length} guest(s)`});
+   note:`Proxmox read: ${many(nodes.length, "node(s)")}, ${many(guests.length, "guest(s)")}`});
  }
  if(adapter==="vmware"){
   const vms=list(payloads.vms,"value"),hosts=list(payloads.hosts,"value"),
@@ -148,7 +149,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
     `vmware-host:${h.host}`,"high",`ESXi host ${h.name||h.host} ${h.connection_state}`,
     `Host connection state is ${h.connection_state}.`,{asset:h.name||host}));
   return result(adapter,detail,{assets,events,
-   note:`vSphere read: ${hosts.length} host(s), ${vms.length} VM(s), ${datastores.length} datastore(s)`});
+   note:`vSphere read: ${many(hosts.length, "host(s)")}, ${many(vms.length, "VM(s)")}, ${many(datastores.length, "datastore(s)")}`});
  }
  if(adapter==="truenas"){
   const info=payloads.info||{},pools=list(payloads.pools),
@@ -169,7 +170,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
      sev(a.level),str(a.formatted||a.klass||"TrueNAS alert",240),
      str(a.formatted||a.text||"",1000),{asset:info.hostname||host}))];
   return result(adapter,detail,{assets,events,
-   note:`TrueNAS read: ${pools.length} pool(s), ${services.length} service(s), ${alerts.length} alert(s)`});
+   note:`TrueNAS read: ${many(pools.length, "pool(s)")}, ${many(services.length, "service(s)")}, ${many(alerts.length, "alert(s)")}`});
  }
  if(adapter==="redfish"){
   const sys=payloads.system||{},chassis=list(payloads.chassis,"Members"),
@@ -216,7 +217,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
     `Container ${str(arr(c.Names)[0]||c.Name||c.Id,120).replace(/^\//,"")} ${str(c.Status||c.state,80)}`,
     `Container state: ${str(c.Status||c.state,200)}`,{asset:info.Name||host}));
   return result(adapter,detail,{assets,events,
-   note:`${adapter} read: ${containers.length} container(s), ${running} running, ${images.length} image(s)`});
+   note:`${adapter} read: ${many(containers.length, "container(s)")}, ${running} running, ${many(images.length, "image(s)")}`});
  }
  if(adapter==="wazuh"){
   const agents=list(payloads.agents,"data.affected_items","affected_items");
@@ -243,7 +244,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
      {asset:str(a.agent?.name,160),ip:str(a.data?.srcip||a.agent?.ip,80),
       user:str(a.data?.srcuser||a.data?.dstuser,120),service:"wazuh"}))];
   return result(adapter,detail,{assets,events,
-   note:`Wazuh read: ${agents.length} agent(s), ${alerts.length} alert(s)`});
+   note:`Wazuh read: ${many(agents.length, "agent(s)")}, ${many(alerts.length, "alert(s)")}`});
  }
  if(adapter==="crowdsec"){
   const decisions=list(payloads.decisions),alerts=list(payloads.alerts);
@@ -262,7 +263,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
      {ip:str(a.source?.ip||a.source?.value,80),service:"crowdsec",
       asset:host}))];
   return result(adapter,detail,{assets,events,
-   note:`CrowdSec read: ${decisions.length} decision(s), ${alerts.length} alert(s)`});
+   note:`CrowdSec read: ${many(decisions.length, "decision(s)")}, ${many(alerts.length, "alert(s)")}`});
  }
  if(adapter==="suricata"){
   const rows=list(payloads.feed,"events","alerts");
@@ -283,7 +284,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
      service:`suricata/${r.event_type||"event"}`,
      port:num(r.dest_port)});});
   return result(adapter,detail,{assets,events,
-   note:`Suricata EVE read: ${rows.length} event(s), ${alerts.length} alert(s)`});
+   note:`Suricata EVE read: ${many(rows.length, "event(s)")}, ${many(alerts.length, "alert(s)")}`});
  }
  if(adapter==="zeek"){
   const rows=list(payloads.feed,"logs","events");
@@ -302,7 +303,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
     {ip:src,asset:dst||host,service:`zeek/${path}`,
      port:num(r["id.resp_p"]||r.resp_p),bytes:num(r.orig_bytes)||0});});
   return result(adapter,detail,{assets,events,
-   note:`Zeek read: ${rows.length} log record(s)`});
+   note:`Zeek read: ${many(rows.length, "log record(s)")}`});
  }
  if(adapter==="falco"){
   const rows=list(payloads.feed,"events","alerts");
@@ -316,7 +317,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
      user:str(f["user.name"],120),
      service:`falco/${str(f["proc.name"]||"runtime",60)}`});});
   return result(adapter,detail,{assets,events,
-   note:`Falco read: ${rows.length} runtime event(s)`});
+   note:`Falco read: ${many(rows.length, "runtime event(s)")}`});
  }
  if(adapter==="trivy"||adapter==="grype"){
   const vulns=[];
@@ -348,7 +349,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
      (v.fixed?`Fixed in ${v.fixed}.`:"No fixed version reported."),1000),
     {asset:str(v.target||host,200),service:adapter}));
   return result(adapter,detail,{assets,events,
-   note:`${adapter} report read: ${vulns.length} vulnerabilit(ies), ${bySev.critical||0} critical, ${bySev.high||0} high`});
+   note:`${adapter} report read: ${many(vulns.length, "vulnerabilit(ies)")}, ${bySev.critical||0} critical, ${bySev.high||0} high`});
  }
  if(adapter==="vault"){
   const health=payloads.health||{};
@@ -371,7 +372,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
    "Vault is sealed","Vault health reports sealed=true; metadata only, no secret values were read.",
    {asset:host,service:"vault"})]:[];
   return result(adapter,detail,{assets,events,
-   note:`Vault metadata read: sealed=${sealed}, ${mountNames.length} mount(s), ${Object.keys(auth).length} auth method(s); no secret values read`});
+   note:`Vault metadata read: sealed=${sealed}, ${many(mountNames.length, "mount(s)")}, ${many(Object.keys(auth).length, "auth method(s)")}; no secret values read`});
  }
  if(adapter==="cloudflare-waf"){
   const zone=payloads.zone?.result||{};
@@ -391,7 +392,7 @@ export function normalizeServerSecurityPayload(adapter,payloads={},detail={}){
    {ip:str(r.client_ip||r.clientIP,80),asset:str(r.host||zone.name||host,160),
     service:"cloudflare-waf"}));
   return result(adapter,detail,{assets,events,
-   note:`Cloudflare WAF read: zone ${zone.name||host}, ${rows.length} event(s)`});
+   note:`Cloudflare WAF read: zone ${zone.name||host}, ${many(rows.length, "event(s)")}`});
  }
  throw Object.assign(Error(`Unsupported server/security adapter ${adapter}`),
   {status:400,public:true});

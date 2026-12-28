@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { PageIntro, StatBar, count } from "./page.jsx";
 import {Network,Play,RefreshCw,KeyRound,ShieldCheck} from "lucide-react";
@@ -44,17 +46,17 @@ export function McpGateway({api}){
   </StatBar>
   {(data.servers||[]).map(server=><article key={server.id} className="card stack an-card">
    <div className="row wrap"><strong>{server.name}</strong>
-    <span className="an-pill">{server.status}</span><span className="an-pill">{server.transport}</span>
+    <span className="an-pill">{words(server.status)}</span><span className="an-pill">{words(server.transport)}</span>
     <span className="an-pill">{server.trust_level}</span>
     <span className="an-pill">rate {server.rate_limit_per_min}/min</span>
     <span className="an-pill">budget {server.budget_used}/{server.budget_daily}</span></div>
    <small>Owner {server.owner||"unassigned"} · {server.endpoint||"no endpoint declared"}</small>
    {(server.tools||[]).map(tool=><div key={tool.id} className="card stack an-card">
     <div className="row wrap"><ShieldCheck size={15}/><strong>{server.name}.{tool.name}</strong>
-     <span className="an-pill">{tool.mode}</span>
+     <span className="an-pill">{words(tool.mode)}</span>
      <span className={"an-pill "+(["high","critical"].includes(tool.risk_level)?"an-bad":tool.risk_level==="medium"?"an-warn":"an-ok")}>
       {tool.risk_level} {tool.risk_score}</span>
-     <span className="an-pill">output {tool.output_policy}</span></div>
+     <span className="an-pill">output {words(tool.output_policy)}</span></div>
     <small>{tool.description} · agents {(tool.allowed_agents||[]).join(", ")||"none — approval required"}
      · scopes {(tool.data_scopes||[]).join(", ")||"none"} · schema {JSON.stringify(tool.input_schema)}</small>
    </div>)}
@@ -72,8 +74,8 @@ export function McpGateway({api}){
    <div className="row wrap"><strong>#{e.id} {e.tool_name}</strong>
     <span className={"an-pill "+(e.decision==="block"?"an-bad":e.decision==="require_approval"?"an-warn":"an-ok")}>
      {e.decision} {e.score}</span>
-    <span className="an-pill">{e.status}</span><span className="an-pill">{e.mode}</span>
-    <small>{new Date(e.created_at).toLocaleString()}</small></div>
+    <span className="an-pill">{words(e.status)}</span><span className="an-pill">{words(e.mode)}</span>
+    <small>{fmtDate(e.created_at)}</small></div>
    <small>Agent {e.agent_name||"—"} · scope {e.data_scope||"—"} · cost {e.cost}
     · executed: no · {(e.reasons||[]).join("; ")||"All checks passed"}</small>
    {data.admin&&e.status==="pending_approval"&&<div className="row wrap">

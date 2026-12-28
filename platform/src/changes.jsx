@@ -136,7 +136,7 @@ export function Changes({ api }) {
 
   return (
     <section className="stack chg">
-      <PageIntro actions={<><span className="right row wrap">
+      <PageIntro actions={<>
           <button disabled={busy} onClick={() => act({ action: "sync" })}>
             <RefreshCw /> {busy ? "Working…" : "Sync GitLab / Jenkins"}
           </button>
@@ -147,7 +147,7 @@ export function Changes({ api }) {
             onClick={() => setShowForm(!showForm)}>
             Plan a change
           </button>
-        </span></>}>
+        </>}>
         Every change is scored from diff size, criticality, recent and open
         incidents, SLO budget, on-call coverage, time window, rollback plan
         and tests. Freeze windows block; an admin override needs a reason

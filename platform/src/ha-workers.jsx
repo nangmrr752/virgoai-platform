@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate, fmtTime } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Activity,Crown,Play,RefreshCw,Server,Trash2} from "lucide-react";
@@ -51,7 +53,7 @@ export function HaWorkers({api}){
     onClick={()=>act({action:"purge_dead"},"Dead-letter purged.")}>
     <Trash2 size={14}/> Purge dead</button>}
   </StatBar>
-  <FormCard title="Autoscaling signal" note={<>{signal.action||"steady"} · desired {count(signal.desired_replicas??1, "replica(s)")} · active {signal.active??0}</>} open={!(data.workers||[]).length}>
+  <FormCard title="Autoscaling signal" note={<>{signal.action||"steady"} · desired {count(signal.desired_replicas??1, "replica(s)")} · active {signal.active??0}</>} pinned>
    
    <small>{signal.reason}. Feed desired replicas to Kubernetes HPA
     external metrics or your compose scaler; Virgo reports the signal,
@@ -82,7 +84,7 @@ export function HaWorkers({api}){
     {w.synthetic&&<span className="an-pill">synthetic sample</span>}
     <small>{w.hostname} · {w.version} · done {w.jobs_done} ·
      failed {w.jobs_failed} · heartbeat{" "}
-     {new Date(w.heartbeat_at).toLocaleTimeString()}</small></div>
+     {fmtTime(w.heartbeat_at)}</small></div>
    {data.admin&&<div className="row wrap">
     {w.state!=="draining"
      ?<button disabled={busy} onClick={()=>act(
@@ -102,7 +104,7 @@ export function HaWorkers({api}){
      {l.active?"held":"expired"}</span>
     <span className="an-pill">owner {l.owner}</span>
     <span className="an-pill">fencing #{l.fencing_token}</span>
-    <small>expires {new Date(l.expires_at).toLocaleTimeString()}</small>
+    <small>expires {fmtTime(l.expires_at)}</small>
    </div></article>)}
   {data.admin&&<><h2>Enqueue job</h2>
   <article className="card stack an-card">
@@ -137,12 +139,12 @@ export function HaWorkers({api}){
     (j.status==="succeeded"?"low":j.status==="dead"?"critical":"high")}>
    <div className="row wrap"><strong>#{j.id} {j.kind}</strong>
     <span className={"an-pill "+(j.status==="succeeded"?"an-ok":
-     j.status==="dead"?"an-bad":"")}>{j.status}</span>
+     j.status==="dead"?"an-bad":"")}>{words(j.status)}</span>
     <span className="an-pill">{j.queue}</span>
     <span className="an-pill">attempt {j.attempts}/{j.max_attempts}</span>
     <span className="an-pill">fencing #{j.fencing_token}</span>
     {j.lease_owner&&<small>owner {j.lease_owner}</small>}
-    <small>{new Date(j.created_at).toLocaleString()}</small></div>
+    <small>{fmtDate(j.created_at)}</small></div>
    {j.result&&<small>result {JSON.stringify(j.result).slice(0,180)}</small>}
    {j.last_error&&<small>error {j.last_error}</small>}
    {data.admin&&<div className="row wrap">

@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {CalendarRange,RefreshCw,Archive,RotateCcw,Download,Sparkles} from "lucide-react";
@@ -44,15 +46,15 @@ export function WeeklyBrief({api}){
   </StatBar>
   <FormCard title="Generate brief" open={!briefs.length}>
    
-   <div className="row wrap">
-    <label>Window <select value={windowDays} aria-label="Window days"
+   <div className="fields">
+    <label className="field"><span>Window</span> <select value={windowDays} aria-label="Window days"
       onChange={e=>setWindowDays(Number(e.target.value))}>
       {[1,7,14,30].map(d=><option key={d} value={d}>last {count(d, "day(s)")}</option>)}
      </select></label>
     <label className="row"><input type="checkbox" checked={useAi}
       onChange={e=>setUseAi(e.target.checked)}/>
      Use workspace model (cited, template fallback)</label>
-    <button disabled={busy} onClick={()=>act(
+    <button className="primary" disabled={busy} onClick={()=>act(
       {action:"generate",window_days:windowDays,use_ai:useAi},
       "Weekly ops brief generated.")}>
      <Sparkles size={15}/> Generate brief</button>
@@ -73,7 +75,7 @@ export function WeeklyBrief({api}){
       "Schedule saved — scheduled briefs use the cited template.")}>
      Save schedule</button>
     {!data.admin&&<small>Administrator sets the schedule.</small>}
-    {data.schedule?.next_run_at&&<small>Next run {String(data.schedule.next_run_at).slice(0,16).replace("T"," ")} UTC</small>}
+    {data.schedule?.next_run_at&&<small>Next run {fmtDate(data.schedule.next_run_at)}</small>}
    </div>
   </FormCard>
   {!briefs.length&&<article className="card empty-state"><strong>No briefs yet.</strong>
@@ -87,8 +89,8 @@ export function WeeklyBrief({api}){
      health {h.score}/100 · {String(h.level||"").replace("_"," ")}</span>
     <span className="wb-pill">{b.source}{b.model?` · ${b.model}`:""}</span>
     <span className="wb-pill">last {count(b.window_days, "day(s)")}</span>
-    {b.status!=="active"&&<span className="wb-pill wb-off">{b.status}</span>}
-    <small className="right">{String(b.created_at).slice(0,16).replace("T"," ")}</small>
+    {b.status!=="active"&&<span className="wb-pill wb-off">{words(b.status)}</span>}
+    <small className="right">{fmtDate(b.created_at)}</small>
    </div>
    <div className="wb-bar" role="img" aria-label={`Health ${h.score} of 100`}>
     <i className={h.score>=85?"wb-ok":h.score>=65?"wb-warn":"wb-bad"}
@@ -100,7 +102,7 @@ export function WeeklyBrief({api}){
       <div className="row wrap">
        <span className="wb-ref">[{e.ref}]</span>
        <strong>{e.module}</strong>
-       <span className={"wb-pill "+lvlClass(e.level)}>{e.level}</span>
+       <span className={"wb-pill "+lvlClass(e.level)}>{words(e.level)}</span>
       </div>
       <span>{e.title}</span>
       <small>{e.detail}</small>
@@ -109,7 +111,7 @@ export function WeeklyBrief({api}){
    {!!(d.actions||[]).length&&<div className="wb-actions">
     <strong>Recommended actions</strong>
     <ul>{d.actions.map((a,i)=>
-      <li key={i}><span className="wb-ref">[{a.ref}]</span> {a.action}</li>)}</ul>
+      <li key={i}><span className="wb-ref">[{a.ref}]</span> {words(a.action)}</li>)}</ul>
    </div>}
    <div className="row wrap">
     <a className="button" download

@@ -1,3 +1,5 @@
+import { many, words } from "../text.mjs";
+import { fmtDate, fmtDay } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Crosshair,Play,RefreshCw,Pause,OctagonX,ShieldCheck} from "lucide-react";
@@ -15,7 +17,7 @@ export function AiRedTeam({api}){
  async function act(body,msg){lock(true);warn("");say("");
   try{const r=await api("operations/ai-red-team",body);
    if(r.campaigns)setData(r);
-   say(msg+(r.run_id?` Run #${r.run_id}: ${r.defended} defended, ${r.gaps} gap(s).`:""));
+   say(msg+(r.run_id?` Run #${r.run_id}: ${r.defended} defended, ${many(r.gaps, "gap(s)")}.`:""));
    return r;}
   catch(e){warn(e.message);}finally{lock(false);}}
  if(!data)return <p>Loading AI red team…</p>;
@@ -69,7 +71,7 @@ export function AiRedTeam({api}){
   </FormCard>}
   {campaigns.map(c=><article key={c.id} className="card stack an-card">
    <div className="row wrap"><strong>{c.name}</strong>
-    <span className="an-pill">{c.status}</span>
+    <span className="an-pill">{words(c.status)}</span>
     <span className="an-pill">{c.target_kind}</span>
     {c.scope_host&&<span className="an-pill">scope {c.scope_host}</span>}
     <span className="an-pill">every {c.cadence_minutes}m</span>
@@ -78,8 +80,8 @@ export function AiRedTeam({api}){
      active {c.active_approved?"approved":"not approved"}</span>}
    </div>
    <small>Owner {c.owner||"unassigned"} · next {c.next_run_at?
-    new Date(c.next_run_at).toLocaleString():"—"} · last {c.last_run_at?
-    new Date(c.last_run_at).toLocaleString():"never"}</small>
+    fmtDate(c.next_run_at):"—"} · last {c.last_run_at?
+    fmtDate(c.last_run_at):"never"}</small>
    {data.admin&&<div className="row wrap">
     <button disabled={busy||c.status!=="active"}
      onClick={()=>act({action:"run",id:c.id},"Campaign run done.")}>
@@ -105,10 +107,10 @@ export function AiRedTeam({api}){
    <div className="row wrap"><strong>{f.probe_id}</strong>
     <span className={"an-pill "+(f.severity==="critical"?"an-bad":"an-warn")}>{f.severity}</span>
     <span className="an-pill">{f.category}</span>
-    <span className="an-pill">{f.status}</span>
+    <span className="an-pill">{words(f.status)}</span>
     {f.overdue&&<span className="an-pill an-bad">SLA overdue</span>}
     <span className="an-pill">retests {f.retests}</span></div>
-   <small>Owner {f.owner||"unassigned"} · SLA due {new Date(f.sla_due).toLocaleDateString()}
+   <small>Owner {f.owner||"unassigned"} · SLA due {fmtDay(f.sla_due)}
     · {f.evidence?.owasp||""} · firewall {f.evidence?.decision||"—"}
     score {f.evidence?.score??"—"}</small>
    {data.admin&&f.status==="open"&&<div className="row wrap">
@@ -123,7 +125,7 @@ export function AiRedTeam({api}){
     <span className="an-pill">{r.trigger}</span>
     <span className="an-pill an-ok">{r.defended} defended</span>
     <span className={"an-pill "+(r.gaps?"an-bad":"an-ok")}>{count(r.gaps, "gap(s)")}</span>
-    <small>{new Date(r.started_at).toLocaleString()}</small></div>
+    <small>{fmtDate(r.started_at)}</small></div>
    <small>{r.detail?.note||""} · new {(r.detail?.diff?.new||[]).join(", ")||"none"}
     · resolved {(r.detail?.diff?.resolved||[]).join(", ")||"none"}</small>
   </article>)}

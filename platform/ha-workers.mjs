@@ -346,8 +346,8 @@ export function installHaWorkers(app,{one,rows,allow,check,event}){
    check(req.user.role==="admin","Administrator required",403);
    if(action==="enqueue"){
     const out=await enqueue(db,team,req.body,req.user.id);
-    await event(req,"ha.job.enqueue",
-     {job_id:Number(out.job.id),kind:out.job.kind,deduped:out.deduped});
+    await event(req,"Operations",
+     `HA job #${out.job.id} (${out.job.kind}) ${out.deduped?"already queued":"queued"}`);
     return reply({job_id:Number(out.job.id),deduped:out.deduped},
      out.deduped?200:201);}
    if(action==="sample"){
@@ -373,7 +373,7 @@ export function installHaWorkers(app,{one,rows,allow,check,event}){
     await enqueue(db,team,{kind:"fail",max_attempts:2,
      payload:{message:"sample dead-letter proof"},
      idempotency_key:`sample-${stamp}-fail`},req.user.id);
-    await event(req,"ha.sample",{jobs:10});
+    await event(req,"Operations","HA sample cluster loaded");
     return reply({sampled:true});}
    if(action==="save_policy"){
     const p=validatePolicy(req.body);
@@ -389,7 +389,7 @@ export function installHaWorkers(app,{one,rows,allow,check,event}){
       updated_by=excluded.updated_by,updated_at=now() returning id`,
      team,p.enabled,p.min_replicas,p.max_replicas,
      p.target_queue_per_worker,p.target_oldest_seconds,req.user.id);
-    await event(req,"ha.policy.save",p);
+    await event(req,"Operations","HA scaling policy saved");
     return reply({saved:true});}
    if(action==="drain_worker"||action==="resume_worker"){
     const id=str(req.body.worker_id,120);
@@ -398,7 +398,7 @@ export function installHaWorkers(app,{one,rows,allow,check,event}){
      where team=$1 and worker_id=$2 returning worker_id`,
      team,id,action==="drain_worker"?"draining":"online");
     check(row,"Worker not found",404);
-    await event(req,"ha.worker."+action,{worker_id:id});
+    await event(req,"Operations",`HA worker ${id} ${action==="drain_worker"?"draining":"resumed"}`);
     return reply({worker_id:id});}
    if(action==="cancel_job"||action==="retry_dead"){
     const id=Math.round(Number(req.body.job_id));
@@ -411,13 +411,13 @@ export function installHaWorkers(app,{one,rows,allow,check,event}){
        last_error='',run_after=now(),completed_at=null,updated_at=now()
        where team=$1 and id=$2 and status='dead' returning id`,team,id);
     check(row,"Job not in a state for that action",409);
-    await event(req,"ha.job."+action,{job_id:id});
+    await event(req,"Operations",`HA job #${id} ${action==="cancel_job"?"cancelled":"requeued"}`);
     return reply({job_id:id});}
    if(action==="purge_dead"){
     const row=await one(`with d as (delete from ha_jobs
      where team=$1 and status in ('dead','cancelled') returning id)
      select count(*)::int n from d`,team);
-    await event(req,"ha.job.purge_dead",{purged:num(row?.n)});
+    await event(req,"Operations",`HA dead jobs purged: ${num(row?.n)}`);
     return reply({purged:num(row?.n)});}
    bad(`Unknown action "${str(action,60)}"`);
   }catch(error){

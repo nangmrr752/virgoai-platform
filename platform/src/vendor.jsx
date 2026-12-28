@@ -1,3 +1,4 @@
+import { words } from "../text.mjs";
 import { fmtDate, plural } from "./format.js";
 import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import React,{useEffect,useState} from "react";
@@ -84,7 +85,7 @@ export function Vendors({api}){
    const setO=(k,val)=>setOutage({...outage,[v.id]:{...o,[k]:val}});
    return <article className="card stack vendor-card" key={v.id}>
     <div className="row wrap"><strong>{v.name}</strong><span>{d.service}</span>
-     <span className="vendor-pill">{v.status}</span>
+     <span className="vendor-pill">{words(v.status)}</span>
      <span className={"vendor-pill vendor-"+r.level}>risk {r.score}/100 · {r.level}</span>
      <span className={"vendor-pill "+(c.breach?"vendor-breach":"vendor-ok")}>
       {c.period} uptime {c.uptime_percent}% / SLA {d.sla_target_percent}%
@@ -97,7 +98,7 @@ export function Vendors({api}){
      Risk: {(r.reasons||[]).join(" · ")}</small>
     {(v.outages||[]).length>0&&<small>Outages: {v.outages.slice(-5).map(x=>
      `${fmtDate(x.started_at)} (${x.minutes}m ${x.severity})`).join(" · ")}</small>}
-    {v.status==="active"&&<><div className="field-grid">
+    {v.status==="active"&&<details><summary>Log outage</summary><div className="field-grid">
      <label>Outage start <input type="datetime-local" value={o.started_at||""}
       onChange={e=>setO("started_at",e.target.value)}/></label>
      <label>End <input type="datetime-local" value={o.ended_at||""}
@@ -112,8 +113,8 @@ export function Vendors({api}){
       outage:{started_at:new Date(o.started_at).toISOString(),
        ended_at:new Date(o.ended_at).toISOString(),severity:o.severity||"major",
        summary:o.summary||""}},"Outage logged — uptime and credit recalculated.")}>
-      <ReceiptText size={15}/> Log outage</button>
-    </div></>}
+      <ReceiptText size={15}/> Save outage</button>
+    </div></details>}
     {v.claim&&<details><summary>SLA credit claim draft (review contract terms before sending)</summary>
      <pre className="vendor-claim">{v.claim}</pre>
      <button onClick={()=>navigator.clipboard?.writeText(v.claim)}>

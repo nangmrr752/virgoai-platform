@@ -1,3 +1,4 @@
+import { words } from "../text.mjs";
 import { fmtDate, fmtDay, plural } from "./format.js";
 import { FormCard, PageIntro } from "./page.jsx";
 import React,{useEffect,useState} from "react";
@@ -37,7 +38,7 @@ export function Dr({api}){
    </div><button className="primary" disabled={busy}>Register target</button></form></FormCard>
   {!data.targets.length&&<p className="card empty-state">No DR targets yet. Register your first backup target above.</p>}
   {data.targets.map(t=><article className="card stack dr-target" key={t.id}>
-   <div className="row wrap"><strong>{t.name}</strong><span className="dr-pill">{t.kind}</span>
+   <div className="row wrap"><strong>{t.name}</strong><span className="dr-pill">{words(t.kind)}</span>
    {t.last_result&&<span className={"dr-pill dr-"+t.last_result}>{t.last_result}</span>}
    {t.overdue&&<span className="dr-pill dr-overdue">overdue</span>}
    <small className="right">{t.service} · {t.environment}{t.owner?" · "+t.owner:""}</small></div>
@@ -48,7 +49,7 @@ export function Dr({api}){
    {data.admin&&<button disabled={busy} onClick={()=>act({action:"delete_target",id:t.id},"Target deleted.")}>Delete</button>}</div>
   </article>)}
   {data.drills.map(d=><article className="card stack dr-drill" key={d.id}>
-   <div className="row wrap"><ShieldCheck/><strong>Drill · {d.target_name}</strong><span className="dr-pill">{d.status}</span>
+   <div className="row wrap"><ShieldCheck/><strong>Drill · {d.target_name}</strong><span className="dr-pill">{words(d.status)}</span>
    {d.result&&<span className={"dr-pill dr-"+d.result}>{d.result}</span>}
    {d.duration_minutes!=null&&<span>{d.duration_minutes} min {d.within_rto?"· within RTO":"· over RTO"}</span>}
    <small className="right">{fmtDate(d.created_at)}</small></div>

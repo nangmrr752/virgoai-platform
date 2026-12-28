@@ -1,3 +1,5 @@
+import { many, words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {GitBranch,Upload,RefreshCw,Archive,RotateCcw,Undo2,Waypoints} from "lucide-react";
@@ -88,8 +90,8 @@ export function Gitops({api}){
     {!!sum.clusters&&<span className="go-pill">{count(sum.clusters, "cluster(s)")}</span>}
     {x.environment&&<span className="go-pill">{x.environment}</span>}
     {x.owner&&<span className="go-pill">owner {x.owner}</span>}
-    {x.status!=="active"&&<span className="go-pill go-off">{x.status}</span>}
-    <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
+    {x.status!=="active"&&<span className="go-pill go-off">{words(x.status)}</span>}
+    <small className="right">{fmtDate(x.created_at)}</small>
    </div>
    <div className="go-riskbar" role="img" aria-label={`Risk ${sum.risk} of 100`}>
     <i className={gateClass(sum.gate)} style={{width:(sum.risk||0)+"%"}}/></div>
@@ -143,7 +145,7 @@ export function Gitops({api}){
         .filter(Boolean).join(" · ")}
        {a.live_revision&&` · live ${String(a.live_revision).slice(0,12)}`}
        {a.previous_revision&&` · prev ${String(a.previous_revision).slice(0,12)}`}
-       {!!a.resources_total&&` · ${a.resources_total} resource(s)`}
+       {!!a.resources_total&&` · ${many(a.resources_total, "resource(s)")}`}
        {!!a.resources_out_of_sync&&` · ${a.resources_out_of_sync} out of sync`}
       </small>}
       {!!(a.reasons||[]).length&&<small>{a.reasons.join(" · ")}</small>}

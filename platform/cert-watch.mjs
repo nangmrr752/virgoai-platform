@@ -5,6 +5,7 @@
 // renewal checklist, and deduped incidents for expiring/expired certs
 // and domains. Virgo observes only — it never renews, purchases or
 // modifies certificates, DNS or registrar records.
+import { many } from "./text.mjs";
 import tls from "node:tls";
 import { lookup } from "node:dns/promises";
 import { isIP, isIPv4 } from "node:net";
@@ -152,7 +153,7 @@ export function installCerts(app,{one,rows,allow,check,event}){
         }catch{failed++;}
       }
       await event(req,"Operations",
-        `Cert watchdog sweep: ${checked} checked, ${failed} failed, ${incidents} expiry incident(s) raised`);
+        `Cert watchdog sweep: ${checked} checked, ${failed} failed, ${many(incidents, "expiry incident(s)")} raised`);
       return res.json({ok:true,checked,failed,incidents_created:incidents,...(await state(team))});
     }
     const row=await one("select * from cert_domains where team=$1 and id=$2",team,Number(req.body?.id)||0);

@@ -6,6 +6,7 @@
 // incidents that auto-resolve on recovery. Checks run from this Virgo
 // server on each monitor's interval; the region is an operator label
 // until external runners exist. Virgo observes only.
+import { many } from "./text.mjs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -217,7 +218,7 @@ export function installUptime(app,{one,rows,allow,check,event}){
             monitor.detail.criticality==="low"?"medium":"high",
           `${monitor.detail.kind.toUpperCase()} ${monitor.detail.target} `+
           `(region ${monitor.detail.region}) failed `+
-          `${stats.consecutive_failures} consecutive check(s): `+
+          `${many(stats.consecutive_failures, "consecutive check(s)")}: `+
           `${result.error||"down"}. Owner: ${monitor.detail.owner||"unassigned"}. `+
           `See Operations → Uptime.`).catch(()=>null);
         incident=ins?1:0;
@@ -268,7 +269,7 @@ export function installUptime(app,{one,rows,allow,check,event}){
       await event(req,"Operations",
         `Uptime monitor "${detail.name}" created: ${detail.kind} ${detail.target} `+
         `(${detail.region}, every ${detail.interval_minutes}m, `+
-        `incident after ${detail.failure_threshold} failure(s))`);
+        `incident after ${many(detail.failure_threshold, "failure(s)")})`);
       return res.status(201).json({...await state(team),
         admin:req.user.role==="admin"});
     }
@@ -307,7 +308,7 @@ export function installUptime(app,{one,rows,allow,check,event}){
         }
       }
       await event(req,"Operations",
-        `Uptime sweep: ${up} up, ${down} down, ${incidents} incident(s) raised, `+
+        `Uptime sweep: ${up} up, ${down} down, ${many(incidents, "incident(s)")} raised, `+
         `${resolved} auto-resolved`);
       return reply({ok:true,up,down,incidents_created:incidents,resolved});
     }

@@ -1,3 +1,4 @@
+import { words } from "../text.mjs";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro } from "./page.jsx";
 import {CheckCircle2,ClipboardCheck,Copy,Download,Rocket,RotateCcw,
@@ -72,7 +73,7 @@ export function ReleaseAutomation({api}){
    return <article key={row.id} className="rel-card">
     <div className="row wrap"><h3>{p.tag||row.version}</h3>
      <span className={"an-pill "+(row.status==="ready"?"an-ok":"")}>
-      {row.status}</span>
+      {words(row.status)}</span>
      <span className="an-pill">{p.current_version} → {p.version}</span>
      {p.prerelease&&<span className="an-pill">pre-release</span>}
      <span className="an-pill"><ShieldCheck size={13}/> dry run</span>

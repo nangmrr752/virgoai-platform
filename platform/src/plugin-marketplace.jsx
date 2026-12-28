@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useMemo,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Blocks,Check,Download,FileJson,Play,RefreshCw,Search,
@@ -99,8 +101,8 @@ export function PluginMarketplace({api}){
      <span className={"an-pill "+riskClass(c.risk_band)}>
       risk {c.risk_score} · {c.risk_band}</span>
      <span className={"an-pill "+(c.verified?"an-ok":"an-bad")}>
-      {c.verified?"signature verified":c.status}</span>
-     {install&&<span className="an-pill">{install.status}</span>}
+      {c.verified?"signature verified":words(c.status)}</span>
+     {install&&<span className="an-pill">{words(install.status)}</span>}
      <small>{c.plugin_id} · {c.publisher_id} · {c.license}</small></div>
     <small>{c.description}</small>
     <div className="row wrap">{c.permissions.map(p=>
@@ -144,7 +146,7 @@ export function PluginMarketplace({api}){
     {i.target_version&&<span className="an-pill an-warn">
      → v{i.target_version}</span>}
     <span className={"an-pill "+(i.status==="active"?"an-ok":
-     i.status.includes("pending")?"an-warn":"an-bad")}>{i.status}</span>
+     i.status.includes("pending")?"an-warn":"an-bad")}>{words(i.status)}</span>
     <small>{i.plugin_id} · requested by #{i.requested_by||"—"}
      {i.approved_by?` · approved by #${i.approved_by}`:""}</small></div>
    <small>Requested: {(i.requested_permissions||[]).join(", ")||"none"}
@@ -184,13 +186,13 @@ export function PluginMarketplace({api}){
    className="card stack an-card"><div className="row wrap">
    <ShieldCheck size={15}/><strong>{p.name}</strong>
    <span className={"an-pill "+(p.status==="active"?"an-ok":"an-bad")}>
-    {p.status}</span><small>{p.publisher_id} · {p.fingerprint.slice(0,24)}…</small>
+    {words(p.status)}</span><small>{p.publisher_id} · {p.fingerprint.slice(0,24)}…</small>
    <button disabled={busy||!admin||p.status!=="active"}
     onClick={()=>act({action:"revoke_publisher",
      publisher_id:p.publisher_id,reason:"Publisher revoked from marketplace"},
      "Publisher revoked; its active installs were revoked.")}>
     <ShieldX size={14}/> Revoke publisher</button></div></article>)}
-  <FormCard title={<><FileJson size={15}/> Register publisher / import signed manifest</>} open={!catalog.length}>
+  <FormCard title={<><FileJson size={15}/> Import manifest</>} open={!catalog.length}>
    
    <div className="row wrap plugin-form">
     <label className="field"><span>Publisher ID</span><input placeholder="publisher-id"
@@ -239,7 +241,7 @@ export function PluginMarketplace({api}){
   {!(data.events||[]).length&&<p className="card empty-state">Nothing here yet.</p>}
   {(data.events||[]).slice(0,12).map(e=><article key={e.id}
    className="card stack an-card"><div className="row wrap">
-   <strong>{e.action}</strong><span className="an-pill">{e.plugin_id}</span>
-   <small>{e.actor} · {new Date(e.created_at).toLocaleString()}</small>
+   <strong>{words(e.action)}</strong><span className="an-pill">{e.plugin_id}</span>
+   <small>{e.actor} · {fmtDate(e.created_at)}</small>
    </div></article>)}
  </section>;}

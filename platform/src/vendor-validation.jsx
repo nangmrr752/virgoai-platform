@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate, fmtStamp } from "./format.js";
 import React,{useEffect,useMemo,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {BadgeCheck,Download,Play,PlugZap,RefreshCw,Search,ShieldCheck,
@@ -118,15 +120,15 @@ export function VendorValidation({api}){
   <div className="vendor-list">
    {targets.map(t=><article key={t.id} className="card stack an-card">
     <div className="row wrap"><strong>{t.label}</strong><span>{t.name}</span>
-     <span className={"an-pill "+proofClass(t.proof)}>{t.proof}</span>
+     <span className={"an-pill "+proofClass(t.proof)}>{words(t.proof)}</span>
      <span className="an-pill">{t.category}</span>
      {t.due&&<span className="an-pill an-warn">revalidation due</span>}
      {t.fixture&&<span className="an-pill an-warn">local fixture</span>}</div>
-    <small>{t.endpoint} · credential_ref {t.credential_ref||"none"}
+    <small>{t.endpoint} · credential {t.credential_ref||"none"}
      {" "}({t.credential_present?"set in server env":"not set"})
      {" "}· scope {t.scope_ref||"—"} · last http {t.last_status??"—"}
-     {" "}· {t.last_latency_ms??"—"} ms · checked {t.last_checked_at||"never"}
-     {" "}· expires {t.proof_expires_at||"n/a"}</small>
+     {" "}· {t.last_latency_ms??"—"} ms · checked {t.last_checked_at?fmtDate(t.last_checked_at):"never"}
+     {" "}· expires {t.proof_expires_at?fmtDate(t.proof_expires_at):"n/a"}</small>
     <div className="row wrap">
      <button disabled={busy||!admin} onClick={()=>act(
       {action:"validate",target_id:t.id},
@@ -146,8 +148,8 @@ export function VendorValidation({api}){
   <article className="card stack an-card">
    <strong>Recent evidence runs</strong>
    {(data.runs||[]).slice(0,12).map(r=><small key={r.id}>
-    {r.checked_at} · {r.vendor_key} · <span className={"an-pill "+
-     proofClass(r.proof)}>{r.proof}</span> http {r.http_status??"—"}
+    {fmtStamp(r.checked_at)} · {r.vendor_key} · <span className={"an-pill "+
+     proofClass(r.proof)}>{words(r.proof)}</span> http {r.http_status??"—"}
     {" "}· {r.latency_ms??"—"} ms · digest {String(r.evidence_digest).slice(0,12)}…
     {r.evidence?.note?` · ${r.evidence.note}`:""}
     {r.evidence?.reason?` · ${r.evidence.reason}`:""}</small>)}

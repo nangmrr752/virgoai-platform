@@ -8,6 +8,7 @@
 // against the clusters; the deterministic template always works.
 // Virgo never silences, routes or pages anything itself — suggestions
 // are for a human to apply in Alertmanager; see docs/alert-noise.md.
+import { many } from "./text.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const MAX_CONTENT=1000000,MAX_ALERTS=5000;
@@ -146,10 +147,10 @@ export function analyzeNoise(parsed,now=new Date()){
     const add=(pts,why)=>{if(pts>0){score+=pts;
       reasons.push(`${why} (+${Math.round(pts)})`);}};
     add(Math.min(30,Math.log2(count+1)*7),
-      `${count} episode(s), ${(share*100).toFixed(0)}% of all alerts`);
-    add(Math.min(25,flaps*6),flaps?`${flaps} flap(s) — refired ≤30m after resolving`:"");
+      `${many(count, "episode(s)")}, ${(share*100).toFixed(0)}% of all alerts`);
+    add(Math.min(25,flaps*6),flaps?`${many(flaps, "flap(s)")} — refired ≤30m after resolving`:"");
     add(durations.length?Math.min(20,short/durations.length*20):0,
-      short?`${short}/${durations.length} episode(s) auto-resolved in <10m`:"");
+      short?`${short}/${many(durations.length, "episode(s)")} auto-resolved in <10m`:"");
     add(lowShare*15,lowShare>=0.5?
       `${Math.round(lowShare*100)}% low/info/warning severity`:"");
     add(Math.min(10,(c.instances.size-1)*3),
@@ -199,14 +200,14 @@ export function analyzeNoise(parsed,now=new Date()){
       suggestions.push({kind:"group",ref:c.ref,
         title:`Group [${c.ref}] ${c.name} into one notification`,
         detail:`route: group_by: [alertname, service], group_wait: 30s, `+
-          `group_interval: 5m, repeat_interval: 4h — ${c.count} episode(s)`+
+          `group_interval: 5m, repeat_interval: 4h — ${many(c.count, "episode(s)")}`+
           (c.instance_count>1?` across ${c.instance_count} instances`:"")+
-          ` become ~${c.grouped_estimate} grouped notification(s).`,
+          ` become ~${many(c.grouped_estimate, "grouped notification(s)")}.`,
         saving:Math.max(0,c.count-c.grouped_estimate)});
     if(c.flaps>=2)
       suggestions.push({kind:"flap-guard",ref:c.ref,
         title:`Add a flapping guard to [${c.ref}] ${c.name}`,
-        detail:`${c.flaps} refire(s) ≤30m after resolving — add `+
+        detail:`${many(c.flaps, "refire(s)")} ≤30m after resolving — add `+
           `for: 10m to the rule and hysteresis on the threshold so `+
           `brief crossings do not page.`,
         saving:c.flaps});
@@ -236,7 +237,7 @@ export function analyzeNoise(parsed,now=new Date()){
         suggestions.push({kind:"inhibit",ref:child.ref,
           title:`Inhibit [${child.ref}] ${child.name} while `+
             `[${parent.ref}] ${parent.name} fires`,
-          detail:`${co}/${child.starts.length} episode(s) started ≤10m `+
+          detail:`${co}/${many(child.starts.length, "episode(s)")} started ≤10m `+
             `after the parent on service "${child.service||"—"}" — `+
             `inhibit_rules: source alertname="${parent.name}", target `+
             `alertname="${child.name}", equal: [service].`,
@@ -262,9 +263,9 @@ export function analyzeNoise(parsed,now=new Date()){
     summary.noise_index>=30?"noisy":summary.noise_index>=15?"watch":"quiet";
   summary.reasons=[];
   if(summary.flapping)
-    summary.reasons.push(`${summary.flapping} flapping cluster(s) refire ≤30m after resolving`);
+    summary.reasons.push(`${many(summary.flapping, "flapping cluster(s)")} refire ≤30m after resolving`);
   if(summary.noisy)
-    summary.reasons.push(`${summary.noisy} cluster(s) score as noise (≥60/100)`);
+    summary.reasons.push(`${many(summary.noisy, "cluster(s)")} score as noise (≥60/100)`);
   if(summary.reduction_pct>=30)
     summary.reasons.push(`grouping alone could cut notifications ~${summary.reduction_pct}% (${total} → ~${groupedTotal})`);
   if(!summary.reasons.length)
@@ -299,14 +300,14 @@ export function diffNoise(prev,curr){
 export function templateSummary(analysis){
   const s=analysis.summary,top=analysis.clusters.slice(0,3);
   const lines=[`Alert noise is ${s.level} (index ${s.noise_index}/100): `+
-    `${s.total} episode(s) in ${s.clusters} cluster(s), `+
+    `${many(s.total, "episode(s)")} in ${many(s.clusters, "cluster(s)")}, `+
     `${s.flapping} flapping, ${s.noisy} noisy. Grouping could cut `+
     `notifications ~${s.reduction_pct}% (${s.total} → `+
     `~${s.grouped_estimate}).`];
   for(const c of top)
     lines.push(`[${c.ref}] ${c.name}${c.service?` (${c.service})`:""}: `+
-      `${c.count} episode(s), noise ${c.noise}/100 (${c.level})`+
-      (c.flaps?`, ${c.flaps} flap(s)`:"")+".");
+      `${many(c.count, "episode(s)")}, noise ${c.noise}/100 (${c.level})`+
+      (c.flaps?`, ${many(c.flaps, "flap(s)")}`:"")+".");
   const first=analysis.suggestions.find(x=>x.kind!=="keep");
   if(first)lines.push(`First fix: ${first.title} — ${first.detail}`);
   return lines.join(" ");
@@ -443,7 +444,7 @@ export function installAlertNoise(app,{one,rows,allow,check,event,
     const s=analysis.summary;
     await event(req,"Operations",
       `Alert noise analysis "${analysisName}": ${analysis.format}, `+
-      `${s.total} episode(s) in ${s.clusters} cluster(s), noise index `+
+      `${many(s.total, "episode(s)")} in ${many(s.clusters, "cluster(s)")}, noise index `+
       `${s.noise_index}/100 (${s.level}), ${s.flapping} flapping, `+
       `${s.noisy} noisy, grouping could cut ~${s.reduction_pct}% `+
       `(${s.total} → ~${s.grouped_estimate}), summary ${source}`+

@@ -1,5 +1,6 @@
-import { fmtDate, plural } from "./format.js";
-import { FormCard, PageIntro, StatBar } from "./page.jsx";
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
+import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import React,{useEffect,useState} from "react";
 import {Flag,OctagonX,Play,Plus,ShieldCheck,KeyRound,Copy} from "lucide-react";
 import "./flags.css";
@@ -40,7 +41,7 @@ export function Flags({api}){
   
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   <StatBar>
-   <span className="ff-pill">{plural(s.total||0,"flag")}</span>
+   <span className="ff-pill">{count(s.total||0,"flag(s)")}</span>
    <span className={"ff-pill"+(s.production_on?" ff-on":"")}>{s.production_on||0} on in production</span>
    <span className={"ff-pill"+(s.killed?" ff-killed":"")}>{s.killed||0} killed</span>
    <span className={"ff-pill"+(s.pending?" ff-pending":"")}>{s.pending||0} pending approval</span>
@@ -83,7 +84,7 @@ export function Flags({api}){
    <p>Create one above, or load the sample.</p></article>}
   {flags.map(f=>{const e=edit(f);return <article className="card stack ff-card" key={f.id}>
    <div className="row wrap"><strong>{f.name}</strong><code>{f.key}</code>
-    <span className="ff-pill">{f.detail.kind}</span>
+    <span className="ff-pill">{words(f.detail.kind)}</span>
     {f.detail.owner&&<span className="ff-pill">owner {f.detail.owner}</span>}
     {f.detail.killed&&<span className="ff-pill ff-killed">KILLED — {f.detail.kill_reason}</span>}
     {f.pending&&<span className="ff-pill ff-pending">pending approval · {f.pending.requested_by}</span>}
@@ -102,7 +103,9 @@ export function Flags({api}){
       onChange={ev=>setEnv(f,env,{rollout_percent:Number(ev.target.value)})}/>
      <strong>{e[env].rollout_percent}%</strong>
     </span>
-    <span className="row wrap ff-targets">
+    <details className="ff-more" open={!!(e[env].allow_users||e[env].allow_groups||e[env].deny_users)||undefined}>
+     <summary>Allow or deny specific users</summary>
+     <span className="row wrap ff-targets">
      <input value={e[env].allow_users} placeholder="Allow users"
       aria-label={env+" allow users"} style={{flex:1,minWidth:140}}
       onChange={ev=>setEnv(f,env,{allow_users:ev.target.value})}/>
@@ -112,9 +115,10 @@ export function Flags({api}){
      <input value={e[env].deny_users} placeholder="Deny users"
       aria-label={env+" deny users"} style={{flex:1,minWidth:120}}
       onChange={ev=>setEnv(f,env,{deny_users:ev.target.value})}/>
-    </span>
+     </span>
+     <small>Separate several users or groups with commas.</small>
+    </details>
    </div>)}
-   <small>Separate several users or groups with commas.</small>
    <div className="row wrap">
     <button className="primary" disabled={busy} onClick={()=>act({action:"update",id:f.id,
       flag:{name:f.name,kind:f.detail.kind,owner:f.detail.owner,
@@ -174,7 +178,7 @@ export function Flags({api}){
      <Copy size={14}/> Copy snippet</button>
    </div>
    {token&&<code className="ff-code">{token}</code>}
-   <code className="ff-code">{data.sdk}</code>
+   <code className="ff-code" tabIndex={0}>{data.sdk}</code>
   </article>
  </section>;
 }

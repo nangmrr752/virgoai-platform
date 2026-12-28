@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate, fmtDay } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Archive,FileText,Gavel,Play,RefreshCw,Scale,ShieldCheck,
@@ -143,8 +145,8 @@ export function Retention({api}){
    <div className="row wrap"><Gavel size={15}/>
     <strong>#{h.id} {h.matter}</strong>
     <span className={"an-pill "+(h.status==="active"?"an-bad":"an-ok")}>
-     {h.status}</span>
-    <span className="an-pill">{h.data_class}</span>
+     {words(h.status)}</span>
+    <span className="an-pill">{words(h.data_class)}</span>
     {h.custodian&&<small>custodian {h.custodian}</small>}</div>
    <small>{h.reason}
     {h.status==="released"?" · released: "+h.release_reason:""}</small>
@@ -161,14 +163,14 @@ export function Retention({api}){
    className="card stack an-card">
    <div className="row wrap"><strong>#{r.id} {r.trigger}</strong>
     <span className={"an-pill "+(r.status==="executed"?"an-ok":
-     r.status==="pending_approval"?"":"an-bad")}>{r.status}</span>
+     r.status==="pending_approval"?"":"an-bad")}>{words(r.status)}</span>
     <small>{r.eligible_rows} eligible · {r.held_rows} held ·
      {" "}{r.deleted_rows} deleted ·
-     {" "}{new Date(r.created_at).toLocaleString()}</small></div>
+     {" "}{fmtDate(r.created_at)}</small></div>
    {(r.detail?.classes||[]).filter(c=>c.eligible>0).map(c=>
     <small key={c.data_class}>{c.label}: {c.eligible} eligible
      {c.hold?" (legal hold)":""} · keep {c.keep_days}d ·
-     cutoff {new Date(c.cutoff).toLocaleDateString()}</small>)}
+     cutoff {fmtDay(c.cutoff)}</small>)}
    {data.admin&&<div className="row wrap">
     {r.status==="pending_approval"&&<>
      <button disabled={busy} onClick={()=>act({action:"decide_purge",
@@ -187,6 +189,6 @@ export function Retention({api}){
     className="card stack an-card">
     <div className="row wrap"><strong>{e.title}</strong>
      <small>sha256 {e.digest.slice(0,16)}… ·
-      {" "}{new Date(e.created_at).toLocaleString()}</small></div>
+      {" "}{fmtDate(e.created_at)}</small></div>
    </article>)}</>}
  </section>;}

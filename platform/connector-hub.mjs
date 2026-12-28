@@ -15,6 +15,7 @@
 // preview — Phase 1 never executes a write. Connector-discovered
 // assets enter ARTEX-style pentest scope only by explicit operator
 // action and only when already inside the engagement scope.
+import { many } from "./text.mjs";
 import http from "node:http";
 import {rateLimiter} from "./rate-limit.mjs";
 import https from "node:https";
@@ -545,12 +546,12 @@ export function normalizeSshWinrmResult(detail,result={}){
    events:[{external_id:`${detail.protocol}-read:${detail.profile}`,
      severity:failed?"medium":"info",
      title:`${label} ${detail.profile} read ${failed?"degraded":"complete"}`,
-     summary:str(`${commands.length} fixed read command(s) via isolated executor, `+
-       `${failed} non-zero exit(s). ${output.split("\n").filter(Boolean)[1]||""}`,1000),
+     summary:str(`${many(commands.length, "fixed read command(s)")} via isolated executor, `+
+       `${many(failed, "non-zero exit(s)")}. ${output.split("\n").filter(Boolean)[1]||""}`,1000),
      detail:{asset:detail.host,service:detail.protocol,
        profile:detail.profile,proof:"live-read"}}],
    note:`${label} live-read via isolated executor: profile ${detail.profile}, `+
-     `${commands.length} command(s), ${failed} failed`};
+     `${many(commands.length, "command(s)")}, ${failed} failed`};
 }
 export async function dispatchSshWinrm(detail,opts={}){
   const env=opts.env||process.env;
@@ -693,7 +694,7 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
           detail:{description:Object.keys(ops||{}).join(", ").toUpperCase()}}));
         result={assets,events:[{external_id:"openapi-discovered",
           severity:"info",title:`OpenAPI discovered: ${r.json.info?.title||row.name}`,
-          summary:`${assets.length} documented path(s), version ${r.json.info?.version||"unknown"}.`,
+          summary:`${many(assets.length, "documented path(s)")}, version ${r.json.info?.version||"unknown"}.`,
           detail:{}}],note:"OpenAPI discovery via pinned IP "+r.ip};
       }else if(detail.protocol==="snmp"){
         const creds=row.credential_sealed&&key?
@@ -1005,7 +1006,7 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
       admin();check(inst.status==="active","Connector is not active",400);
       const result=await syncInstance(inst,req.user.email);
       await event(req,"Operations",
-        `Connector "${inst.name}" ${action}: ${result.proof}, ${result.assets} asset(s), ${result.events} event(s)`);
+        `Connector "${inst.name}" ${action}: ${result.proof}, ${many(result.assets, "asset(s)")}, ${many(result.events, "event(s)")}`);
       return reply({sync:result});
     }
     if(action==="ingest_syslog"){
@@ -1016,7 +1017,7 @@ export function installConnectorHub(app,{one,rows,allow,check,event,origin=""}){
         {assets:[],events:lines.map(parseSyslog)});
       await one("update connector_instances set last_status='ok',last_sync_at=now() where id=$1 returning id",inst.id);
       await event(req,"Operations",
-        `Syslog ingest into "${inst.name}": ${counts.events} normalized event(s)`);
+        `Syslog ingest into "${inst.name}": ${many(counts.events, "normalized event(s)")}`);
       return reply({ingested:counts});
     }
     if(action==="pause"||action==="resume"||action==="archive"||action==="restore"){

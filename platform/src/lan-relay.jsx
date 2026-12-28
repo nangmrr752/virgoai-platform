@@ -1,3 +1,5 @@
+import { many, words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { PageIntro, StatBar, count } from "./page.jsx";
 import {Radio,Play,RefreshCw,KeyRound,Power,RotateCcw} from "lucide-react";
@@ -54,7 +56,7 @@ export function LanRelay({api}){
     <span className="an-pill">{count(r.heartbeat_count, "heartbeat(s)")}</span>
     {r.agent_version&&<span className="an-pill">agent {r.agent_version}</span>}
     <small>{r.last_heartbeat_at?
-     `last heartbeat ${new Date(r.last_heartbeat_at).toLocaleString()}`:
+     `last heartbeat ${fmtDate(r.last_heartbeat_at)}`:
      "never heartbeated"}</small></div>
    {(data.targets||[]).filter(t=>t.relay_id===r.id).map(t=>
     <small key={t.id}>Target <strong>{t.name}</strong> · {t.host}
@@ -84,13 +86,13 @@ export function LanRelay({api}){
     (j.status==="failed"?"high":j.status==="completed"?"low":"medium")}>
    <div className="row wrap"><strong>#{j.id} {j.profile} → {j.target_host}:{j.port}</strong>
     <span className={"an-pill "+(j.status==="completed"?"an-ok":
-     j.status==="failed"||j.status==="expired"?"an-bad":"an-warn")}>{j.status}</span>
+     j.status==="failed"||j.status==="expired"?"an-bad":"an-warn")}>{words(j.status)}</span>
     <span className="an-pill">{j.relay_name}</span>
     {j.simulated?<span className="an-pill an-warn">simulated</span>:
      j.proof==="live-read"&&<span className="an-pill an-ok">live read</span>}
-    <small>{new Date(j.created_at).toLocaleString()}</small></div>
+    <small>{fmtDate(j.created_at)}</small></div>
    <small>{j.summary||j.error||
-    `${j.assets_count} asset(s), ${j.events_count} event(s) ingested into Connector Hub`}</small>
+    `${many(j.assets_count, "asset(s)")}, ${many(j.events_count, "event(s)")} ingested into Connector Hub`}</small>
   </article>)}
   {!(data.relays||[]).length&&<p className="card empty-state">No relays enrolled yet. Create the sample
    relay to preview enrollment, allowlisted targets and the job queue, then

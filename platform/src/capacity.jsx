@@ -1,3 +1,4 @@
+import { words } from "../text.mjs";
 import { fmtDate, fmtDay, plural } from "./format.js";
 import { FormCard, PageIntro } from "./page.jsx";
 import React,{useEffect,useState} from "react";
@@ -82,7 +83,7 @@ export function Capacity({api}){
     {fmtDate(latest.created_at)}</small></article>}
   {(latest?.series||[]).map((s,i)=>{const f=s.forecast;return <article className="card stack cap-card" key={i}>
    <div className="row wrap"><strong>{s.resource}</strong><span>{s.metric}</span>
-    <span className={"cap-pill cap-"+f.status}>{f.status}</span>
+    <span className={"cap-pill cap-"+f.status}>{words(f.status)}</span>
     <small className="right">{f.current}{f.capacity?` / ${f.capacity}`:""} ·
      {f.headroom_percent!=null?` ${f.headroom_percent}% headroom ·`:""} trend {f.slope_per_day}/day ·
      {f.days_to_exhaustion!=null?` exhaustion ~${f.days_to_exhaustion}d (${fmtDay(f.exhaustion_date)}) ·`:""}
@@ -92,7 +93,7 @@ export function Capacity({api}){
     trough {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][f.seasonal.trough_dow]},
     amplitude {f.seasonal.amplitude}. Forecast 7/30/90d: {f.horizon.map(h=>h.value).join(" / ")}.</small>}
    {(s.advice||[]).map((a,j)=><div className="stack" key={j}>
-    <span><span className="cap-pill">{a.kind}</span> <strong>{a.title}</strong> — {a.detail}</span>
+    <span><span className="cap-pill">{words(a.kind)}</span> <strong>{a.title}</strong> — {a.detail}</span>
     {a.yaml&&<details><summary>Show YAML</summary><pre className="cap-yaml">{a.yaml}</pre></details>}</div>)}
    </div></div>
   </article>;})}

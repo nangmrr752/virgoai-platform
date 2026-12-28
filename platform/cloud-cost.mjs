@@ -8,6 +8,7 @@
 // Virgo NEVER modifies cloud resources: no cloud credentials, no SDK,
 // no write calls — recommendations only, applied by humans outside.
 
+import { many } from "./text.mjs";
 const MAX_CONTENT = 500000;
 const MAX_LINES = 5000;
 
@@ -280,7 +281,7 @@ export function budgetStatus(budgets, items) {
 
 export function templateSummary(summary, findings) {
   if (!findings.length)
-    return `No waste rules fired on $${summary.monthly_total}/mo across ${summary.resources} resource(s). ` +
+    return `No waste rules fired on $${summary.monthly_total}/mo across ${many(summary.resources, "resource(s)")}. ` +
       "Add cpu_util_percent / status / age_days columns to the export for idle and unattached detection.";
   const top = findings.slice(0, 3)
     .map((f) => `${f.title} on ${f.resource} saves ~$${f.savings_monthly}/mo [${f.ref}]`).join("; ");
@@ -408,7 +409,7 @@ export function installCloudCost(app, { one, rows, allow, check, event,
     const alerts = budgetStatus(budgets, items).filter((b) => b.status !== "ok");
     await event(req, "Operations",
       `Cloud cost import ${name} (${parsed.provider}): $${summary.monthly_total}/mo, ` +
-      `${findings.length} waste finding(s), est. savings $${summary.savings_monthly}/mo` +
+      `${many(findings.length, "waste finding(s)")}, est. savings $${summary.savings_monthly}/mo` +
       (alerts.length ? `; budget alerts: ${alerts.map((a) => `${a.provider} ${a.pct}%`).join(", ")}` : ""));
     return res.status(201).json({ ok: true, id: Number(row.id), alerts, ...(await state(team)) });
   });

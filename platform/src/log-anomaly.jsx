@@ -1,3 +1,5 @@
+import { many, words } from "../text.mjs";
+import { fmtDate, fmtStamp } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {Radar,Upload,RefreshCw,Play,Clock3,ShieldAlert,Sparkles,Search} from "lucide-react";
@@ -98,7 +100,7 @@ export function LogAnomaly({api}){
      {x.enabled?"enabled":"disabled"}</span>
     <span className="an-pill">every {x.cadence_minutes}m</span>
     <span className="an-pill">window {x.window_hours}h</span>
-    <span className="an-pill">next {String(x.next_run_at||"").slice(0,16).replace("T"," ")}</span>
+    <span className="an-pill">next {fmtDate(x.next_run_at||"")}</span>
     {x.last_summary&&<small>{x.last_summary}</small>}
     <button disabled={busy} onClick={()=>act({action:"schedule_run",id:x.id},"Scheduled scan run complete.")}>Run</button>
     <button disabled={busy} onClick={()=>act({action:"schedule_toggle",id:x.id},"Schedule updated.")}>
@@ -116,7 +118,7 @@ export function LogAnomaly({api}){
      {runs[0].diff.counts.escalated} escalated · {runs[0].diff.counts.gone} gone</span>}
    </div>
    {runs[0].summary_text&&<p className="an-summary">{runs[0].summary_text}</p>}
-   <small>History: {runs.slice(0,6).map(r=>`${String(r.created_at).slice(0,16).replace("T"," ")} ${r.trigger} ${r.summary?.chains||0} chain(s)`).join(" · ")}</small>
+   <small>History: {runs.slice(0,6).map(r=>`${fmtDate(r.created_at)} ${r.trigger} ${many(r.summary?.chains||0, "chain(s)")}`).join(" · ")}</small>
   </article>}
   {!!chains.length&&<div className="row wrap an-filter"><Search size={15}/>
    <input value={query} placeholder="Search IP, user, asset, MITRE…" aria-label="Search attack chains"
@@ -134,7 +136,7 @@ export function LogAnomaly({api}){
     <span className="an-pill">confidence {c.confidence}/100</span>
     <span className="an-pill">{(c.kinds||[]).join(" + ")}</span>
     <span className="an-pill">{count(c.event_count, "event(s)")}</span>
-    <span className="an-pill">{c.status}</span>
+    <span className="an-pill">{words(c.status)}</span>
     {c.incident_id&&<span className="an-pill an-warn">incident #{c.incident_id}</span>}
    </div>
    <div className="an-riskbar"><i className={sevClass(c.severity)}
@@ -147,7 +149,7 @@ export function LogAnomaly({api}){
      .map(([k,v])=>`${k}: ${v.join(", ")}`).join(" · ")||"—"}</small>
    <div className="la-timeline">
     {(c.timeline||[]).slice(0,20).map((e,i)=><div className="la-event" key={i}>
-     <small>{String(e.at).slice(0,19).replace("T"," ")}</small>
+     <small>{fmtStamp(e.at)}</small>
      <span className="an-pill">{e.kind}{e.service?` · ${e.service}`:""}</span>
      <span><code>{e.message}</code>
       {!!e.signals?.length&&<small> — {e.signals.join(", ")}</small>}</span>
@@ -180,8 +182,8 @@ export function LogAnomaly({api}){
       "Response proposed for approval.")}>Propose</button>
    </div>
    {(data.responses||[]).map(r=><div className="row wrap" key={r.id}>
-    <span className="an-pill">{r.action}</span><strong>{r.target}</strong>
-    <span className={"an-pill "+(r.status==="pending"?"an-warn":"an-ok")}>{r.status}</span>
+    <span className="an-pill">{words(r.action)}</span><strong>{r.target}</strong>
+    <span className={"an-pill "+(r.status==="pending"?"an-warn":"an-ok")}>{words(r.status)}</span>
     <small>{r.chain_title} · {r.reason}</small>
     {data.admin&&r.status==="pending"&&<>
      <button disabled={busy} onClick={()=>act({action:"response_decide",id:r.id,approve:true},

@@ -1,3 +1,4 @@
+import { words } from "../text.mjs";
 import { fmtDate, fmtDay, plural } from "./format.js";
 import { FormCard, PageIntro, StatBar } from "./page.jsx";
 import React,{useEffect,useState} from "react";
@@ -66,8 +67,8 @@ export function Certs({api}){
    const done=(d.checklist||[]).filter(Boolean).length;
    return <article className="card stack cert-card" key={d.id}>
     <div className="row wrap"><strong>{d.domain}{det.port&&det.port!==443?":"+det.port:""}</strong>
-     <span className="cert-pill">{d.status}</span>
-     <span className={"cert-pill cert-"+a.level}>{a.level}</span>
+     <span className="cert-pill">{words(d.status)}</span>
+     <span className={"cert-pill cert-"+a.level}>{words(a.level)}</span>
      <span className={"cert-pill cert-"+(a.cert?.level||"unknown")}>
       cert {a.cert?.label}{c.valid_to?` · ${fmtDay(c.valid_to)}`:""}</span>
      <span className={"cert-pill cert-"+(a.domain?.level||"unknown")}>

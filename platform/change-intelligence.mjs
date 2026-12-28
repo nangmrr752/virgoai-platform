@@ -14,6 +14,7 @@
 // built from the factors alone. Deployed changes can be correlated
 // with incidents that started shortly after them — a lead, not a cause.
 
+import { many } from "./text.mjs";
 import { connectionReader, sanitize } from "./operations.mjs";
 import { effectiveOnCall, rotationSettings } from "./rotation.mjs";
 
@@ -556,7 +557,7 @@ export function installChanges(app, {
       if (action === "sync") {
         const sources = await sync(req);
         await event(req, "Operations",
-          "Synced changes from " + sources.length + " source(s)");
+          "Synced changes from " + many(sources.length, "source(s)"));
         return res.json({ ok: true, sources, ...(await scoredList(team)) });
       }
       if (action === "create" || action === "update") {
@@ -683,7 +684,7 @@ export function installChanges(app, {
             linked++;
           }
         await event(req, "Operations",
-          "Correlated changes with incidents: " + linked + " link(s)");
+          "Correlated changes with incidents: " + many(linked, "link(s)"));
         return res.json({ ok: true, linked, ...(await scoredList(team)) });
       }
       // summarize: optional AI summary citing factors, template fallback.

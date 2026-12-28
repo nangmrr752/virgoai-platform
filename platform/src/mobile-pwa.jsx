@@ -1,3 +1,5 @@
+import { many } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useRef,useState} from "react";
 import { PageIntro, StatBar, count } from "./page.jsx";
 import {Bell,BellOff,Check,Download,Fingerprint,Play,RefreshCw,
@@ -164,13 +166,12 @@ export function MobilePwa({api}){
     </div>
     {data.push.subscriptions.map(sub=><small key={sub.id}>
      {sub.endpoint_host} · failures {sub.failures}
-     {sub.last_ok_at?` · last ok ${new Date(sub.last_ok_at)
-      .toLocaleString()}`:""}</small>)}
+     {sub.last_ok_at?` · last ok ${fmtDate(sub.last_ok_at)}`:""}</small>)}
    </article>
    <article className="mpwa-card">
     <h2><Fingerprint size={16}/> Passkey step-up</h2>
     <p>{data.webauthn.credentials.length?
-     `${data.webauthn.credentials.length} passkey(s) registered — decisions need biometric step-up (5-minute window).`:
+     `${many(data.webauthn.credentials.length, "passkey(s)")} registered — decisions need biometric step-up (5-minute window).`:
      data.policy.require_step_up?
       "Policy requires step-up for everyone: register a passkey to decide.":
       "No passkey yet. Register one and decisions from this account will need biometric step-up."}
@@ -220,9 +221,8 @@ export function MobilePwa({api}){
     <div className="row wrap">
      <span className="an-badge">{SOURCE_LABEL[item.source]}</span>
      <span className="an-pill">{item.severity}</span>
-     <small>{new Date(item.created_at).toLocaleString()}
-      {item.expires_at?` · expires ${new Date(item.expires_at)
-       .toLocaleString()}`:""}</small>
+     <small>{fmtDate(item.created_at)}
+      {item.expires_at?` · expires ${fmtDate(item.expires_at)}`:""}</small>
     </div>
     <h2>{item.title}</h2>
     <p>{item.detail}</p>

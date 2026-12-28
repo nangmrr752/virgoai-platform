@@ -1,3 +1,5 @@
+import { many, words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { FormCard, PageIntro, StatBar, count } from "./page.jsx";
 import {BellOff,Upload,RefreshCw,Archive,RotateCcw,Search,Sparkles} from "lucide-react";
@@ -123,8 +125,8 @@ export function AlertNoise({api}){
     <span className="an-pill">summary {x.source}
      {x.model?` · ${x.model}`:""}</span>
     {x.owner&&<span className="an-pill">owner {x.owner}</span>}
-    {x.status!=="active"&&<span className="an-pill an-off">{x.status}</span>}
-    <small className="right">{String(x.created_at).slice(0,16).replace("T"," ")}</small>
+    {x.status!=="active"&&<span className="an-pill an-off">{words(x.status)}</span>}
+    <small className="right">{fmtDate(x.created_at)}</small>
    </div>
    <div className="an-riskbar" role="img" aria-label={`Noise index ${sum.noise_index} of 100`}>
     <i className={levelClass(sum.level)}
@@ -150,7 +152,7 @@ export function AlertNoise({api}){
     {x.suggestions.slice(0,10).map((g,i)=>
      <div className="an-suggestion" key={i}>
       <div className="row wrap">
-       <span className={"an-pill "+kindClass(g.kind)}>{g.kind}</span>
+       <span className={"an-pill "+kindClass(g.kind)}>{words(g.kind)}</span>
        <strong>{g.title}</strong>
        {g.saving>0&&<span className="an-pill an-ok">
         saves ~{count(g.saving, "notification(s)")}</span>}
@@ -182,7 +184,7 @@ export function AlertNoise({api}){
       </div>
       <small>Template: {c.template}
        {c.instances?.length?` · instances ${c.instances.join(", ")}`:""}
-       {` · grouped ~${c.grouped_estimate} notification(s)`}</small>
+       {` · grouped ~${many(c.grouped_estimate, "notification(s)")}`}</small>
       {!!(c.reasons||[]).length&&<small>{c.reasons.join(" · ")}</small>}
      </div>)}
     {!clusters.length&&<small>No clusters match the current search/filter.</small>}

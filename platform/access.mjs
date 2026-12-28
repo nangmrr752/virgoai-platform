@@ -188,7 +188,8 @@ export function installAccess(app, { one, rows, check, field, event }) {
           "Admin",
           "Revoked " +
             revoked.length +
-            " session(s) for account #" +
+            (revoked.length === 1 ? " session" : " sessions") +
+            " for account #" +
             revoked[0].person,
         );
       res.json({ revoked: revoked.length });

@@ -3,6 +3,7 @@
 // checklists and evidence, computes readiness and raises overdue
 // incidents. Virgo NEVER restores, deletes or touches production:
 // restores happen outside, evidence is pasted back.
+import { many } from "./text.mjs";
 const KINDS=["database","kubernetes","object-storage","vm","files","saas","other"];
 export const CHECKLIST=["Confirm isolated restore environment","Select backup snapshot within RPO","Restore to isolated environment","Verify data integrity checks","Run application smoke tests","Measure restore duration vs RTO","Record evidence and lessons","Clean up isolated environment"];
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
@@ -141,7 +142,7 @@ export function installDrDrills(app,{one,rows,allow,check,event}){
         `Restore test for ${t.service} (${t.environment}) was due ${t.next_drill_at}. RPO ${t.rpo_minutes}m, RTO ${t.rto_minutes}m. Run an isolated restore drill and record evidence in Operations → DR.`).catch(()=>null);
       if(ins)created++;
     }
-    await event(req,"Operations",`DR overdue check: ${overdue.length} overdue, ${created} incident(s) raised`);
+    await event(req,"Operations",`DR overdue check: ${overdue.length} overdue, ${many(created, "incident(s)")} raised`);
     return res.json({ok:true,overdue:overdue.length,incidents_created:created,...(await state(team))});
   });
 }

@@ -1,3 +1,5 @@
+import { words } from "../text.mjs";
+import { fmtDate } from "./format.js";
 import React,{useEffect,useState} from "react";
 import { PageIntro, StatBar, count } from "./page.jsx";
 import {ShieldAlert,Play,RefreshCw,KeyRound} from "lucide-react";
@@ -49,7 +51,7 @@ export function AiOutputGuard({api}){
     <span className="an-pill">{p.destination}</span>
     {p.source&&<span className="an-pill">{p.source}</span>}
     {p.category&&<span className="an-pill">{p.category}</span>}
-    <span className={"an-pill "+(p.action==="block"?"an-bad":p.action==="require_approval"?"an-warn":"an-ok")}>{p.action}</span>
+    <span className={"an-pill "+(p.action==="block"?"an-bad":p.action==="require_approval"?"an-warn":"an-ok")}>{words(p.action)}</span>
     <span className="an-pill">min score {p.min_score}</span>
     <span className="an-pill">{p.enabled?"enabled":"disabled"}</span></div>
   </article>)}
@@ -71,9 +73,9 @@ export function AiOutputGuard({api}){
    <div className="row wrap"><strong>#{e.id} {e.source} → {e.destination}</strong>
     <span className={"an-pill "+(e.decision==="block"?"an-bad":e.decision==="require_approval"?"an-warn":"an-ok")}>
      {e.decision} {e.score}</span>
-    <span className="an-pill">{e.classification}</span>
-    <span className="an-pill">{e.status}</span>
-    <small>{new Date(e.created_at).toLocaleString()}</small></div>
+    <span className="an-pill">{words(e.classification)}</span>
+    <span className="an-pill">{words(e.status)}</span>
+    <small>{fmtDate(e.created_at)}</small></div>
    <small>Agent {e.agent_name||"—"} · {(e.findings||[]).map(f=>`${f.category} ×${f.count}`).join(", ")||"no findings"}
     · {(e.reasons||[]).join("; ")}</small>
    {e.excerpt&&<small>Redacted excerpt: {e.excerpt}</small>}
