@@ -1,4 +1,5 @@
 import { toolMetric } from "./metrics.mjs";
+import { requirePlatformAdmin } from "./access.mjs";
 // Remote MCP server registration and tool discovery (design: docs/design/mcp-tools.md).
 import { createHash } from "node:crypto";
 
@@ -568,6 +569,7 @@ export function installMcpRoutes({
   }
 
   app.get("/api/admin/mcp", async (req, res) => {
+    requirePlatformAdmin(check, req.user);
     const servers = await rows(
       "select s.*,(select max(discovered_at) from mcp_tools where server_id=s.id) discovered_at from mcp_servers s order by name",
     );
@@ -595,6 +597,7 @@ export function installMcpRoutes({
   });
 
   app.post("/api/admin/mcp/servers", async (req, res) => {
+    requirePlatformAdmin(check, req.user);
     const body = req.body || {};
     const name = serverName(body.name);
     const url = serverUrl(body.url);
@@ -653,6 +656,7 @@ export function installMcpRoutes({
   });
 
   app.post("/api/admin/mcp/servers/:id/delete", async (req, res) => {
+    requirePlatformAdmin(check, req.user);
     const row = await one(
       "delete from mcp_servers where id=$1 returning name",
       Number(req.params.id),
@@ -663,6 +667,7 @@ export function installMcpRoutes({
   });
 
   app.post("/api/admin/mcp/servers/:id/discover", async (req, res) => {
+    requirePlatformAdmin(check, req.user);
     const server = await one(
       "select * from mcp_servers where id=$1",
       Number(req.params.id),
@@ -721,6 +726,7 @@ export function installMcpRoutes({
   });
 
   app.post("/api/admin/mcp/tools/:id", async (req, res) => {
+    requirePlatformAdmin(check, req.user);
     const id = Number(req.params.id);
     check(Number.isSafeInteger(id) && id > 0, "Invalid tool", 400);
     const body = req.body || {};
@@ -758,6 +764,7 @@ export function installMcpRoutes({
   // A real call made by an administrator to check a tool works. It runs even
   // for unapproved tools, does not count toward workspace limits, and is audited.
   app.post("/api/admin/mcp/tools/:id/test", async (req, res) => {
+    requirePlatformAdmin(check, req.user);
     const id = Number(req.params.id);
     check(Number.isSafeInteger(id) && id > 0, "Invalid tool", 400);
     const row = await one(

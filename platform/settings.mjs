@@ -1,6 +1,8 @@
 import { downloadSource } from "./knowledge.mjs";
 import {providerModels,providerValid,testProvider} from "./gateway.mjs";
 import { connectionReader } from "./operations.mjs";
+import { isPlatformAdmin, requirePlatformAdmin,
+  assertTeamScope } from "./access.mjs";
 // Admin settings store: typed configuration per integration, with secret
 // fields encrypted (AES-256-GCM) under SETTINGS_KEY, which never touches the
 // database. Secret values are write-only through the API.
@@ -510,6 +512,16 @@ export function installSettingsRoutes(
   { rows, one, event, check, env = process.env },
 ) {
   const key = loadKey(env.SETTINGS_KEY);
+  // Team-bearing settings are workspace-scoped; everything else
+  // (MFA, Duo, LDAP, inference keys, SMTP, ...) is global and
+  // platform-admin only.
+  const teamBearing = (kind) => catalog[kind]?.connection ||
+    ["desk_source", "knowledge_source", "provider"].includes(kind);
+  const assertSettingScope = (req, kind, config) => {
+    if (isPlatformAdmin(req.user)) return;
+    check(teamBearing(kind) && config?.team === req.user.team,
+      "Workspace administrators can only manage settings for their own workspace", 403);
+  };
   const aad = (kind, name) => kind + "\n" + name;
   const target = (body) => {
     check(Object.hasOwn(catalog, body?.kind), "Unknown setting", 400);
@@ -548,9 +560,12 @@ export function installSettingsRoutes(
   }
 
   app.get("/api/admin/settings", async (req, res) => {
-    const items = await rows(
+    const allItems = await rows(
       "select s.kind,s.name,s.enabled,s.config,s.secrets,s.key_id,s.updated,p.email updated_by from settings s left join people p on p.id=s.updated_by order by s.kind,s.name",
     );
+    const items = isPlatformAdmin(req.user) ? allItems :
+      allItems.filter((x) => teamBearing(x.kind) &&
+        x.config?.team === req.user.team);
     const traffic = items.some((x) => x.kind === "provider")
       ? await rows(
           `select s.name,count(*)::int attempts,
@@ -601,6 +616,7 @@ export function installSettingsRoutes(
       req.body.config,
       req.body.secrets,
     );
+    assertSettingScope(req, kind, config);
     if (kind === "mfa" && req.body.enabled !== false && config.enforce !== "off") {
       check(key, "Configure SETTINGS_KEY before requiring MFA", 409);
       check(config.enforce !== "selected roles" ||
@@ -621,6 +637,7 @@ export function installSettingsRoutes(
       kind,
       name,
     );
+    if (existing) assertSettingScope(req, kind, existing.config);
     let stored = {};
     if (existing?.secrets) {
       check(
@@ -735,6 +752,10 @@ export function installSettingsRoutes(
 
   app.post("/api/admin/settings/delete", async (req, res) => {
     const { kind, name, spec } = target(req.body);
+    const existing = await one(
+      "select config from settings where kind=$1 and name=$2", kind, name);
+    check(existing, "Not found", 404);
+    assertSettingScope(req, kind, existing.config);
     check(
       await one(
         "delete from settings where kind=$1 and name=$2 returning kind",
@@ -753,6 +774,7 @@ export function installSettingsRoutes(
     check(spec.test, "This setting has no test", 400);
     const s = await read(kind, name);
     check(s, "Save this setting first", 404);
+    assertSettingScope(req, kind, s);
     const started = Date.now();
     if (spec.connection || kind==="provider" || kind==="knowledge_source") {
       let result = "Failed";

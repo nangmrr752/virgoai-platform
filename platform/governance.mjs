@@ -1,4 +1,5 @@
 import { protect } from "./dlp.mjs";
+import { assertTeamScope } from "./access.mjs";
 import { isIPv4 } from "node:net";
 
 // Deployment addresses only. Do not infer trust from DNS suffixes or from
@@ -116,8 +117,9 @@ export function governance({
     }
     return data;
   }
-  async function workspace(name) {
+  async function workspace(name, user) {
     const team = field(name, 60);
+    assertTeamScope(check, user, team);
     check(
       await one("select 1 from teams where name=$1", team),
       "Unknown workspace",
@@ -126,7 +128,7 @@ export function governance({
     return team;
   }
   app.post(base + "/access", async (req, res) => {
-    const team = await workspace(req.body.team);
+    const team = await workspace(req.body.team, req.user);
     const { role, models } = req.body;
     check(
       [
@@ -169,7 +171,7 @@ export function governance({
     res.status(201).json(request);
   });
   app.post(base + "/access/:id", async (req, res) => {
-    const team = await workspace(req.body.team);
+    const team = await workspace(req.body.team, req.user);
     const { decision } = req.body;
     check(
       ["approved", "rejected", "withdrawn"].includes(decision),
@@ -198,7 +200,7 @@ export function governance({
     res.json({ ok: true });
   });
   app.post(base + "/agents/:id/review", async (req, res) => {
-    const team = await workspace(req.body.team);
+    const team = await workspace(req.body.team, req.user);
     const revision = field(req.body.revision, 80);
     const result = await one(
       `with reviewed as (
@@ -221,7 +223,7 @@ export function governance({
     res.json({ ok: true });
   });
   app.get(base + "/report", async (req, res) => {
-    const team = await workspace(req.query.team);
+    const team = await workspace(req.query.team, req.user);
     const days = Number(req.query.days);
     check([7, 30, 90].includes(days), "Choose 7, 30 or 90 days", 400);
     const end = new Date();
@@ -405,7 +407,7 @@ export function governance({
     });
   });
   app.get(base, async (req, res) => {
-    const team = await workspace(req.query.team);
+    const team = await workspace(req.query.team, req.user);
     const config = await policy(team);
     const people = await rows(
       `select p.id,p.email,coalesce(b.monthly_tokens,0)::text budget,
@@ -443,7 +445,7 @@ export function governance({
     });
   });
   app.post(base, async (req, res) => {
-    const team = await workspace(req.body.team);
+    const team = await workspace(req.body.team, req.user);
     const { revision, models, local_only, screen_credentials, prices } =
       req.body;
     check(
@@ -530,6 +532,7 @@ export function governance({
   });
   app.post(base + "/budget", async (req, res) => {
     const { person, monthly_tokens, team } = req.body;
+    assertTeamScope(check, req.user, field(team, 60));
     check(
       Number.isInteger(person) &&
         Number.isSafeInteger(monthly_tokens) &&

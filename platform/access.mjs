@@ -15,6 +15,20 @@ const permissions = [
 ];
 const channels = ["MCP", "Studio", "Security"];
 
+// Workspace role='admin' is scoped to its own workspace. Only a
+// platform admin (people.platform_admin) may cross workspaces or
+// change global settings/runtime. SSO/SCIM group mapping can grant
+// workspace admin, never platform admin.
+export const isPlatformAdmin = (user) => user?.platform_admin === true;
+export function requirePlatformAdmin(check, user) {
+  check(isPlatformAdmin(user),
+    "Platform administrator required for this global setting", 403);
+}
+export function assertTeamScope(check, user, team) {
+  check(isPlatformAdmin(user) || team === user?.team,
+    "Workspace administrators can only manage their own workspace", 403);
+}
+
 export function installAccess(app, { one, rows, check, field, event }) {
   const route = "/api/admin/access";
   const members = (team) =>
@@ -24,6 +38,7 @@ export function installAccess(app, { one, rows, check, field, event }) {
     );
   app.get(route, async (req, res) => {
     const team = field(req.query.team ?? req.user.team, 60);
+    assertTeamScope(check, req.user, team);
     check(
       await one("select 1 from teams where name=$1", team),
       "Unknown workspace",
@@ -46,6 +61,7 @@ export function installAccess(app, { one, rows, check, field, event }) {
 
   app.post(route, async (req, res) => {
     const team = field(req.body.team, 60);
+    assertTeamScope(check, req.user, team);
     const { revision } = req.body;
     check(
       Number.isSafeInteger(revision) && revision >= 0,
@@ -151,11 +167,15 @@ export function installAccess(app, { one, rows, check, field, event }) {
         await rows(
           `select s.public_id as id,s.started,s.expires,s.method,p.email,p.team,
           s.token=$1 as current from sessions s join people p on p.id=s.person
-         where s.expires>now() and p.role!='disabled' and ($2::boolean or p.id=$3)
+         where s.expires>now() and p.role!='disabled'
+          and ($2::boolean or p.id=$3)
+          and (not $2::boolean or $4::boolean or p.team=$5)
          order by current desc,s.expires desc`,
           req.token,
           admin,
           req.user.id,
+          isPlatformAdmin(req.user),
+          req.user.team,
         ),
       );
     });
@@ -170,12 +190,19 @@ export function installAccess(app, { one, rows, check, field, event }) {
         400,
       );
       const revoked = await rows(
-        `delete from sessions where token<>$1 and ($2::boolean or person=$3)
-          and ($4::uuid is null or public_id=$4) and expires>now() returning person`,
+        `delete from sessions s using people p
+          where p.id=s.person and s.token<>$1
+          and ($2::boolean or s.person=$3)
+          and ($4::uuid is null or s.public_id=$4)
+          and s.expires>now()
+          and (not $2::boolean or $5::boolean or p.team=$6)
+          returning s.person`,
         req.token,
         admin,
         req.user.id,
         others ? null : id,
+        isPlatformAdmin(req.user),
+        req.user.team,
       );
       check(
         others || revoked.length,

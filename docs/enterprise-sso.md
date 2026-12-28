@@ -32,12 +32,20 @@ the database, next to the original environment-configured OIDC
   assertion signature and digest against the configured certificate,
   plus issuer, audience, recipient and the validity window. NameID
   must be an email address; `groups`-like attributes feed role mapping.
+- Assertions are parsed as XML, never regex-extracted: exactly one
+  Assertion and one direct-child Signature, the Reference URI must
+  name that Assertion, unknown Signature children and duplicate
+  claim elements are refused, and claims are read only from the
+  signed subtree outside the Signature element. Signature-wrapping
+  fixtures are covered by regression tests.
 - Honest limit: signature canonicalization is an
-  exclusive-canonicalization subset (signature element stripped,
-  attributes sorted, inter-tag whitespace collapsed), proven against a
-  local fixture. An IdP whose exc-c14n output differs (for example
+  exclusive-canonicalization subset (attributes sorted,
+  whitespace-only inter-tag text dropped), proven against a local
+  fixture. An IdP whose exc-c14n output differs (for example
   namespace re-declaration on the assertion) will be rejected rather
   than accepted unverified; such IdPs need a full XML canonicalizer.
+- Group mapping can grant workspace `admin`, never platform admin
+  (see Security audit / migration `0122_security_batch1`).
 
 ## SCIM 2.0
 

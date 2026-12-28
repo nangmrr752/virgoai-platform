@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Fixed
+- Security batch 1 from the 2026-12-28 vulnerability review (migration `0122_security_batch1`): SAML assertions are now strict-XML parsed with signature-wrapping/duplicate-claim/Reference-URI regression fixtures and claims read only from the signed subtree outside Signature; workspace administrators are scoped to their own workspace with a distinct `platform_admin` flag for cross-workspace/global settings, runtime, models, MCP and workspace creation (earliest existing admin backfilled, SSO/SCIM never grants it, Admin → People shows/toggles it); vendor endpoint hosts are bound per vendor and unbound/self-hosted endpoints require different-admin approval before any credential is sent manually, in the wizard or on the health schedule, with proof and approval reset when vendor/endpoint/credential/auth changes. **Breaking:** global admins need `platform_admin`; custom vendor endpoints remain approval-pending until a different administrator approves them. Honest limits: SAML canonicalization remains an exc-c14n subset (differing IdPs refused, fixture-proven); vendor proof remains fixture/stub only with no live tenant claimed.
+
 ## [0.12.0-alpha] - 2026-12-28
 
 ### Added

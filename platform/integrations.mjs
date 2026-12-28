@@ -1,4 +1,5 @@
 import { connectionIssue } from "./gateway.mjs";
+import { isPlatformAdmin } from "./access.mjs";
 import { randomUUID } from "node:crypto";
 const config = process.env;
 const encode = encodeURIComponent;
@@ -202,6 +203,7 @@ export function integrations(
       : endpoint(base, path);
   }
   app.post("/api/admin/runtime/benchmark", allow("Admin"), async (req, res) => {
+    requireValue(isPlatformAdmin(req.user), "Platform administrator required for this global setting", 403);
     const { model } = req.body;
     const base = config.OLLAMA_URL;
     requireValue(
@@ -272,6 +274,7 @@ export function integrations(
     }
   });
   app.post("/api/admin/runtime/library", allow("Admin"), async (req, res) => {
+    requireValue(isPlatformAdmin(req.user), "Platform administrator required for this global setting", 403);
     const { action, model, digest } = req.body;
     requireValue(
       config.OLLAMA_URL && config.OLLAMA_MANAGE === "true",
@@ -371,6 +374,7 @@ export function integrations(
     res.json({ ok: true });
   });
   app.post("/api/admin/runtime", allow("Admin"), async (req, res) => {
+    requireValue(isPlatformAdmin(req.user), "Platform administrator required for this global setting", 403);
     const { model, load } = req.body;
     requireValue(
       config.OLLAMA_URL && typeof load === "boolean",
@@ -395,6 +399,7 @@ export function integrations(
     res.json({ ok: true });
   });
   app.get("/api/admin/runtime", allow("Admin"), async (req, res) => {
+    requireValue(isPlatformAdmin(req.user), "Platform administrator required for this global setting", 403);
     const data = { manage: config.OLLAMA_MANAGE === "true" };
     if (config.OLLAMA_URL) {
       try {
