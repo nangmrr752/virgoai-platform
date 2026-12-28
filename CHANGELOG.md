@@ -11,6 +11,7 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 ### Changed
 - Khmer uses one word for a ticket, "សំណើ", on every page and in the guides.
 - Khmer now covers page text as well as labels: explanations, statuses, counts, results, empty states, messages after an action, confirmation questions and the chat sidebar. Names, recorded audit entries, sample data and text written by AI stay as they are. The extra text is downloaded only when the interface is in Khmer.
+- Khmer also covers sentences the server writes: error messages, summaries such as alert noise, capacity, cloud cost and the weekly brief, risk reasons, sizing and database advice, pentest steps and connector descriptions. Ticket titles and names people type are never translated.
 - Every feature page: actions now sit beside the page title, summary numbers are tiles, forms open from a button with a clear way to close them, and lists use dividers instead of boxes in boxes. Dates, counts and statuses read as plain text ("1 event", "pending approval").
 - Admin → Usage shows workspace budgets as a table.
 

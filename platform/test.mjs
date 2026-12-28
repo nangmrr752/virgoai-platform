@@ -8619,7 +8619,7 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
   // The page catalog (loaded only in Khmer): counts, names, lists, fallbacks.
   const { addPhrases, loadPhrases } = await import("./src/i18n.js");
   const { PAGES_KM } = await import("./src/i18n-pages.js");
-  const slots = (text) => (text.match(/\{x?\}/g) || []).length;
+  const slots = (text) => (text.match(/\{[xn]?\}/g) || []).length;
   for (const [english, khmer] of Object.entries(PAGES_KM)) {
     if (!/\{\d\}/.test(khmer)) assert.equal(slots(khmer), slots(english), `"${english}" loses a value in Khmer`);
     assert.ok(khmer.trim(), english);
@@ -8642,6 +8642,23 @@ test("khmer localization: catalog, fallback, labels, dates and numbers", async (
     assert.equal(translatePhrase("en", "3 widgets"), "3 widgets");
     await loadPhrases();
     assert.match(km("Policy saved."), /[\u1780-\u17ff]/);
+    // Sentences the server builds: whole summaries, amounts and names inside.
+    const { analyzeNoise, parseAlerts, sampleAlerts, templateSummary } = await import("./alert-noise.mjs");
+    const noise = templateSummary(analyzeNoise(parseAlerts(sampleAlerts())));
+    assert.match(noise, /^Alert noise is/);
+    assert.doesNotMatch(km(noise), /episodes|Grouping|First fix|never/);
+    assert.match(km(noise), /CronHeartbeatMissed/);
+    const sizing = "p95 480m → request 552m (p95 +15%); max 610m → limit 763m (max +25%). Review before applying; VPA restarts pods in Auto mode.";
+    assert.match(km(sizing), /^p95 480m .*552m.*763m.*[\u1780-\u17ff]/);
+    assert.equal(km("GitHub returned HTTP 502"), "GitHub ឆ្លើយ HTTP 502");
+    assert.equal(km("Incident not found"), "រកមិនឃើញឧប្បត្តិហេតុ");
+    assert.equal(km("connector_id is required"), "ត្រូវការ connector_id");
+    // What people type is never touched, even when it reads like a message.
+    for (const title of ["Printer not found", "Laptop is missing", "The mouse is required",
+      "Printer configured", "Screen looks wrong", "Login failed (VPN)", "2 phones missing",
+      "Incident printer down", "TLS certificate expired on mail server", "Queue is stuck",
+      "Monitor flickering", "Printer broken. Please help."])
+      assert.equal(km(title), title);
   } finally {
     addPhrases({});
   }

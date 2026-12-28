@@ -932,7 +932,7 @@ export const PHRASES_KM = {
   "Evidence exports": "ការនាំចេញភស្តុតាង",
   "Install app": "ដំឡើងកម្មវិធី",
   "Push alerts": "ការជូនដំណឹង push",
-  "Passkey step-up": "Passkey step-up",
+  "Passkey step-up": "ការបញ្ជាក់ដោយ passkey",
   "Policy": "គោលការណ៍",
   "Workers": "កម្មករ",
   "Leases": "Lease",
@@ -2316,32 +2316,89 @@ const PHRASE_PATTERNS = [
   [/^No (.+)\.?$/, (m) => `គ្មាន ${translatePhrase("km", m[1])}។`],
   [/^Failed to (.+)\.?$/, (m) => `បរាជ័យក្នុងការ ${translatePhrase("km", m[1])}។`],
   [/^Could not (.+)\.?$/, (m) => `មិនអាច ${translatePhrase("km", m[1])}បានទេ។`],
-  [/^(.+) required\.?$/, (m) => `ត្រូវការ ${translatePhrase("km", m[1])}។`],
+  [/^((?!.* (?:is|are) required).+) required\.?$/, (m) => `ត្រូវការ ${translatePhrase("km", m[1])}។`],
   [/^Last (.+)$/, (m) => `${translatePhrase("km", m[1])}ចុងក្រោយ`],
   [/^Next (.+)$/, (m) => `${translatePhrase("km", m[1])}បន្ទាប់`],
 ];
 // Page texts load only for Khmer (src/i18n-pages.js, see loadPhrases). Keys may
-// hold "{}" for a number ("{} episodes") and "{x}" for a name; the Khmer side
-// repeats them in order, or picks one with {1}, {2}.
+// hold "{}" for a number ("{} episodes"), "{x}" for a name and "{n}" for an
+// amount ("3 monitors"); the Khmer side repeats them in order, or picks one
+// with {1}, {2}.
 let pages = {};
-let named = [];
+let named = new Map([["", []]]); // by first letter; "" for those starting with a slot
 let cache = new Map();
 export function addPhrases(catalog) {
   pages = catalog;
-  named = Object.keys(catalog).filter((key) => key.includes("{x}")).map((key) => [
+  // The most specific sentence first: "…, trend {x}/day, exhaustion…" before "…, trend {x}/day".
+  const size = (key) => key.replace(/\{[xn]?\}/g, "").length;
+  const list = Object.keys(catalog).filter((key) => /\{[xn]\}/.test(key)).sort((a, b) => size(b) - size(a)).map((key) => [
     new RegExp("^" + key.replace(/[.*+?^$()|[\]\\]/g, "\\$&")
-      .replace(/\{x\}/g, "(.+?)").replace(/\{\}/g, "([\\d០-៩,.]+)") + "$"),
+      .replace(/\{x\}/g, "(.+?)").replace(/\{n\}/g, "([\\d០-៩].*?)").replace(/\{\}/g, "([\\d០-៩,.]+)") + "$"),
     catalog[key],
+    key.split(/\{[xn]?\}/),
   ]);
+  const open = list.filter(([, , pieces]) => !pieces[0]);
+  named = new Map([["", open]]);
+  for (const [, , pieces] of list) {
+    const letter = pieces[0][0];
+    if (letter && !named.has(letter))
+      named.set(letter, [...list.filter(([, , other]) => other[0][0] === letter), ...open]);
+  }
   cache = new Map();
 }
 export async function loadPhrases() {
   addPhrases((await import("./i18n-pages.js")).PAGES_KM);
 }
+// Short server messages about a thing. The thing must have a Khmer name (or be
+// a field name such as base_url); a ticket titled "Printer not found" stays.
+const ABOUT = [
+  [/^Invalid ([^:;,.]+)\.?$/, "{}មិនត្រឹមត្រូវ"],
+  [/^Unknown ([^:;,.]+)\.?$/, "មិនស្គាល់{}"],
+  [/^(.+?) not found\.?$/, "រកមិនឃើញ{}"],
+  [/^(.+?) not found in this workspace\.?$/, "រកមិនឃើញ{}ក្នុងកន្លែងការងារនេះ"],
+  [/^(.+?) (?:is|are) required\.?$/, "ត្រូវការ{}"],
+  [/^(.+?) (?:is|are) invalid\.?$/, "{}មិនត្រឹមត្រូវ"],
+  [/^(.+?) looks wrong\.?$/, "{}ហាក់មិនត្រឹមត្រូវ"],
+  [/^(.+?) (?:is )?too long\.?$/, "{}វែងពេក"],
+  [/^(.+?) cannot be in the future$/, "{}មិនអាចនៅអនាគត"],
+  [/^(.+?) exceeds (\d+) chars$/, "{}លើស {} តួអក្សរ"],
+  [/^(.+?) must be (?:at most|up to) (\d+) characters$/, "{}មានយ៉ាងច្រើន {} តួអក្សរ"],
+  [/^(.+?) must be (\d+\W\d+) characters$/, "{}ត្រូវមាន {} តួអក្សរ"],
+  [/^(.+?) must be (?:a whole number |an integer )?between ([\d.,]+) and ([\d.,]+)$/, "{}ត្រូវចន្លោះ {} និង {}"],
+  [/^(.+?) must be a positive integer$/, "{}ត្រូវជាចំនួនគត់វិជ្ជមាន"],
+  [/^(.+?) must be (\d[\d,.]*[-–]\d[\d,.]*)$/, "{}ត្រូវចន្លោះ {}"],
+  [/^([a-z]+(?:_[a-z]+)+) must (?:be|look like) ((?:env|sha256|http|\d).*|[\w.-]+(?:, [\w.-]+)* or [\w.-]+)$/, "{}ត្រូវជា {}"],
+  [/^(.+?) must be one of:? (.+)$/, "{}ត្រូវជាមួយក្នុងចំណោម {}"],
+  [/^(.+?) must be a valid date \(YYYY-MM-DD\)$/, "{}ត្រូវជាថ្ងៃត្រឹមត្រូវ (YYYY-MM-DD)"],
+  [/^(.+?) must be a valid date and time$/, "{}ត្រូវជាថ្ងៃ និងម៉ោងត្រឹមត្រូវ"],
+  [/^(.+?) (?:must be a|must be a valid|is not a valid) URL$/, "{}ត្រូវជា URL ត្រឹមត្រូវ"],
+  [/^(.+?) must be an? (?:valid )?(https|http\(s\)) URL(?: without credentials)?$/, "{}ត្រូវជា URL {} ត្រឹមត្រូវ"],
+];
+function about(text) {
+  for (const [pattern, khmer] of ABOUT) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const [, noun, ...rest] = match;
+    const small = noun[0].toLowerCase() + noun.slice(1);
+    const name = known(noun) || known(small) || (/^[a-z]+(_[a-z]+)+$/.test(noun) && ` ${noun} `);
+    if (name) return fill(khmer, [name, ...rest]).trim();
+  }
+  return null;
+}
 const own = (map, key) => Object.hasOwn(map, key) ? map[key] : undefined;
+const inOrder = (text, pieces) => {
+  let at = 0;
+  for (const piece of pieces) {
+    const found = text.indexOf(piece, at);
+    if (found < 0) return false;
+    at = found + piece.length;
+  }
+  return true;
+};
+const known = (text) => own(PHRASES_KM, text) || own(pages, text);
 const fill = (text, values) => {
   let next = 0;
-  return text.replace(/\{(\d+|x)?\}/g, (_, n) => values[n > 0 ? n - 1 : next++] ?? "");
+  return text.replace(/\{(\d+|[xn])?\}/g, (_, n) => values[n > 0 ? n - 1 : next++] ?? "");
 };
 // Counts shown in Khmer digits (fmtNumber) are numbers too.
 const NUMBER = /(?<![A-Za-z\d០-៩.])[\d០-៩]+(?:[,.][\d០-៩]+)*/g;
@@ -2363,6 +2420,8 @@ function lookup(text) {
       if (known) return `${known} ${amount}`;
     }
   }
+  const message = about(text);
+  if (message) return message;
   for (const [pattern, render] of PHRASE_PATTERNS) {
     const match = text.match(pattern);
     if (!match) continue;
@@ -2386,9 +2445,19 @@ function lookup(text) {
     const parts = text.split(separator).map((part) => lookup(part) || (neutral(part) ? part : null));
     if (parts.every((part) => part !== null) && parts.join(separator) !== text) return parts.join(separator);
   }
-  for (const [pattern, render] of named) {
+  // Several sentences: again all of them or none.
+  const sentences = text.split(/(?<=[.!?]) (?=[A-Z[\d])/);
+  if (sentences.length > 1) {
+    const parts = sentences.map(lookup);
+    if (parts.every(Boolean)) return parts.join(" ");
+  }
+  // Cheap checks first: long texts against many "(.+?)" are slow.
+  for (const [pattern, render, pieces] of named.get(text[0]) || named.get("")) {
+    if (!text.startsWith(pieces[0]) || !text.endsWith(pieces.at(-1)) || !inOrder(text, pieces)) continue;
     const match = text.match(pattern);
-    if (match) return fill(render, match.slice(1).map((value) => own(PHRASES_KM, value) || own(pages, value) || value));
+    // Counts inside a sentence ("3 clusters") are translated, names are kept.
+    if (match) return fill(render, match.slice(1).map((value) =>
+      known(value) || ((/^[\d០-៩]/.test(value) || value.length > 25) && lookup(value)) || value));
   }
   return null;
 }
@@ -2398,6 +2467,11 @@ export function translatePhrase(locale, text) {
   if (normalizeLocale(locale) !== "km") return raw;
   const trimmed = raw.trim().replace(/\s+/g, " ");
   if (!trimmed || !/[A-Za-z]/.test(trimmed)) return raw;
+  // Summaries put one point on each line.
+  if (/\S\s*\n\s*\S/.test(raw) && !cache.get(trimmed)) {
+    const lines = raw.split("\n").map((line) => translatePhrase(locale, line));
+    if (lines.join("\n") !== raw && !lookup(trimmed)) return lines.join("\n");
+  }
   let result = cache.get(trimmed);
   if (result === undefined) {
     if (cache.size > 5000) cache.clear();

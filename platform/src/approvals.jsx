@@ -124,7 +124,7 @@ export function Approvals({ api, user }) {
           {!busy && !error && !items.length && (
             <div className="card row">
               <ClipboardCheck />
-              No requests are waiting for your review.
+              <span>No requests are waiting for your review.</span>
             </div>
           )}
           {items.map((item) => (
