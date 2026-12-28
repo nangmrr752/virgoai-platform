@@ -8430,7 +8430,7 @@ test("connector devops/apps: vendor adapters, scope ref, metadata-only data heal
 
 test("workflow navigation: registry, permissions, deep links, legacy hashes", async () => {
   const { WORKFLOWS, FEATURES, visibleFeatures, workflowFeatures,
-    featureHash, resolveHash, featureForTab, cleanNavIds } =
+    deskRoute, deskHash, featureHash, resolveHash, featureForTab, cleanNavIds } =
     await import("./src/navigation.js");
   assert.deepEqual(WORKFLOWS.map(([name]) => name),
     ["Overview", "Connect", "Observe", "Respond", "Deliver", "Govern",
@@ -8479,6 +8479,13 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Operations/uptime").id, "ops-uptime");
   assert.equal(resolveHash("#Chat").id, "chat");
   assert.equal(resolveHash("#Service%20Desk/12").id, "service-desk");
+  assert.equal(deskHash(), "#Respond/service-desk");
+  assert.deepEqual(deskRoute(deskHash()), { ticket: null });
+  assert.deepEqual(deskRoute(deskHash(12)), { ticket: 12 });
+  assert.deepEqual(deskRoute("#Service%20Desk/12"), { ticket: 12 });
+  assert.deepEqual(deskRoute("#Service%20Desk/9999999999"), { ticket: null });
+  assert.equal(deskRoute("#Respond/incidents"), null);
+  assert.equal(deskRoute("#%zz"), null);
   assert.equal(resolveHash("#Admin").id, "admin-people");
   assert.equal(resolveHash("#nonsense").id, "overview");
   assert.equal(featureForTab("Operations", "connectors").workflow, "Connect");

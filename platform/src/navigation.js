@@ -178,6 +178,18 @@ const legacyPageFeature = {
 };
 export const featureForPage = (name) => featureById(legacyPageFeature[name]);
 
+// Notification links use the original numeric ticket URL. The queue uses
+// the workflow URL so it stays consistent with sidebar and palette links.
+export function deskRoute(hash) {
+  if (resolveHash(hash)?.id !== "service-desk") return null;
+  const match = /^#Service(?:%20| )Desk\/([1-9]\d{0,9})$/.exec(hash);
+  return { ticket: match && Number(match[1]) <= 2147483647 ? Number(match[1]) : null };
+}
+
+export function deskHash(id) {
+  return id ? "#Service%20Desk/" + id : featureHash(featureById("service-desk"));
+}
+
 export function resolveHash(hash = "") {
   let raw;
   try { raw = decodeURIComponent(String(hash).replace(/^#/, "")); }

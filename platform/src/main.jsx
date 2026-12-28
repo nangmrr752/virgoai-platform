@@ -82,7 +82,7 @@ import {
 import { Palette } from "./palette.jsx";
 import {
   WORKFLOWS, featureById, visibleFeatures, workflowFeatures,
-  defaultFeature, featureHash, featureForPage, resolveHash, featureForTab,
+  defaultFeature, deskHash, featureHash, featureForPage, resolveHash, featureForTab,
   cleanNavIds,
 } from "./navigation.js";
 import { Notices } from "./notices.jsx";
@@ -2171,7 +2171,10 @@ function App() {
     setFeature(next);
     remember(next.id);
     const hash = featureHash(next);
-    if (push && location.hash !== hash) history.pushState(null, "", hash);
+    if (push && location.hash !== hash) {
+      if (next.id === "service-desk" && feature.id === next.id) location.hash = hash;
+      else history.pushState(null, "", hash);
+    }
     else if (!push && !location.hash.startsWith("#Service%20Desk/") && location.hash !== hash)
       history.replaceState(null, "", hash);
     open(false);
@@ -2183,7 +2186,7 @@ function App() {
   }
   function openResult(r) {
     if (r.page === "Service Desk") {
-      const link = "#Service%20Desk/" + r.id;
+      const link = deskHash(r.id);
       if (location.hash === link) dispatchEvent(new HashChangeEvent("hashchange"));
       else location.hash = link;
       return;

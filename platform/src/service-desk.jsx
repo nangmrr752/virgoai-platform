@@ -1,5 +1,6 @@
 import { fmtShort as date } from "./format.js";
-import React, { useEffect, useState } from "react";
+import { deskHash, deskRoute } from "./navigation.js";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Plus,
   RefreshCw,
@@ -365,39 +366,43 @@ export function ServiceDesk({ api, user, handoff }) {
     [error, warn] = useState(""),
     [query, search] = useState(""),
     [filter, show] = useState("Active");
+  const sequence = useRef(0);
   async function run(fn) {
+    const request = ++sequence.current;
     lock(true);
     warn("");
     try {
-      await fn();
+      await fn(request);
     } catch (e) {
-      warn(e.message);
+      if (sequence.current === request) warn(e.message);
     } finally {
-      lock(false);
+      if (sequence.current === request) lock(false);
     }
   }
-  async function view(id) {
+  async function view(id, request = sequence.current) {
     const [queue, detail] = await Promise.all([
       api("desk"),
       id ? api("desk/" + id) : null,
     ]);
+    if (sequence.current !== request || !deskRoute(location.hash)) return;
     load(queue);
     open(detail);
-    // Skip this if the user moved to another page while the ticket was loading.
-    if (location.hash.startsWith("#Service%20Desk"))
-      history.replaceState(null, "", "#Service%20Desk" + (id ? "/" + id : ""));
+    const hash = deskHash(id);
+    if (hash !== location.hash) history.pushState(null, "", hash);
     document.querySelector("main")?.scrollTo(0, 0);
   }
   useEffect(() => {
-    // Links in notifications (#Service Desk/12) open that ticket.
     const follow = () => {
-      const [page, id] = location.hash.slice(1).split("/");
-      if (page && decodeURIComponent(page) !== "Service Desk") return;
-      run(async () => {
+      const route = deskRoute(location.hash);
+      if (!route) return;
+      run(async (request) => {
         try {
-          await view(/^\d+$/.test(id) ? id : undefined);
+          await view(route.ticket, request);
         } catch (e) {
-          if (id) await view();
+          if (route.ticket && sequence.current === request) {
+            history.replaceState(null, "", deskHash());
+            await view(null, request);
+          }
           throw e;
         }
       });
@@ -419,13 +424,15 @@ export function ServiceDesk({ api, user, handoff }) {
       60000,
     );
     return () => {
+      sequence.current++;
       clearInterval(timer);
       removeEventListener("hashchange", follow);
     };
   }, []);
   function save(path, body) {
-    run(async () => {
+    run(async (request) => {
       const result = await api(path, body);
+      if (sequence.current !== request) return;
       open(null);
       await view(result.id);
     });
@@ -456,7 +463,7 @@ export function ServiceDesk({ api, user, handoff }) {
             Tickets
           </button>
         ) : (
-          <h1>{data?.manage ? "Service Desk" : "My tickets"}</h1>
+          <h1>{data?.manage ? "Ticket queue" : "My tickets"}</h1>
         )}
         <div className="right row wrap">
           {ticket !== "new" && (

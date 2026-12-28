@@ -30,6 +30,7 @@ with sync_playwright() as pw:
     # Workflow-first navigation: module -> (workflow, feature, header label).
     routes = {
         'Overview': ('Overview', None, 'Overview'),
+        "Service Desk": ("Respond", "Service Desk", "Service Desk"),
         'Admin': ('Admin', 'People', 'People'),
         'Chat': ('AI Workspace', 'Chat', 'Chat'),
         'Coder': ('AI Workspace', 'Coder', 'Coder'),
@@ -54,6 +55,9 @@ with sync_playwright() as pw:
                     page.click('[aria-label="Open menu"]')
                 aside.get_by_role("button", name=feature, exact=True).click()
             page.wait_for_selector('header strong:text-is("'+header+'")')
+            if module == "Service Desk":
+                expect(page.get_by_role("button", name="New ticket", exact=True)).to_be_visible()
+                expect(page.locator(".desk-list")).to_be_visible()
             if module == "Admin":
                 page.locator("main").get_by_role("button",name="People", exact=True).click()
                 page.wait_for_selector('input[name=email]')
