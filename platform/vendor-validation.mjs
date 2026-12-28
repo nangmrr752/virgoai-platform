@@ -258,6 +258,80 @@ export function healthTrend(runs=[]){
   consecutive_failures:consecutive,
   avg_latency_ms:lat.length?Math.round(lat.reduce((a,b)=>a+b,0)/lat.length):null,
   last_proofs:runs.slice(0,10).map(r=>r.proof)};}
+// Live connector onboarding wizard: a persisted draft that walks
+// vendor -> credential ref -> endpoint/scope -> live probe proof ->
+// health schedule -> review. Drafts may be partial until the probe
+// step, where the full validateVendorTarget contract applies.
+// Credential values are refused at every step; only the env-ref name
+// and a present/absent boolean are ever stored or returned.
+export const WIZARD_STEPS=["vendor","credential","endpoint","probe",
+ "schedule","review"];
+export function rejectCredentialValues(input={}){
+ for(const key of Object.keys(input||{})){
+  const normalized=key.toLowerCase().replace(/[^a-z0-9_]/g,"_");
+  if(CREDENTIAL_KEYS.has(normalized))
+   bad(`Credential values are never accepted — set credential_ref to a server environment variable name instead of ${key}`);}}
+export function validateWizardDraft(input={},existing={}){
+ rejectCredentialValues(input);
+ const merged={...existing,...input};
+ const vendor_key=str(merged.vendor_key,80).toLowerCase()||"slack";
+ const probe=VENDOR_PROBES[vendor_key];
+ if(!probe)bad(`Unknown vendor_key; choose one of ${Object.keys(VENDOR_PROBES).join(", ")}`);
+ const step=WIZARD_STEPS.includes(merged.step)?merged.step:"vendor";
+ const credential_ref=str(merged.credential_ref,128);
+ if(credential_ref&&!/^[A-Z][A-Z0-9_]{2,127}$/.test(credential_ref))
+  bad("credential_ref must name a server environment variable, e.g. VENDOR_CREDENTIAL_SLACK");
+ if(credential_ref&&!/^VENDOR_CREDENTIAL_[A-Z0-9_]+$/.test(credential_ref))
+  bad("credential_ref must use the VENDOR_CREDENTIAL_ prefix, e.g. VENDOR_CREDENTIAL_SLACK");
+ const auth_type=str(merged.auth_type,30)||probe.auth_type;
+ if(!["bearer","basic","api_key_header","none"].includes(auth_type))
+  bad("auth_type must be bearer, basic, api_key_header or none");
+ const days=Number(merged.revalidate_days??30);
+ if(!Number.isFinite(days)||days<1||days>365)
+  bad("revalidate_days must be between 1 and 365");
+ const health=validateTargetHealth(merged);
+ const draft={vendor_key,step,name:str(merged.name,160),
+  endpoint:str(merged.endpoint,500),credential_ref,auth_type,
+  scope_ref:str(merged.scope_ref,160),
+  revalidate_days:Math.round(days),
+  auto_revalidate:health.auto_revalidate,
+  health_interval_hours:health.health_interval_hours,
+  enable_schedule:merged.enable_schedule===true||
+   merged.enable_schedule==="true"};
+ // Once the draft is complete enough, run the full target contract so
+ // endpoint/scope mistakes surface before the probe step, not during.
+ if(draft.name.length>=2&&(draft.credential_ref||auth_type==="none"))
+  validateVendorTarget(draft);
+ return draft;}
+// Plain guidance code for the proof step; the UI translates it. A
+// failed probe never blocks saving the draft target, but it is never
+// dressed up as live proof either.
+export function wizardGuidance({proof=null,credential_present=null}={}){
+ if(proof==="live-verified")return "proof_verified";
+ if(proof==="live-reachable")return "proof_reachable";
+ if(proof==="auth-failed")return "proof_auth_failed";
+ if(proof==="failed")
+  return credential_present===false?"credential_missing":"proof_failed";
+ if(credential_present===false)return "credential_missing";
+ if(credential_present===true)return "credential_present";
+ return "not_probed";}
+export function wizardProgress(session={}){
+ const done=[];
+ if(session.vendor_key&&VENDOR_PROBES[session.vendor_key])
+  done.push("vendor");
+ if(session.credential_ref||session.auth_type==="none")
+  done.push("credential");
+ if(session.name&&session.name.length>=2)done.push("endpoint");
+ if(session.proof)done.push("probe");
+ if(session.status==="completed")done.push("schedule","review");
+ const step=WIZARD_STEPS.includes(session.step)?session.step:"vendor";
+ return {steps:WIZARD_STEPS,step,
+  step_index:WIZARD_STEPS.indexOf(step),
+  completed_steps:done,
+  percent:session.status==="completed"?100:
+   Math.round(done.length/WIZARD_STEPS.length*100),
+  next_step:WIZARD_STEPS.find(s=>!done.includes(s))||"review",
+  guidance:wizardGuidance(session)};}
 export function redactEvidence(text,secret=""){
  let out=String(text||"").slice(0,4000);
  if(secret)out=out.split(secret).join("[redacted]");
@@ -409,7 +483,32 @@ async function vendorState({one,rows},team){
     last_success_at:t.last_success_at||trend.last_success_at,
     trend}};});
  const openAlerts=alerts.filter(a=>a.status==="open");
+ const sessions=await rows(`select * from vendor_onboarding_sessions
+  where team=$1 and status<>'abandoned'
+  order by (status='draft') desc,id desc limit 10`,team).catch(()=>[]);
  return {catalog:Object.entries(VENDOR_PROBES).map(([key,p])=>({key,...p})),
+  onboarding_sessions:sessions.map(sess=>{
+   const present=sess.credential_ref
+    ?!!process.env[sess.credential_ref]:null;
+   const view={id:Number(sess.id),vendor_key:sess.vendor_key,
+    label:VENDOR_PROBES[sess.vendor_key]?.label||sess.vendor_key,
+    step:sess.step,status:sess.status,name:sess.name,
+    endpoint:sess.endpoint,credential_ref:sess.credential_ref,
+    credential_present:present,
+    credential_checked_at:sess.credential_checked_at,
+    auth_type:sess.auth_type,scope_ref:sess.scope_ref,
+    revalidate_days:sess.revalidate_days,
+    auto_revalidate:sess.auto_revalidate!==false,
+    health_interval_hours:sess.health_interval_hours||null,
+    enable_schedule:!!sess.enable_schedule,
+    target_id:sess.target_id?Number(sess.target_id):null,
+    proof:sess.proof,last_http_status:sess.last_http_status,
+    last_latency_ms:sess.last_latency_ms,
+    completed_at:sess.completed_at,updated_at:sess.updated_at};
+   view.progress=wizardProgress({...view,
+    credential_present:present});
+   view.guidance=view.progress.guidance;
+   return view;}),
   targets:out,
   health_policy:policy,
   health_alerts:alerts.map(a=>({id:Number(a.id),
@@ -440,7 +539,10 @@ async function vendorState({one,rows},team){
    health_skipped_simulated:out.filter(t=>
     t.health.skip_reason==="simulated").length,
    health_due_now:out.filter(t=>t.health.due_now).length,
-   health_open_alerts:openAlerts.length},
+   health_open_alerts:openAlerts.length,
+   onboarding_open:sessions.filter(s=>s.status==="draft").length,
+   onboarding_completed:sessions.filter(s=>
+    s.status==="completed").length},
   admin:false};}
 const ALERT_TITLES={
  expiring_soon:t=>`Connector proof expiring soon: ${t.name}`,
@@ -804,6 +906,150 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
     resolved_at=now(),updated_at=now() where id=$1 returning id`,alert.id);
    await log(alert.target_id,"health_alert_resolved",{kind:alert.kind});
    return reply({resolved_alert:Number(alert.id)});}
+  if(typeof action==="string"&&action.startsWith("wizard_")){admin();
+   const loadSession=async()=>{
+    const sess=await one(`select * from vendor_onboarding_sessions
+     where team=$1 and id=$2`,team,Number(req.body?.session_id)||0);
+    check(sess,"Onboarding session not found",404);
+    return sess;};
+   const saveDraft=async(sess,draft)=>one(
+    `update vendor_onboarding_sessions set vendor_key=$3,step=$4,
+     name=$5,endpoint=$6,credential_ref=$7,auth_type=$8,scope_ref=$9,
+     revalidate_days=$10,auto_revalidate=$11,
+     health_interval_hours=$12,enable_schedule=$13,updated_at=now()
+     where team=$1 and id=$2 returning *`,
+    team,sess.id,draft.vendor_key,draft.step,draft.name,draft.endpoint,
+    draft.credential_ref,draft.auth_type,draft.scope_ref,
+    draft.revalidate_days,draft.auto_revalidate,
+    draft.health_interval_hours,draft.enable_schedule);
+   if(action==="wizard_start"){
+    const draft=validateWizardDraft(req.body||{});
+    const sess=await one(`insert into vendor_onboarding_sessions
+     (team,vendor_key,step,name,endpoint,credential_ref,auth_type,
+      scope_ref,revalidate_days,auto_revalidate,
+      health_interval_hours,enable_schedule,created_by)
+     values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *`,
+     team,draft.vendor_key,draft.step,draft.name,draft.endpoint,
+     draft.credential_ref,draft.auth_type,draft.scope_ref,
+     draft.revalidate_days,draft.auto_revalidate,
+     draft.health_interval_hours,draft.enable_schedule,req.user.id);
+    await log(null,"wizard_started",{vendor_key:draft.vendor_key,
+     session_id:Number(sess.id)});
+    await event(req,"Connect",
+     `Live connector onboarding started (${draft.vendor_key})`);
+    return reply({wizard_session_id:Number(sess.id)},201);}
+   const sess=await loadSession();
+   if(action==="wizard_abandon"){
+    await one(`update vendor_onboarding_sessions set
+     status='abandoned',updated_at=now()
+     where team=$1 and id=$2 returning id`,team,sess.id);
+    await log(sess.target_id,"wizard_abandoned",
+     {session_id:Number(sess.id),vendor_key:sess.vendor_key});
+    return reply({wizard_abandoned:Number(sess.id)});}
+   check(sess.status==="draft","Onboarding session is already finished",409);
+   if(action==="wizard_save"){
+    const draft=validateWizardDraft(req.body||{},sess);
+    const saved=await saveDraft(sess,draft);
+    await log(saved.target_id,"wizard_saved",
+     {session_id:Number(sess.id),step:draft.step,
+      vendor_key:draft.vendor_key});
+    return reply({wizard_session_id:Number(sess.id),step:draft.step});}
+   if(action==="wizard_check_credential"){
+    const draft=validateWizardDraft(req.body||{},sess);
+    const saved=await saveDraft(sess,draft);
+    const present=draft.credential_ref
+     ?!!process.env[draft.credential_ref]:null;
+    await one(`update vendor_onboarding_sessions set
+     credential_present=$3,credential_checked_at=now(),
+     guidance=$4,updated_at=now()
+     where team=$1 and id=$2 returning id`,team,sess.id,present,
+     wizardGuidance({credential_present:present}));
+    await log(saved.target_id,"wizard_credential_checked",
+     {session_id:Number(sess.id),
+      credential_ref:draft.credential_ref||null,present});
+    return reply({wizard_session_id:Number(sess.id),
+     credential_ref:draft.credential_ref||null,
+     credential_present:present,
+     guidance:wizardGuidance({credential_present:present})});}
+   if(action==="wizard_probe"){
+    const draft=validateWizardDraft(req.body||{},sess);
+    await saveDraft(sess,draft);
+    // Full contract: name, credential ref and public https endpoint
+    // must all hold before any probe leaves the server.
+    const valid=validateVendorTarget(draft);
+    const target=await upsert({...draft,...valid});
+    const present=draft.credential_ref
+     ?!!process.env[draft.credential_ref]:null;
+    const result=await runVendorProbe(target);
+    const {run}=await recordRun(team,target,result,
+     {trigger:"manual",actor:req.user.email,actorId:req.user.id});
+    const guidance=wizardGuidance({proof:result.proof,
+     credential_present:present});
+    const live=["live-verified","live-reachable"].includes(result.proof);
+    await one(`update vendor_onboarding_sessions set target_id=$3,
+     proof=$4,last_http_status=$5,last_latency_ms=$6,
+     credential_present=$7,credential_checked_at=now(),guidance=$8,
+     step=$9,updated_at=now()
+     where team=$1 and id=$2 returning id`,team,sess.id,target.id,
+     result.proof,result.http_status,result.latency_ms,present,
+     guidance,live?"schedule":"probe");
+    await log(target.id,"wizard_probed",{session_id:Number(sess.id),
+     vendor_key:draft.vendor_key,proof:result.proof,guidance});
+    await event(req,"Connect",
+     `Connector onboarding probe ${draft.vendor_key} "${draft.name}": `+
+     `${result.proof} (guided wizard)`);
+    return reply({wizard_session_id:Number(sess.id),
+     target_id:Number(target.id),run_id:Number(run.id),
+     proof:result.proof,http_status:result.http_status,
+     credential_present:present,guidance});}
+   if(action==="wizard_finish"){
+    const draft=validateWizardDraft(
+     {...req.body,step:"review"},sess);
+    check(sess.target_id&&sess.proof,
+     "Run the live probe before finishing onboarding",409);
+    await saveDraft(sess,draft);
+    await one(`update vendor_validation_targets set
+     auto_revalidate=$3,health_interval_hours=$4,updated_at=now()
+     where team=$1 and id=$2 returning id`,team,sess.target_id,
+     draft.auto_revalidate,draft.health_interval_hours);
+    let schedule=null;
+    if(draft.enable_schedule){
+     const current=await healthPolicy({one},team);
+     const policy=validateHealthPolicy({...current,enabled:true,
+      interval_hours:draft.health_interval_hours||
+       current.interval_hours});
+     await one(`insert into vendor_health_policies
+      (team,enabled,interval_hours,due_window_days,max_attempts,
+       backoff_minutes,batch_size,updated_by)
+      values($1,$2,$3,$4,$5,$6,$7,$8)
+      on conflict(team) do update set enabled=excluded.enabled,
+       interval_hours=excluded.interval_hours,
+       due_window_days=excluded.due_window_days,
+       max_attempts=excluded.max_attempts,
+       backoff_minutes=excluded.backoff_minutes,
+       batch_size=excluded.batch_size,updated_by=excluded.updated_by,
+       updated_at=now() returning team`,
+      team,policy.enabled,policy.interval_hours,
+      policy.due_window_days,policy.max_attempts,
+      policy.backoff_minutes,policy.batch_size,req.user.id);
+     schedule=policy;}
+    await one(`update vendor_onboarding_sessions set
+     status='completed',step='review',completed_at=now(),
+     updated_at=now() where team=$1 and id=$2 returning id`,
+     team,sess.id);
+    await log(sess.target_id,"wizard_completed",
+     {session_id:Number(sess.id),vendor_key:sess.vendor_key,
+      proof:sess.proof,auto_revalidate:draft.auto_revalidate,
+      health_interval_hours:draft.health_interval_hours,
+      schedule_enabled:!!schedule});
+    await event(req,"Connect",
+     `Connector onboarding finished for "${sess.name}" `+
+     `(${sess.vendor_key}, proof ${sess.proof}`+
+     `${schedule?", health schedule enabled":""})`);
+    return reply({wizard_session_id:Number(sess.id),
+     wizard_completed:true,proof:sess.proof,
+     schedule_enabled:!!schedule});}
+   bad("Unknown vendor validation action");}
   if(action==="delete_target"){admin();
    const target=await one(`select * from vendor_validation_targets
     where team=$1 and id=$2`,team,Number(req.body?.target_id)||0);

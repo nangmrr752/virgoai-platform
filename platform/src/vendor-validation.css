@@ -23,3 +23,13 @@
 .vendor-validation .health-alert{border:1px solid var(--line);border-radius:var(--radius-md);padding:8px 10px}
 @media(max-width:900px){.vendor-validation .health-row{grid-template-columns:1fr}}
 @media(max-width:640px){.vendor-validation .health-form label{min-width:120px}.vendor-validation .health-toggle{min-width:0}}
+.vendor-validation .wizard-panel{border-color:color-mix(in srgb,var(--accent,#2563eb) 45%,var(--line))}
+.vendor-validation .wizard-steps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.vendor-validation .wizard-step button{border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:transparent;color:inherit;cursor:pointer;min-height:36px}
+.vendor-validation .wizard-step.current button{border-color:var(--accent,#2563eb);font-weight:700}
+.vendor-validation .wizard-step.done button{opacity:.75}
+.vendor-validation .wizard-step.done button::after{content:" ✓"}
+.vendor-validation .wizard-progress{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.vendor-validation .wizard-progress span{display:block;height:100%;background:var(--accent,#2563eb);transition:width .3s}
+.vendor-validation .wizard-actions{gap:8px}
+@media(max-width:640px){.vendor-validation .wizard-step{flex:1 1 30%}.vendor-validation .wizard-step button{width:100%}}
