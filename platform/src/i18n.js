@@ -749,6 +749,8 @@ export const PHRASES_KM = {
   "LAN relay": "LAN relay",
   "Computer agents": "ភ្នាក់ងារកុំព្យូទ័រ",
   "Vendor validation": "ផ្ទៀងផ្ទាត់អ្នកលក់",
+  "Connector health auto-revalidation": "ផ្ទៀងផ្ទាត់សុខភាពឧបករណ៍ភ្ជាប់ស្វ័យប្រវត្តិ",
+  "Run tick now": "រត់ឥឡូវ",
   "Plugin SDK": "Plugin SDK",
   "Infrastructure": "ហេដ្ឋារចនាសម្ព័ន្ធ",
   "Marketplace": "ទីផ្សារ",

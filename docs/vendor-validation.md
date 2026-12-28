@@ -48,3 +48,43 @@ calls stay with the cloud connector. OAuth token refresh is the
 operator's job: when a token expires the probe honestly reports
 auth-failed. Sample targets are simulated. Migration
 `0105_vendor_validation`.
+
+## Connector health auto-revalidation
+
+The **Connector health auto-revalidation** panel on the same page
+schedules those probes so proof does not silently expire. An
+administrator sets the workspace policy: enable/disable (the kill
+switch — disabled means no scheduled probes and no alert sweep),
+interval hours, due window days (proof is refreshed before it
+expires), max attempts, retry backoff minutes (exponential, capped at
+24h) and batch size. Each target can override auto-revalidate on/off
+and its interval. **Run tick now** forces one bounded tick for
+testing; the background scheduler ticks every minute
+(`VENDOR_HEALTH_INTERVAL_MS=0` disables the timer entirely).
+
+Only targets that already name a `credential_ref` are eligible.
+Simulated targets are always skipped and never labelled live, and
+credential values are never accepted, stored or logged — the probe
+reads the named server environment variable at run time only. Due
+targets are claimed with a per-target lease (`for update skip
+locked`), so replicas and overlapping ticks never double-probe a
+target. Failures retry with backoff up to the attempt cap, then wait
+for the next interval.
+
+Every manual, scheduled and retry run is persisted with its proof
+label, latency, timestamp, trigger and attempt. The health table
+shows status pills, next due, last success, success rate, consecutive
+failures and a last-10-runs trend per target.
+
+Expiry alerts — proof expiring soon, expired, auth-failed and
+repeated failure — are deduped: one open alert per target and kind,
+mirrored to one open security incident (existing notification
+channels fire only when a new incident is created). A successful
+revalidation resolves the alert and auto-resolves the unassigned
+incident; staff-owned incidents stay open. Migration
+`0118_connector_health`.
+
+Honest limit: a scheduled probe proves the credential and endpoint
+for that fixed read at that moment only. It does not prove full
+connector coverage or vendor-side data quality, and fixture/stub
+proof never claims a live vendor tenant.

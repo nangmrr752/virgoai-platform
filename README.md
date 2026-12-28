@@ -46,7 +46,7 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 | Workflow | What you can do |
 | --- | --- |
 | Overview | Health at a glance, My work, weekly ops brief |
-| Connect | Connector Hub for device, network, security, server, DevOps and application tools; signed plugin SDK marketplace; live vendor validation with credential-ref probes and expiring proof; Kubernetes, Prometheus, Grafana, Jenkins, GitLab and log-store connections |
+| Connect | Connector Hub for device, network, security, server, DevOps and application tools; signed plugin SDK marketplace; live vendor validation with credential-ref probes, expiring proof and scheduled connector health auto-revalidation (deduped expiry/auth alerts, retry backoff, trend history; simulated targets always skipped); Kubernetes, Prometheus, Grafana, Jenkins, GitLab and log-store connections |
 | Observe | Uptime, browser journeys, SLOs, capacity, alert-noise and scheduled log anomaly/attack correlation |
 | Respond | Incidents with evidence, AI commander/root-cause, remediation approvals, on-call and runbooks; Alertmanager alerts open incidents automatically |
 | Deliver | Change intelligence, GitOps drift, IaC drift and feature flags |
