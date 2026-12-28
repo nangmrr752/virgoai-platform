@@ -4,6 +4,8 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+## [0.12.0-alpha] - 2026-12-28
+
 ### Added
 - Live connector onboarding wizard (`docs/vendor-validation.md`, Connect → Vendor validation): a persisted, resumable six-step guided setup — vendor, credential ref (present/absent check only, values refused and never stored/returned), endpoint/scope, live read-only probe with honest proof label and plain guidance, health schedule (per-target override plus optional workspace schedule enable), review/finish. Simulated evidence is never used; finishing requires a recorded probe attempt and a failed/auth-failed proof finishes honestly, never as live. English/Khmer. Migration `0121_connector_onboarding_wizard`. Honest limits: proves credential+endpoint for that fixed read at probe time only; no live vendor tenant claimed, fixture proof only.
 - Pentest client report binary PDF export (`docs/pentest-client-report.md`): approved reports now download as a real A4 PDF in English or Khmer (PDF EN / PDF KM buttons, share links accept `?format=pdf`) with cover header, summary tiles, section cards, footer pagination, PDF metadata (title/author/subject/keywords) and the snapshot SHA-256 on the cover. Khmer is shaped with an embedded merged Noto Sans + Noto Sans Khmer font (SIL OFL); every string is redacted again before drawing, and draft/unapproved export stays refused. Honest limits: snapshot only, redaction before hashing, risk/confidence heuristics, verified-fixed proves the original fixed-catalog check only, share links are bearer links, approval needs a second administrator, local-fixture proof only.
