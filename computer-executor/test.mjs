@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { assertJob, simulate } from "./server.js";
+import { assertJob, simulate, signJob, verifyApproval } from "./server.js";
 import { runBrowserJob, closeBrowser, findChromium, urlAllowed }
   from "./browser.js";
 import { runDesktopJob, closeDesktop, desktopAvailable } from "./desktop.js";
@@ -129,4 +129,22 @@ test("real Xvnc desktop observe/click/type/key screenshot", async (t) => {
     await assert.rejects(runDesktopJob(job("desktop.key",
       { key: "Super_L" })), /catalog/);
   } finally { await closeDesktop(); }
+});
+
+test("signed approval required, tamper/expiry/replay refused", () => {
+  process.env.COMPUTER_EXECUTOR_SIGNING_KEY = "k".repeat(32);
+  const job = { ...base, call_id: 7,
+    approval: { call_id: 7, approved_by: 2,
+      expires_at: new Date(Date.now() + 60000).toISOString(),
+      nonce: "a".repeat(32) } };
+  job.approval.signature = signJob(job);
+  assert.equal(verifyApproval(job), true);
+  assert.throws(() => verifyApproval(job), /replay/);
+  const tampered = { ...job, args: { url: "https://lab.example.com/other" },
+    approval: { ...job.approval, nonce: "b".repeat(32) } };
+  assert.throws(() => verifyApproval(tampered), /verification failed/);
+  assert.throws(() => verifyApproval({ ...base, call_id: 7 }), /missing/);
+  assert.throws(() => assertJob({ ...base, tool: "desktop.type",
+    args: { text: "id\n" } }), /control characters/);
+  delete process.env.COMPUTER_EXECUTOR_SIGNING_KEY;
 });

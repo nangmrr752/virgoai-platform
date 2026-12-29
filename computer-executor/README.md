@@ -45,11 +45,13 @@ Safety:
   production.
 
 Run: `POST /v1/run` with `Authorization: Bearer $COMPUTER_EXECUTOR_TOKEN`,
-`COMPUTER_ACTIONS_ENABLED=1`, `COMPUTER_ALLOWED_HOSTS=lab.example.com`
+a 32+ char `COMPUTER_EXECUTOR_SIGNING_KEY` shared with the platform
+(every job must carry its short-lived, single-use HMAC-signed approval;
+token alone is refused), `COMPUTER_ACTIONS_ENABLED=1`, `COMPUTER_ALLOWED_HOSTS=lab.example.com`
 (required for browser egress; lab opt-out `COMPUTER_ALLOW_JOB_EGRESS=1`),
 `CHROMIUM_PATH` if Chromium is not in a standard location. The Docker
-image installs Chromium + TigerVNC; its sandbox is disabled inside the container
-(unprivileged user namespaces are usually unavailable), so the
-container + egress firewall are the isolation boundary — run it
+image installs Chromium + TigerVNC with the Chromium sandbox on by
+default (runtime must allow unprivileged user namespaces; explicit
+`COMPUTER_CHROMIUM_NO_SANDBOX=1` is operator risk acceptance) — run it
 isolated from the platform/database with a least-privilege target
 account. See `../docs/computer-agent.md`.

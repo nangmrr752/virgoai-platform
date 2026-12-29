@@ -8,12 +8,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY package.json server.js browser.js desktop.js terminal.js ./
 ENV NODE_ENV=production PORT=8792 HOME=/tmp \
-    CHROMIUM_PATH=/usr/bin/chromium COMPUTER_CHROMIUM_NO_SANDBOX=1
+    CHROMIUM_PATH=/usr/bin/chromium
 USER computer
 EXPOSE 8792
-# Chromium sandbox is disabled inside this image (unprivileged user
-# namespaces are unavailable in most container runtimes); the container
-# is the isolation boundary. Recommended: --read-only --cap-drop=ALL
+# Chromium sandbox stays ON by default. The runtime must allow
+# unprivileged user namespaces (or a suitable seccomp profile); only an
+# operator who accepts the risk may set COMPUTER_CHROMIUM_NO_SANDBOX=1.
+# Recommended: --read-only --cap-drop=ALL
 #   --security-opt=no-new-privileges --memory=512m --cpus=1
 #   --pids-limit=128 --tmpfs /tmp:rw,nosuid,nodev,size=256m
 # Egress: set COMPUTER_ALLOWED_HOSTS and firewall the container so only

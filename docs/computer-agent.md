@@ -69,8 +69,14 @@ output caps (1–64 KiB, redacted):
 - Dispatch checks target/task active (pause/takeover/kill block),
   single-target egress, and provenance: external executors need a
   pinned image digest + verified signature status before dispatch.
-  Without `COMPUTER_EXECUTOR_URL`/`COMPUTER_EXECUTOR_TOKEN` approved
-  calls stay queued and nothing runs on the platform host.
+  Without `COMPUTER_EXECUTOR_URL`/`COMPUTER_EXECUTOR_TOKEN` and a
+  32+ char `COMPUTER_EXECUTOR_SIGNING_KEY` (same value on platform and
+  executor) approved calls stay queued and nothing runs on the platform
+  host. Dispatch carries a short-lived HMAC-signed approval (call id,
+  approver, expiry ≤5 min, single-use nonce) over the canonical job;
+  the executor refuses missing/tampered/expired/replayed approvals, so
+  the bearer token alone cannot drive it. Typed text with control
+  characters (including Enter) is refused — use `desktop.key`.
 - Executor success returns a fresh observation; refusal is `failed`;
   network/timeout is `unknown` and must be reconciled against a newer
   observation — never replayed.
@@ -103,7 +109,9 @@ digest/signature (bundled code); external executors still do.
   desktop observe/click/type/key; terminal profiles on the sidecar
   host); no live customer site/desktop, NOCA or OpenShell target is
   claimed. One browser/page and one desktop per executor process (jobs
-  serialized); Chromium sandbox is disabled inside the Docker image and
+  serialized); Chromium sandbox is on by default in the Docker image
+  (runtime must allow unprivileged user namespaces; explicit
+  `COMPUTER_CHROMIUM_NO_SANDBOX=1` is an operator risk acceptance) and
   the RFB port has no authentication, so container isolation, localhost
   binding and egress firewall are the boundary — never expose VNC.
 - Provenance signature status is operator-declared; Virgo checks the
