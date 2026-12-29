@@ -7,9 +7,15 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { createExecutorGuard, createAdmission, contentLengthExceeds,
+  sendAuthFailure } from "./guard.js";
 
 const PORT = Number(process.env.PORT || 8788);
-const TOKEN = process.env.CODER_EXECUTOR_TOKEN || "";
+const guard = createExecutorGuard({
+  getToken: () => process.env.CODER_EXECUTOR_TOKEN || "",
+  getScope: () => process.env.CODER_EXECUTOR_TOKEN_SCOPE || "",
+  getExpiresAt: () => process.env.CODER_EXECUTOR_TOKEN_EXPIRES_AT || "",
+  defaultVersion: "coder-executor-0.1.0" });
 const GITHUB_TOKEN = process.env.CODER_GITHUB_TOKEN || "";
 const GITLAB_TOKEN = process.env.CODER_GITLAB_TOKEN || "";
 const GITLAB_URL = (process.env.CODER_GITLAB_URL || "https://gitlab.com").replace(/\/+$/, "");
@@ -30,13 +36,11 @@ const MAX_ACTIVE_JOBS = Math.max(
   1,
   Math.min(8, Number.parseInt(process.env.CODER_EXECUTOR_MAX_JOBS || "2", 10) || 2),
 );
-let activeJobs = 0;
+const admission = createAdmission(() => MAX_ACTIVE_JOBS);
+const ROUTE_SCOPES = { "/v1/validate": "validate",
+  "/v1/preview": "preview", "/v1/docker/build": "docker-build",
+  "/v1/docker/status": "docker-status" };
 
-function equalSecret(a, b) {
-  const x = Buffer.from(String(a || ""));
-  const y = Buffer.from(String(b || ""));
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
-}
 function send(res, status, body) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -266,28 +270,37 @@ async function validate(body, { signal } = {}) {
   }
 }
 export const server = http.createServer(async (req, res) => {
-  if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true });
-  if (req.method !== "POST" || !["/v1/preview","/v1/validate", "/v1/docker/build", "/v1/docker/status"].includes(req.url)) return send(res, 404, { error: "Not found." });
-  if (!TOKEN || !equalSecret(req.headers.authorization?.replace(/^Bearer\s+/i, ""), TOKEN)) return send(res, 401, { error: "Unauthorized." });
+  if (req.method === "GET" && req.url === "/health") {
+    if (guard.authenticate(req, { countFailure: false }))
+      return send(res, 200, { ok: true });
+    return send(res, 200, { ok: true, executor: guard.provenance() });
+  }
+  if (req.method !== "POST" || !ROUTE_SCOPES[req.url]) return send(res, 404, { error: "Not found." });
+  const authFailure = guard.authenticate(req);
+  if (authFailure) return sendAuthFailure(res, send, authFailure);
+  const scopeFailure = guard.authorizeScope(ROUTE_SCOPES[req.url]);
+  if (scopeFailure) return sendAuthFailure(res, send, scopeFailure);
+  // Slot reserved synchronously BEFORE the (up to 1 MB) body is
+  // read, so concurrent slow bodies cannot queue without bound.
+  if (!admission.tryAcquire())
+    return send(res, 429, { error: "Executor is busy. Retry when an active job finishes." });
   try {
+    if (contentLengthExceeds(req, MAX_BODY))
+      return send(res, 413, { error: "Request body too large." });
     const body = await readBody(req);
-    if (activeJobs >= MAX_ACTIVE_JOBS)
-      return send(res, 429, { error: "Executor is busy. Retry when an active job finishes." });
-    activeJobs += 1;
-    try {
     if(req.url==="/v1/preview"){
       if (process.env.CODER_PREVIEW_ENABLED!=="1") return send(res,403,{error:"Preview disabled"})
       if(typeof body.html!=="string"||!body.html||body.html.length>100000)return send(res,400,{error:"Invalid HTML"})
       const output=await dockerRun(["--rm","-i","--network=none","--read-only","--tmpfs","/tmp:rw,nosuid,nodev,size=128m","--cap-drop=ALL","--security-opt=no-new-privileges","--memory=768m","--cpus=1","--pids-limit=160","virgo-preview:local"],{input:body.html,maxLog:3000000,timeoutMs:30000})
       if(output.code!==0)return send(res,502,{error:"Playwright render failed"})
-      return send(res,200,{images:JSON.parse(output.stdout)})
+      return send(res,200,{images:JSON.parse(output.stdout),executor:guard.provenance()})
     }
     if (req.url === "/v1/docker/status") {
       const engine = await run("docker", ["version", "--format", "{{.Server.Version}}"]);
       const buildx = await run("docker", ["buildx", "version"]);
       let registries = [];
       try { registries = [...allowedRegistries()]; } catch { /* misconfigured allowlist: builds fail closed */ }
-      return send(res, 200, { enabled: process.env.CODER_DOCKER_ENABLED === "1", pushEnabled: process.env.CODER_DOCKER_PUSH_ENABLED === "1", allowedRegistries: registries, dockerAvailable: engine.code === 0, buildxAvailable: buildx.code === 0 });
+      return send(res, 200, { enabled: process.env.CODER_DOCKER_ENABLED === "1", pushEnabled: process.env.CODER_DOCKER_PUSH_ENABLED === "1", allowedRegistries: registries, dockerAvailable: engine.code === 0, buildxAvailable: buildx.code === 0, executor: guard.provenance() });
     }
     const aborter = new AbortController();
     res.on("close", () => { if (!res.writableEnded) aborter.abort(); });
@@ -295,12 +308,11 @@ export const server = http.createServer(async (req, res) => {
     if (req.url === "/v1/docker/build") {
       result = await buildDocker(body, { run, checkout: checkoutRepository, applyChanges, signal: aborter.signal });
     } else result = await validate(body, { signal: aborter.signal });
-    if (!res.destroyed) return send(res, 200, result);
-    } finally {
-      activeJobs -= 1;
-    }
+    if (!res.destroyed) return send(res, 200, { ...result, executor: guard.provenance() });
   } catch (err) {
     return send(res, err.status || 400, { error: String(err.message || "Validation failed.").slice(0, 3000) });
+  } finally {
+    admission.release();
   }
 });
 server.headersTimeout = 10_000;

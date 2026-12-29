@@ -66,7 +66,8 @@ import { createSlackJira, installSlackJiraWebhooks, installSlackJiraAdmin } from
 import { createEscalator } from "./oncall.mjs";
 import { governance, privateEndpoint } from "./governance.mjs";
 import { installAccess, isPlatformAdmin, requirePlatformAdmin,
-  assertTeamScope } from "./access.mjs";
+  assertTeamScope, validateStartupSecrets, parseTrustProxy,
+  sessionIdleMinutes, nextSessionExpiry } from "./access.mjs";
 import { installWorkspace } from "./workspace.mjs";
 import {installAutomations,installWebhook} from "./automations.mjs";
 import { prefix, parseGraph, executeGraph, sourceNames } from "./workflow.mjs";
@@ -111,8 +112,10 @@ const {
   OIDC_CLIENT,
   OIDC_SECRET,
 } = process.env;
-if (!SETUP_KEY || SETUP_KEY.length < 16)
-  throw Error("Use a random setup key of at least 16 characters");
+const startupSecretErrors = validateStartupSecrets(process.env);
+if (startupSecretErrors.length)
+  throw Error("Refusing to start: " + startupSecretErrors.join("; "));
+const SESSION_IDLE_MINUTES = sessionIdleMinutes(process.env);
 const poolMax = Math.max(
   4,
   Math.min(50, Number.parseInt(process.env.PG_POOL_MAX || "20", 10) || 20),
@@ -144,7 +147,11 @@ const vectors = process.env.EMBEDDING_MODEL
   : null;
 const app = express();
 app.use(httpMetrics);
-if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
+const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+if (trustProxy.hops) {
+  app.set("trust proxy", trustProxy.hops);
+  console.warn(trustProxy.warning);
+}
 const roles = {
   member: ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"],
   reviewer: [],
@@ -405,9 +412,22 @@ app.use("/api", (req, res, next) =>
     req.headers.cookie?.match(/(?:^|; )virgo=([a-f0-9]{64})/)?.[1] || "",
   );
   req.user = await one(
-    "select id,email,role,team,platform_admin,method,access_grants(team,id) grants,hash is not null local,totp_enabled_at is not null mfa_on from people join sessions on person=id where token=$1 and expires>now() and role!='disabled' and expires>now() and role!='disabled'",
+    "select id,email,role,team,platform_admin,method,access_grants(team,id) grants,hash is not null local,totp_enabled_at is not null mfa_on,sessions.started session_started,sessions.expires session_expires from people join sessions on person=id where token=$1 and expires>now() and role!='disabled' and expires>now() and role!='disabled'",
     req.token,
   );
+  if (req.user && SESSION_IDLE_MINUTES) {
+    const nextExpiry = nextSessionExpiry({
+      started: req.user.session_started,
+      expires: req.user.session_expires,
+      idleMinutes: SESSION_IDLE_MINUTES });
+    if (nextExpiry)
+      await rows("update sessions set expires=$2 where token=$1",
+        req.token, nextExpiry.toISOString()).catch(() => {});
+  }
+  if (req.user) {
+    delete req.user.session_started;
+    delete req.user.session_expires;
+  }
   if (req.user) {
     req.user.modules = access(req.user.role, req.user.grants);
     req.user.project = project(req.user);
@@ -575,8 +595,13 @@ app.post("/api/signin", async (req, res) => {
   res.json({ ok: true });
 });
 const callback = ORIGIN + "/api/callback";
+// Token/discovery requests must never follow redirects (security
+// batch 4): a redirect could bounce the client secret / auth code
+// exchange to an attacker-chosen host.
 const provider = () =>
-  oidc.discovery(new URL(OIDC_ISSUER), OIDC_CLIENT, OIDC_SECRET);
+  oidc.discovery(new URL(OIDC_ISSUER), OIDC_CLIENT, OIDC_SECRET,
+    undefined, { [oidc.customFetch]: (url, options) =>
+      fetch(url, { ...options, redirect: "error" }) });
 app.get("/api/sso", async (req, res) => {
   if (!OIDC_ISSUER) {
     const dbProvider = await one(

@@ -5,7 +5,7 @@ FROM node:22-alpine
 RUN apk add --no-cache openssh-client \
  && addgroup -S sshwinrm && adduser -S sshwinrm -G sshwinrm
 WORKDIR /app
-COPY package.json server.js profiles.js ntlm.js askpass.js ./
+COPY package.json server.js profiles.js ntlm.js askpass.js guard.js ./
 RUN chmod 755 askpass.js
 ENV NODE_ENV=production PORT=8793 HOME=/tmp
 USER sshwinrm

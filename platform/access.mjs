@@ -24,6 +24,90 @@ export function requirePlatformAdmin(check, user) {
   check(isPlatformAdmin(user),
     "Platform administrator required for this global setting", 403);
 }
+// Startup secret validation (security batch 4): placeholder or
+// reused secrets must fail closed at boot instead of silently running
+// with the .env.example values. Returns human-readable errors (never
+// secret values); the caller throws if the list is non-empty.
+const PLACEHOLDER_SECRET =
+  /change[_-]?me|generate[_-]?a[_-]?random|placeholder|replace[_-]?me|your[_-]?(secret|password|key)|example[_-]?(secret|password|key)|^(password|secret|changeme|letmein|admin123)$/i;
+export function isPlaceholderSecret(value) {
+  return typeof value === "string" && PLACEHOLDER_SECRET.test(value.trim());
+}
+export function validateStartupSecrets(env = {}) {
+  const errors = [];
+  const setup = env.SETUP_KEY || "";
+  if (!setup || setup.length < 16)
+    errors.push("SETUP_KEY must be a random secret of at least 16 characters");
+  else if (isPlaceholderSecret(setup))
+    errors.push("SETUP_KEY is still a placeholder; generate a unique random secret");
+  const settings = env.SETTINGS_KEY || "";
+  if (settings) {
+    if (isPlaceholderSecret(settings))
+      errors.push("SETTINGS_KEY is still a placeholder; generate a unique 32-byte secret");
+    else if (!/^[0-9a-f]{64}$/i.test(settings) &&
+      Buffer.from(settings, "base64").length !== 32)
+      errors.push("SETTINGS_KEY must be 32 bytes, as 64 hex characters or base64");
+  }
+  // Database password may arrive as DB_PASSWORD, PGPASSWORD (compose)
+  // or inside DATABASE_URL; DB_PASSWORD/PGPASSWORD are the same slot.
+  let dbPassword = env.DB_PASSWORD || env.PGPASSWORD || "";
+  if (!dbPassword && env.DATABASE_URL) {
+    try { dbPassword = decodeURIComponent(
+      new URL(env.DATABASE_URL).password || ""); } catch { /* pg reports it */ }
+  }
+  if (dbPassword && isPlaceholderSecret(dbPassword))
+    errors.push("Database password is still a placeholder; generate a unique random secret");
+  const named = [["SETUP_KEY", setup], ["SETTINGS_KEY", settings],
+    ["database password", dbPassword]].filter(([, v]) => v);
+  for (let i = 0; i < named.length; i++)
+    for (let j = i + 1; j < named.length; j++)
+      if (named[i][1] === named[j][1])
+        errors.push(`${named[i][0]} and ${named[j][0]} must not be the same secret`);
+  return errors;
+}
+// TRUST_PROXY validation (security batch 4): only an explicit hop
+// count is accepted. Anything else fails at startup instead of being
+// silently ignored (or, worse, trusting X-Forwarded-For from anyone).
+export function parseTrustProxy(value) {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (!raw || raw === "false" || raw === "0")
+    return { hops: 0, warning: null };
+  if (raw === "true") return { hops: 1, warning:
+    "TRUST_PROXY is on: X-Forwarded-For is trusted from 1 proxy hop. " +
+    "Only enable this behind a reverse proxy you control; if the app " +
+    "is directly reachable, clients can spoof their IP." };
+  if (/^[1-5]$/.test(raw)) return { hops: Number(raw), warning:
+    `TRUST_PROXY trusts X-Forwarded-For from ${raw} proxy hops. ` +
+    "Only enable this behind reverse proxies you control; if the app " +
+    "is directly reachable, clients can spoof their IP." };
+  throw Error("TRUST_PROXY must be false, true, or a hop count from 1 to 5");
+}
+// Session idle timeout (security batch 4): sessions already expire
+// absolutely 12h after start; activity slides expiry to now+idle,
+// capped at start+12h, so an idle session dies long before the cap.
+// SESSION_IDLE_MINUTES=0 disables the idle slide (absolute only).
+export function sessionIdleMinutes(env = {}) {
+  const raw = env.SESSION_IDLE_MINUTES;
+  if (raw === undefined || raw === "") return 60;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > 720 || (n > 0 && n < 5))
+    throw Error("SESSION_IDLE_MINUTES must be 0 (disabled) or 5 to 720");
+  return n;
+}
+export function nextSessionExpiry({ now = new Date(), started = null,
+  expires = null, idleMinutes = 60 } = {}) {
+  if (!idleMinutes) return null;
+  const t = now instanceof Date ? now.getTime() : Date.parse(now);
+  let desired = t + idleMinutes * 60000;
+  const startMs = started ? Date.parse(started) : NaN;
+  if (Number.isFinite(startMs))
+    desired = Math.min(desired, startMs + 12 * 3600000);
+  const current = expires ? Date.parse(expires) : NaN;
+  // Rewrite at most about once a minute per session.
+  if (Number.isFinite(current) && Math.abs(current - desired) <= 60000)
+    return null;
+  return new Date(desired);
+}
 export function assertTeamScope(check, user, team) {
   check(isPlatformAdmin(user) || team === user?.team,
     "Workspace administrators can only manage their own workspace", 403);

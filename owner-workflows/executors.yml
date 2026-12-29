@@ -5,7 +5,7 @@
 # paste this content, commit to main. Until that copy exists, the
 # pentest/computer/relay/ssh-winrm executor tests run only locally.
 # See docs/owner-workflow-pack.md.
-name: Executor tests
+name: Executor tests and dependency audit
 
 on:
   push:
@@ -16,6 +16,14 @@ on:
       - "relay-agent/**"
       - "ssh-winrm-executor/**"
       - ".github/workflows/executors.yml"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - "cloudflare/package.json"
+      - "cloudflare/package-lock.json"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - "cloudflare/package.json"
+      - "cloudflare/package-lock.json"
   pull_request:
     branches: [main]
     paths:
@@ -24,6 +32,14 @@ on:
       - "relay-agent/**"
       - "ssh-winrm-executor/**"
       - ".github/workflows/executors.yml"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - "cloudflare/package.json"
+      - "cloudflare/package-lock.json"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - "cloudflare/package.json"
+      - "cloudflare/package-lock.json"
   workflow_dispatch:
 
 permissions:
@@ -48,6 +64,8 @@ jobs:
           - ssh-winrm-executor
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -57,3 +75,28 @@ jobs:
       - name: Run ${{ matrix.executor }} tests
         working-directory: ${{ matrix.executor }}
         run: npm test
+
+  dependency-audit:
+    # Active ci.yml audits only platform production dependencies
+    # (--omit=dev). This job also audits platform devDependencies and
+    # the cloudflare tree. --package-lock-only audits the committed
+    # lockfiles without installing anything, so no dependency install
+    # scripts run. A high/critical advisory fails the job on purpose.
+    name: Dependency audit (platform incl. dev, cloudflare)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit platform dependencies including devDependencies
+        working-directory: platform
+        run: npm audit --package-lock-only --audit-level=high
+      - name: Audit cloudflare dependencies
+        working-directory: cloudflare
+        run: npm audit --package-lock-only --audit-level=high

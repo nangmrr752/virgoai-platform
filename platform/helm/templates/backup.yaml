@@ -54,7 +54,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: pg-backup
-              image: {{ if .Values.backup.offsite.enabled }}{{ required "backup.toolsImage required" .Values.backup.toolsImage | quote }}{{ else }}{{ .Values.backup.image | quote }}{{ end }}
+              image: {{ if .Values.backup.offsite.enabled }}{{ include "virgo.imageRef" (dict "image" (required "backup.toolsImage required" .Values.backup.toolsImage) "digest" .Values.backup.toolsImageDigest) | quote }}{{ else }}{{ include "virgo.imageRef" (dict "image" .Values.backup.image "digest" .Values.backup.imageDigest) | quote }}{{ end }}
               imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh

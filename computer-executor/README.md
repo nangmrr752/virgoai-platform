@@ -64,3 +64,37 @@ default (runtime must allow unprivileged user namespaces; explicit
 `COMPUTER_CHROMIUM_NO_SANDBOX=1` is operator risk acceptance) — run it
 isolated from the platform/database with a least-privilege target
 account. See `../docs/computer-agent.md`.
+
+## Token transport, expiry, scope, health (security batch 4)
+
+- The platform sends the bearer token only over **HTTPS or plain
+  HTTP to loopback**. A non-loopback `http://` executor URL is
+  refused before dispatch unless the operator sets
+  `COMPUTER_EXECUTOR_ALLOW_INSECURE_HTTP=1` on the platform, explicitly accepting cleartext
+  token transport on a trusted private network (e.g. a container
+  network service name). Prefer HTTPS/a loopback sidecar.
+- Failed auth is rate-limited per source address (20 failures /
+  60s → `429` + `Retry-After`, per executor process).
+- Optional `COMPUTER_EXECUTOR_TOKEN_EXPIRES_AT` (ISO 8601) in the executor
+  environment: past expiry — or an unparseable value — fails
+  closed. Rotation = set the new token (and expiry) on platform
+  and executor and restart/redeploy; no dual-token overlap.
+- Optional `COMPUTER_EXECUTOR_TOKEN_SCOPE` in the executor environment: a
+  comma-separated allowlist of operations this token may run
+  (tool names, e.g. `browser.observe,browser.navigate`). Unset allows every operation the executor
+  otherwise permits; anything not listed is `403`.
+- `GET /health` unauthenticated returns only `{"ok":true}`;
+  configuration detail requires the bearer token.
+- Job responses report `executor: {version, image_digest}`.
+  Set `VIRGO_EXECUTOR_IMAGE_DIGEST=sha256:<64 hex>` (and optionally
+  `VIRGO_EXECUTOR_VERSION`) in the executor environment from the
+  deployed image so the platform record can be compared with the
+  signed provenance manifest. This is self-reported, not an
+  attestation — a compromised executor can lie.
+
+Concurrency is bounded: at most `COMPUTER_EXECUTOR_MAX_QUEUE`
+(default 4, max 16) running+waiting jobs; excess is refused `429`
+before the signed approval nonce is consumed, so the platform may
+retry the same approved job. RFB desktop parsing is capped
+(framebuffer ≤3840×2160, name/cut-text/rectangle/buffer limits in
+`desktop.js` `RFB_LIMITS`).

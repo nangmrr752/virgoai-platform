@@ -1,5 +1,6 @@
 import { connectionIssue } from "./gateway.mjs";
 import { isPlatformAdmin } from "./access.mjs";
+import { executorEndpoint } from "./executor-transport.mjs";
 import { randomUUID } from "node:crypto";
 const config = process.env;
 const encode = encodeURIComponent;
@@ -8,6 +9,8 @@ function requireValue(ok, message, status = 400) {
 }
 function endpoint(base, path) {
   const url = new URL(base.replace(/\/$/, "") + path);
+  requireValue(!url.username && !url.password,
+    "Configure a credential-free endpoint");
   requireValue(
     url.protocol === "https:" ||
       ["localhost", "127.0.0.1", "host.docker.internal", "ollama"].includes(
@@ -177,11 +180,16 @@ export function integrations(
           registry: { registry: "docker.io", repository: "virgo/preview" },
           options: { tag: "test-" + randomUUID(), push: false },
         });
-      result = await call(
-        endpoint(
+      let coderEndpoint;
+      try {
+        coderEndpoint = executorEndpoint(
           config.CODER_EXECUTOR_URL,
           "/v1/" + (action === "build" ? "docker/build" : action),
-        ),
+          { name: "CODER_EXECUTOR_URL", env: config,
+            insecureVar: "CODER_EXECUTOR_ALLOW_INSECURE_HTTP" });
+      } catch (e) { requireValue(false, e.message, 503); }
+      result = await call(
+        coderEndpoint,
         config.CODER_EXECUTOR_TOKEN,
         action === "preview" ? { html: content } : payload,
         "POST",

@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -r computer && useradd -r -g computer -d /tmp computer
 WORKDIR /app
-COPY package.json server.js browser.js desktop.js terminal.js ./
+COPY package.json server.js browser.js desktop.js terminal.js guard.js ./
 ENV NODE_ENV=production PORT=8792 HOME=/tmp \
     CHROMIUM_PATH=/usr/bin/chromium
 USER computer

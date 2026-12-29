@@ -7,6 +7,11 @@ import { Download, Clock3, MessagesSquare, SquareKanban, ExternalLink, RefreshCw
 import "./incident-response.css";
 
 const date = (value) => (value ? fmtDate(value) : "—");
+// Only https external links are ever rendered as hrefs.
+const safeHref = (value) => {
+  try { const u = new URL(value); return u.protocol === "https:" ? u.href : null; }
+  catch { return null; }
+};
 const local = (value) =>
   value
     ? new Date(Date.parse(value) - new Date(value).getTimezoneOffset() * 60000)
@@ -586,8 +591,8 @@ function Integrations({ detail: d, api, refresh }) {
       {note && <small role="status">{note}</small>}
       <div className="row wrap">
         <MessagesSquare size={16} />
-        {links.slack.permalink ? (
-          <a href={links.slack.permalink} target="_blank" rel="noreferrer">
+        {safeHref(links.slack.permalink) ? (
+          <a href={safeHref(links.slack.permalink)} target="_blank" rel="noreferrer">
             Slack thread <ExternalLink size={13} />
           </a>
         ) : (
@@ -604,7 +609,7 @@ function Integrations({ detail: d, api, refresh }) {
         <SquareKanban size={16} />
         {links.jira.key ? (
           <>
-            <a href={links.jira.url} target="_blank" rel="noreferrer">
+            <a href={safeHref(links.jira.url) || undefined} target="_blank" rel="noreferrer">
               {links.jira.key} <ExternalLink size={13} />
             </a>
             <small>

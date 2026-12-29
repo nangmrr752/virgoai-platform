@@ -511,9 +511,14 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
     language:r.language||r.detail?.language||"en",
     delivered_at:r.delivered_at||r.created_at,
     read_at:r.read_at||null,unread:!r.read_at});
-  const pubChannel=c=>({id:Number(c.id),name:c.name,kind:c.kind,
-    destination:c.destination,credential_ref:c.credential_ref,
-    credential_present:c.kind==="email"?
+  // Brief destinations + credential refs/presence are admin-only
+  // (security batch 4); non-admin Operations viewers see that a
+  // channel exists and its delivery status, not where it sends.
+  const pubChannel=(c,admin=false)=>({id:Number(c.id),name:c.name,
+    kind:c.kind,
+    destination:admin?c.destination:null,
+    credential_ref:admin?c.credential_ref:null,
+    credential_present:!admin?null:c.kind==="email"?
       !!(process.env[`${c.credential_ref}_HOST`]&&
          process.env[`${c.credential_ref}_FROM`]):
       !!process.env[c.credential_ref],
@@ -522,13 +527,17 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
     approved_at:c.approved_at,last_test_at:c.last_test_at,
     last_test_status:c.last_test_status,created_at:c.created_at,
     updated_at:c.updated_at});
-  const pubDelivery=d=>({id:Number(d.id),channel_id:Number(d.channel_id),
+  const redactRefs=(text,admin)=>admin||!text?text:
+    String(text).replace(/BRIEF_CREDENTIAL_[A-Z0-9_]+/g,
+      "BRIEF_CREDENTIAL_[hidden]");
+  const pubDelivery=(d,admin=false)=>({id:Number(d.id),
+    channel_id:Number(d.channel_id),
     channel_name:d.channel_name||null,kind:d.kind||null,
     brief_id:d.brief_id==null?null:Number(d.brief_id),trigger:d.trigger,
     status:d.status,attempts:d.attempts,next_retry_at:d.next_retry_at,
-    response_status:d.response_status,error:d.error,
+    response_status:d.response_status,error:redactRefs(d.error,admin),
     created_at:d.created_at,sent_at:d.sent_at});
-  async function deliveryState(team){
+  async function deliveryState(team,admin=false){
     const [channels,deliveries]=await Promise.all([
       safe(rows(`select * from brief_delivery_channels
         where team=$1 order by id desc limit 50`,team)),
@@ -537,8 +546,8 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
         join brief_delivery_channels c on c.id=d.channel_id
         where d.team=$1 order by d.id desc limit 50`,team)),
     ]);
-    return {channels:channels.map(pubChannel),
-      deliveries:deliveries.map(pubDelivery)};
+    return {channels:channels.map(c=>pubChannel(c,admin)),
+      deliveries:deliveries.map(d=>pubDelivery(d,admin))};
   }
   async function attemptDelivery(delivery){
     const claimed=await one(`update brief_deliveries
@@ -621,14 +630,14 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
     for(const delivery of due)await attemptDelivery(delivery);
     return due.length;
   }
-  async function state(team,person=null){
+  async function state(team,person=null,admin=false){
     const [briefs,sched,delivery]=await Promise.all([
       safe(rows(`select b.*,r.read_at from weekly_briefs b
         left join weekly_brief_reads r
           on r.brief_id=b.id and r.person=$2
         where b.team=$1 order by b.id desc limit 20`,team,person)),
       safe(rows(`select * from weekly_brief_schedules where team=$1`,team)),
-      deliveryState(team),
+      deliveryState(team,admin),
     ]);
     const s=sched[0],out=briefs.map(pub);
     return {briefs:out,...delivery,
@@ -638,7 +647,8 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
         minute:s.minute||0,timezone:s.timezone||"UTC",
         language:s.language||"en",window_days:s.window_days,
         next_run_at:s.next_run_at,last_run_at:s.last_run_at,
-        last_status:s.last_status||null,last_error:s.last_error||null}:null};
+        last_status:s.last_status||null,
+        last_error:redactRefs(s.last_error,admin)||null}:null};
   }
   app.get(base,allow("Operations"),async(req,res)=>{
     const format=req.query.format;
@@ -657,13 +667,13 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
       return res.send(format==="md"?renderMarkdown(pub(row),req.query.language):
         JSON.stringify(pub(row),null,2));
     }
-    const s=await state(req.user.team,req.user.id);
+    const s=await state(req.user.team,req.user.id,req.user.role==="admin");
     s.admin=req.user.role==="admin";
     res.json(s);
   });
   app.post(base,allow("Operations"),async(req,res)=>{
     const action=req.body?.action,team=req.user.team;
-    const reply=async(extra={})=>{const s=await state(team,req.user.id);
+    const reply=async(extra={})=>{const s=await state(team,req.user.id,req.user.role==="admin");
       s.admin=req.user.role==="admin";return res.json({...extra,...s});};
     if(action==="generate"){
       const windowDays=Math.max(1,Math.min(30,
@@ -675,7 +685,7 @@ export function installWeeklyBrief(app,{one,rows,allow,check,event,
       await event(req,"Operations",
         `AI operations daily brief generated (${row.source}, ${windowDays}d window, `+
         `health ${row.detail.health.score}/100)`);
-      return res.status(201).json({...await state(team,req.user.id),
+      return res.status(201).json({...await state(team,req.user.id,req.user.role==="admin"),
         admin:req.user.role==="admin",created:Number(row.id),
         source:row.source});
     }

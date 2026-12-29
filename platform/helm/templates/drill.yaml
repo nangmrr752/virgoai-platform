@@ -29,7 +29,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: drill
-              image: {{ required "backup.toolsImage required" .Values.backup.toolsImage | quote }}
+              image: {{ include "virgo.imageRef" (dict "image" (required "backup.toolsImage required" .Values.backup.toolsImage) "digest" .Values.backup.toolsImageDigest) | quote }}
               securityContext:
                 readOnlyRootFilesystem: true
                 allowPrivilegeEscalation: false

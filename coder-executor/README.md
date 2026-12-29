@@ -75,3 +75,30 @@ Set CODER_PREVIEW_ENABLED=1 and restart the executor. Authenticated POST /v1/pre
 ## Unit tests
 
 Run `npm test` from this directory with Node.js 22 or newer. The tests verify provider/repository allowlisting, branch-prefix enforcement, workspace path validation and symlink rejection, the registry allowlist and private-IP rejection, digest-pinned Dockerfile enforcement, push/login gating, git environment scrubbing, named-container timeout cleanup, and the non-root image user. They do not replace integration tests against a disposable Docker host.
+
+## Token transport, expiry, scope, health (security batch 4)
+
+- The platform sends the bearer token only over **HTTPS or plain
+  HTTP to loopback**. A non-loopback `http://` executor URL is
+  refused before dispatch unless the operator sets
+  `CODER_EXECUTOR_ALLOW_INSECURE_HTTP=1` on the platform, explicitly accepting cleartext
+  token transport on a trusted private network (e.g. a container
+  network service name). Prefer HTTPS/a loopback sidecar.
+- Failed auth is rate-limited per source address (20 failures /
+  60s → `429` + `Retry-After`, per executor process).
+- Optional `CODER_EXECUTOR_TOKEN_EXPIRES_AT` (ISO 8601) in the executor
+  environment: past expiry — or an unparseable value — fails
+  closed. Rotation = set the new token (and expiry) on platform
+  and executor and restart/redeploy; no dual-token overlap.
+- Optional `CODER_EXECUTOR_TOKEN_SCOPE` in the executor environment: a
+  comma-separated allowlist of operations this token may run
+  (`validate`, `preview`, `docker-build`, `docker-status`). Unset allows every operation the executor
+  otherwise permits; anything not listed is `403`.
+- `GET /health` unauthenticated returns only `{"ok":true}`;
+  configuration detail requires the bearer token.
+- Job responses report `executor: {version, image_digest}`.
+  Set `VIRGO_EXECUTOR_IMAGE_DIGEST=sha256:<64 hex>` (and optionally
+  `VIRGO_EXECUTOR_VERSION`) in the executor environment from the
+  deployed image so the platform record can be compared with the
+  signed provenance manifest. This is self-reported, not an
+  attestation — a compromised executor can lie.

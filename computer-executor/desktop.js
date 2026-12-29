@@ -78,20 +78,51 @@ export async function closeDesktop() {
 }
 
 // Minimal RFB 3.8 client: security None, Raw encoding only.
-class Rfb {
+// Parser caps (security batch 4): the VNC server is inside the
+// isolated sidecar, but a compromised/misconfigured desktop must
+// not be able to exhaust executor memory with a giant framebuffer,
+// desktop name, cut-text or rectangle flood. Every length the
+// server declares is checked against these bounds before it is
+// read, and the receive buffer itself is capped.
+export const RFB_LIMITS = {
+  maxWidth: 3840, maxHeight: 2160,
+  maxPixels: 3840 * 2160,
+  maxNameBytes: 1024,
+  maxSecurityTypes: 32,
+  maxCutTextBytes: 1048576,
+  maxRects: 1024,
+  // One update may repaint at most twice the framebuffer (overlap
+  // margin); pixel data is hashed in chunks, never buffered whole.
+  maxUpdatePixelFactor: 2,
+  maxNonFrameMessages: 1000,
+  maxBufferedBytes: 8388608,
+  maxReadBytes: 8388608,
+};
+export class Rfb {
   constructor(sock) { this.sock = sock; this.buf = Buffer.alloc(0);
-    this.waiters = [];
-    sock.on("data", (d) => { this.buf = Buffer.concat([this.buf, d]);
+    this.waiters = []; this.failed = null;
+    sock.on("data", (d) => {
+      if (this.failed) return;
+      if (this.buf.length + d.length > RFB_LIMITS.maxBufferedBytes) {
+        const e = Error("RFB receive buffer cap exceeded; refusing");
+        this.fail(e); this.sock.destroy?.(e); return;
+      }
+      this.buf = Buffer.concat([this.buf, d]);
       this.pump(); });
     sock.on("error", (e) => this.fail(e));
     sock.on("close", () => this.fail(Error("VNC connection closed"))); }
-  fail(e) { for (const w of this.waiters.splice(0)) w.rej(e); }
+  fail(e) { if (!this.failed) this.failed = e;
+    for (const w of this.waiters.splice(0)) w.rej(this.failed); }
   pump() { while (this.waiters.length &&
       this.buf.length >= this.waiters[0].n) {
       const w = this.waiters.shift();
       const out = this.buf.subarray(0, w.n);
       this.buf = this.buf.subarray(w.n); w.res(out); } }
   read(n) { return new Promise((res, rej) => {
+    if (!Number.isInteger(n) || n < 0 ||
+        n > RFB_LIMITS.maxReadBytes)
+      return rej(Error(`RFB read length ${n} exceeds parser cap`));
+    if (this.failed) return rej(this.failed);
     this.waiters.push({ n, res, rej }); this.pump(); }); }
   write(b) { this.sock.write(b); }
   async connect() {
@@ -100,6 +131,8 @@ class Rfb {
     this.write(Buffer.from("RFB 003.008\n"));
     const n = (await this.read(1))[0];
     if (!n) throw Error("VNC server refused connection");
+    if (n > RFB_LIMITS.maxSecurityTypes)
+      throw Error("RFB security-type count exceeds parser cap");
     const types = [...await this.read(n)];
     if (!types.includes(1))
       throw Error("VNC server requires authentication; " +
@@ -110,7 +143,15 @@ class Rfb {
     this.write(Buffer.from([1])); // ClientInit: shared
     const init = await this.read(24);
     this.width = init.readUInt16BE(0); this.height = init.readUInt16BE(2);
+    if (!this.width || !this.height ||
+        this.width > RFB_LIMITS.maxWidth ||
+        this.height > RFB_LIMITS.maxHeight ||
+        this.width * this.height > RFB_LIMITS.maxPixels)
+      throw Error(`RFB framebuffer ${this.width}x${this.height} ` +
+        "exceeds parser cap");
     const nameLen = init.readUInt32BE(20);
+    if (nameLen > RFB_LIMITS.maxNameBytes)
+      throw Error("RFB desktop name length exceeds parser cap");
     this.name = (await this.read(nameLen)).toString("utf8").slice(0, 120);
     // SetPixelFormat: 32bpp, depth 24, little-endian, true-colour.
     const pf = Buffer.alloc(20); pf[0] = 0;
@@ -133,20 +174,39 @@ class Rfb {
     const req = Buffer.alloc(10); req[0] = 3; req[1] = 0;
     req.writeUInt16BE(this.width, 6); req.writeUInt16BE(this.height, 8);
     this.write(req);
+    let nonFrame = 0;
     for (;;) {
       const type = (await this.read(1))[0];
-      if (type === 2) continue; // Bell
-      if (type === 3) { const h = await this.read(7);
-        await this.read(h.readUInt32BE(3)); continue; } // ServerCutText
+      if (type === 2 || type === 3) {
+        if (++nonFrame > RFB_LIMITS.maxNonFrameMessages)
+          throw Error("RFB non-frame message flood refused");
+        if (type === 2) continue; // Bell
+        const h = await this.read(7);
+        const cutLen = h.readUInt32BE(3);
+        if (cutLen > RFB_LIMITS.maxCutTextBytes)
+          throw Error("RFB ServerCutText length exceeds parser cap");
+        await this.read(cutLen); continue;
+      }
       if (type !== 0) throw Error(`Unexpected RFB message ${type}`);
       const head = await this.read(3);
       const rects = head.readUInt16BE(1);
+      if (rects > RFB_LIMITS.maxRects)
+        throw Error("RFB rectangle count exceeds parser cap");
       const hash = crypto.createHash("sha256"); let bytes = 0;
+      const maxPixels = this.width * this.height *
+        RFB_LIMITS.maxUpdatePixelFactor;
+      let pixels = 0;
       for (let i = 0; i < rects; i++) {
         const r = await this.read(12);
+        const x = r.readUInt16BE(0), y = r.readUInt16BE(2);
         const w = r.readUInt16BE(4), h = r.readUInt16BE(6);
         const encoding = r.readInt32BE(8);
         if (encoding !== 0) throw Error("Non-raw RFB encoding refused");
+        if (x + w > this.width || y + h > this.height)
+          throw Error("RFB rectangle outside framebuffer refused");
+        pixels += w * h;
+        if (pixels > maxPixels)
+          throw Error("RFB framebuffer update size exceeds parser cap");
         let left = w * h * 4;
         while (left > 0) {
           const chunk = await this.read(Math.min(left, 262144));

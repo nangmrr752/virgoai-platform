@@ -1,4 +1,12 @@
 image: virgo:local
+# Optional digest pinning (recommended for production): set to the
+# sha256:<64 hex> digest of the exact image you built/verified, e.g.
+# from `docker buildx imagetools inspect <image>`. When set, any tag on
+# `image` is ignored and the pod runs image@digest, so a moved tag can
+# never change what runs. Empty = use `image` exactly as written
+# (which may itself be repo@sha256:...). Never copy a digest you have
+# not verified against your registry/build.
+imageDigest: ""
 imagePullPolicy: IfNotPresent
 existingSecret: virgo-config
 resources:
@@ -34,6 +42,10 @@ podDisruptionBudget:
 backup:
   enabled: false
   image: postgres:17-bookworm
+  # Same digest-pinning contract as imageDigest, for the backup and
+  # tools images.
+  imageDigest: ""
+  toolsImageDigest: ""
   schedule: "0 2 * * *"
   retentionDays: 14
   toolsImage: ""
@@ -76,3 +88,45 @@ metrics:
   annotations: false
   serviceMonitor: false
   rules: false
+
+# Opt-in NetworkPolicy for the server pods (default deny ingress and
+# egress). Disabled by default because the correct peers are
+# cluster-specific: enabling it without listing your ingress
+# controller, PostgreSQL and model endpoints will cut the app off.
+# Requires a CNI that enforces NetworkPolicy. Example:
+#   networkPolicy:
+#     enabled: true
+#     ingress:
+#       from:
+#         - namespaceSelector:
+#             matchLabels: { kubernetes.io/metadata.name: ingress-nginx }
+#     egress:
+#       to:
+#         - namespaceSelector:
+#             matchLabels: { kubernetes.io/metadata.name: data }
+#       ports:
+#         - { port: 5432, protocol: TCP }   # PostgreSQL
+#         - { port: 11434, protocol: TCP }  # model server
+#         - { port: 443, protocol: TCP }    # IdP / webhooks, if used
+networkPolicy:
+  enabled: false
+  dns:
+    enabled: true
+    namespace: kube-system
+    podSelectorLabels:
+      k8s-app: kube-dns
+  ingress:
+    # Peers allowed to reach the HTTP port (3080). Empty = deny all.
+    from: []
+    # Peers allowed to reach the metrics port. Empty = deny all.
+    metricsFrom: []
+  egress:
+    # Peers + ports for application egress (database, model, ...).
+    # Both must be set for the rule to render.
+    to: []
+    ports: []
+  # Raw extra rules, appended verbatim (list of NetworkPolicy
+  # ingress/egress rule objects) for cases the fields above cannot
+  # express, e.g. ipBlock peers.
+  additionalIngressRules: []
+  additionalEgressRules: []

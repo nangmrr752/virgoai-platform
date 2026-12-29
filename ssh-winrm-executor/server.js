@@ -22,6 +22,8 @@ import { lookup } from "node:dns/promises";
 import { pathToFileURL } from "node:url";
 import { SSH_PROFILES, WINRM_PROFILES } from "./profiles.js";
 import { ntlmType1, ntlmType3, parseNtlmType2 } from "./ntlm.js";
+import { createExecutorGuard, createAdmission, contentLengthExceeds,
+  sendAuthFailure } from "./guard.js";
 
 export { SSH_PROFILES, WINRM_PROFILES };
 const HOST_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
@@ -601,10 +603,6 @@ export async function runJob(body, opts = {}) {
   return job.protocol === "ssh" ?
     runSsh(job, credential, opts) : runWinrm(job, credential, opts);
 }
-const equalSecret = (a, b) => {
-  const x = Buffer.from(String(a || "")), y = Buffer.from(String(b || ""));
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
-};
 const send = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store" });
@@ -620,12 +618,25 @@ async function readBody(req) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-let running = 0;
+const guard = createExecutorGuard({
+  getToken: () => process.env.SSH_WINRM_EXECUTOR_TOKEN || "",
+  getScope: () => process.env.SSH_WINRM_EXECUTOR_TOKEN_SCOPE || "",
+  getExpiresAt: () =>
+    process.env.SSH_WINRM_EXECUTOR_TOKEN_EXPIRES_AT || "",
+  defaultVersion: "ssh-winrm-executor-0.2.0" });
+// Bounded concurrency with the slot reserved synchronously BEFORE
+// the body is read: previously the check ran before readBody and
+// the increment after it, so any number of concurrent slow bodies
+// passed the check and then queued without bound.
+const admission = createAdmission(() =>
+  clamp(process.env.SSH_WINRM_MAX_CONCURRENT, 1, 8, 2));
 export const server = http.createServer(async (req, res) => {
   const env = process.env;
   const enabled = env.SSH_WINRM_EXECUTOR_ENABLED === "1";
   try {
-    if (req.method === "GET" && req.url === "/health")
+    if (req.method === "GET" && req.url === "/health") {
+      if (guard.authenticate(req, { countFailure: false }))
+        return send(res, 200, { ok: true });
       return send(res, 200, { ok: true, enabled, stub: false,
         version: "ssh-winrm-executor-0.2.0",
         ssh_profiles: Object.keys(SSH_PROFILES),
@@ -634,26 +645,34 @@ export const server = http.createServer(async (req, res) => {
           .split(",").filter(Boolean).length,
         credential_bindings_configured:
           Boolean(String(env.SSH_WINRM_CREDENTIAL_BINDINGS || "").trim()),
-        winrm_basic_allowed: env.SSH_WINRM_ALLOW_BASIC === "1" });
+        winrm_basic_allowed: env.SSH_WINRM_ALLOW_BASIC === "1",
+        executor: guard.provenance() });
+    }
     if (req.method !== "POST" || req.url !== "/v1/run")
       return send(res, 404, { error: "not found" });
-    if (!env.SSH_WINRM_EXECUTOR_TOKEN ||
-        !equalSecret(req.headers.authorization,
-          "Bearer " + env.SSH_WINRM_EXECUTOR_TOKEN))
-      return send(res, 401, { error: "unauthorized" });
+    const authFailure = guard.authenticate(req);
+    if (authFailure) return sendAuthFailure(res, send, authFailure);
     if (!enabled)
       return send(res, 503, { error: "SSH_WINRM_EXECUTOR_ENABLED is not 1" });
-    const maxConcurrent = clamp(env.SSH_WINRM_MAX_CONCURRENT, 1, 8, 2);
-    if (running >= maxConcurrent)
+    if (!admission.tryAcquire())
       return send(res, 429, { error: "executor concurrency limit reached" });
-    const body = await readBody(req);
-    running++;
-    try { return send(res, 200, await runJob(body, { env })); }
-    finally { running--; }
+    try {
+      if (contentLengthExceeds(req, 65536))
+        return send(res, 413, { error: "Request body too large" });
+      const body = await readBody(req);
+      const scopeFailure = guard.authorizeScope(
+        `${clean(body?.protocol, 20).toLowerCase()}:` +
+        clean(body?.profile, 80));
+      if (scopeFailure) return sendAuthFailure(res, send, scopeFailure);
+      const result = await runJob(body, { env });
+      return send(res, 200, { ...result, executor: guard.provenance() });
+    } finally { admission.release(); }
   } catch (e) {
     return send(res, e.status || 400, { error: redact(e.message, 500) });
   }
 });
+server.headersTimeout = 10000;
+server.requestTimeout = 180000;
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT || 8793);
   server.listen(port, process.env.BIND || "127.0.0.1", () =>

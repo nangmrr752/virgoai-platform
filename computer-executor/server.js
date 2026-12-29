@@ -16,9 +16,25 @@ import { pathToFileURL } from "node:url";
 import { runBrowserJob, browserAvailable, urlAllowed, effectiveAllowlist, closeBrowser } from "./browser.js";
 import { runDesktopJob, desktopAvailable, closeDesktop } from "./desktop.js";
 import { runTerminalJob } from "./terminal.js";
+import { createExecutorGuard, createAdmission, contentLengthExceeds,
+  sendAuthFailure } from "./guard.js";
 
 const PORT = Number(process.env.PORT || 8792);
-const TOKEN = process.env.COMPUTER_EXECUTOR_TOKEN || "";
+// Token/scope/expiry read per request so rotation needs no code
+// change and tests can set env after import.
+const guard = createExecutorGuard({
+  getToken: () => process.env.COMPUTER_EXECUTOR_TOKEN || "",
+  getScope: () => process.env.COMPUTER_EXECUTOR_TOKEN_SCOPE || "",
+  getExpiresAt: () =>
+    process.env.COMPUTER_EXECUTOR_TOKEN_EXPIRES_AT || "",
+  defaultVersion: "computer-executor-0.2.0" });
+// Bounded queue: browser/desktop jobs serialize internally, so cap
+// running+waiting jobs here and refuse excess with 429 BEFORE the
+// signed approval nonce is consumed (the platform may retry the
+// same approved job). Terminal jobs share the same bound.
+const admission = createAdmission(() => Math.max(1, Math.min(16,
+  Number.parseInt(process.env.COMPUTER_EXECUTOR_MAX_QUEUE || "4", 10)
+    || 4)));
 const ENABLED = process.env.COMPUTER_ACTIONS_ENABLED === "1";
 export const MODE = process.env.COMPUTER_EXECUTOR_MODE === "stub" ? "stub" : "real";
 const ALLOW_HOSTS = (process.env.COMPUTER_ALLOWED_HOSTS || "")
@@ -163,33 +179,49 @@ async function readBody(req) {
 }
 export const server = http.createServer(async (req, res) => {
   try {
-    if (req.method === "GET" && req.url === "/health")
+    if (req.method === "GET" && req.url === "/health") {
+      // Unauthenticated health is minimal; config detail needs the
+      // bearer token.
+      if (guard.authenticate(req, { countFailure: false }))
+        return send(res, 200, { ok: true });
       return send(res, 200, { ok: true, enabled: ENABLED, mode: MODE,
         stub: MODE === "stub", browser_available: browserAvailable(), desktop_available: desktopAvailable(),
         tools: TOOLS, allowlist_hosts: ALLOW_HOSTS.length,
         signing_configured: signingKey().length >= 32,
-        chromium_sandbox: process.env.COMPUTER_CHROMIUM_NO_SANDBOX !== "1" });
+        chromium_sandbox: process.env.COMPUTER_CHROMIUM_NO_SANDBOX !== "1",
+        executor: guard.provenance() });
+    }
     if (req.method !== "POST" || req.url !== "/v1/run")
       return send(res, 404, { error: "not found" });
-    if (!TOKEN || !equalSecret(req.headers.authorization, "Bearer " + TOKEN))
-      return send(res, 401, { error: "unauthorized" });
+    const authFailure = guard.authenticate(req);
+    if (authFailure) return sendAuthFailure(res, send, authFailure);
     if (!ENABLED)
       return send(res, 503, { error: "COMPUTER_ACTIONS_ENABLED is not 1" });
+    if (contentLengthExceeds(req, 65536))
+      return send(res, 413, { error: "Request body too large" });
     const body = await readBody(req);
     assertJob(body);
-    verifyApproval(body);
-    if (MODE === "stub") return send(res, 200, simulate(body));
-    if (body.tool.startsWith("browser."))
-      return send(res, 200, await runBrowserJob(body));
-    if (body.tool.startsWith("desktop."))
-      return send(res, 200, await runDesktopJob(body));
-    if (body.tool.startsWith("terminal."))
-      return send(res, 200, await runTerminalJob(body));
-    return send(res, 501, { error: `${body.tool} is not implemented` });
+    const scopeFailure = guard.authorizeScope(body.tool);
+    if (scopeFailure) return sendAuthFailure(res, send, scopeFailure);
+    if (!admission.tryAcquire())
+      return send(res, 429, { error: "executor queue full; retry later" });
+    try {
+      verifyApproval(body);
+      const result = MODE === "stub" ? simulate(body)
+        : body.tool.startsWith("browser.") ? await runBrowserJob(body)
+        : body.tool.startsWith("desktop.") ? await runDesktopJob(body)
+        : body.tool.startsWith("terminal.") ? await runTerminalJob(body)
+        : null;
+      if (!result)
+        return send(res, 501, { error: `${body.tool} is not implemented` });
+      return send(res, 200, { ...result, executor: guard.provenance() });
+    } finally { admission.release(); }
   } catch (e) {
     return send(res, e.status || 400, { error: redact(e.message, 300) });
   }
 });
+server.headersTimeout = 10000;
+server.requestTimeout = 300000;
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const sig of ["SIGTERM", "SIGINT"])
     process.on(sig, async () => { await closeBrowser(); await closeDesktop(); process.exit(0); });

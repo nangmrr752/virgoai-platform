@@ -18,8 +18,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write
-  actions: read
 
 concurrency:
   group: codeql-${{ github.workflow }}-${{ github.ref }}
@@ -30,8 +28,18 @@ jobs:
     name: Analyze (javascript-typescript)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # security-events: write is required by the analyze step to upload
+    # results; it is scoped to this job only. JavaScript/TypeScript
+    # analysis parses code without executing it (autobuild is a no-op),
+    # so the write token is not exposed to repository code execution.
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:

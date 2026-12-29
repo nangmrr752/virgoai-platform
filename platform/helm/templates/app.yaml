@@ -71,7 +71,7 @@ spec:
       {{- end }}
       containers:
         - name: virgo
-          image: {{ .Values.image | quote }}
+          image: {{ include "virgo.imageRef" (dict "image" .Values.image "digest" .Values.imageDigest) | quote }}
           imagePullPolicy: {{ .Values.imagePullPolicy | default "IfNotPresent" }}
           securityContext:
             runAsNonRoot: true

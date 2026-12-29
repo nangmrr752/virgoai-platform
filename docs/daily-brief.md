@@ -80,7 +80,9 @@ approve it before test, manual or scheduled delivery can use it.
 - **Email** — destination is 1–10 recipient addresses. The reference
   names a prefix: set `<REF>_HOST`, `<REF>_FROM` and optionally
   `<REF>_PORT` (default 587), `<REF>_USER`, `<REF>_SECURITY`
-  (`tls`, `starttls` or `none`) and `<REF>` itself for the SMTP password.
+  (`tls` or `starttls`; `none` sends in plaintext and is refused unless
+  `<REF>_ALLOW_PLAINTEXT=1` explicitly allows it) and `<REF>` itself for
+  the SMTP password.
 - **Slack** — destination is `#channel` or a channel id; `<REF>` holds
   the bot token. Messages are truncated to Slack limits with a note that
   the full brief stays in Virgo.
@@ -89,8 +91,11 @@ approve it before test, manual or scheduled delivery can use it.
 - **Webhook** — destination is a public HTTPS URL with no credentials,
   query or fragment; private/reserved destinations are refused.
   `<REF>` holds the HMAC signing secret and Virgo sends
-  `x-virgo-signature: sha256=…` over the JSON body
-  (`event`, `title`, `language`, `markdown`, `sent_at`).
+  `x-virgo-timestamp: <unix seconds>` plus
+  `x-virgo-signature: sha256=…`, the HMAC-SHA256 of
+  `<timestamp>.<JSON body>` (`event`, `title`, `language`, `markdown`,
+  `sent_at`), so receivers can reject replayed deliveries outside a
+  freshness window.
 
 Each channel has its own English/Khmer language. Approved enabled
 channels receive scheduled briefs automatically; administrators can

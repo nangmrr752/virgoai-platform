@@ -12,6 +12,7 @@
 import { many } from "./text.mjs";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import {verifyDispatchProvenance} from "./executor-provenance.mjs";
+import {executorEndpoint,executorIdentity} from "./executor-transport.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
 const canonicalJob=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
@@ -533,6 +534,15 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       if(!url||!token||signingKey.length<32)
         return reply({queued:1,executed:0,
           summary:"Approved and queued — computer executor URL/token/signing key (32+ chars) not fully configured; nothing ran on the platform host"});
+      // Refuse cleartext token transport BEFORE claiming the call,
+      // so it stays approved/queued for a fixed configuration.
+      let runEndpoint;
+      try{runEndpoint=executorEndpoint(url,"/v1/run",{
+        name:"COMPUTER_EXECUTOR_URL",
+        insecureVar:"COMPUTER_EXECUTOR_ALLOW_INSECURE_HTTP"});}
+      catch(e){return reply({queued:1,executed:0,
+        summary:"Approved and queued — "+e.message+
+          "; nothing ran on the platform host"});}
       const claimed=await one(`update computer_calls set
         status='dispatching',dispatch=$2,updated_at=now()
         where id=$1 and status in ('approved','approved_not_executed')
@@ -551,7 +561,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       await one("update computer_tasks set status='executing',updated_at=now() where id=$1",task.id);
       let payload;
       try{
-        const response=await fetch(url.replace(/\/+$/,"")+"/v1/run",{
+        const response=await fetch(runEndpoint,{
           method:"POST",redirect:"error",
           headers:{"content-type":"application/json",
             authorization:"Bearer "+token},
@@ -609,7 +619,9 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
             payload.observation.screenshot_sha256:null,
           screenshot_bytes:Number(payload.observation?.screenshot_bytes)||0,
           blocked_egress:Number(payload.observation?.blocked_egress)||0,
-          executor:target.executor_kind,call_id:Number(call.id)}),
+          executor:target.executor_kind,call_id:Number(call.id),
+          executor_version:executorIdentity(payload).version,
+          executor_image_digest:executorIdentity(payload).image_digest}),
         req.user.id);
       const result={executed:true,stub:Boolean(payload.stub),proof,
         screenshot_sha256:/^[0-9a-f]{64}$/.test(payload.observation?.screenshot_sha256||"")?
