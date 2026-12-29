@@ -1,4 +1,6 @@
 import { toolMetric } from "./metrics.mjs";
+import { pinnedFetch, isNonPublicIp } from "./outbound-fetch.mjs";
+import { isIP } from "node:net";
 import { requirePlatformAdmin } from "./access.mjs";
 // Remote MCP server registration and tool discovery (design: docs/design/mcp-tools.md).
 import { createHash } from "node:crypto";
@@ -26,11 +28,14 @@ export function serverUrl(value) {
   } catch {
     fail("Enter a valid MCP server URL");
   }
+  const host = url.hostname.replace(/^\[|\]$/g, "");
   if (!(
     url.protocol === "https:" ||
-    (url.protocol === "http:" && LOCAL_HOSTS.includes(url.hostname))
+    (url.protocol === "http:" &&
+      (LOCAL_HOSTS.includes(url.hostname) ||
+        (isIP(host) && isNonPublicIp(host))))
   ))
-    fail("MCP servers must use HTTPS, or HTTP on localhost");
+    fail("MCP servers must use HTTPS, or HTTP on a private address inside OUTBOUND_ALLOW_PRIVATE_CIDRS");
   if (url.username || url.password)
     fail("Put credentials in a token variable, not the URL");
   url.hash = "";
@@ -113,10 +118,11 @@ function parseMessages(text, contentType) {
 
 /** Minimal MCP client for the Streamable HTTP transport. */
 export class McpClient {
-  constructor(url, token, { timeout = TIMEOUT_MS } = {}) {
+  constructor(url, token, { timeout = TIMEOUT_MS, env = process.env } = {}) {
     this.url = url;
     this.token = token;
     this.timeout = timeout;
+    this.env = env;
     this.session = null;
     this.protocol = null;
     this.nextId = 1;
@@ -125,9 +131,12 @@ export class McpClient {
   async post(body, expectResponse) {
     let response;
     try {
-      response = await fetch(this.url, {
+      response = await pinnedFetch(this.url, {
         method: "POST",
         redirect: "error",
+        env: this.env,
+        label: "MCP server",
+        maxBodyBytes: MAX_RESPONSE_BYTES,
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json, text/event-stream",
@@ -136,9 +145,10 @@ export class McpClient {
           ...(this.protocol ? { "MCP-Protocol-Version": this.protocol } : {}),
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(this.timeout),
+        timeoutMs: this.timeout,
       });
     } catch (error) {
+      if (error?.code === "SSRF_GUARD") fail(error.message, 502);
       fail(
         error?.name === "TimeoutError"
           ? "MCP server timed out"
@@ -248,15 +258,19 @@ export class McpClient {
   async close() {
     if (!this.session) return;
     try {
-      await fetch(this.url, {
+      const res = await pinnedFetch(this.url, {
         method: "DELETE",
         redirect: "error",
+        env: this.env,
+        label: "MCP server",
+        maxBodyBytes: 262144,
         headers: {
           "Mcp-Session-Id": this.session,
           ...(this.token ? { Authorization: "Bearer " + this.token } : {}),
         },
-        signal: AbortSignal.timeout(5000),
+        timeoutMs: 5000,
       });
+      await res.body?.cancel();
     } catch {
       // Servers may not support explicit session termination.
     }
@@ -272,6 +286,7 @@ export async function discoverTools(server, env = process.env) {
   const client = new McpClient(
     server.url,
     server.token_env ? env[server.token_env] : null,
+    { env },
   );
   try {
     const info = await client.initialize();
@@ -502,6 +517,7 @@ async function invokeTool(rows, mcp, args, { team, source }, env, clients) {
     client = new McpClient(
       server.url,
       server.token_env ? env[server.token_env] : null,
+      { env },
     );
     await client.initialize();
     clients.set(server.id, client);

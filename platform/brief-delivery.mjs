@@ -6,10 +6,10 @@
 // it. Every attempt is recorded with retry/backoff. See
 // docs/daily-brief.md.
 import {createHmac} from "node:crypto";
-import {lookup} from "node:dns/promises";
 import {isIP} from "node:net";
 import nodemailer from "nodemailer";
-import {isPrivateIp} from "./pentest.mjs";
+import {isNonPublicIp,ipInOutboundCidrs,pinnedFetch,LOOPBACK_CIDRS}
+ from "./outbound-fetch.mjs";
 
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
@@ -53,11 +53,13 @@ export function validateBriefChannel(input={}){
   const local=host==="localhost"||host==="127.0.0.1"||host==="::1";
   if(url.username||url.password||url.search||url.hash)
    bad("webhook URL must be credential-free with no query or fragment");
-  if(url.protocol!=="https:"&&!(allowLocal&&local&&url.protocol==="http:"))
-   bad("webhook URL must be https (private endpoints belong behind the LAN relay)");
+  if(url.protocol!=="https:"&&!(url.protocol==="http:"&&
+     ((allowLocal&&local)||(isIP(host)&&ipInOutboundCidrs(host)))))
+   bad("webhook URL must be https, or http to a private address inside OUTBOUND_ALLOW_PRIVATE_CIDRS");
   if((local&&!allowLocal)||host.endsWith(".local")||host.endsWith(".internal")||
-     (isIP(host)&&isPrivateIp(host)&&!(allowLocal&&local)))
-   bad("webhook URL must use a public hostname; private endpoints belong behind the LAN relay");
+     (isIP(host)&&isNonPublicIp(host)&&!(allowLocal&&local)&&
+      !ipInOutboundCidrs(host)))
+   bad("webhook URL must use a public hostname, or a private address inside OUTBOUND_ALLOW_PRIVATE_CIDRS");
   destination=url.toString().replace(/\/$/,"");
  }
  return {kind,name,destination,credential_ref,language,
@@ -97,16 +99,6 @@ function redact(text,secret=""){
  return out.replace(/(authorization|api[_-]?key|access[_-]?token|password|secret|bot[_-]?token)["'\s:=]+[^\s"',}]+/gi,
   "$1=[redacted]");
 }
-async function assertPublicWebhook(urlText,env){
- const url=new URL(urlText),host=url.hostname.replace(/^\[|\]$/g,"");
- const allowLocal=env.BRIEF_DELIVERY_ALLOW_LOCAL==="1";
- const records=isIP(host)?[{address:host}]:
-  await lookup(host,{all:true,verbatim:true});
- if(!records.length)throw Error("DNS lookup returned no addresses");
- for(const r of records)
-  if(isPrivateIp(r.address)&&!(allowLocal&&["127.0.0.1","::1"].includes(r.address)))
-   throw Error(`Webhook resolves to private/reserved ${r.address}; private endpoints belong behind the LAN relay`);
-}
 // Deliver one prepared message. Returns {status}; throws with a redacted
 // message on failure. fetchImpl/mailImpl are injectable for fixture tests.
 export async function deliverBrief(channel,message,
@@ -140,7 +132,7 @@ export async function deliverBrief(channel,message,
   }
   if(!secret)
    throw Error(`credential_ref ${ref} is not set in the server environment`);
-  const doFetch=fetchImpl||((url,opts)=>fetch(url,opts));
+  const doFetch=fetchImpl;
   let url,headers={"content-type":"application/json","user-agent":"Virgo-BriefDelivery/1.0"},body;
   if(channel.kind==="slack"){
    url="https://slack.com/api/chat.postMessage";
@@ -153,7 +145,6 @@ export async function deliverBrief(channel,message,
     text:truncate(`${message.title}\n\n${message.body}`,3900,message.language),
     disable_web_page_preview:true});
   }else if(channel.kind==="webhook"){
-   if(!fetchImpl)await assertPublicWebhook(channel.destination,env);
    url=channel.destination;
    body=JSON.stringify({event:"brief.delivered",title:message.title,
     language:message.language,markdown:message.body,
@@ -161,8 +152,17 @@ export async function deliverBrief(channel,message,
    headers["x-virgo-signature"]="sha256="+
     createHmac("sha256",secret).update(body).digest("hex");
   }else throw Error("Unsupported channel kind");
-  const response=await doFetch(url,{method:"POST",headers,body,
-   redirect:"error",signal:AbortSignal.timeout(timeoutMs)});
+  // Pinned fetch (resolve-validate-connect, no rebinding window).
+  // Fixed vendor hosts ignore the private opt-in; the admin-set
+  // webhook may use a private endpoint inside the operator opt-in,
+  // with BRIEF_DELIVERY_ALLOW_LOCAL=1 as the loopback legacy flag.
+  const response=doFetch?await doFetch(url,{method:"POST",headers,body,
+   redirect:"error",signal:AbortSignal.timeout(timeoutMs)}):
+   await pinnedFetch(url,{method:"POST",headers,body,redirect:"error",
+    timeoutMs,maxBodyBytes:65536,label:"Brief delivery destination",
+    env:channel.kind==="webhook"?env:{},
+    allowPrivateCidrs:channel.kind==="webhook"&&
+     env.BRIEF_DELIVERY_ALLOW_LOCAL==="1"?LOOPBACK_CIDRS:null});
   const text=String(await response.text().catch(()=>"")).slice(0,4000);
   if(response.status<200||response.status>=300)
    throw Error(`${channel.kind} delivery failed with HTTP ${response.status}`);

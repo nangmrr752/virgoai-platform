@@ -24,7 +24,16 @@ Safety:
   the current page, and Chromium runs with a scrubbed environment
   and WebRTC disabled —
   pages, subresources and redirects alike. Everything else is failed
-  in the browser and counted as blocked egress.
+  in the browser and counted as blocked egress. Allowlisted hostnames
+  are resolved by the executor first (any private/reserved answer
+  refuses the job) and pinned into Chromium via
+  `--host-resolver-rules`, so DNS rebinding cannot redirect the
+  browser; WebSockets are blocked outright. The session is keyed by
+  team+target (both required inside the signed job): a different key
+  closes the browser and wipes cookies/storage. Observe never
+  returns form-field values (hidden/password/typed). A job timeout
+  closes the browser and the serial queue waits for the job to
+  really unwind before the next one starts.
 - Click/type resolve a bounded selector/element id from the approved
   exact call; typed text ≤500 chars; **password fields are refused** —
   credentials stay host-side and never enter the browser.

@@ -80,9 +80,18 @@ export function run(command, args, options = {}) {
   const { input, maxLog = MAX_LOG, timeoutMs = TIMEOUT, signal, ...spawnOptions } = options;
   if (!spawnOptions.env) spawnOptions.env = cliEnv();
   return new Promise((resolve) => {
-    const child = spawn(command, args, { ...spawnOptions, shell: false, stdio: [input ? "pipe" : "ignore", "pipe", "pipe"] });
+    // Own process group so timeout/abort kills the whole tree (git
+    // transport helpers, docker CLI children), not just the leader.
+    // The promise still only settles on the child's real close.
+    const child = spawn(command, args, { ...spawnOptions, shell: false,
+      detached: true,
+      stdio: [input ? "pipe" : "ignore", "pipe", "pipe"] });
     if (input) { child.stdin.on("error", () => {}); child.stdin.end(input); }
-    const abort = () => child.kill("SIGKILL");
+    const killTree = () => {
+      try { process.kill(-child.pid, "SIGKILL"); }
+      catch { try { child.kill("SIGKILL"); } catch {} }
+    };
+    const abort = killTree;
     if (signal?.aborted) abort();
     signal?.addEventListener("abort", abort, { once: true });
     let stdout = "", stderr = "", timedOut = false;
@@ -92,7 +101,7 @@ export function run(command, args, options = {}) {
     };
     child.stdout.on("data", (chunk) => { stdout = collect(stdout, chunk); });
     child.stderr.on("data", (chunk) => { stderr = collect(stderr, chunk); });
-    const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, timeoutMs);
+    const timer = setTimeout(() => { timedOut = true; killTree(); }, timeoutMs);
     child.on("error", (err) => { clearTimeout(timer); signal?.removeEventListener("abort", abort); resolve({ code: 127, stdout, stderr: `${stderr}\n${err.message}`, timedOut }); });
     child.on("close", (code) => { clearTimeout(timer); signal?.removeEventListener("abort", abort); resolve({ code: code ?? 1, stdout, stderr, timedOut }); });
   });
@@ -102,9 +111,22 @@ export function run(command, args, options = {}) {
 // --pull=never: the executor never pulls; the operator pre-pulls images.
 export async function dockerRun(args, options = {}, runFn = run) {
   const name = `virgo-coder-${crypto.randomUUID()}`;
-  const result = await runFn("docker", ["run", `--name=${name}`, "--pull=never", ...args], options);
+  let result;
+  try {
+    result = await runFn("docker",
+      ["run", `--name=${name}`, "--pull=never", ...args], options);
+  } catch (err) {
+    // Even a failed spawn path must not leave the named container
+    // behind; removal is awaited before the error propagates.
+    await runFn("docker", ["rm", "-f", name],
+      { timeoutMs: 15_000, env: options.env, cwd: options.cwd })
+      .catch(() => {});
+    throw err;
+  }
   if (result.timedOut || options.signal?.aborted)
-    await runFn("docker", ["rm", "-f", name], { timeoutMs: 15_000 }).catch(() => {});
+    await runFn("docker", ["rm", "-f", name],
+      { timeoutMs: 15_000, env: options.env, cwd: options.cwd })
+      .catch(() => {});
   return result;
 }
 // Hide a secret in text (an empty secret means nothing to hide — splitting on "" would mangle the text).

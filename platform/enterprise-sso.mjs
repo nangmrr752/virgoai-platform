@@ -11,6 +11,7 @@ import {createHash,createPublicKey,createVerify,randomBytes} from "node:crypto";
 import {rateLimiter,readCappedJson} from "./rate-limit.mjs";
 import express from "express";
 import {loadKey,seal,open} from "./settings.mjs";
+import {pinnedFetch} from "./outbound-fetch.mjs";
 function bad(m,s=400){throw Object.assign(Error(m),{status:s,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
 export const SSO_ROLES=["admin","developer","analyst","builder",
@@ -86,10 +87,13 @@ export function validateDiscovery(doc,issuer){
  if(Array.isArray(methods)&&!methods.includes("S256"))
   bad("IdP does not advertise PKCE S256");
  return out;}
-export async function fetchDiscovery(issuer,fetchImpl=fetch){
+export async function fetchDiscovery(issuer,fetchImpl=null){
  const url=issuer.replace(/\/$/,"")+"/.well-known/openid-configuration";
- const res=await fetchImpl(url,{headers:{accept:"application/json"},
-  redirect:"error",signal:AbortSignal.timeout(10000)});
+ const res=fetchImpl?await fetchImpl(url,{headers:{accept:"application/json"},
+  redirect:"error",signal:AbortSignal.timeout(10000)}):
+  await pinnedFetch(url,{headers:{accept:"application/json"},
+   redirect:"error",timeoutMs:10000,maxBodyBytes:262144,
+   label:"SSO discovery"});
  if(!res.ok)bad(`Discovery fetch failed (${res.status})`,502);
  return validateDiscovery(await readCappedJson(res),issuer);}
 export function authorizationUrl(discovery,{clientId,redirectUri,state,
@@ -101,7 +105,7 @@ export function authorizationUrl(discovery,{clientId,redirectUri,state,
  return u.href;}
 const jwtPart=s=>JSON.parse(Buffer.from(s,"base64url").toString("utf8"));
 export async function verifyIdToken(token,{discovery,clientId,nonce,
- fetchImpl=fetch,now=Date.now()}){
+ fetchImpl=null,now=Date.now()}){
  const parts=str(token,20000).split(".");
  if(parts.length!==3)bad("ID token is not a JWT",401);
  let head,claims;
@@ -109,9 +113,12 @@ export async function verifyIdToken(token,{discovery,clientId,nonce,
  catch{bad("ID token cannot be decoded",401);}
  if(!["RS256","ES256"].includes(head.alg))
   bad(`ID token alg ${head.alg} is not accepted (RS256/ES256 only)`,401);
- const res=await fetchImpl(discovery.jwks_uri,
+ const res=fetchImpl?await fetchImpl(discovery.jwks_uri,
   {headers:{accept:"application/json"},redirect:"error",
-   signal:AbortSignal.timeout(10000)});
+   signal:AbortSignal.timeout(10000)}):
+  await pinnedFetch(discovery.jwks_uri,
+   {headers:{accept:"application/json"},redirect:"error",
+    timeoutMs:10000,maxBodyBytes:262144,label:"SSO JWKS"});
  if(!res.ok)bad(`JWKS fetch failed (${res.status})`,502);
  const jwks=await readCappedJson(res);
  const jwk=(jwks.keys||[]).find(k=>k.kid===head.kid)||
@@ -535,10 +542,10 @@ export function installEnterpriseSsoPublic(app,{one,rows,session,origin}){
    code_verifier:flow.verifier});
   const secret=clientSecret(provider);
   if(secret)body.set("client_secret",secret);
-  const tokenRes=await fetch(discovery.token_endpoint,{method:"POST",
+  const tokenRes=await pinnedFetch(discovery.token_endpoint,{method:"POST",
    headers:{"content-type":"application/x-www-form-urlencoded",
-    accept:"application/json"},body,
-   signal:AbortSignal.timeout(10000)});
+    accept:"application/json"},body,redirect:"error",
+   timeoutMs:10000,maxBodyBytes:262144,label:"SSO token endpoint"});
   if(!tokenRes.ok)bad(`Token exchange failed (${tokenRes.status})`,502);
   const tokens=await readCappedJson(tokenRes);
   const claims=await verifyIdToken(tokens.id_token,{discovery,

@@ -85,8 +85,13 @@ function isLinkLocal(ip){
  const embedded=embeddedIpv4(g);
  return (g[0]>=0xfe80&&g[0]<=0xfebf)||(embedded&&embedded[0]===169&&embedded[1]===254);}
 
+const METADATA_IPS = new Set(["169.254.169.254", "fd00:ec2::254",
+  "100.100.100.200"]);
 function assertAddressAllowed(ip, allowPrivate, host) {
-  if (isLinkLocal(ip))
+  // Metadata endpoints stay refused even for bindings that opted into
+  // private targets: fd00:ec2::254 is ULA, so the private check alone
+  // would let an allow_private binding reach it.
+  if (isLinkLocal(ip) || METADATA_IPS.has(String(ip).toLowerCase()))
     throw Error("Link-local/metadata addresses are always refused");
   if (isPrivateIp(ip) && !allowPrivate)
     throw Error(`${host} resolves to private/reserved ${ip}; private targets need ;private on the SSH_WINRM_CREDENTIAL_BINDINGS entry and allow_private in the job`);

@@ -1,3 +1,5 @@
+import { pinnedFetch } from "./outbound-fetch.mjs";
+
 export function expiry(value, check) {
   if (!value) return null;
   check(
@@ -29,7 +31,7 @@ export function hybrid(keyword, semantic) {
     .map((x) => x.passage);
 }
 
-export async function downloadSource(source, request = fetch) {
+export async function downloadSource(source, request = null) {
   const url = new URL(source.endpoint);
   if (url.protocol !== "https:" || url.username || url.password || url.hash)
     throw Error("Invalid source");
@@ -46,11 +48,19 @@ export async function downloadSource(source, request = fetch) {
       ? { "PRIVATE-TOKEN": source.token }
       : { Authorization: "Bearer " + source.token };
   if (source.provider === "ServiceNow") headers.Accept = "application/json";
-  const res = await request(url, {
-    headers,
-    redirect: "error",
-    signal: AbortSignal.timeout(12000),
-  });
+  const res = request
+    ? await request(url, {
+        headers,
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+      })
+    : await pinnedFetch(url, {
+        headers,
+        redirect: "error",
+        timeoutMs: 12000,
+        maxBodyBytes: 500000,
+        label: "Knowledge source",
+      });
   if (!res.ok) {
     await res.body?.cancel();
     throw Error("Source unavailable");

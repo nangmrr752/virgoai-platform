@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { pinnedFetch } from "./outbound-fetch.mjs";
 import { loadKey, seal, open, sendMail } from "./settings.mjs";
 import { escalationSettings, validateEscalation } from "./oncall.mjs";
 import {
@@ -148,7 +149,7 @@ export function createIncidentNotifier({
   settings,
   origin = "",
   env = process.env,
-  fetchImpl = fetch,
+  fetchImpl = null,
   mailImpl = sendMail,
 }) {
   // Multi-row reads (eligible people); fall back to one() for narrow tests.
@@ -218,13 +219,17 @@ export function createIncidentNotifier({
     if (channel === "webhook" && saved.secrets.webhook_signing_secret)
       headers["x-virgo-signature"] =
         "sha256=" + createHmac("sha256", saved.secrets.webhook_signing_secret).update(body).digest("hex");
-    const r = await fetchImpl(to, {
+    const request = {
       method: "POST",
       headers: { "content-type": "application/json", "user-agent": "VirgoAI", ...headers },
       body,
       redirect: "error",
-      signal: AbortSignal.timeout(10000),
-    });
+    };
+    const r = fetchImpl
+      ? await fetchImpl(to, { ...request, signal: AbortSignal.timeout(10000) })
+      : await pinnedFetch(to, { ...request, timeoutMs: 10000,
+          maxBodyBytes: 262144, label: "Notification destination",
+          env: channel === "webhook" ? env : {} });
     await r.body?.cancel();
     return "HTTP " + r.status;
   }

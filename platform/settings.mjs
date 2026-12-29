@@ -1,4 +1,5 @@
 import { downloadSource } from "./knowledge.mjs";
+import { pinnedFetch } from "./outbound-fetch.mjs";
 import {providerModels,providerValid,testProvider} from "./gateway.mjs";
 import { connectionReader } from "./operations.mjs";
 import { isPlatformAdmin, requirePlatformAdmin,
@@ -233,7 +234,7 @@ export const catalog = {
     many: true,
     test: true,
     description:
-      "JSON POST, signed with HMAC-SHA256 when a signing secret is set.",
+      "JSON POST, signed with HMAC-SHA256 when a signing secret is set. Public destinations must use HTTPS; a private destination needs OUTBOUND_ALLOW_PRIVATE_CIDRS.",
     fields: [
       url("url", "URL", { required: true }),
       secret("signing_secret", "Signing secret"),
@@ -845,7 +846,7 @@ export function installSettingsRoutes(
 
 // Sends one message to a webhook, Teams or Telegram destination and returns
 // the HTTP status. msg: { event, title, text, url?, data? }.
-export async function deliver(kind, s, msg) {
+export async function deliver(kind, s, msg, { env = process.env } = {}) {
   const sent = new Date().toISOString();
   const line = msg.title + (msg.text ? "\n" + msg.text : "") + (msg.url ? "\n" + msg.url : "");
   let to,
@@ -885,7 +886,14 @@ export async function deliver(kind, s, msg) {
     await sendMail(s, recipients, msg);
     return 250;
   } else throw new Error("Unsupported destination");
-  const r = await fetch(to, { method: "POST", headers, body, redirect: "error", signal: AbortSignal.timeout(10000) });
+  // Fixed vendor hosts (Teams/Telegram) ignore the private opt-in so a
+  // rebound answer can never land on a local address; the admin-set
+  // webhook may use a private endpoint inside the operator opt-in.
+  const r = await pinnedFetch(to, {
+    method: "POST", headers, body, redirect: "error", timeoutMs: 10000,
+    maxBodyBytes: 262144, label: "Notification destination",
+    env: kind === "webhook" ? env : {},
+  });
   await r.body?.cancel();
   return r.status;
 }

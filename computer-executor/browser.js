@@ -3,12 +3,22 @@
 // Egress is enforced per request via CDP Fetch interception: only
 // credential-free https hosts on the job egress allowlist (intersected
 // with COMPUTER_ALLOWED_HOSTS when set) may load; everything else is
-// failed before it leaves the browser. http is refused except explicit
-// loopback test mode (COMPUTER_ALLOW_LOOPBACK_HTTP=1, 127.0.0.1/localhost
-// only, still allowlist-bound). No credentials, no shell, no arbitrary
-// script from callers: click/type resolve a bounded selector/element id
-// from the approved exact call, password fields are refused.
+// failed before it leaves the browser. Allowlisted hostnames are
+// resolved and validated by the executor first (any private/reserved
+// answer refuses the job) and pinned into Chromium with
+// --host-resolver-rules, so a rebinding answer cannot redirect the
+// browser to loopback/metadata. WebSockets are blocked outright
+// (Fetch cannot intercept them reliably). http is refused except
+// explicit loopback test mode (COMPUTER_ALLOW_LOOPBACK_HTTP=1,
+// 127.0.0.1/localhost only, still allowlist-bound). Sessions are keyed
+// by team+target: a different key closes the browser and wipes its
+// profile/storage. Observe never returns form-field values. No
+// credentials, no shell, no arbitrary script from callers: click/type
+// resolve a bounded selector/element id from the approved exact call,
+// password fields are refused.
 import { spawn } from "node:child_process";
+import { lookup } from "node:dns/promises";
+import net from "node:net";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -39,20 +49,120 @@ export function effectiveAllowlist(body) {
   // Fail closed: job-defined egress only in an explicitly isolated lab.
   return process.env.COMPUTER_ALLOW_JOB_EGRESS === "1" ? egress : [];
 }
+function ipv6Groups(host) {
+  let v = String(host).toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  const dotted = v.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) { const p = dotted[2].split(".").map(Number);
+    v = dotted[1] + ((p[0] << 8) | p[1]).toString(16) + ":" +
+      ((p[2] << 8) | p[3]).toString(16); }
+  const [left, right] = v.split("::");
+  const l = left ? left.split(":").filter(Boolean) : [];
+  const r = right ? right.split(":").filter(Boolean) : [];
+  if (!v.includes("::")) return l.length === 8 ? l.map((x) => parseInt(x, 16)) : null;
+  const fill = 8 - l.length - r.length; if (fill < 0) return null;
+  return [...l, ...Array(fill).fill("0"), ...r].map((x) => parseInt(x, 16));
+}
+function privateIpv4(a, b, c = 0) {
+  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && (b === 0 || b === 168 || (b === 88 && c === 99))) ||
+    (a === 198 && [18, 19, 51].includes(b)) || (a === 203 && b === 0) || a >= 224;
+}
+export function isPrivateIp(ip) {
+  const host = String(ip || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (net.isIPv4(host)) { const [a, b, c] = host.split(".").map(Number);
+    return privateIpv4(a, b, c); }
+  if (net.isIP(host) === 6) {
+    const g = ipv6Groups(host); if (!g || g.some(Number.isNaN)) return true;
+    const mapped = g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff;
+    const nat64 = g[0] === 0x64 && g[1] === 0xff9b &&
+      g.slice(2, 6).every((x) => x === 0);
+    if (mapped || nat64)
+      return privateIpv4(g[6] >> 8, g[6] & 255, g[7] >> 8);
+    if (g[0] === 0x2002) return privateIpv4(g[1] >> 8, g[1] & 255, g[2] >> 8);
+    return g.every((x) => x === 0) ||
+      (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) ||
+      (g[0] >= 0xfe80 && g[0] <= 0xfebf) || (g[0] & 0xfe00) === 0xfc00 ||
+      (g[0] & 0xff00) === 0xff00 || g[0] === 0x2002 ||
+      (g[0] === 0x64 && g[1] === 0xff9b) ||
+      (g[0] === 0x100 && g[1] === 0 && g[2] === 0 && g[3] === 0) ||
+      (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8 ||
+        (g[1] >= 0x10 && g[1] <= 0x2f)));
+  }
+  return false;
+}
 export function urlAllowed(raw, allowlist) {
   let url; try { url = new URL(raw); } catch { return false; }
   if (url.username || url.password) return false;
   const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!allowlist.includes(host)) return false;
-  if (/^(?:\d+\.\d+\.\d+\.\d+|::ffff:|64:ff9b:|fe[89ab]|f[cd]|169\.254\.|10\.|127\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host) &&
+  // Literal private/reserved/metadata IPs never load (ws:/wss: fall
+  // through the protocol check below and are refused too).
+  if (net.isIP(host) && isPrivateIp(host) &&
       !(loopbackHttp() && isLoopback(host))) return false;
   if (url.protocol === "https:") return true;
   return url.protocol === "http:" && loopbackHttp() && isLoopback(host);
+}
+// Resolve every allowlisted hostname in the executor, refuse the job
+// if ANY answer is private/reserved (rebinding), and return the
+// hostname -> IP pins handed to Chromium as --host-resolver-rules.
+// IP literals need no pin (urlAllowed already judged them); the
+// loopback test host pins to 127.0.0.1. An operator-set lab
+// COMPUTER_CHROMIUM_HOST_RESOLVER_RULES replaces pinning entirely and
+// must never be set in production.
+export async function resolvePinnedHosts(allowlist, resolve = lookup) {
+  if (process.env.COMPUTER_CHROMIUM_HOST_RESOLVER_RULES) return {};
+  const pins = {};
+  for (const host of allowlist) {
+    if (loopbackHttp() && host === "localhost") {
+      pins[host] = "127.0.0.1"; continue;
+    }
+    if (net.isIP(host)) {
+      if (isPrivateIp(host) && !(loopbackHttp() && isLoopback(host)))
+        throw Error(`Allowlisted host ${host} is a private/reserved address; refusing`);
+      continue;
+    }
+    let addresses;
+    try {
+      const records = await Promise.race([
+        resolve(host, { all: true, verbatim: true }),
+        new Promise((_, reject) => setTimeout(() =>
+          reject(Object.assign(Error("DNS lookup timed out"),
+            { code: "ETIMEOUT" })), 10000).unref()),
+      ]);
+      addresses = [...new Set(records.map((r) => r.address))];
+    } catch (e) {
+      throw Error(`DNS lookup for allowlisted host ${host} failed: ${e.code || e.message}`);
+    }
+    if (!addresses.length)
+      throw Error(`DNS lookup for allowlisted host ${host} returned no address`);
+    for (const ip of addresses)
+      if (isPrivateIp(ip))
+        throw Error(`Allowlisted host ${host} resolves to private/reserved ${ip}; refusing (possible DNS rebinding)`);
+    pins[host] = addresses.find((a) => net.isIPv4(a)) || addresses[0];
+  }
+  return pins;
+}
+// Session identity: team + target (id, endpoint, name) + allowlist +
+// DNS pins. Any change closes the browser and wipes the profile, so
+// cookies/localStorage never bleed across tenants or targets.
+export function sessionKey(body, allowlist, pins = {}) {
+  const team = body?.team ?? body?.target?.team ?? "";
+  const targetId = body?.target?.id ?? body?.target_id ?? "";
+  return JSON.stringify([String(team), String(targetId),
+    String(body?.target?.endpoint_host || "").toLowerCase(),
+    String(body?.target?.name || ""),
+    [...allowlist].sort(), Object.entries(pins).sort()]);
 }
 
 class Cdp {
   constructor(ws) {
     this.ws = ws; this.id = 0; this.pending = new Map(); this.handlers = new Map();
+    ws.addEventListener("close", () => {
+      for (const { reject } of this.pending.values())
+        reject(Error("Browser session closed"));
+      this.pending.clear();
+    });
     ws.addEventListener("message", (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id && this.pending.has(msg.id)) {
@@ -86,7 +196,7 @@ class Cdp {
 let session = null; // {proc, cdp, dir, allowlist, blocked:[], idleTimer}
 let queue = Promise.resolve();
 
-async function launch() {
+async function launch(pins = {}) {
   const bin = findChromium();
   if (!bin) throw Object.assign(
     Error("No Chromium binary found; set CHROMIUM_PATH"), { status: 503 });
@@ -94,12 +204,19 @@ async function launch() {
   const args = ["--headless=new", "--remote-debugging-port=0",
     `--user-data-dir=${dir}`, "--no-first-run", "--disable-extensions",
     "--disable-gpu", "--disable-dev-shm-usage", "--mute-audio",
-    "--disable-features=WebRTC,WebRtcHideLocalIpsWithMdns",
+    "--disable-features=WebRTC,WebRtcHideLocalIpsWithMdns,ServiceWorker",
     "--no-proxy-server",
     "--window-size=1280,800", "about:blank"];
   if (process.env.COMPUTER_CHROMIUM_NO_SANDBOX === "1") args.unshift("--no-sandbox");
+  // Pin allowlisted hostnames to the executor-validated IPs so
+  // Chromium never re-resolves them (DNS-rebinding TOCTOU). TLS SNI
+  // and certificate checks still use the URL hostname.
+  const pinRules = Object.entries(pins)
+    .map(([host, ip]) => `MAP ${host} ${ip}`).join(", ");
+  if (pinRules) args.push(`--host-resolver-rules=${pinRules}`);
   // Lab/test only, operator-env explicit: map a lab hostname to a local
-  // fixture and/or accept its self-signed cert. Never set in production.
+  // fixture and/or accept its self-signed cert. Never set in production;
+  // when set it replaces pinning (resolvePinnedHosts returns {}).
   if (process.env.COMPUTER_CHROMIUM_HOST_RESOLVER_RULES)
     args.push(`--host-resolver-rules=${process.env.COMPUTER_CHROMIUM_HOST_RESOLVER_RULES}`);
   if (process.env.COMPUTER_CHROMIUM_IGNORE_CERT_ERRORS === "1")
@@ -152,7 +269,8 @@ async function launch() {
   const s = { proc, cdp, ws, dir, allowlist: [], blocked: [], idleTimer: null };
   cdp.on("Fetch.requestPaused", async (p) => {
     const url = p.request?.url || "";
-    const ok = url === "about:blank" || urlAllowed(url, s.allowlist);
+    const ok = p.resourceType !== "WebSocket" &&
+      (url === "about:blank" || urlAllowed(url, s.allowlist));
     try {
       if (ok) await cdp.send("Fetch.continueRequest", { requestId: p.requestId }, 10000);
       else {
@@ -164,14 +282,24 @@ async function launch() {
   });
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
+  await cdp.send("Network.enable");
+  // WebSockets bypass Fetch interception in Chromium, so block them
+  // at the network layer and neuter the constructor in every new
+  // document. The executor's fixed catalog never needs a socket.
+  await cdp.send("Network.setBlockedURLs",
+    { urls: ["ws://*", "wss://*"] }).catch(() => null);
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source:
+    "Object.defineProperty(window, 'WebSocket', { value: class {" +
+    " constructor() { throw new Error('WebSocket blocked by executor'); } } });" })
+    .catch(() => null);
   await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   await cdp.send("Emulation.setDeviceMetricsOverride",
     { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   return s;
 }
-async function ensureSession() {
+async function ensureSession(pins = {}) {
   if (session && session.proc.exitCode === null) return session;
-  session = await launch();
+  session = await launch(pins);
   return session;
 }
 export async function closeBrowser() {
@@ -209,10 +337,17 @@ async function observe(s, body, started) {
   const cap = body.max_output_bytes;
   const info = await evaluate(s, `(() => {
     const els = [...document.querySelectorAll('a,button,input,select,textarea,[role=button]')]
-      .slice(0, 30).map(e => ({ tag: e.tagName.toLowerCase(), id: e.id || '',
-        type: e.getAttribute('type') || '',
-        text: (e.innerText || e.value || e.getAttribute('aria-label') || '')
-          .trim().slice(0, 80) }));
+      .slice(0, 30).map(e => {
+        // Form-field VALUES are never returned: hidden CSRF tokens,
+        // prefilled passwords and typed text stay in the page. Fields
+        // are described by tag/id/type/aria-label only.
+        const field = ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName);
+        return { tag: e.tagName.toLowerCase(), id: e.id || '',
+          type: e.getAttribute('type') || '',
+          text: (field ? (e.getAttribute('aria-label') || '')
+            : (e.innerText || e.getAttribute('aria-label') || ''))
+            .trim().slice(0, 80) };
+      });
     return { url: location.href, title: document.title,
       text: (document.body?.innerText || '').trim().slice(0, 2000),
       elements: els };
@@ -254,16 +389,27 @@ async function runJob(body) {
   const timeoutMs = body.timeout_seconds * 1000;
   const work = (async () => {
     const allowlist = effectiveAllowlist(body);
-    const targetKey = `${body.target?.name || ""}|${allowlist.join(",")}`;
+    if (!allowlist.length)
+      throw Error("Egress allowlist is empty after executor intersection");
+    // Validate + pin DNS before any browser exists for this job. A
+    // live session for the same team+target+allowlist keeps its pins
+    // (CDN rotation must not wipe the page mid-flow; the idle timer
+    // bounds pin lifetime), anything else re-resolves and re-pins.
+    const identityKey = sessionKey(body, allowlist, {});
+    const reuse = session && session.proc.exitCode === null &&
+      session.identityKey === identityKey;
+    const pins = reuse ? session.pins
+      : await resolvePinnedHosts(allowlist);
+    const targetKey = sessionKey(body, allowlist, pins);
     if (session && session.targetKey && session.targetKey !== targetKey)
-      await closeBrowser();
-    const s = await ensureSession();
+      await closeBrowser(); // wipes profile: cookies/storage cleared
+    const s = await ensureSession(pins);
     s.targetKey = targetKey;
+    s.identityKey = identityKey;
+    s.pins = pins;
     s.allowlist = allowlist;
     s.blocked = [];
     armIdle(s);
-    if (!s.allowlist.length)
-      throw Error("Egress allowlist is empty after executor intersection");
     if (body.tool === "browser.navigate") {
       if (!urlAllowed(body.args.url, s.allowlist))
         throw Error("Navigate URL is outside the egress allowlist or not https");
@@ -330,15 +476,32 @@ async function runJob(body) {
     }
     return observe(s, body, started);
   })();
-  let timer;
+  let timer, timedOut = false;
+  const deadlineHit = new Promise((resolve) => {
+    timer = setTimeout(() => { timedOut = true; resolve(true); },
+      timeoutMs);
+  });
   try {
-    return await Promise.race([work, new Promise((_, reject) => {
-      timer = setTimeout(() => reject(Object.assign(
-        Error("Browser job timed out"), { status: 504 })), timeoutMs);
-    })]);
+    const outcome = await Promise.race([
+      work.then((value) => ({ value }), (error) => ({ error })),
+      deadlineHit.then(() => null),
+    ]);
+    if (outcome === null || timedOut) {
+      // Cancel for real: closing the browser kills Chromium, rejects
+      // every pending CDP call and wipes the profile. Only report the
+      // timeout once the job has actually unwound, so the serial
+      // queue never overlaps the next job with this one.
+      await closeBrowser();
+      await work.catch(() => null);
+      throw Object.assign(Error("Browser job timed out"), { status: 504 });
+    }
+    if (outcome.error) throw outcome.error;
+    return outcome.value;
   } finally { clearTimeout(timer); }
 }
 export function runBrowserJob(body) {
+  // Serial queue: each job (including a timed-out job's cancellation
+  // above) fully settles before the next one starts.
   const run = queue.then(() => runJob(body), () => runJob(body));
   queue = run.catch(() => null);
   return run;

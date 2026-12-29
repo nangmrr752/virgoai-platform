@@ -92,6 +92,12 @@ export async function buildDocker(body, { run, checkout, applyChanges, signal,
     for (const [key,value] of Object.entries(options.buildArgs)) args.push("--build-arg", `${key}=${value}`);
     args.push(options.push ? "--push" : "--load", context);
     loaded = !options.push;
+    // On timeout/abort run() kills the buildx CLI process group and
+    // waits for its real close; the BuildKit session disconnect
+    // cancels the daemon-side solve, and the finally below removes
+    // any locally loaded tag. A push that the daemon had already
+    // completed before the deadline cannot be recalled (documented
+    // limit; the job still reports failure, never success).
     const result = await run("docker", args, { cwd: root, env: dockerEnv, signal, timeoutMs: 300000 });
     stdout = clean(result.stdout); stderr = clean(result.stderr);
     if (result.code !== 0 || result.timedOut || signal?.aborted) return { ok: false, pushed: false, exitCode: result.code || 1, image, stdout, stderr: stderr || "Build stopped or timed out.", durationMs: Date.now()-started };

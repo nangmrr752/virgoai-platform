@@ -26,6 +26,7 @@ docker run -d --restart unless-stopped --read-only --cap-drop=ALL \
   -e VIRGO_URL=https://your-virgo.example.org \
   -e RELAY_TOKEN=virgo_relay_… \
   -e RELAY_ALLOWED_CIDRS=192.168.10.0/24 \
+  -e RELAY_ALLOWED_PORTS=161,443,53 \
   -e RELAY_SNMP_COMMUNITY=change-me \
   virgo-relay-agent
 ```
@@ -34,17 +35,26 @@ Or without Docker (Node 22+):
 
 ```bash
 VIRGO_URL=https://your-virgo.example.org RELAY_TOKEN=virgo_relay_… \
-  RELAY_ALLOWED_CIDRS=192.168.10.0/24 RELAY_SNMP_COMMUNITY=change-me \
+  RELAY_ALLOWED_CIDRS=192.168.10.0/24 RELAY_ALLOWED_PORTS=161,443,53 \
+  RELAY_SNMP_COMMUNITY=change-me \
   node relay-agent/agent.js          # add --once for a single poll
 ```
 
 Required operator policy (credentials live here, never in job payloads):
 
-- `RELAY_ALLOWED_CIDRS` — comma-separated CIDRs this agent may contact;
-  literal and resolved targets outside them are refused, and
-  link-local/metadata addresses are always refused. Optional
-  `RELAY_ALLOWED_PORTS` further bounds ports. Only an isolated lab
-  may set `RELAY_ALLOW_ANY_LAN=1` instead.
+- `RELAY_ALLOWED_CIDRS` **and** `RELAY_ALLOWED_PORTS` — both are
+  mandatory in real mode: comma-separated CIDRs and ports (e.g.
+  `161,443,53`) this agent may contact. Literal, resolved and
+  `dns-records` answers outside them are refused (a DNS name is only
+  read further once its A answer is proven inside the CIDRs), and
+  link-local/metadata addresses (`169.254.0.0/16`, `fe80::/10`,
+  `fd00:ec2::254`) are always refused. Only an isolated lab may set
+  `RELAY_ALLOW_ANY_LAN=1` instead. SNMP responses must match the
+  community, unpredictable request id and requested varbinds, or they
+  are ignored; a job deadline cancels its sockets and the agent waits
+  for the profile to really stop before claiming the next job.
+  SNMPv2c remains plaintext — keep the community read-only and the
+  relay on a trusted LAN segment (SNMPv3 is not implemented).
 - `RELAY_SNMP_COMMUNITY` — SNMPv2c read community; **required** for
   SNMP profiles (there is no `public` fallback), or
   `RELAY_SNMP_COMMUNITY_REF=MY_VAR` to read it from another env var.

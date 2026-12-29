@@ -205,7 +205,7 @@ test(
     app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
-        ...process.env,
+        ...process.env, OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,::1/128",
         PORT: "18859",
         OPS_KUBE_URL: "",
         SETTINGS_KEY: "ef".repeat(32),
@@ -1893,7 +1893,8 @@ test("MCP client speaks Streamable HTTP over JSON and SSE", async (t) => {
   t.after(() => server.close());
   const url = "http://127.0.0.1:" + server.address().port + "/mcp";
 
-  const env = { MCP_TOKEN_FIXTURE: "secret-token" };
+  const env = { MCP_TOKEN_FIXTURE: "secret-token",
+    OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8" };
   const { serverInfo, tools } = await discoverTools({ url, token_env: "MCP_TOKEN_FIXTURE" }, env);
   assert.equal(serverInfo.name, "fixture");
   assert.deepEqual(tools.map((tool) => tool.name), ["search_tickets", "create_ticket"]);
@@ -1910,7 +1911,8 @@ test("MCP client speaks Streamable HTTP over JSON and SSE", async (t) => {
   assert.equal(seen.at(-1).method, "DELETE");
 
   await assert.rejects(discoverTools({ url, token_env: "MCP_TOKEN_MISSING" }, {}), /Set MCP_TOKEN_MISSING/);
-  await assert.rejects(new McpClient("http://127.0.0.1:9/mcp", null, { timeout: 1000 }).initialize(), /unavailable|timed out/);
+  await assert.rejects(new McpClient("http://127.0.0.1:9/mcp", null, { timeout: 1000, env }).initialize(), /unavailable|timed out/);
+  await assert.rejects(new McpClient("http://127.0.0.1:9/mcp", null, { timeout: 1000, env: {} }).initialize(), /OUTBOUND_ALLOW_PRIVATE_CIDRS/);
 
   const tool = { name: "a", description: "d", inputSchema: { type: "object", properties: { x: {}, y: {} } } };
   const reordered = { inputSchema: { properties: { y: {}, x: {} }, type: "object" }, description: "d", name: "a" };
@@ -1960,6 +1962,143 @@ test("MCP client speaks Streamable HTTP over JSON and SSE", async (t) => {
   const big = toolResult({ content: [{ type: "text", text: "x".repeat(MAX_RESULT_CHARS + 5) }] });
   assert.equal(big.text.length, MAX_RESULT_CHARS);
   assert.equal(big.truncated, true);
+});
+
+
+test("outbound pinned fetch: SSRF/DNS policy, opt-in CIDRs, redirects, caps", async (t) => {
+  const { pinnedFetch, parseOutboundCidrs, isMetadataIp, isNonPublicIp,
+    resolveOutboundAddress } = await import("./outbound-fetch.mjs");
+  // CIDR opt-in must stay inside private space.
+  assert.equal(parseOutboundCidrs("127.0.0.0/8, ::1/128,172.16.0.0/12").length, 3);
+  for (const bad of ["0.0.0.0/0", "8.8.8.0/24", "169.254.0.0/16",
+    "10.0.0.0/7", "not-a-cidr", "::/0"])
+    assert.throws(() => parseOutboundCidrs(bad), /CIDR/, bad);
+  for (const ip of ["169.254.169.254", "169.254.170.2", "100.100.100.200",
+    "fd00:ec2::254", "fe80::1", "::ffff:169.254.169.254"])
+    assert.equal(isMetadataIp(ip), true, ip);
+  assert.equal(isMetadataIp("10.0.0.1"), false);
+  assert.equal(isNonPublicIp("::ffff:127.0.0.1"), true);
+  assert.equal(isNonPublicIp("93.184.216.34"), false);
+
+  const resolveTo = (...addresses) => async () =>
+    addresses.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
+  const optIn = { OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,10.0.0.0/8" };
+  // Private answer without opt-in, mixed answers, and metadata inside
+  // an opt-in are all refused; every answer is validated.
+  await assert.rejects(resolveOutboundAddress("svc.example.org",
+    { env: {}, resolve: resolveTo("10.0.0.5") }), /OUTBOUND_ALLOW_PRIVATE_CIDRS/);
+  await assert.rejects(resolveOutboundAddress("svc.example.org",
+    { env: optIn, resolve: resolveTo("93.184.216.34", "192.168.1.1") }),
+    /private\/reserved/);
+  await assert.rejects(resolveOutboundAddress("svc.example.org",
+    { env: optIn, resolve: resolveTo("169.254.169.254") }), /metadata/);
+  await assert.rejects(resolveOutboundAddress("metadata.google.internal",
+    { env: optIn, resolve: resolveTo("169.254.169.254") }), /metadata/);
+  await assert.rejects(resolveOutboundAddress("db.internal",
+    { env: {}, resolve: resolveTo("93.184.216.34") }), /local\/internal/);
+  // Plain http to a public answer is refused; to an opted-in private
+  // answer (local model/MCP) it is allowed and pinned.
+  await assert.rejects(resolveOutboundAddress("svc.example.org",
+    { protocol: "http:", env: {}, resolve: resolveTo("93.184.216.34") }),
+    /must use https/);
+  assert.equal((await resolveOutboundAddress("svc.example.org",
+    { protocol: "http:", env: {}, allowPlainHttp: true,
+      resolve: resolveTo("93.184.216.34") })).ip, "93.184.216.34");
+  const pinned = await resolveOutboundAddress("ollama.local",
+    { protocol: "http:", env: optIn, resolve: resolveTo("10.0.0.9") });
+  assert.equal(pinned.ip, "10.0.0.9");
+
+  // Live loopback fixture: pinning, Host header, redirect policy, cap,
+  // timeout, and cross-origin credential stripping on follow.
+  const seen = [];
+  const server = createServer((req, res) => {
+    seen.push({ url: req.url, host: req.headers.host,
+      authorization: req.headers.authorization || null });
+    if (req.url === "/redir-meta") {
+      res.writeHead(302, { location: "http://169.254.169.254/latest/meta-data" });
+      return res.end();
+    }
+    if (req.url === "/redir-self") {
+      res.writeHead(302, { location: "/target" });
+      return res.end();
+    }
+    if (req.url === "/redir-cross") {
+      res.writeHead(302, {
+        location: "http://localhost:" + server.address().port + "/target" });
+      return res.end();
+    }
+    if (req.url === "/big") return res.end("x".repeat(10000));
+    if (req.url === "/slow")
+      return setTimeout(() => res.end("slow"), 500);
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const env = { OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,::1/128" };
+  assert.deepEqual(await (await pinnedFetch(base + "/", { env })).json(),
+    { ok: true });
+  await assert.rejects(pinnedFetch(base + "/", { env: {} }),
+    /OUTBOUND_ALLOW_PRIVATE_CIDRS/);
+  await assert.rejects(pinnedFetch(base + "/redir-self", { env }),
+    /Redirect refused/);
+  const manual = await pinnedFetch(base + "/redir-self",
+    { env, redirect: "manual" });
+  assert.equal(manual.status, 302);
+  await manual.body.cancel();
+  assert.deepEqual(await (await pinnedFetch(base + "/redir-self",
+    { env, redirect: "follow",
+      headers: { authorization: "Bearer fixture" } })).json(), { ok: true });
+  assert.equal(seen.at(-1).authorization, "Bearer fixture");
+  assert.deepEqual(await (await pinnedFetch(base + "/redir-cross",
+    { env, redirect: "follow",
+      headers: { authorization: "Bearer fixture" } })).json(), { ok: true });
+  assert.equal(seen.at(-1).authorization, null);
+  await assert.rejects(pinnedFetch(base + "/redir-meta",
+    { env, redirect: "follow" }), /metadata/);
+  await assert.rejects(
+    (await pinnedFetch(base + "/big", { env, maxBodyBytes: 100 })).text(),
+    /byte cap/);
+  await assert.rejects(pinnedFetch(base + "/slow",
+    { env, timeoutMs: 100 }), /timed out/);
+  // DNS name pinned to the validated answer (single resolution).
+  let resolutions = 0;
+  const byName = await pinnedFetch(
+    "http://rebind.example.org:" + server.address().port + "/",
+    { env, resolve: async () => {
+        resolutions++;
+        return [{ address: "127.0.0.1", family: 4 }];
+      } });
+  assert.deepEqual(await byName.json(), { ok: true });
+  assert.equal(resolutions, 1);
+  assert.match(seen.at(-1).host, /^rebind\.example\.org:/);
+
+  // Callers enforce the same policy before any credential is sent.
+  const { downloadSource } = await import("./knowledge.mjs");
+  await assert.rejects(downloadSource(
+    { provider: "GitLab", endpoint: "https://169.254.169.254/file",
+      token: "fixture" }), /metadata/);
+  const { fetchDiscovery } = await import("./enterprise-sso.mjs");
+  await assert.rejects(fetchDiscovery("https://169.254.169.254"),
+    /metadata/);
+  const { providerValid } = await import("./gateway.mjs");
+  assert.equal(providerValid({ type: "ollama", models: "m",
+    base_url: "https://metadata.google.internal/v1" }), false);
+  const { deliver } = await import("./settings.mjs");
+  const msg = { event: "test", title: "t", text: "x" };
+  assert.equal(await deliver("webhook", { url: base + "/hook" }, msg,
+    { env }), 200);
+  await assert.rejects(deliver("webhook", { url: base + "/hook" }, msg,
+    { env: {} }), /OUTBOUND_ALLOW_PRIVATE_CIDRS/);
+  const { validateTarget } = await import("./backup-dr.mjs");
+  assert.throws(() => validateTarget({ name: "xx",
+    endpoint: "https://s3.example.com", bucket: "virgo-backups",
+    prefix: "virgo/../other", credential_ref: "env:BACKUP_S3_MAIN" }),
+    /traversal/);
+  assert.throws(() => validateTarget({ name: "xx",
+    endpoint: "https://s3.example.com?x=1", bucket: "virgo-backups",
+    credential_ref: "env:BACKUP_S3_MAIN" }), /query/);
 });
 
 test(
@@ -2783,7 +2922,7 @@ test("Admin settings encrypt secrets, never return them and send signed tests", 
     const child = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
-        ...process.env, METRICS_PORT: String(port + 100), PORT: String(port), ORIGIN: origin, SETUP_KEY: key,
+        ...process.env, OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,::1/128", METRICS_PORT: String(port + 100), PORT: String(port), ORIGIN: origin, SETUP_KEY: key,
         DATABASE_URL: process.env.TEST_DATABASE_URL, PGOPTIONS: "-c search_path=" + schema,
         MODEL_URL: "http://127.0.0.1:9/v1", SETTINGS_KEY: settingsKey,
       },
@@ -2961,7 +3100,7 @@ test("Notifications announce approvals, incidents and triage once across replica
     const child = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
-        ...process.env, METRICS_PORT: String(port + 100), PORT: String(port), ORIGIN: origin, SETUP_KEY: key,
+        ...process.env, OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,::1/128", METRICS_PORT: String(port + 100), PORT: String(port), ORIGIN: origin, SETUP_KEY: key,
         DATABASE_URL: process.env.TEST_DATABASE_URL, PGOPTIONS: "-c search_path=" + schema,
         MODEL_URL: "http://127.0.0.1:9/v1", SETTINGS_KEY: "cd".repeat(32), NOTIFY_INTERVAL_MS: "1000",
       },
@@ -3308,7 +3447,7 @@ test("Email: SMTP test, notification recipients and Studio owner approvals", { s
   const key = randomUUID(), port = 18901, origin = "http://127.0.0.1:" + port;
   const child = spawn(process.execPath, ["api.mjs"], {
     stdio: "inherit",
-    env: { ...process.env, METRICS_PORT: String(port + 100), PORT: String(port), ORIGIN: origin, SETUP_KEY: key,
+    env: { ...process.env, OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,::1/128", METRICS_PORT: String(port + 100), PORT: String(port), ORIGIN: origin, SETUP_KEY: key,
       DATABASE_URL: process.env.TEST_DATABASE_URL, PGOPTIONS: "-c search_path=" + schema, MODEL_URL: "http://127.0.0.1:9/v1",
       SETTINGS_KEY: "34".repeat(32), NOTIFY_INTERVAL_MS: "1000" },
   });
@@ -3910,7 +4049,7 @@ test(
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
-        ...process.env,
+        ...process.env, OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,::1/128",
         PORT: "18863",
         METRICS_PORT: "18963",
         ORIGIN: origin,
@@ -4799,7 +4938,7 @@ test(
     const app = spawn(process.execPath, ["api.mjs"], {
       stdio: "inherit",
       env: {
-        ...process.env,
+        ...process.env, OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,::1/128",
         PORT: "18864",
         METRICS_PORT: "18964",
         ORIGIN: origin,
@@ -11380,5 +11519,115 @@ test("pentest client report: snapshot, approval, export, share expiry/revoke", a
   for (const needle of ["different administrator", "binary A4 PDF",
     "format=pdf",
     "Honest limits", "សង្ខេបជាខ្មែរ", "never approves"])
+    assert.ok(guide.includes(needle), needle);
+});
+
+test("security batch 3 findings 11-12: redaction gaps, PDF cache/caps/limits", async () => {
+  const { redactEvidenceText, redactEvidenceValue } =
+    await import("./pentest-evidence.mjs");
+  // Finding 11: URL userinfo, PEM blocks, multi-pair cookies, quoted
+  // JSON secrets and generic high-entropy tokens must not survive.
+  const cases = [
+    ["GET https://alice:dummy-pass-1@example.com/app", "dummy-pass-1"],
+    ["https://dummy-token-2@example.com/", "dummy-token-2"],
+    ["-----BEGIN PRIVATE KEY-----\nDUMMYKEYMATERIAL0123456789\n" +
+      "-----END PRIVATE KEY-----", "DUMMYKEYMATERIAL"],
+    ["-----BEGIN RSA PRIVATE KEY-----\nDUMMYTRUNCATEDKEY", "DUMMYTRUNCATED"],
+    ["Cookie: session=dummy3; csrftoken=dummy4; theme=dark", "dummy4"],
+    ["Set-Cookie: sid=dummy5; Path=/; HttpOnly, other=dummy6; Path=/",
+      "dummy6"],
+    [JSON.stringify({ cookie: "a=dummy7; b=dummy8",
+      password: "dummy pass phrase" }), "dummy8"],
+    ["note Xk9mQ2wZ8vN4pR7tY3sD6fG1hJ5kL0aB end",
+      "Xk9mQ2wZ8vN4pR7tY3sD6fG1hJ5kL0aB"],
+  ];
+  for (const [input, secret] of cases)
+    assert.ok(!redactEvidenceText(input).includes(secret), secret);
+  assert.ok(!JSON.stringify(redactEvidenceValue({
+    quote: cases[4][0], pem: cases[2][0],
+  })).includes("dummy4"));
+  // Hashes and UUIDs stay citable; ordinary text/paths are untouched.
+  const hash = "a".repeat(64);
+  assert.ok(redactEvidenceText(`SHA-256: ${hash}`).includes(hash));
+  assert.ok(redactEvidenceText(
+    "id 123e4567-e89b-12d3-a456-426614174000").includes("123e4567"));
+  assert.equal(redactEvidenceText("Missing security headers on example.com"),
+    "Missing security headers on example.com");
+
+  // Finding 12: snapshot findings capped worst-first with disclosure.
+  const { MAX_REPORT_FINDINGS, REPORT_PDF_RATE_LIMIT,
+    buildClientReportSnapshot } = await import("./pentest-report.mjs");
+  assert.equal(REPORT_PDF_RATE_LIMIT, 20);
+  const many = Array.from({ length: MAX_REPORT_FINDINGS + 50 },
+    (_, index) => ({
+      id: index + 1, asset_value: "example.com",
+      title: `Finding ${index + 1}`,
+      severity: index < 5 ? "critical" : "low", status: "open",
+      lifecycle_status: "open", owner: "Web team",
+      remediation: "Fix it",
+    }));
+  const built = buildClientReportSnapshot({
+    engagement: { id: 7, name: "Cap proof", team: "Acme",
+      scope: { allow: ["example.com"], deny: [] } },
+    findings: many, bundles: [], retests: [], events: [],
+    options: { title: "Cap report", client_name: "Acme", locale: "en" },
+    generatedAt: new Date("2026-12-29T00:00:00Z"),
+  });
+  assert.equal(built.snapshot.findings.length, MAX_REPORT_FINDINGS);
+  assert.equal(built.summary.findings_total, MAX_REPORT_FINDINGS + 50);
+  assert.equal(built.summary.findings_truncated, true);
+  assert.equal(built.snapshot.findings[0].severity, "critical");
+  assert.ok(built.snapshot.remediation.length <= MAX_REPORT_FINDINGS);
+  assert.ok(built.snapshot.executive.en.includes("most severe"));
+
+  // PDF cache: identical snapshot+locale renders once (same Buffer),
+  // concurrent calls single-flight, cache stays bounded.
+  const { clearPdfRenderCache, pdfRenderCacheStats,
+    renderClientReportPdf, REPORT_PDF_RENDER_LIMITS } =
+    await import("./pentest-report-pdf.mjs");
+  clearPdfRenderCache();
+  const small = buildClientReportSnapshot({
+    engagement: { id: 7, name: "Cache proof", team: "Acme",
+      scope: { allow: ["example.com"], deny: [] } },
+    findings: many.slice(0, 2), bundles: [], retests: [], events: [],
+    options: { title: "Cache report", client_name: "Acme", locale: "en" },
+    generatedAt: new Date("2026-12-29T00:00:00Z"),
+  });
+  const [first, second] = await Promise.all([
+    renderClientReportPdf(small.snapshot, "en",
+      { contentHash: small.content_hash }),
+    renderClientReportPdf(small.snapshot, "en",
+      { contentHash: small.content_hash }),
+  ]);
+  assert.equal(first, second);
+  assert.equal(await renderClientReportPdf(small.snapshot, "en",
+    { contentHash: small.content_hash }), first);
+  assert.equal(pdfRenderCacheStats().entries, 1);
+
+  // Semaphore + bounded queue: excess distinct renders get 429.
+  clearPdfRenderCache();
+  const attempts = Array.from({ length: 15 }, (_, index) => {
+    const snapshot = structuredClone(small.snapshot);
+    snapshot.title = `Busy report ${index}`;
+    return renderClientReportPdf(snapshot, "en", {})
+      .then((pdf) => ({ ok: true, pdf }),
+        (error) => ({ ok: false, status: error.status }));
+  });
+  const results = await Promise.all(attempts);
+  assert.ok(results.some((result) => result.ok &&
+    result.pdf.subarray(0, 5).toString() === "%PDF-"));
+  assert.ok(results.some((result) => !result.ok && result.status === 429));
+  assert.ok(pdfRenderCacheStats().entries <=
+    REPORT_PDF_RENDER_LIMITS.cacheEntries);
+  clearPdfRenderCache();
+
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const report = await read("./pentest-report.mjs");
+  for (const needle of ["pdfRateLimit", "REPORT_PDF_RATE_LIMIT",
+    "MAX_REPORT_FINDINGS", "findings_truncated"])
+    assert.ok(report.includes(needle), needle);
+  const guide = await read("../docs/pentest-client-report.md");
+  for (const needle of ["URL userinfo", "PEM", "20 PDF requests",
+    "250 findings"])
     assert.ok(guide.includes(needle), needle);
 });

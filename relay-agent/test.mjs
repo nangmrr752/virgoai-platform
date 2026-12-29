@@ -9,9 +9,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { validateConfig, assertJob, simulateProfile, PROFILES } from "./agent.js";
 import { executorConfig, executeProfile, snmpPacket,
-  parseSnmpResponse } from "./executor.js";
+  parseSnmpResponse, verifySnmpResponse, isBlockedAddress }
+  from "./executor.js";
 
 process.env.RELAY_ALLOW_ANY_LAN = "1"; // isolated fixture lab
+const labCfg = (env = {}) =>
+  executorConfig({ RELAY_ALLOW_ANY_LAN: "1", ...env });
 const job = (profile, port, host = "127.0.0.1", extra = {}) => ({
   id: 7, profile, port, nonce: "n1",
   target: { name: "core-switch", host, cidr: "127.0.0.0/8" }, ...extra,
@@ -116,7 +119,7 @@ async function snmpFixture(t) {
 
 test("real SNMP system + interface walk against local UDP fixture", async (t) => {
   const { port, seen } = await snmpFixture(t);
-  const cfg = executorConfig({
+  const cfg = labCfg({
     RELAY_SNMP_COMMUNITY_REF: "MY_SNMP_COMMUNITY",
     MY_SNMP_COMMUNITY: "fixture-community",
   });
@@ -151,7 +154,7 @@ test("real TCP banner: sends nothing, redacts secrets", async (t) => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   t.after(() => server.close());
   const result = await executeProfile(
-    job("tcp-service-banner", server.address().port), executorConfig({ RELAY_SNMP_COMMUNITY: "fixture" }));
+    job("tcp-service-banner", server.address().port), labCfg({ RELAY_SNMP_COMMUNITY: "fixture" }));
   assert.equal(result.proof, "live-read");
   assert.match(result.assets[0].note, /SSH-2\.0-Fixture/);
   assert.ok(!JSON.stringify(result).includes("hunter2secret"));
@@ -176,10 +179,10 @@ test("real HTTPS health: pinned IP, TLS, self-signed only when explicit", async 
   t.after(() => server.close());
   const port = server.address().port;
   await assert.rejects(
-    executeProfile(job("https-health", port), executorConfig({ RELAY_SNMP_COMMUNITY: "fixture" })),
+    executeProfile(job("https-health", port), labCfg({ RELAY_SNMP_COMMUNITY: "fixture" })),
     /TLS failed/);
   const result = await executeProfile(job("https-health", port),
-    executorConfig({ RELAY_HTTPS_ALLOW_SELF_SIGNED: "1", RELAY_SNMP_COMMUNITY: "fixture" }));
+    labCfg({ RELAY_HTTPS_ALLOW_SELF_SIGNED: "1", RELAY_SNMP_COMMUNITY: "fixture" }));
   assert.equal(result.proof, "live-read");
   assert.match(result.summary, /HTTP 200/);
   assert.match(result.assets[0].note, /cert expires in \d+d/);
@@ -219,7 +222,7 @@ async function dnsFixture(t) {
 
 test("real DNS records via local UDP resolver fixture", async (t) => {
   const port = await dnsFixture(t);
-  const cfg = executorConfig({ RELAY_DNS_SERVER: `127.0.0.1:${port}` });
+  const cfg = labCfg({ RELAY_DNS_SERVER: `127.0.0.1:${port}` });
   const result = await executeProfile(
     job("dns-records", 53, "fixture-switch.local"), cfg);
   assert.equal(result.proof, "live-read");
@@ -233,7 +236,7 @@ test("device-inventory composite: banner + DNS, partial failures reported", asyn
     socket.end("FixtureDevice/2.1 ready\r\n"));
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   t.after(() => server.close());
-  const cfg = executorConfig({ RELAY_DNS_SERVER: `127.0.0.1:${dnsPort}` });
+  const cfg = labCfg({ RELAY_DNS_SERVER: `127.0.0.1:${dnsPort}` });
   const result = await executeProfile(
     job("device-inventory", server.address().port, "localhost"), cfg);
   assert.equal(result.proof, "live-read");
@@ -247,8 +250,131 @@ test("real executor times out instead of hanging on a silent target", async (t) 
   socket.on("message", () => {}); // never answer
   await new Promise((r) => socket.bind(0, "127.0.0.1", r));
   t.after(() => socket.close());
-  const cfg = executorConfig({ RELAY_JOB_TIMEOUT_MS: "1000", RELAY_SNMP_COMMUNITY: "fixture" });
+  const cfg = labCfg({ RELAY_JOB_TIMEOUT_MS: "1000", RELAY_SNMP_COMMUNITY: "fixture" });
   await assert.rejects(
     executeProfile(job("snmp-system", socket.address().port), cfg),
     /timed out/);
 });
+
+test("operator CIDRs and ports are both mandatory in real mode", () => {
+  const j = job("snmp-system", 161, "192.168.10.2");
+  j.target.cidr = "192.168.10.0/24";
+  const base = { RELAY_SNMP_COMMUNITY: "fixture" };
+  assert.throws(() => assertJob(j, executorConfig(base)),
+    /RELAY_ALLOWED_CIDRS/);
+  assert.throws(() => assertJob(j, executorConfig({
+    ...base, RELAY_ALLOWED_CIDRS: "192.168.10.0/24" })),
+    /RELAY_ALLOWED_PORTS/);
+  assert.throws(() => assertJob(j, executorConfig({
+    ...base, RELAY_ALLOWED_CIDRS: "192.168.10.0/24",
+    RELAY_ALLOWED_PORTS: "443,53" })), /outside operator RELAY_ALLOWED_PORTS/);
+  assertJob(j, executorConfig({ ...base,
+    RELAY_ALLOWED_CIDRS: "192.168.10.0/24", RELAY_ALLOWED_PORTS: "161" }));
+  // Typos fail closed at config time instead of shrinking the policy.
+  assert.throws(() => executorConfig({ RELAY_ALLOWED_PORTS: "161,https" }),
+    /RELAY_ALLOWED_PORTS/);
+  assert.throws(() => executorConfig({ RELAY_ALLOWED_CIDRS: "192.168.10.0/33" }),
+    /RELAY_ALLOWED_CIDRS/);
+});
+
+test("link-local and ULA metadata addresses are always refused", () => {
+  for (const ip of ["169.254.169.254", "169.254.1.1", "fe80::1",
+    "fd00:ec2::254", "fd00:0ec2:0000:0000:0000:0000:0000:0254",
+    "::ffff:169.254.169.254", "::ffff:a9fe:a9fe"])
+    assert.equal(isBlockedAddress(ip), true, ip);
+  for (const ip of ["192.168.10.2", "fd00::1", "2606:4700:4700::1111"])
+    assert.equal(isBlockedAddress(ip), false, ip);
+  const j = job("snmp-system", 161, "fd00:ec2::254");
+  j.target.cidr = "";
+  assert.throws(() => assertJob(j, labCfg(
+    { RELAY_SNMP_COMMUNITY: "fixture" })), /metadata/);
+});
+
+test("SNMP responses must match community, id, type and varbinds", () => {
+  const oid = "1.3.6.1.2.1.1.5.0";
+  const good = parseSnmpResponse(snmpPacket({ community: "fixture",
+    requestId: 42, pduTag: 0xa2, varbinds: [{ oid, value: "sw" }] }));
+  const expect = { community: "fixture", requestId: 42,
+    pduTag: 0xa0, oids: [oid] };
+  assert.equal(verifySnmpResponse(good, expect), true);
+  assert.equal(verifySnmpResponse(good,
+    { ...expect, community: "public" }), false);
+  assert.equal(verifySnmpResponse(good,
+    { ...expect, requestId: 43 }), false);
+  assert.equal(verifySnmpResponse(good,
+    { ...expect, oids: ["1.3.6.1.2.1.1.1.0"] }), false);
+  const request = parseSnmpResponse(snmpPacket({ community: "fixture",
+    requestId: 42, pduTag: 0xa0, varbinds: [{ oid }] }));
+  assert.equal(verifySnmpResponse(request, expect), false);
+  const next = parseSnmpResponse(snmpPacket({ community: "fixture",
+    requestId: 42, pduTag: 0xa2,
+    varbinds: [{ oid: "1.3.6.1.2.1.1.6.0", value: "rack" }] }));
+  assert.equal(verifySnmpResponse(next,
+    { ...expect, pduTag: 0xa1 }), true);
+  assert.equal(verifySnmpResponse(good,
+    { ...expect, pduTag: 0xa1 }), false); // not past the cursor
+});
+
+test("dns-records honours operator CIDRs before deeper record reads",
+  async (t) => {
+    const qtypes = [];
+    const socket = dgram.createSocket("udp4");
+    socket.on("error", () => {});
+    socket.on("message", (msg, rinfo) => {
+      let off = 12;
+      while (msg[off] !== 0) off += msg[off] + 1;
+      const qtype = msg.readUInt16BE(off + 1);
+      qtypes.push(qtype);
+      const question = msg.subarray(12, off + 5);
+      const answer = qtype === 1
+        ? Buffer.from([0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4,
+            10, 9, 9, 9])
+        : Buffer.alloc(0);
+      const header = Buffer.alloc(12);
+      msg.copy(header, 0, 0, 2);
+      header.writeUInt16BE(0x8180, 2);
+      header.writeUInt16BE(1, 4);
+      header.writeUInt16BE(qtype === 1 ? 1 : 0, 6);
+      socket.connect(rinfo.port, rinfo.address, () => {
+        socket.send(Buffer.concat([header, question, answer]),
+          () => { try { socket.disconnect(); } catch {} });
+      });
+    });
+    await new Promise((r) => socket.bind(0, "127.0.0.1", r));
+    t.after(() => socket.close());
+    const cfg = executorConfig({
+      RELAY_DNS_SERVER: `127.0.0.1:${socket.address().port}`,
+      RELAY_ALLOWED_CIDRS: "192.168.10.0/24",
+      RELAY_ALLOWED_PORTS: "53",
+    });
+    const j = job("dns-records", 53, "outside.example.local");
+    j.target.cidr = "";
+    await assert.rejects(executeProfile(j, cfg),
+      /outside operator RELAY_ALLOWED_CIDRS/);
+    assert.deepEqual(qtypes, [1]); // A only; no TXT/MX probing
+  });
+
+test("deadline cancels the socket and waits for real completion",
+  async (t) => {
+    let peerClosed = false;
+    const server = net.createServer((socket) => {
+      socket.on("data", () => {});
+      socket.on("close", () => { peerClosed = true; });
+      socket.on("error", () => {});
+      // Never speak TLS: the handshake hangs until cancelled.
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    t.after(() => server.close());
+    const cfg = labCfg({ RELAY_JOB_TIMEOUT_MS: "1000",
+      RELAY_HTTPS_ALLOW_SELF_SIGNED: "1" });
+    const started = Date.now();
+    await assert.rejects(
+      executeProfile(job("https-health", server.address().port), cfg),
+      /timed out after 1000ms/);
+    assert.ok(Date.now() - started < 5000);
+    // The profile really stopped (peer saw the close) before the
+    // timeout was reported, so the next job cannot overlap it.
+    for (let i = 0; i < 40 && !peerClosed; i++)
+      await new Promise((r) => setTimeout(r, 50));
+    assert.equal(peerClosed, true);
+  });
