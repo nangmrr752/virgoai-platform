@@ -6124,11 +6124,11 @@ test(
 
     // Jira webhook: wrong secret rejected; done status resolves + comment syncs.
     const jiraHook = (secret) =>
-      realFetch(
-        origin + "/api/webhooks/jira?team=General&secret=" + encodeURIComponent(secret),
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
+      realFetch(origin + "/api/webhooks/jira?team=General", {
+        method: "POST",
+        // Batch 4: secret travels in the x-virgo-secret header only;
+        // a ?secret= query value is refused (400) before auth.
+        headers: { "content-type": "application/json", "x-virgo-secret": secret },
           body: JSON.stringify({
             webhookEvent: "jira:issue_updated",
             issue: { key: "OPS-1", fields: { status: { name: "Done" } } },
