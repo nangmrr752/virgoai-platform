@@ -29,6 +29,35 @@ export const TOOLS = ["desktop.observe", "browser.observe", "terminal.observe",
 export const TERMINAL_PROFILES = ["system_info", "disk_usage", "memory",
   "network_interfaces", "listening_ports", "process_list", "service_status"];
 const SECRET_RE = /(sk-[a-z0-9]{16,}|ghp_[a-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN|password\s*[:=]\s*\S+|api[_-]?key\s*[:=]\s*\S+)/i;
+export const canonical = (v) => Array.isArray(v) ? v.map(canonical)
+  : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical(v[k])])) : v;
+const signingKey = () => process.env.COMPUTER_EXECUTOR_SIGNING_KEY || "";
+export function signJob(body, key = signingKey()) {
+  const { approval, ...job } = body || {};
+  const { signature, ...approvalFields } = approval || {};
+  return crypto.createHmac("sha256", key)
+    .update(JSON.stringify(canonical({ ...job, approval: approvalFields }))).digest("hex");
+}
+const seenNonces = new Map();
+export function verifyApproval(body, now = Date.now()) {
+  const key = signingKey();
+  if (key.length < 32) throw Object.assign(
+    Error("COMPUTER_EXECUTOR_SIGNING_KEY (32+ chars) is required"), { status: 503 });
+  const a = body?.approval || {};
+  const exp = Date.parse(a.expires_at || "");
+  if (!Number.isInteger(a.call_id) || a.call_id !== body.call_id ||
+      !Number.isInteger(a.approved_by) || a.approved_by <= 0 ||
+      !/^[0-9a-f]{32,64}$/.test(a.nonce || "") ||
+      !Number.isFinite(exp) || exp <= now || exp > now + 10 * 60 * 1000)
+    throw Object.assign(Error("Signed approval is missing, expired or out of window"), { status: 403 });
+  if (!equalSecret(a.signature, signJob(body, key)))
+    throw Object.assign(Error("Signed approval verification failed"), { status: 403 });
+  for (const [n, e] of seenNonces) if (e <= now) seenNonces.delete(n);
+  if (seenNonces.has(a.nonce))
+    throw Object.assign(Error("Signed approval replay refused"), { status: 409 });
+  seenNonces.set(a.nonce, exp);
+  return true;
+}
 export const redact = (v, max = 4096) => String(v ?? "").slice(0, max)
   .replace(SECRET_RE, "[redacted]")
   .replace(/\b(token|secret|cookie|authorization)\s*[:=]\s*\S+/gi, "$1=[redacted]");
@@ -75,6 +104,9 @@ export function assertJob(body) {
   if ((tool === "browser.type" || tool === "desktop.type") &&
       String(args.text || "").length > 500)
     throw Error("Typed text exceeds 500 chars");
+  if ((tool === "browser.type" || tool === "desktop.type") &&
+      /[\u0000-\u001f\u007f]/.test(String(args.text || "")))
+    throw Error("Typed text control characters (including Enter) are refused; use desktop.key");
   if (tool === "browser.click" || tool === "browser.type") {
     if (!args.selector && !args.element_id)
       throw Error("Browser action needs a selector or element_id");
@@ -123,7 +155,9 @@ export const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && req.url === "/health")
       return send(res, 200, { ok: true, enabled: ENABLED, mode: MODE,
         stub: MODE === "stub", browser_available: browserAvailable(), desktop_available: desktopAvailable(),
-        tools: TOOLS, allowlist_hosts: ALLOW_HOSTS.length });
+        tools: TOOLS, allowlist_hosts: ALLOW_HOSTS.length,
+        signing_configured: signingKey().length >= 32,
+        chromium_sandbox: process.env.COMPUTER_CHROMIUM_NO_SANDBOX !== "1" });
     if (req.method !== "POST" || req.url !== "/v1/run")
       return send(res, 404, { error: "not found" });
     if (!TOKEN || !equalSecret(req.headers.authorization, "Bearer " + TOKEN))
@@ -132,6 +166,7 @@ export const server = http.createServer(async (req, res) => {
       return send(res, 503, { error: "COMPUTER_ACTIONS_ENABLED is not 1" });
     const body = await readBody(req);
     assertJob(body);
+    verifyApproval(body);
     if (MODE === "stub") return send(res, 200, simulate(body));
     if (body.tool.startsWith("browser."))
       return send(res, 200, await runBrowserJob(body));
