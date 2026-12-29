@@ -4,40 +4,186 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import https from "node:https";
-import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { assertJob, hostKeyFingerprint, runJob, SSH_PROFILES,
+import { assertJob, hostKeyFingerprint, isPrivateIp,
+  parseCredentialBindings, runJob, SSH_PROFILES,
   WINRM_PROFILES } from "./server.js";
 import { md4, ntlmType1, ntlmType3, parseNtlmType2 } from "./ntlm.js";
 
 const hostKey = Buffer.from("virgo-test-host-key-material-0123456789").toString("base64");
 const fingerprint = hostKeyFingerprint(hostKey);
-process.env.SSH_WINRM_ALLOWED_HOSTS = "192.0.2.30,192.0.2.31,192.0.2.40,win.example.com,app.example.com,127.0.0.1";
+const otherFingerprint = "SHA256:" + "A".repeat(43);
+// Executor-env policy fixture: bindings are mandatory and pin
+// protocol/host/port (+ SSH fingerprint, private/self-signed/auth).
+const BINDINGS = [
+  `SSH_APP_PASSWORD=ssh@app.example.com:22;fingerprint=${fingerprint}`,
+  `SSH_APP_KEY=ssh@192.0.2.31:22;private;fingerprint=${fingerprint}`,
+  `SSH_LAN_KEY=ssh@192.168.1.10:2222;private;fingerprint=${fingerprint}`,
+  "WINRM_APP_PASSWORD=winrm@127.0.0.1:5986;private;self-signed;auth=ntlm",
+  "WINRM_BASIC_PASSWORD=winrm@127.0.0.1:5986;private;self-signed;auth=basic",
+  "WINRM_PLAIN_PASSWORD=winrm@win.example.com:5986",
+].join(",");
+const envWith = (extra = {}) => ({
+  SSH_WINRM_CREDENTIAL_BINDINGS: BINDINGS, ...extra });
+const sshJob = (extra = {}) => ({ protocol: "ssh",
+  profile: "linux-inventory", host: "app.example.com", username: "ops",
+  credential_ref: "SSH_APP_PASSWORD",
+  host_key_fingerprint: fingerprint, ...extra });
+const winrmJob = (extra = {}) => ({ protocol: "winrm",
+  profile: "windows-inventory", host: "127.0.0.1", port: 5986,
+  username: "ops", credential_ref: "WINRM_APP_PASSWORD",
+  winrm_auth: "ntlm", allow_private: true, allow_self_signed: true,
+  ...extra });
 
-test("fixed profiles only; credential values and unpinned SSH refused", () => {
+test("fixed profiles only; credential values refused", () => {
   assert.ok(SSH_PROFILES["linux-security"].commands.includes("ss -tulpn"));
   assert.ok(SSH_PROFILES["docker-host"]);
   assert.ok(WINRM_PROFILES["windows-security"]);
-  const base = { protocol: "ssh", profile: "linux-inventory",
-    host: "192.0.2.30", username: "ops",
-    credential_ref: "SSH_APP_SERVER_KEY", allow_private: true,
-    host_key_fingerprint: fingerprint };
-  assert.equal(assertJob(base, process.env).profile, "linux-inventory");
-  assert.throws(() => assertJob({ ...base, command: "id" }, process.env),
+  assert.equal(assertJob(sshJob(), envWith()).profile, "linux-inventory");
+  assert.throws(() => assertJob(sshJob({ command: "id" }), envWith()),
     /Arbitrary command/);
-  assert.throws(() => assertJob({ ...base, password: "x" }, process.env),
+  assert.throws(() => assertJob(sshJob({ password: "x" }), envWith()),
     /credential-value/);
-  assert.throws(() => assertJob({ ...base, host_key_fingerprint: "" }, process.env),
-    /unpinned SSH/);
-  assert.throws(() => assertJob({ protocol: "winrm",
-    profile: "windows-inventory", host: "192.0.2.40", port: 5985,
-    username: "ops", credential_ref: "WINRM_APP_PASSWORD", allow_private: true,
-    winrm_auth: "basic" }, process.env), /HTTPS/);
-  assert.throws(() => assertJob({ ...base, host: "169.254.169.254",
-    allow_private: true }, { SSH_WINRM_ALLOW_ANY_HOST: "1" }), /always refused/);
-  assert.throws(() => assertJob({ ...base, host: "::ffff:a9fe:a9fe",
-    allow_private: true }, { SSH_WINRM_ALLOW_ANY_HOST: "1" }), /always refused/);
 });
+
+test("credential bindings are mandatory, exact, and fail closed", () => {
+  // No bindings at all: refused even with the old lab opt-out.
+  assert.throws(() => assertJob(sshJob(), {}),
+    /SSH_WINRM_CREDENTIAL_BINDINGS is required/);
+  assert.throws(() => assertJob(sshJob(),
+    { SSH_WINRM_ALLOW_ANY_HOST: "1",
+      SSH_WINRM_ALLOWED_HOSTS: "app.example.com" }),
+    /SSH_WINRM_CREDENTIAL_BINDINGS is required/);
+  // Legacy host-only binding format no longer parses as policy.
+  assert.throws(() => assertJob(sshJob(),
+    { SSH_WINRM_CREDENTIAL_BINDINGS: "SSH_APP_PASSWORD=app.example.com" }),
+    /protocol@host:port/);
+  // Unknown flags, missing SSH fingerprint, non-5986 WinRM binding.
+  assert.throws(() => parseCredentialBindings(envWith({
+    SSH_WINRM_CREDENTIAL_BINDINGS:
+      `SSH_APP_PASSWORD=ssh@app.example.com:22;fingerprint=${fingerprint};bogus` })),
+    /unknown flag/);
+  assert.throws(() => parseCredentialBindings(envWith({
+    SSH_WINRM_CREDENTIAL_BINDINGS: "SSH_APP_PASSWORD=ssh@app.example.com:22" })),
+    /must pin ;fingerprint/);
+  assert.throws(() => parseCredentialBindings(envWith({
+    SSH_WINRM_CREDENTIAL_BINDINGS: "WINRM_X_PASSWORD=winrm@win.example.com:8443" })),
+    /5986 only/);
+  assert.throws(() => parseCredentialBindings(envWith({
+    SSH_WINRM_CREDENTIAL_BINDINGS: "WINRM_X_PASSWORD=winrm@win.example.com:5985" })),
+    /5986 only/);
+  // Ref bound to another host / protocol cannot be reused.
+  assert.throws(() => assertJob(sshJob({ host: "other.example.com" }),
+    envWith()), /not bound to ssh@other\.example\.com/);
+  assert.throws(() => assertJob(winrmJob({
+    credential_ref: "SSH_APP_PASSWORD" }), envWith()),
+    /WINRM_ credential namespace/);
+  assert.throws(() => assertJob(sshJob({
+    credential_ref: "WINRM_APP_PASSWORD" }), envWith()),
+    /SSH_ credential namespace/);
+  assert.throws(() => parseCredentialBindings(envWith({
+    SSH_WINRM_CREDENTIAL_BINDINGS:
+      `WINRM_APP_PASSWORD=ssh@app.example.com:22;fingerprint=${fingerprint}` })),
+    /not cross-usable/);
+  // Optional allowlist still intersects with the binding.
+  assert.throws(() => assertJob(sshJob(), envWith({
+    SSH_WINRM_ALLOWED_HOSTS: "win.example.com" })), /allowlist/);
+  assert.equal(assertJob(sshJob(), envWith({
+    SSH_WINRM_ALLOWED_HOSTS: "app.example.com" })).host, "app.example.com");
+});
+
+test("job fields cannot widen binding policy", () => {
+  // Port: omitted takes the bound port; a different job port refuses.
+  assert.equal(assertJob(sshJob(), envWith()).port, 22);
+  assert.equal(assertJob(sshJob({ port: 22 }), envWith()).port, 22);
+  assert.throws(() => assertJob(sshJob({ port: 2222 }), envWith()),
+    /does not match the executor binding/);
+  assert.throws(() => assertJob(winrmJob({ port: 5985 }), envWith()),
+    /5986 only/);
+  assert.throws(() => assertJob(winrmJob({ port: 8443 }), envWith()),
+    /5986 only/);
+  // Fingerprint: omitted takes the pinned one; substitution refuses.
+  const noFp = sshJob(); delete noFp.host_key_fingerprint;
+  assert.equal(assertJob(noFp, envWith()).host_key_fingerprint, fingerprint);
+  assert.throws(() => assertJob(
+    sshJob({ host_key_fingerprint: otherFingerprint }), envWith()),
+    /does not match the fingerprint pinned/);
+  // resolved_ip is dropped, even a metadata address: never read.
+  const dropped = assertJob(
+    sshJob({ resolved_ip: "169.254.169.254" }), envWith());
+  assert.equal("resolved_ip" in dropped, false);
+  // allow_private intersects: binding ;private AND job opt-in.
+  const lan = { protocol: "ssh", profile: "linux-inventory",
+    host: "192.168.1.10", port: 2222, username: "ops",
+    credential_ref: "SSH_LAN_KEY", host_key_fingerprint: fingerprint };
+  assert.equal(assertJob({ ...lan, allow_private: true },
+    envWith()).allow_private, true);
+  assert.throws(() => assertJob({ ...lan, allow_private: false },
+    envWith()), /private\/reserved/);
+  assert.throws(() => assertJob({ ...lan }, envWith()), /private\/reserved/);
+  // Job opt-ins cannot widen a binding without the flags: both
+  // intersect down to false (private is then refused at resolve time).
+  const plain = assertJob({ protocol: "winrm",
+    profile: "windows-inventory", host: "win.example.com", port: 5986,
+    username: "ops", credential_ref: "WINRM_PLAIN_PASSWORD",
+    allow_private: true, allow_self_signed: true }, envWith());
+  assert.equal(plain.allow_private, false);
+  assert.equal(plain.allow_self_signed, false);
+  // Binding flags alone do not widen past a job that declines either.
+  const declined = assertJob(winrmJob({
+    allow_private: true, allow_self_signed: false }), envWith());
+  assert.equal(declined.allow_self_signed, false);
+  assert.equal(assertJob(winrmJob(), envWith()).allow_self_signed, true);
+  // Link-local/metadata literal hosts are always refused.
+  const metaEnv = envWith({ SSH_WINRM_CREDENTIAL_BINDINGS:
+    `SSH_META_KEY=ssh@169.254.169.254:22;private;fingerprint=${fingerprint}` });
+  assert.throws(() => assertJob({ protocol: "ssh",
+    profile: "linux-inventory", host: "169.254.169.254", username: "ops",
+    credential_ref: "SSH_META_KEY", allow_private: true,
+    host_key_fingerprint: fingerprint }, metaEnv), /always refused/);
+});
+
+test("WinRM Basic is deprecated: disabled without executor opt-in", () => {
+  const basicJob = winrmJob({ credential_ref: "WINRM_BASIC_PASSWORD",
+    winrm_auth: "basic" });
+  assert.throws(() => assertJob(basicJob, envWith()),
+    /Basic auth is deprecated and disabled/);
+  assert.equal(assertJob(basicJob,
+    envWith({ SSH_WINRM_ALLOW_BASIC: "1" })).winrm_auth, "basic");
+  // Env opt-in alone is not enough: a job cannot select Basic for a
+  // binding that does not say ;auth=basic.
+  assert.throws(() => assertJob({ protocol: "winrm",
+    profile: "windows-inventory", host: "win.example.com", port: 5986,
+    username: "ops", credential_ref: "WINRM_PLAIN_PASSWORD",
+    winrm_auth: "basic" }, envWith({ SSH_WINRM_ALLOW_BASIC: "1" })),
+    /Basic auth is deprecated/);
+  // Job cannot switch a binding pinned to ntlm over to basic, even
+  // with the global opt-in.
+  assert.throws(() => assertJob(winrmJob({ winrm_auth: "basic" }),
+    envWith({ SSH_WINRM_ALLOW_BASIC: "1" })),
+    /does not match the executor binding auth=ntlm/);
+  // Default auth is ntlm when neither binding nor job chooses basic.
+  const plain = assertJob({ protocol: "winrm",
+    profile: "windows-inventory", host: "win.example.com", username: "ops",
+    credential_ref: "WINRM_PLAIN_PASSWORD" }, envWith());
+  assert.equal(plain.winrm_auth, "ntlm");
+  assert.equal(plain.port, 5986);
+});
+
+test("private/reserved IP classification", () => {
+  for (const ip of ["10.0.0.1", "172.16.0.1", "192.168.1.1",
+    "127.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.2.30",
+    "198.51.100.1", "203.0.113.1", "224.0.0.1", "0.0.0.0",
+    "::1", "::", "fe80::1", "fd00:ec2::254", "fc00::1", "ff02::1",
+    "2001:db8::1", "2001::1", "2001:2::1", "2001:20::1", "100::1",
+    "fec0::1", "64:ff9b::a9fe:a9fe", "::ffff:169.254.169.254",
+    "::ffff:10.0.0.1", "2002:0a00:0001::1"])
+    assert.equal(isPrivateIp(ip), true, ip);
+  for (const ip of ["93.184.216.34", "8.8.8.8", "1.1.1.1",
+    "2606:4700:4700::1111", "2001:4860:4860::8888"])
+    assert.equal(isPrivateIp(ip), false, ip);
+});
+
 
 test("MD4 and NTLMv2 message shapes", () => {
   assert.equal(md4("").toString("hex"),
@@ -73,7 +219,7 @@ async function fakeSshBinaries(t) {
   const keyscan = path.join(dir, "ssh-keyscan");
   const ssh = path.join(dir, "ssh");
   await fs.writeFile(keyscan,
-    `#!/bin/sh\nprintf '%s ssh-ed25519 ${hostKey}\\n' "$4"\n`,
+    `#!/bin/sh\nfor last; do :; done\nprintf '%s ssh-ed25519 ${hostKey}\\n' "$last"\n`,
     { mode: 0o755 });
   await fs.writeFile(ssh, `#!/bin/sh
 printf 'argv:%s\\n' "$*"
@@ -81,42 +227,68 @@ printf 'host fixture-app-01 password=%s ops@example.com\\n' "$VIRGO_SSH_PASSWORD
 `, { mode: 0o755 });
   return { keyscan, ssh };
 }
+const publicResolve = async () => [{ address: "93.184.216.34", family: 4 }];
 
-test("SSH executor pins host key, uses env-ref password, redacts output", async (t) => {
+test("SSH pins host key, -F none, env-ref password, redacts output", async (t) => {
   const bins = await fakeSshBinaries(t);
-  const env = { ...process.env, SSH_APP_PASSWORD: "fixture-ssh-secret" };
-  const job = { protocol: "ssh", profile: "linux-inventory",
-    host: "app.example.com", resolved_ip: "192.0.2.30",
-    username: "ops", credential_ref: "SSH_APP_PASSWORD", allow_private: true,
-    host_key_fingerprint: fingerprint, timeout_seconds: 10 };
+  const env = { ...process.env, ...envWith(),
+    SSH_APP_PASSWORD: "fixture-ssh-secret" };
+  // resolved_ip in the job is dropped: executor resolves the bound
+  // host itself and connects to the address it validated.
+  const job = sshJob({ resolved_ip: "10.9.9.9", timeout_seconds: 10 });
   const r = await runJob(job, { env, sshBin: bins.ssh,
-    keyscanBin: bins.keyscan });
+    keyscanBin: bins.keyscan, resolve: publicResolve });
   assert.equal(r.proof, "live-read");
   assert.equal(r.auth, "password");
   assert.equal(r.commands.length, 5);
+  assert.match(r.output, /-F none/);
   assert.match(r.output, /StrictHostKeyChecking=yes/);
+  assert.match(r.output, /ProxyCommand=none/);
   assert.match(r.output, /UserKnownHostsFile=/);
+  assert.match(r.output, /93\.184\.216\.34/);
+  assert.ok(!r.output.includes("10.9.9.9"));
   assert.ok(!r.output.includes("fixture-ssh-secret"));
   assert.ok(!r.output.includes("ops@example.com"));
-  await assert.rejects(() => runJob({ ...job,
-    host_key_fingerprint: "SHA256:" + "A".repeat(43) },
-    { env, sshBin: bins.ssh, keyscanBin: bins.keyscan }),
-    /fingerprint mismatch/);
-  await assert.rejects(() => runJob({ ...job,
-    credential_ref: "SSH_MISSING_KEY" },
-    { env, sshBin: bins.ssh, keyscanBin: bins.keyscan }),
-    /is not set/);
+  // A fingerprint that does not match the binding refuses before any
+  // connection; a missing credential env var refuses too.
+  await assert.rejects(() => runJob(
+    sshJob({ host_key_fingerprint: otherFingerprint }),
+    { env, sshBin: bins.ssh, keyscanBin: bins.keyscan,
+      resolve: publicResolve }), /does not match the fingerprint pinned/);
+  await assert.rejects(() => runJob(sshJob(), {
+    env: { ...env, SSH_APP_PASSWORD: "" }, sshBin: bins.ssh,
+    keyscanBin: bins.keyscan, resolve: publicResolve }), /is not set/);
 });
 
-test("SSH executor accepts private key from env ref and cleans temp files", async (t) => {
+test("SSH executor resolves and private-checks the bound host itself", async (t) => {
   const bins = await fakeSshBinaries(t);
-  const env = { ...process.env,
+  const env = { ...process.env, ...envWith(),
+    SSH_APP_PASSWORD: "fixture-ssh-secret" };
+  // Hostname rebinding to a private address is refused even when the
+  // job asks for allow_private (binding has no ;private).
+  await assert.rejects(() => runJob(sshJob({ allow_private: true }),
+    { env, sshBin: bins.ssh, keyscanBin: bins.keyscan,
+      resolve: async () => [{ address: "10.0.0.5", family: 4 }] }),
+    /private\/reserved 10\.0\.0\.5/);
+  // One private address among public ones poisons the whole answer.
+  await assert.rejects(() => runJob(sshJob(),
+    { env, sshBin: bins.ssh, keyscanBin: bins.keyscan,
+      resolve: async () => [{ address: "93.184.216.34", family: 4 },
+        { address: "169.254.169.254", family: 4 }] }),
+    /always refused/);
+});
+
+test("SSH private key from env ref on a bound private target", async (t) => {
+  const bins = await fakeSshBinaries(t);
+  const env = { ...process.env, ...envWith(),
     SSH_APP_KEY: "-----BEGIN OPENSSH PRIVATE KEY-----\nfixture\n-----END OPENSSH PRIVATE KEY-----" };
   const r = await runJob({ protocol: "ssh", profile: "docker-host",
-    host: "192.0.2.31", username: "ops", credential_ref: "SSH_APP_KEY", allow_private: true,
-    host_key_fingerprint: fingerprint, timeout_seconds: 10 },
+    host: "192.0.2.31", username: "ops", credential_ref: "SSH_APP_KEY",
+    allow_private: true, host_key_fingerprint: fingerprint,
+    timeout_seconds: 10 },
     { env, sshBin: bins.ssh, keyscanBin: bins.keyscan });
   assert.equal(r.auth, "publickey");
+  assert.match(r.output, /-F none/);
   assert.match(r.output, /IdentitiesOnly=yes/);
   assert.match(r.output, /docker version/);
   assert.ok(!r.output.includes("fixture\n-----END"));
@@ -188,24 +360,34 @@ async function winrmStub(t, authMode) {
       }
       res.writeHead(404); res.end("unknown action");
     });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  // WinRM is 5986 only, so the stub must listen there too.
+  const listening = await new Promise((resolve) => {
+    server.once("error", () => resolve(false));
+    server.listen(5986, "127.0.0.1", () => resolve(true));
+  });
+  if (!listening) return null;
   t.after(() => server.close());
-  return { port: server.address().port, seen };
+  return { seen };
 }
 
-for (const authMode of ["basic", "ntlm"]) {
-  test(`WinRM HTTPS ${authMode} fixed profile via WS-Man stub`, async (t) => {
+for (const authMode of ["ntlm", "basic"]) {
+  test(`WinRM HTTPS 5986 ${authMode} fixed profile via WS-Man stub`, async (t) => {
     const stub = await winrmStub(t, authMode);
-    const env = { ...process.env,
-      WINRM_APP_PASSWORD: "fixture-winrm-secret" };
-    const r = await runJob({ protocol: "winrm",
-      profile: "windows-inventory", host: "127.0.0.1", port: stub.port,
+    if (!stub) return t.skip("127.0.0.1:5986 unavailable in this sandbox");
+    const env = { ...process.env, ...envWith(),
+      WINRM_APP_PASSWORD: "fixture-winrm-secret",
+      WINRM_BASIC_PASSWORD: "fixture-winrm-secret",
+      // Basic runs only because the executor env opts in.
+      ...(authMode === "basic" ? { SSH_WINRM_ALLOW_BASIC: "1" } : {}) };
+    const r = await runJob(winrmJob({
+      credential_ref: authMode === "basic" ?
+        "WINRM_BASIC_PASSWORD" : "WINRM_APP_PASSWORD",
       username: authMode === "ntlm" ? "EXAMPLE\\ops" : "ops",
-      credential_ref: "WINRM_APP_PASSWORD", winrm_auth: authMode,
-      allow_private: true, allow_self_signed: true,
-      timeout_seconds: 10 }, { env });
+      winrm_auth: authMode, resolved_ip: "10.9.9.9",
+      timeout_seconds: 10 }), { env });
     assert.equal(r.proof, "live-read");
     assert.equal(r.auth, authMode);
+    assert.equal(r.port, 5986);
     assert.equal(r.commands.length, 3);
     assert.match(r.output, /WIN-FIXTURE-01/);
     assert.ok(!r.output.includes("fixture-winrm-secret"));
@@ -218,3 +400,14 @@ for (const authMode of ["basic", "ntlm"]) {
     assert.ok(!script.includes("Restart-Computer"));
   });
 }
+
+test("WinRM hostname resolving private is refused without ;private", async () => {
+  const env = { ...process.env, ...envWith(),
+    WINRM_PLAIN_PASSWORD: "fixture-winrm-secret" };
+  await assert.rejects(() => runJob({ protocol: "winrm",
+    profile: "windows-inventory", host: "win.example.com", port: 5986,
+    username: "ops", credential_ref: "WINRM_PLAIN_PASSWORD",
+    allow_private: true, allow_self_signed: true, timeout_seconds: 10 },
+    { env, resolve: async () => [{ address: "192.168.1.20", family: 4 }] }),
+    /private\/reserved 192\.168\.1\.20/);
+});

@@ -10,10 +10,12 @@
 // desktop/browser/terminal itself. No NVIDIA code is embedded. See
 // docs/computer-agent.md.
 import { many } from "./text.mjs";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import {verifyDispatchProvenance} from "./executor-provenance.mjs";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=300)=>String(v??"").trim().slice(0,max);
+const canonicalJob=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+export const signComputerJob=(job,key)=>createHmac("sha256",key).update(JSON.stringify(canonicalJob(job))).digest("hex");
 export const SURFACES=["desktop","browser","terminal"];
 export const TOOLS=["desktop.observe","browser.observe","terminal.observe",
   "browser.navigate","browser.click","browser.type",
@@ -68,6 +70,7 @@ export function validateCallArgs(tool,args={},target={}){
       bad("Browser action needs a selector or element_id from the observation");
     if(tool==="browser.type"){
       out.text=text(args.text,500,"Typed text");
+      if(/[\u0000-\u001f\u007f]/.test(String(args.text??"")))bad("Typed text control characters (including Enter) are refused; use desktop.key");
       if(!out.text)bad("Typed text is required");
       out.submit=Boolean(args.submit);
     }
@@ -80,6 +83,7 @@ export function validateCallArgs(tool,args={},target={}){
     out.button=["left","right","middle"].includes(args.button)?
       args.button:"left";
   }else if(tool==="desktop.type"){
+    if(/[\u0000-\u001f\u007f]/.test(String(args.text??"")))bad("Typed text control characters (including Enter) are refused; use desktop.key");
     out.text=text(args.text,500,"Typed text");
     if(!out.text)bad("Typed text is required");
   }else if(tool==="desktop.key"){
@@ -525,9 +529,10 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
       check(prov.allowed,"Executor provenance blocked dispatch: "+prov.reason,409);
       const url=process.env.COMPUTER_EXECUTOR_URL;
       const token=process.env.COMPUTER_EXECUTOR_TOKEN;
-      if(!url||!token)
+      const signingKey=process.env.COMPUTER_EXECUTOR_SIGNING_KEY||"";
+      if(!url||!token||signingKey.length<32)
         return reply({queued:1,executed:0,
-          summary:"Approved and queued — no computer executor configured; nothing ran on the platform host"});
+          summary:"Approved and queued — computer executor URL/token/signing key (32+ chars) not fully configured; nothing ran on the platform host"});
       const claimed=await one(`update computer_calls set
         status='dispatching',dispatch=$2,updated_at=now()
         where id=$1 and status in ('approved','approved_not_executed')
@@ -536,6 +541,13 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
           observation_id:Number(obs.id),dispatched_by:req.user.id,
           dispatched_at:new Date().toISOString()}));
       check(claimed,"Call already claimed for dispatch",409);
+      const signedJob=job=>{const approval={call_id:Number(call.id),
+        approved_by:Number(call.approved_by),
+        expires_at:new Date(Math.min(Date.now()+5*60*1000,
+          new Date(call.expires_at).getTime())).toISOString(),
+        nonce:randomBytes(16).toString("hex")};
+        approval.signature=signComputerJob({...job,approval},signingKey);
+        return {...job,approval};};
       await one("update computer_tasks set status='executing',updated_at=now() where id=$1",task.id);
       let payload;
       try{
@@ -543,7 +555,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
           method:"POST",redirect:"error",
           headers:{"content-type":"application/json",
             authorization:"Bearer "+token},
-          body:JSON.stringify({call_id:Number(call.id),tool:call.tool,args,
+          body:JSON.stringify(signedJob({call_id:Number(call.id),tool:call.tool,args,
             exact_hash:call.exact_hash,observation_hash:obs.hash,
             timeout_seconds:call.timeout_seconds||30,
             max_output_bytes:call.max_output_bytes||16384,
@@ -552,7 +564,7 @@ export function installComputerAgent(app,{one,rows,allow,check,event}){
               egress_allowlist:target.egress_allowlist||[],
               executor_kind:target.executor_kind,
               image_digest:target.image_digest,
-              signature_status:target.signature_status}}),
+              signature_status:target.signature_status}})),
           signal:AbortSignal.timeout(((call.timeout_seconds||30)+5)*1000)});
         payload=await response.json().catch(()=>({}));
         if(!response.ok){

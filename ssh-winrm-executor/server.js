@@ -1,6 +1,12 @@
 // Virgo SSH/WinRM executor (isolated sidecar).
-// The platform sends only {protocol, profile, host, username,
-// credential_ref, host_key_fingerprint / winrm_auth}. Fixed command
+// Connection policy is executor-owned, never caller-asserted: every
+// credential_ref must be bound in SSH_WINRM_CREDENTIAL_BINDINGS to an
+// exact protocol/host/port (plus the SSH host-key fingerprint, and
+// any private-network / self-signed / WinRM-auth opt-ins). Job fields
+// can only narrow that policy: port, fingerprint and winrm_auth must
+// match the binding, allow_private / allow_self_signed are
+// intersected with it, and resolved_ip is dropped — the executor
+// resolves, validates and pins the target IP itself. Fixed command
 // strings live in profiles.js here; arbitrary shell/PowerShell,
 // command fields and credential values in the job are refused.
 // Credentials are read only from this executor's environment by ref.
@@ -53,16 +59,23 @@ function embeddedIpv4(g){
 function privateIpv4(a,b,c=0){
  return a===0||a===10||a===127||(a===100&&b>=64&&b<=127)||
   (a===169&&b===254)||(a===172&&b>=16&&b<=31)||
-  (a===192&&(b===0||b===168||(b===88&&c===99)))||
-  (a===198&&[18,19,51].includes(b))||(a===203&&b===0)||a>=224;}
-function isPrivateIp(ip) {
+  (a===192&&(b===0||b===168||(b===88&&c===99)||
+    (b===31&&c===196)||(b===52&&c===193)||(b===12&&c===109)||
+    (b===175&&c===48)))||
+  (a===198&&([18,19,51].includes(b)||(b===97&&c===38)))||
+  (a===203&&b===0)||a>=224;}
+export function isPrivateIp(ip) {
   if (net.isIPv4(ip)) { const [a,b,c]=ip.split(".").map(Number); return privateIpv4(a,b,c); }
   if (net.isIP(ip)===6) {
     const g=ipv6Groups(ip); if(!g||g.some(Number.isNaN)) return true;
     const embedded=embeddedIpv4(g); if(embedded) return privateIpv4(...embedded);
     return g.every(x=>x===0)||(g.slice(0,7).every(x=>x===0)&&g[7]===1)||
-      (g[0]>=0xfe80&&g[0]<=0xfebf)||(g[0]&0xfe00)===0xfc00||(g[0]&0xff00)===0xff00||
-      (g[0]===0x2001&&g[1]===0xdb8)||g[0]===0x2002||(g[0]===0x64&&g[1]===0xff9b);
+      (g[0]>=0xfe80&&g[0]<=0xfebf)||(g[0]&0xfe00)===0xfc00||
+      (g[0]&0xffc0)===0xfec0||(g[0]&0xff00)===0xff00||
+      (g[0]===0x0100&&g[1]===0&&g[2]===0&&g[3]===0)||g[0]===0x5f00||
+      (g[0]===0x2001&&(g[1]===0||g[1]===0x2||g[1]===0xdb8||
+        (g[1]&0xfff0)===0x10||(g[1]&0xfff0)===0x20))||
+      g[0]===0x2002||(g[0]===0x64&&g[1]===0xff9b);
   }
   return false;
 }
@@ -76,7 +89,94 @@ function assertAddressAllowed(ip, allowPrivate, host) {
   if (isLinkLocal(ip))
     throw Error("Link-local/metadata addresses are always refused");
   if (isPrivateIp(ip) && !allowPrivate)
-    throw Error(`${host} resolves to private/reserved ${ip}; explicit private-network opt-in is required`);
+    throw Error(`${host} resolves to private/reserved ${ip}; private targets need ;private on the SSH_WINRM_CREDENTIAL_BINDINGS entry and allow_private in the job`);
+}
+const BINDING_FORMAT =
+  "REF=protocol@host:port[;private][;self-signed]" +
+  "[;fingerprint=SHA256:...][;auth=ntlm|basic], e.g. " +
+  "SSH_APP_KEY=ssh@app.example.com:22;fingerprint=SHA256:... or " +
+  "WINRM_APP_PASSWORD=winrm@win.example.com:5986;private;auth=ntlm " +
+  "(multiple targets per ref separated by |)";
+function normalizeHost(value) {
+  return clean(value, 253).toLowerCase()
+    .replace(/^\[|\]$/g, "").replace(/\.$/, "");
+}
+function validHost(host) {
+  return Boolean(host) && (net.isIP(host) || HOST_RE.test(host));
+}
+function validCredentialRef(ref) {
+  return REF_RE.test(ref) && /^(SSH|WINRM)_[A-Z0-9_]+$/.test(ref) &&
+    ref !== "SSH_WINRM_EXECUTOR_TOKEN" &&
+    !/(^|_)(TOKEN|SECRET|API_KEY|ACCESS_KEY)($|_)/.test(ref);
+}
+// Executor-env connection policy. Mandatory: a credential_ref may only
+// be used for the exact protocol/host/port bound here. SSH bindings
+// must pin the host-key fingerprint; WinRM bindings must use 5986.
+// `private` / `self-signed` / `auth=` are the only opt-ins, and job
+// fields can narrow but never widen them.
+export function parseCredentialBindings(env = process.env) {
+  const raw = String(env.SSH_WINRM_CREDENTIAL_BINDINGS || "").trim();
+  if (!raw) return [];
+  const fail = (msg) => {
+    throw Error(`SSH_WINRM_CREDENTIAL_BINDINGS: ${msg}; format is ${BINDING_FORMAT}`);
+  };
+  const entries = [];
+  for (const chunk of raw.split(",").map((x) => x.trim()).filter(Boolean)) {
+    const eq = chunk.indexOf("=");
+    if (eq < 1) fail(`entry "${chunk.slice(0, 40)}" has no REF=`);
+    const ref = chunk.slice(0, eq).trim();
+    if (!validCredentialRef(ref))
+      fail(`"${ref}" is not an SSH_/WINRM_ credential ref`);
+    for (const target of chunk.slice(eq + 1).split("|")
+        .map((x) => x.trim()).filter(Boolean)) {
+      const [head, ...flags] = target.split(";").map((x) => x.trim());
+      const m = head.match(/^(ssh|winrm)@(.+):(\d{1,5})$/i);
+      if (!m) fail(`target "${head.slice(0, 60)}" must be protocol@host:port`);
+      const protocol = m[1].toLowerCase();
+      if (m[2].length > 255) fail("host too long");
+      const host = normalizeHost(m[2]);
+      const port = Number(m[3]);
+      if (!validHost(host)) fail(`invalid host in "${head.slice(0, 60)}"`);
+      if (port < 1 || port > 65535) fail(`invalid port in "${head.slice(0, 60)}"`);
+      if (!ref.startsWith(protocol === "ssh" ? "SSH_" : "WINRM_"))
+        fail(`${ref} cannot be bound to ${protocol} (credential namespaces are not cross-usable)`);
+      if (protocol === "winrm" && port !== 5986)
+        fail(`WinRM binding for ${ref} must use HTTPS port 5986 only (got ${port})`);
+      const entry = { ref, protocol, host, port,
+        allow_private: false, allow_self_signed: false,
+        host_key_fingerprint: "", winrm_auth: "" };
+      for (const flag of flags.filter(Boolean)) {
+        const lower = flag.toLowerCase();
+        if (lower === "private") entry.allow_private = true;
+        else if (lower === "self-signed") {
+          if (protocol !== "winrm") fail("self-signed is a WinRM-only flag");
+          entry.allow_self_signed = true;
+        } else if (lower.startsWith("fingerprint=")) {
+          if (protocol !== "ssh") fail("fingerprint is an SSH-only flag");
+          const fingerprint = flag.slice("fingerprint=".length).trim();
+          if (!/^SHA256:[A-Za-z0-9+/]{43}=?$/.test(fingerprint))
+            fail(`SSH fingerprint for ${ref} must look like SHA256:<43 base64 chars>`);
+          entry.host_key_fingerprint = fingerprint.replace(/=$/, "");
+        } else if (lower.startsWith("auth=")) {
+          if (protocol !== "winrm") fail("auth is a WinRM-only flag");
+          const auth = lower.slice("auth=".length).trim();
+          if (!["ntlm", "basic"].includes(auth))
+            fail(`WinRM auth for ${ref} must be ntlm or basic`);
+          entry.winrm_auth = auth;
+        } else fail(`unknown flag "${flag.slice(0, 40)}"`);
+      }
+      if (protocol === "ssh" && !entry.host_key_fingerprint)
+        fail(`SSH binding for ${ref}@${host} must pin ;fingerprint=SHA256:... — unpinned SSH is refused`);
+      const dupe = entries.find((e) => e.ref === ref &&
+        e.protocol === protocol && e.host === host && e.port === port);
+      if (dupe) {
+        if (JSON.stringify(dupe) !== JSON.stringify(entry))
+          fail(`conflicting duplicate bindings for ${ref} ${protocol}@${host}:${port}`);
+      } else entries.push(entry);
+    }
+  }
+  if (!entries.length) fail("no bindings parsed");
+  return entries;
 }
 export function assertJob(body, env = process.env) {
   if (!body || typeof body !== "object" || Array.isArray(body))
@@ -91,57 +191,79 @@ export function assertJob(body, env = process.env) {
   const profiles = protocol === "ssh" ? SSH_PROFILES : WINRM_PROFILES;
   if (!profiles[profile])
     throw Error(`Profile is not in the fixed ${protocol} catalog`);
-  const host = clean(body.host, 253).toLowerCase()
-    .replace(/^\[|\]$/g, "").replace(/\.$/, "");
-  if (!host || (!net.isIP(host) && !HOST_RE.test(host)))
+  const host = normalizeHost(body.host);
+  if (!validHost(host))
     throw Error("Enter a valid hostname or IP address");
+  // Optional extra allowlist, intersected with the binding below.
+  // SSH_WINRM_ALLOW_ANY_HOST no longer bypasses anything: without a
+  // binding for the exact protocol/host/port every job is refused.
   const allowed = String(env.SSH_WINRM_ALLOWED_HOSTS || "")
-    .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-  if (!allowed.length && env.SSH_WINRM_ALLOW_ANY_HOST !== "1")
-    throw Error("SSH_WINRM_ALLOWED_HOSTS must list target hosts (or set SSH_WINRM_ALLOW_ANY_HOST=1 for an isolated lab)");
+    .split(",").map((x) => normalizeHost(x)).filter(Boolean);
   if (allowed.length && !allowed.includes(host))
     throw Error("Target host is not on the executor allowlist");
   const username = clean(body.username, 160);
-  if (!username || /[\s\x00-\x1f\x7f]/.test(username))
+  if (!username || /[\s\x00-\x1f\x7f]/.test(username) ||
+      username.startsWith("-"))
     throw Error("A valid username is required");
   const credentialRef = clean(body.credential_ref, 128);
-  if (!REF_RE.test(credentialRef) ||
-      !/^(SSH|WINRM)_[A-Z0-9_]+$/.test(credentialRef) ||
-      credentialRef === "SSH_WINRM_EXECUTOR_TOKEN" ||
-      /(^|_)(TOKEN|SECRET|API_KEY|ACCESS_KEY)($|_)/.test(credentialRef))
-    throw Error("credential_ref must use the SSH_/WINRM_ credential namespace, e.g. SSH_APP_SERVER_KEY (executor tokens and unrelated secrets are refused)");
-  const bindings = String(env.SSH_WINRM_CREDENTIAL_BINDINGS || "")
-    .split(",").map((x) => x.trim()).filter(Boolean);
-  if (bindings.length && !bindings.some((entry) => {
-    const [ref, hosts] = entry.split("=");
-    return ref === credentialRef &&
-      String(hosts || "").split("|").map((x) => x.trim().toLowerCase()).includes(host);
-  })) throw Error("credential_ref is not bound to this target host by SSH_WINRM_CREDENTIAL_BINDINGS");
-  const port = clamp(body.port, 1, 65535, protocol === "winrm" ? 5986 : 22);
-  const resolvedIp = clean(body.resolved_ip, 80);
-  if (resolvedIp && !net.isIP(resolvedIp))
-    throw Error("resolved_ip must be an IP address");
-  const allowPrivate = body.allow_private === true;
+  if (!validCredentialRef(credentialRef) ||
+      !credentialRef.startsWith(protocol === "ssh" ? "SSH_" : "WINRM_"))
+    throw Error(`credential_ref must use the ${protocol === "ssh" ? "SSH_" : "WINRM_"} credential namespace for ${protocol} (executor tokens, unrelated secrets and cross-protocol refs are refused)`);
+  const bindings = parseCredentialBindings(env);
+  if (!bindings.length)
+    throw Error(`SSH_WINRM_CREDENTIAL_BINDINGS is required: bind each credential_ref to its protocol/host/port in the executor environment; format is ${BINDING_FORMAT}`);
+  const candidates = bindings.filter((entry) =>
+    entry.ref === credentialRef && entry.protocol === protocol &&
+    entry.host === host);
+  if (!candidates.length)
+    throw Error(`credential_ref ${credentialRef} is not bound to ${protocol}@${host} by SSH_WINRM_CREDENTIAL_BINDINGS`);
+  // Port comes from the binding. A job port may only confirm it.
+  let binding;
+  if (body.port !== undefined && body.port !== null && body.port !== "") {
+    const jobPort = Number(body.port);
+    if (!Number.isInteger(jobPort) || jobPort < 1 || jobPort > 65535)
+      throw Error("port must be an integer 1-65535");
+    if (protocol === "winrm" && jobPort !== 5986)
+      throw Error("WinRM is HTTPS port 5986 only; other ports (including HTTP 5985) are refused");
+    binding = candidates.find((entry) => entry.port === jobPort);
+    if (!binding)
+      throw Error(`Job port ${jobPort} does not match the executor binding for ${credentialRef}@${host} (bound port(s): ${[...new Set(candidates.map((e) => e.port))].join(", ")}); job fields cannot widen executor policy`);
+  } else if (candidates.length === 1) {
+    binding = candidates[0];
+  } else {
+    throw Error(`Multiple executor bindings match ${credentialRef}@${host}; send the bound port to select one`);
+  }
+  // resolved_ip is deliberately dropped, never read: the executor
+  // resolves the bound host itself, validates every address and pins
+  // the connection to one it checked.
+  const allowPrivate = binding.allow_private && body.allow_private === true;
   if (net.isIP(host)) assertAddressAllowed(host, allowPrivate, host);
-  if (resolvedIp) assertAddressAllowed(resolvedIp, allowPrivate, host);
-  const job = { protocol, profile, host, port, username,
-    credential_ref: credentialRef, resolved_ip: resolvedIp || "",
+  const job = { protocol, profile, host, port: binding.port, username,
+    credential_ref: credentialRef,
     allow_private: allowPrivate,
-    allow_self_signed: body.allow_self_signed === true,
+    allow_self_signed: binding.allow_self_signed &&
+      body.allow_self_signed === true,
     timeout_seconds: clamp(body.timeout_seconds, 5, 120, 30),
     max_output_bytes: clamp(body.max_output_bytes, 1024, 65536, 16384) };
   if (protocol === "ssh") {
-    const fingerprint = clean(body.host_key_fingerprint, 100);
-    if (!/^SHA256:[A-Za-z0-9+/]{43}=?$/.test(fingerprint))
-      throw Error("SSH host_key_fingerprint is required (SHA256:...) — unpinned SSH is refused");
-    job.host_key_fingerprint = fingerprint.replace(/=$/, "");
+    // Fingerprint comes from the binding. A job fingerprint may only
+    // confirm it, never substitute a different host key.
+    const jobFingerprint = clean(body.host_key_fingerprint, 100)
+      .replace(/=$/, "");
+    if (jobFingerprint && jobFingerprint !== binding.host_key_fingerprint)
+      throw Error("Job host_key_fingerprint does not match the fingerprint pinned in SSH_WINRM_CREDENTIAL_BINDINGS; job fields cannot widen executor policy");
+    job.host_key_fingerprint = binding.host_key_fingerprint;
   } else {
-    if (port === 5985)
-      throw Error("WinRM HTTP (5985) is refused; use HTTPS (5986)");
-    const auth = clean(body.winrm_auth || "ntlm", 20).toLowerCase();
-    if (!["ntlm", "basic"].includes(auth))
-      throw Error("winrm_auth must be explicitly ntlm or basic");
-    job.winrm_auth = auth;
+    const jobAuth = clean(body.winrm_auth, 20).toLowerCase();
+    if (jobAuth && !["ntlm", "basic"].includes(jobAuth))
+      throw Error("winrm_auth must be ntlm or basic");
+    if (binding.winrm_auth && jobAuth && jobAuth !== binding.winrm_auth)
+      throw Error(`Job winrm_auth ${jobAuth} does not match the executor binding auth=${binding.winrm_auth}; job fields cannot widen executor policy`);
+    job.winrm_auth = binding.winrm_auth || jobAuth || "ntlm";
+    if (job.winrm_auth === "basic" &&
+        (binding.winrm_auth !== "basic" ||
+         env.SSH_WINRM_ALLOW_BASIC !== "1"))
+      throw Error("WinRM Basic auth is deprecated and disabled by default (it sends the password to the first HTTPS service that answers); use ntlm, or opt in on both sides: ;auth=basic on the SSH_WINRM_CREDENTIAL_BINDINGS entry and SSH_WINRM_ALLOW_BASIC=1 in the executor environment");
   }
   return job;
 }
@@ -189,12 +311,32 @@ function runProcess(bin, args, { timeoutMs, cap, env, secret = "" }) {
     });
   });
 }
+// Executor-side resolve-validate-pin, shared by SSH and WinRM: the
+// job's resolved_ip is dropped in assertJob, every address the bound
+// host resolves to must pass the private/link-local policy, and the
+// connection then goes to one of those checked addresses only.
+async function resolveTargetIp(job, opts) {
+  if (net.isIP(job.host)) {
+    assertAddressAllowed(job.host, job.allow_private, job.host);
+    return job.host;
+  }
+  const records = await (opts.resolve || lookup)(job.host,
+    { all: true, verbatim: true }).catch((e) => {
+      throw Error(`DNS lookup failed for ${job.host}: ${e.code || e.message}`);
+    });
+  const addresses = [...new Set(records.map((r) => r.address))];
+  if (!addresses.length)
+    throw Error(`DNS lookup returned no addresses for ${job.host}`);
+  for (const ip of addresses)
+    assertAddressAllowed(ip, job.allow_private, job.host);
+  return addresses.find((a) => net.isIPv4(a)) || addresses[0];
+}
 async function runSsh(job, credential, opts) {
   const env = opts.env || process.env;
   const started = Date.now();
   const deadline = started + job.timeout_seconds * 1000;
   const remaining = () => Math.max(1000, deadline - Date.now());
-  const target = job.resolved_ip || job.host;
+  const target = await resolveTargetIp(job, opts);
   const keyscan = await runProcess(opts.keyscanBin || env.SSH_KEYSCAN_BIN ||
     "/usr/bin/ssh-keyscan",
     ["-T", String(Math.min(10, job.timeout_seconds)), "-p", String(job.port),
@@ -245,10 +387,19 @@ async function runSsh(job, credential, opts) {
       Math.floor(job.max_output_bytes / commands.length));
     const results = [];
     for (const command of commands) {
-      const args = ["-o", "StrictHostKeyChecking=yes",
+      // -F none: never read ~/.ssh/config or /etc/ssh/ssh_config, so
+      // no operator/host config (ProxyCommand, ProxyJump, forwards,
+      // alternate known_hosts) can redirect this connection.
+      const args = ["-F", "none",
+        "-o", "StrictHostKeyChecking=yes",
         "-o", "GlobalKnownHostsFile=/dev/null",
         "-o", `UserKnownHostsFile=${knownHosts}`,
         "-o", `HostKeyAlias=${job.host}`,
+        "-o", "ProxyCommand=none", "-o", "ProxyJump=none",
+        "-o", "CanonicalizeHostname=no",
+        "-o", "ForwardAgent=no", "-o", "ForwardX11=no",
+        "-o", "ClearAllForwardings=yes", "-o", "Tunnel=no",
+        "-o", "PermitLocalCommand=no",
         "-o", `ConnectTimeout=${Math.min(15, job.timeout_seconds)}`,
         "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
         "-o", "LogLevel=ERROR",
@@ -304,34 +455,25 @@ function soapEnvelope(action, body, shellId = "") {
     `<w:OperationTimeout>PT60S</w:OperationTimeout>${selector}</s:Header>` +
     `<s:Body>${body}</s:Body></s:Envelope>`;
 }
-async function resolveWinrmIp(job, opts) {
-  if (job.resolved_ip) return job.resolved_ip;
-  if (net.isIP(job.host)) return job.host;
-  const records = await (opts.resolve || lookup)(job.host,
-    { all: true, verbatim: true }).catch((e) => {
-      throw Error(`DNS lookup failed for ${job.host}: ${e.code || e.message}`);
-    });
-  const addresses = [...new Set(records.map((r) => r.address))];
-  if (!addresses.length) throw Error(`DNS lookup returned no addresses for ${job.host}`);
-  for (const ip of addresses) assertAddressAllowed(ip, job.allow_private, job.host);
-  return addresses.find((a) => net.isIPv4(a)) || addresses[0];
-}
 async function runWinrm(job, credential, opts) {
   const env = opts.env || process.env;
   const started = Date.now();
-  const ip = await resolveWinrmIp(job, opts);
+  const ip = await resolveTargetIp(job, opts);
   const agent = new https.Agent({ keepAlive: true, maxSockets: 1 });
   let ca = opts.ca;
   if (!ca && env.SSH_WINRM_CA_FILE)
     ca = await fs.readFile(env.SSH_WINRM_CA_FILE);
-  const basic = "Basic " + Buffer.from(
-    `${job.username}:${credential}`).toString("base64");
+  // Only built when Basic was explicitly opted into (assertJob gates
+  // it on SSH_WINRM_ALLOW_BASIC=1); NTLM never sends the password.
+  const basic = job.winrm_auth === "basic" ? "Basic " + Buffer.from(
+    `${job.username}:${credential}`).toString("base64") : "";
   let ntlmHeader = "";
   const rawRequest = (body, authorization = "") => new Promise((resolve, reject) => {
     const req = https.request({ host: ip, port: job.port, path: "/wsman",
       method: "POST", agent,
       servername: net.isIP(job.host) ? undefined : job.host,
       rejectUnauthorized: !job.allow_self_signed, ca,
+      minVersion: "TLSv1.2",
       timeout: Math.max(1000, job.timeout_seconds * 1000 -
         (Date.now() - started)),
       headers: { host: net.isIPv6(job.host) ? `[${job.host}]:${job.port}` :
@@ -480,11 +622,14 @@ export const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && req.url === "/health")
       return send(res, 200, { ok: true, enabled, stub: false,
-        version: "ssh-winrm-executor-0.1.0",
+        version: "ssh-winrm-executor-0.2.0",
         ssh_profiles: Object.keys(SSH_PROFILES),
         winrm_profiles: Object.keys(WINRM_PROFILES),
         allowlist_hosts: String(env.SSH_WINRM_ALLOWED_HOSTS || "")
-          .split(",").filter(Boolean).length });
+          .split(",").filter(Boolean).length,
+        credential_bindings_configured:
+          Boolean(String(env.SSH_WINRM_CREDENTIAL_BINDINGS || "").trim()),
+        winrm_basic_allowed: env.SSH_WINRM_ALLOW_BASIC === "1" });
     if (req.method !== "POST" || req.url !== "/v1/run")
       return send(res, 404, { error: "not found" });
     if (!env.SSH_WINRM_EXECUTOR_TOKEN ||
