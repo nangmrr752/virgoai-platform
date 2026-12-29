@@ -69,7 +69,7 @@ Chat with your own models, role-scoped Knowledge with retrieval, a Coder workspa
 
 ![Virgo Connector Hub in Connect](docs/connectors.png)
 
-*Connector Hub with configured connections and health at a glance.* ![Virgo computer agents in AI Workspace](docs/computer-agent.png) *Computer agents: browser and desktop agents with task history, approvals and schedules.* ![Virgo v0.12 full QA pass summary](docs/qa-preview.png) *v0.12 QA preview: 87 features across 9 workflows, desktop/mobile/dark/Khmer pass, 122 platform tests, no critical findings.*
+*Connector Hub with configured connections and health at a glance.* ![Virgo computer agents in AI Workspace](docs/computer-agent.png) *Computer agents: browser and desktop agents with task history, approvals and schedules.* ![Virgo v0.13 full QA pass summary](docs/qa-preview.png) *v0.13 QA preview: 87 features across 9 workflows, desktop/mobile/dark/Khmer pass, 130 platform tests, no critical findings.*
 
 ## Honest limits
 
