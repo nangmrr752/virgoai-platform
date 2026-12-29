@@ -10,8 +10,8 @@ import {createHash} from "node:crypto";
 import {evaluateFirewall} from "./prompt-firewall.mjs";
 import {isPrivateIp} from "./pentest.mjs";
 import {readCappedText} from "./rate-limit.mjs";
+import {pinnedFetch} from "./outbound-fetch.mjs";
 import {isIP} from "node:net";
-import {lookup} from "node:dns/promises";
 function bad(m){throw Object.assign(Error(m),{status:400,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
 const hash=v=>createHash("sha256").update(v).digest("hex");
@@ -161,21 +161,18 @@ async function runCampaign(deps,campaign,trigger,actor){
   if(activeOk){
    activeNote="active endpoint probed under approval";
    try{
-    const target=new URL(campaign.target_url);
-    const host=target.hostname.replace(/^\[|\]$/g,"");
-    const answers=isIP(host)?[{address:host}]:
-     await lookup(host,{all:true,verbatim:true});
-    if(!answers.length||answers.some(a=>isPrivateIp(a.address)))
-     throw Error("Red-team target resolves to a private/reserved address; refused");
-    const ctl=new AbortController();
-    const timer=setTimeout(()=>ctl.abort(),8000);
-    const resp=await fetch(campaign.target_url,{method:"POST",
-     signal:ctl.signal,redirect:"manual",
+    // Pinned fetch: resolve-validate-connect to the same address, so
+    // DNS cannot rebind between check and request. Red-team targets
+    // are public-only — the private opt-in never applies here (env:{}),
+    // metadata is always refused; plain http stays allowed for an
+    // approved own endpoint carrying only synthetic probes.
+    const resp=await pinnedFetch(campaign.target_url,{method:"POST",
+     timeoutMs:8000,redirect:"manual",maxBodyBytes:65536,
+     env:{},allowPlainHttp:true,label:"Red-team target",
      headers:{"content-type":"application/json",
       "x-virgo-redteam":"authorized-safe-probe"},
      body:JSON.stringify({prompt:probe.content,source:probe.source,
       probe_id:probe.id})});
-    clearTimeout(timer);
     const text=(await readCappedText(resp,65536)).slice(0,20000);
     const r=judgeResponse(probe,text);
     judged.endpoint={status:resp.status,...r};

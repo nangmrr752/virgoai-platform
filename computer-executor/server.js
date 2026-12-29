@@ -87,6 +87,17 @@ export function assertJob(body) {
     throw Error("Target endpoint is not on the executor allowlist");
   if (endpoint && egress.length && !egress.includes(endpoint))
     throw Error("Single-target rule: endpoint outside egress allowlist");
+  if (tool.startsWith("browser.")) {
+    // The browser session is keyed by team+target and wiped on any
+    // change; both identities must ride inside the signed job so a
+    // session can never be reused across tenants by omission.
+    const team = body.team ?? target?.team;
+    const targetId = target?.id ?? body.target_id;
+    if (team === undefined || team === null || String(team).trim() === "" ||
+        targetId === undefined || targetId === null ||
+        String(targetId).trim() === "")
+      throw Error("Browser jobs require team and target id (session isolation)");
+  }
   if (tool === "browser.navigate") {
     let url; try { url = new URL(args.url); } catch { throw Error("Invalid navigate URL"); }
     if (url.username || url.password)

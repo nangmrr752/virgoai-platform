@@ -270,6 +270,11 @@ test("SSH executor resolves and private-checks the bound host itself", async (t)
     { env, sshBin: bins.ssh, keyscanBin: bins.keyscan,
       resolve: async () => [{ address: "10.0.0.5", family: 4 }] }),
     /private\/reserved 10\.0\.0\.5/);
+  // ULA metadata is refused even though it is "private" address space.
+  await assert.rejects(() => runJob(sshJob({ allow_private: true }),
+    { env, sshBin: bins.ssh, keyscanBin: bins.keyscan,
+      resolve: async () => [{ address: "fd00:ec2::254", family: 6 }] }),
+    /always refused/);
   // One private address among public ones poisons the whole answer.
   await assert.rejects(() => runJob(sshJob(),
     { env, sshBin: bins.ssh, keyscanBin: bins.keyscan,

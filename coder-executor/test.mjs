@@ -6,7 +6,7 @@ import path from "node:path";
 
 process.env.CODER_ALLOWED_REPOS = "github:nangmrr752/virgoai-platform,gitlab:engineering/service";
 process.env.CODER_ALLOWED_BRANCH_PREFIXES = "virgo/,review/";
-const { assertAllowedTarget, validBranch, applyChanges, gitEnv, dockerRun, nodeImage } = await import("./server.js");
+const { assertAllowedTarget, validBranch, applyChanges, gitEnv, dockerRun, nodeImage, run } = await import("./server.js");
 const { allowedRegistries, assertRegistryAllowed, isPrivateIp, dockerfileExternalImages } = await import("./docker-policy.js");
 const { buildDocker } = await import("./docker.js");
 
@@ -261,3 +261,28 @@ test("publishing requires a publicly resolving registry, then logs in and pushes
   assert.ok(build.args.includes("--push"));
   assert.ok(build.args.includes("--pull=false"));
 });
+
+test("timeout kills the whole process group and waits for close", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "virgo-coder-kill-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const marker = path.join(dir, "grandchild-ran");
+  const result = await run("sh",
+    ["-c", `sleep 0.3; touch ${marker} & wait`], { timeoutMs: 50 });
+  assert.equal(result.timedOut, true);
+  await new Promise((r) => setTimeout(r, 600));
+  await assert.rejects(fs.access(marker), /ENOENT/);
+});
+
+test("dockerRun removes the named container even when spawn throws",
+  async () => {
+    const calls = [];
+    const failing = async (command, args) => {
+      calls.push(args);
+      if (args[0] === "run") throw Error("spawn failed");
+      return { code: 0, stdout: "", stderr: "", timedOut: false };
+    };
+    await assert.rejects(dockerRun(["--rm", "img"], {}, failing),
+      /spawn failed/);
+    const name = calls[0].find((a) => a.startsWith("--name=")).slice(7);
+    assert.deepEqual(calls[1], ["rm", "-f", name]);
+  });

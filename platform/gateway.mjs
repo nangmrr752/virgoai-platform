@@ -1,4 +1,5 @@
 import { privateEndpoint } from "./governance.mjs";
+import { pinnedFetch, isMetadataIp } from "./outbound-fetch.mjs";
 
 export const providerModels = (config) =>
   (config.models || "")
@@ -16,8 +17,9 @@ export function providerValid(config) {
       !url.search &&
       !url.hash &&
       (url.protocol === "https:" || privateEndpoint(config.base_url)) &&
-      !["169.254.169.254", "0.0.0.0", "[::]"].includes(url.hostname) &&
-      !url.hostname.startsWith("169.254.")
+      url.hostname !== "metadata.google.internal" &&
+      !isMetadataIp(url.hostname) &&
+      !["0.0.0.0", "[::]"].includes(url.hostname)
     );
   } catch {
     return false;
@@ -31,21 +33,30 @@ function headers(s) {
 }
 const endpoint = (s, path) => s.base_url.replace(/\/+$/, "") + path;
 
-export async function testProvider(s) {
-  const ids = await discoverProvider(s);
+export async function testProvider(s, opts = {}) {
+  const ids = await discoverProvider(s, opts);
   if (!ids) return "Failed";
   return providerModels(s).every((id) => ids.includes(id))
     ? "Connected"
     : "Model missing";
 }
 
-export async function discoverProvider(s) {
+export async function discoverProvider(s, { env = process.env, request = null } = {}) {
   if (!providerValid(s)) return null;
-  const res = await fetch(endpoint(s, "/models"), {
-    headers: headers(s),
-    redirect: "error",
-    signal: AbortSignal.timeout(7000),
-  });
+  const res = request
+    ? await request(endpoint(s, "/models"), {
+        headers: headers(s),
+        redirect: "error",
+        signal: AbortSignal.timeout(7000),
+      })
+    : await pinnedFetch(endpoint(s, "/models"), {
+        headers: headers(s),
+        redirect: "error",
+        timeoutMs: 7000,
+        maxBodyBytes: 1048576,
+        env,
+        label: "AI provider",
+      });
   if (!res.ok) {
     await res.body?.cancel();
     return null;
@@ -90,9 +101,18 @@ export function gateway({
   ai,
   check,
   event,
-  request = fetch,
+  request = null,
+  env = process.env,
   now = Date.now,
 }) {
+  // Default transport is the pinned fetch: a private/local provider
+  // (Ollama/vLLM) only answers when its address is inside the operator
+  // OUTBOUND_ALLOW_PRIVATE_CIDRS opt-in; metadata is always refused.
+  // No body cap/timeout here — chat streams, bounded by the caller's
+  // signal. An injected request is a trusted test seam.
+  if (!request)
+    request = (url, opts) => pinnedFetch(url, {
+      ...opts, env, label: "AI provider", timeoutMs: 0 });
   const cursors = new Map();
   const circuits = new Map();
   const paused = (state) => state?.probing || state?.until > now();
@@ -248,6 +268,8 @@ function retryDelay(value, now) {
 }
 
 export function connectionIssue(error, timedOut = false) {
+  if (error?.code === "SSRF_GUARD")
+    return "Private endpoint outside OUTBOUND_ALLOW_PRIVATE_CIDRS opt-in";
   const code = error?.cause?.code;
   if (
     timedOut ||

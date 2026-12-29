@@ -114,6 +114,7 @@
 !pentest-mission.mjs
 !pentest-planner.mjs
 !pentest-evidence.mjs
+!outbound-fetch.mjs
 !pentest-report.mjs
 !pentest-report-pdf.mjs
 !fonts/

@@ -7,6 +7,25 @@ change; residual limits are stated below, not hidden.
 
 ## Fixed
 
+- **Security batch 3, platform outbound (findings 8–9; finding 10
+  verified fixed in batch 1):** admin-configured outbound URLs
+  (knowledge sources, MCP servers, notification webhooks, AI
+  providers, SSO discovery/token/JWKS, backup S3, red-team targets,
+  brief webhooks) share `platform/outbound-fetch.mjs`: resolve once,
+  validate every answer, pin the connection to a validated IP with
+  Host/SNI preserved (no DNS-rebinding window), metadata/link-local
+  always refused (`169.254.0.0/16`, `fe80::/10`, `100.100.100.200`,
+  `fd00:ec2::254`, `metadata.google.internal`), redirects refused by
+  default (follow re-validates each hop and strips credential headers
+  cross-origin), timeout and body caps per caller. Private/reserved
+  answers and plain `http:` require the explicit operator opt-in
+  `OUTBOUND_ALLOW_PRIVATE_CIDRS` (comma-separated CIDRs wholly inside
+  private space; broader/public CIDRs rejected) — set e.g.
+  `127.0.0.0/8,::1/128,172.16.0.0/12` to keep a local
+  Ollama/vLLM/MCP/webhook endpoint. Fixed vendor hosts
+  (Teams/Telegram/Slack) and red-team targets ignore the opt-in.
+  **Breaking:** private endpoints without the opt-in, and public
+  plain-http webhooks, stop working until configured/HTTPS.
 - **Security batch 1 (2026-12-28 review, migration
   `0122_security_batch1`):** SAML assertions are strict-XML parsed
   (signature-wrapping, duplicate-claim, extra-assertion and

@@ -13,6 +13,7 @@
 // See docs/backup-restore-dr.md.
 import {createHash,createHmac,randomBytes,scryptSync,
  createCipheriv,createDecipheriv,timingSafeEqual} from "node:crypto";
+import {pinnedFetch,LOOPBACK_CIDRS} from "./outbound-fetch.mjs";
 function bad(m,s=400){throw Object.assign(Error(m),{status:s,public:true});}
 const str=(v,max=500)=>String(v??"").trim().slice(0,max);
 const num=v=>Number(v)||0;
@@ -107,12 +108,15 @@ export function validateTarget(input={}){
   bad("S3 endpoint must be https");
  if(url.username||url.password)
   bad("S3 endpoint must not carry credentials");
+ if(url.search||url.hash)
+  bad("S3 endpoint must not carry a query or fragment");
  const bucket=str(input.bucket,63).toLowerCase();
  if(!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket))
   bad("Bucket name is invalid");
  const prefix=str(input.prefix,200).replace(/^\/+|\/+$/g,"");
- if(prefix&&!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(prefix))
-  bad("Prefix contains unsupported characters");
+ if(prefix&&(!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(prefix)||
+   prefix.split("/").some(seg=>seg==="."||seg===".."||seg==="")))
+  bad("Prefix contains unsupported characters or path traversal");
  const credential_ref=str(input.credential_ref,100);
  if(!ENV_REF.test(credential_ref))
   bad("credential_ref must look like env:BACKUP_S3_MAIN "+
@@ -182,6 +186,8 @@ export function signS3({method="PUT",url,region="us-east-1",
   `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, `+
   `SignedHeaders=${signed}, Signature=${signature}`};}
 async function uploadS3(target,key,body){
+ if(String(key).split("/").some(seg=>seg==="."||seg===".."||seg===""))
+  bad("Backup object key contains path traversal");
  const base=ENV_REF.exec(target.credential_ref)?.[1];
  const accessKey=base&&process.env[base+"_ACCESS_KEY_ID"];
  const secretKey=base&&process.env[base+"_SECRET_ACCESS_KEY"];
@@ -194,14 +200,17 @@ async function uploadS3(target,key,body){
  const headers=signS3({method:"PUT",url,region:target.region,
   accessKey,secretKey,payloadHash});
  let response;
- try{response=await fetch(url,{method:"PUT",body,redirect:"error",
+ try{response=await pinnedFetch(url,{method:"PUT",body,redirect:"error",
    headers:{...headers,"content-type":"application/json"},
-   signal:AbortSignal.timeout(30000)});}
+   timeoutMs:30000,maxBodyBytes:262144,label:"Backup S3 target",
+   allowPrivateCidrs:process.env.BACKUP_ALLOW_LOCAL_S3==="true"?
+    LOOPBACK_CIDRS:null});}
  catch(e){bad("S3 upload failed: "+str(e.message,200),502);}
+ const etag=response.headers.get("etag")||"";
+ await response.body?.cancel().catch(()=>{});
  if(!response.ok)
   bad(`S3 upload refused with HTTP ${response.status}`,502);
- return {url,etag:response.headers.get("etag")||"",
-  size_bytes:Buffer.byteLength(body)};}
+ return {url,etag,size_bytes:Buffer.byteLength(body)};}
 const EXCLUDE=new Set(["sessions","challenges","usage_reservations",
  "backup_artifacts","backup_restore_runs","virgo_schema_migrations"]);
 async function snapshotWorkspace(db,team,target=null){

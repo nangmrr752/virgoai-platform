@@ -13,6 +13,7 @@ import tls from "node:tls";
 import dns from "node:dns/promises";
 import { Resolver } from "node:dns/promises";
 import { readFileSync } from "node:fs";
+import { randomInt } from "node:crypto";
 
 export const PROFILES = ["snmp-system", "snmp-interfaces", "https-health",
   "tcp-service-banner", "dns-records", "device-inventory"];
@@ -29,6 +30,70 @@ const clamp = (v, lo, hi, dflt) => {
   const n = Number(v); return Number.isFinite(n) && n > 0
     ? Math.min(hi, Math.max(lo, Math.floor(n))) : dflt;
 };
+// Link-local and cloud-metadata addresses are refused unconditionally:
+// no operator CIDR, lab flag or DNS answer may point a profile (above
+// all the SNMP community) at them. Covers 169.254.0.0/16, fe80::/10,
+// the IPv6 metadata address fd00:ec2::254 and IPv4-mapped forms.
+export function isBlockedAddress(value) {
+  const v = String(value || "").trim().toLowerCase()
+    .replace(/^\[|\]$/g, "").split("%")[0];
+  if (/^169\.254\./.test(v)) return true;
+  const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return isBlockedAddress(mapped[1]);
+  const mappedHex = v.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mappedHex) {
+    const hi = parseInt(mappedHex[1], 16);
+    return hi >> 8 === 169 && (hi & 255) === 254;
+  }
+  if (!v.includes(":")) return false;
+  const [left, right] = v.split("::");
+  const l = left ? left.split(":").filter(Boolean) : [];
+  const r = right ? right.split(":").filter(Boolean) : [];
+  const groups = v.includes("::")
+    ? [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill("0"), ...r]
+    : l;
+  if (groups.length !== 8) return true; // unparseable IPv6: fail closed
+  const g = groups.map((x) => parseInt(x, 16));
+  if (g.some(Number.isNaN)) return true;
+  if (g[0] >= 0xfe80 && g[0] <= 0xfebf) return true;
+  return g[0] === 0xfd00 && g[1] === 0x0ec2 &&
+    g.slice(2, 7).every((x) => x === 0) && g[7] === 0x254;
+}
+const oidCmp = (a, b) => {
+  const pa = String(a).split(".").map(Number);
+  const pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++)
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+};
+const abortError = () => Object.assign(
+  Error("Relay job cancelled at its deadline"), { name: "AbortError" });
+const throwIfAborted = (ctx) => { if (ctx?.signal?.aborted) throw abortError(); };
+const remainingMs = (cfg, ctx) => ctx?.deadline
+  ? Math.max(1, Math.min(cfg.timeoutMs, ctx.deadline - Date.now()))
+  : cfg.timeoutMs;
+
+// Operator policy lists are parsed strictly: a typo must fail closed at
+// startup, never silently shrink (or empty) the allowlist.
+function parseAllowedPorts(raw) {
+  const parts = String(raw || "").split(",").map((x) => x.trim())
+    .filter(Boolean);
+  const ports = parts.map((x) => (/^\d{1,5}$/.test(x) ? Number(x) : NaN));
+  if (ports.some((x) => !Number.isInteger(x) || x < 1 || x > 65535))
+    throw Error("RELAY_ALLOWED_PORTS must be comma-separated ports 1-65535");
+  return [...new Set(ports)];
+}
+function parseAllowedCidrs(raw) {
+  const cidrs = String(raw || "").split(",").map((x) => x.trim())
+    .filter(Boolean);
+  for (const cidr of cidrs) {
+    const [network, bits] = cidr.split("/");
+    if (!net.isIPv4(network || "") || !/^\d{1,2}$/.test(bits || "") ||
+        Number(bits) > 32)
+      throw Error(`RELAY_ALLOWED_CIDRS entry "${cidr}" is not an IPv4 CIDR`);
+  }
+  return cidrs;
+}
 
 // Executor settings come from the agent environment, never the job.
 // RELAY_EXECUTOR=stub is the ONLY way to get simulated results; the
@@ -61,10 +126,9 @@ export function executorConfig(env = process.env) {
     httpsCa: env.RELAY_HTTPS_CA_FILE
       ? readFileSync(String(env.RELAY_HTTPS_CA_FILE)) : undefined,
     dnsServer,
-    allowedCidrs: String(env.RELAY_ALLOWED_CIDRS || "")
-      .split(",").map((x) => x.trim()).filter(Boolean),
-    allowedPorts: String(env.RELAY_ALLOWED_PORTS || "")
-      .split(",").map((x) => Number(x.trim())).filter((x) => x >= 1 && x <= 65535),
+    allowAnyLan: env.RELAY_ALLOW_ANY_LAN === "1",
+    allowedCidrs: parseAllowedCidrs(env.RELAY_ALLOWED_CIDRS),
+    allowedPorts: parseAllowedPorts(env.RELAY_ALLOWED_PORTS),
   };
 }
 
@@ -78,7 +142,8 @@ export function assertJob(job, config = null) {
   if (!PROFILES.includes(job.profile))
     throw Error(`Unknown profile ${job.profile}`);
   const host = String(job.target?.host || "");
-  if (!/^[a-z0-9._-]+$/i.test(host)) throw Error("Invalid target host");
+  if (!/^[a-z0-9._-]+$/i.test(host) && !net.isIP(host))
+    throw Error("Invalid target host");
   const port = Number(job.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw Error("Invalid target port");
@@ -86,14 +151,19 @@ export function assertJob(job, config = null) {
   const cidr = String(job.target?.cidr || "");
   if (cidr && net.isIPv4(host) && !ipInCidr(host, cidr))
     throw Error(`Target ${host} is outside its allowed CIDR ${cidr}`);
-  const lower = host.toLowerCase();
-  if (lower.startsWith("169.254.") || lower.startsWith("fe80") ||
-      lower.startsWith("::ffff:169.254.") || lower.startsWith("::ffff:a9fe:"))
+  if (isBlockedAddress(host))
     throw Error("Link-local/metadata targets are always refused");
   if (config) {
-    if (!config.allowedCidrs?.length &&
-        process.env.RELAY_ALLOW_ANY_LAN !== "1")
+    // Both halves of operator policy are mandatory in real mode: the
+    // CIDRs bound where profiles may go, the ports bound what they may
+    // speak (an SNMP community must never reach an arbitrary LAN port).
+    // Only the isolated-lab flag waives them, and never the metadata
+    // block above.
+    const lab = config.allowAnyLan ?? process.env.RELAY_ALLOW_ANY_LAN === "1";
+    if (!lab && !config.allowedCidrs?.length)
       throw Error("RELAY_ALLOWED_CIDRS must list operator-approved LAN CIDRs (or RELAY_ALLOW_ANY_LAN=1 for an isolated lab)");
+    if (!lab && !config.allowedPorts?.length)
+      throw Error("RELAY_ALLOWED_PORTS must list operator-approved ports (e.g. 161,443,53; or RELAY_ALLOW_ANY_LAN=1 for an isolated lab)");
     if (config.allowedCidrs?.length && net.isIPv4(host) &&
         !config.allowedCidrs.some((c) => ipInCidr(host, c)))
       throw Error(`Target ${host} is outside operator RELAY_ALLOWED_CIDRS`);
@@ -126,21 +196,28 @@ export function ipInCidr(ip, cidr) {
 // Resolve the allowlisted host once and pin the connection to a
 // validated address. When a CIDR is set every resolved address must sit
 // inside it, so a rebound hostname cannot escape the allowlist.
-export async function resolvePinned(job, lookup = dns.lookup, config = null) {
+export async function resolvePinned(job, lookup = dns.lookup, config = null,
+  ctx = null) {
+  throwIfAborted(ctx);
   const host = job.target.host, cidr = String(job.target.cidr || "");
   let addresses;
   if (net.isIP(host)) addresses = [{ address: host, family: net.isIPv6(host) ? 6 : 4 }];
   else {
-    addresses = await lookup(host, { all: true, verbatim: true })
+    // dns.lookup cannot be cancelled; race it against the deadline so
+    // the profile unwinds on time (no socket is opened afterwards —
+    // throwIfAborted below gates every caller).
+    const pending = lookup(host, { all: true, verbatim: true })
       .catch((e) => { throw Error(`DNS lookup for ${host} failed: ${e.code || e.message}`); });
+    addresses = ctx?.signal ? await Promise.race([pending,
+      new Promise((_, reject) => ctx.signal.addEventListener(
+        "abort", () => reject(abortError()), { once: true }))])
+      : await pending;
   }
+  throwIfAborted(ctx);
   if (!addresses.length) throw Error(`DNS lookup for ${host} returned no address`);
-  for (const a of addresses) {
-    const v = String(a.address).toLowerCase();
-    if (v.startsWith("169.254.") || v.startsWith("fe80") ||
-        v.startsWith("::ffff:169.254.") || v.startsWith("::ffff:a9fe:"))
+  for (const a of addresses)
+    if (isBlockedAddress(a.address))
       throw Error("Link-local/metadata targets are always refused");
-  }
   if (config?.allowedCidrs?.length) {
     const v4 = addresses.filter((a) => a.family === 4);
     if (!v4.length || v4.some((a) =>
@@ -218,7 +295,7 @@ function readTlv(buf, off) {
 }
 export function parseSnmpResponse(buf) {
   const top = readTlv(buf, 0); let off = 0;
-  off = readTlv(top.value, off).next;               // version
+  const versionTlv = readTlv(top.value, off); off = versionTlv.next;
   const community = readTlv(top.value, off); off = community.next;
   const pdu = readTlv(top.value, off);
   let p = 0;
@@ -260,33 +337,51 @@ export function parseSnmpResponse(buf) {
   }
   const err = errStatus.value.length
     ? errStatus.value.reduce((a, b) => a * 256 + b, 0) : 0;
-  return { community: community.value.toString("utf8"), errorStatus: err,
+  return { version: versionTlv.value.length
+      ? versionTlv.value.reduce((a, b) => a * 256 + b, 0) : -1,
+    community: community.value.toString("utf8"), errorStatus: err,
     pduTag: pdu.tag,
     requestId: rid.value.reduce((a, b) => a * 256 + b, 0), values: out };
 }
 
-let requestSeq = Math.floor(Math.random() * 100000);
+// A response is accepted only if it is a v2c GetResponse carrying the
+// exact community, the unpredictable request id and varbinds that
+// answer the request (GET: same OIDs in order; GETNEXT: one OID past
+// the cursor, or the cursor itself with an exception value). Anything
+// else is ignored until the read deadline, so a spoofed datagram can
+// neither inject data nor abort the job early.
+export function verifySnmpResponse(parsed, { community, requestId,
+  pduTag, oids }) {
+  if (!parsed || parsed.version !== 1 || parsed.pduTag !== 0xa2 ||
+      parsed.community !== community ||
+      parsed.requestId !== requestId ||
+      !Array.isArray(parsed.values) ||
+      parsed.values.length !== oids.length) return false;
+  if (pduTag === 0xa0)
+    return parsed.values.every((v, i) => v.oid === oids[i]);
+  if (pduTag === 0xa1) {
+    const v = parsed.values[0];
+    return oidCmp(v.oid, oids[0]) > 0 ||
+      (v.oid === oids[0] && v.value === null);
+  }
+  return false;
+}
 // One connected UDP socket per job, reused for every GET/GETNEXT.
 // Connected UDP means the kernel only delivers datagrams from the
-// pinned target peer; responses must also match the request id.
-function snmpSession(ip, port, community, timeoutMs) {
+// pinned target peer; verifySnmpResponse checks the rest.
+function snmpSession(ip, port, community, timeoutMs, ctx = null) {
   const socket = dgram.createSocket(net.isIPv6(ip) ? "udp6" : "udp4");
   let pending = null, connected = null, closed = false;
   socket.on("message", (msg, rinfo) => {
-    if (!pending || rinfo.address !== ip) return;
-    try {
-      const parsed = parseSnmpResponse(msg);
-      if (parsed.requestId !== pending.requestId) return;
-      const { resolve, reject, timer } = pending; pending = null;
-      clearTimeout(timer);
-      if (parsed.errorStatus)
-        reject(Error(`SNMP error status ${parsed.errorStatus}`));
-      else resolve(parsed.values);
-    } catch (e) {
-      const { reject, timer } = pending; pending = null;
-      clearTimeout(timer);
-      reject(Error(`Invalid SNMP response: ${e.message}`));
-    }
+    if (!pending || rinfo.address !== ip || rinfo.port !== port) return;
+    let parsed;
+    try { parsed = parseSnmpResponse(msg); } catch { return; }
+    if (!verifySnmpResponse(parsed, { community, ...pending })) return;
+    const { resolve, reject, timer } = pending; pending = null;
+    clearTimeout(timer);
+    if (parsed.errorStatus)
+      reject(Error(`SNMP error status ${parsed.errorStatus}`));
+    else resolve(parsed.values);
   });
   socket.on("error", (e) => {
     if (!pending) return;
@@ -294,21 +389,34 @@ function snmpSession(ip, port, community, timeoutMs) {
     clearTimeout(timer);
     reject(Error(`SNMP socket failed: ${e.code || e.message}`));
   });
+  const onAbort = () => {
+    closed = true;
+    if (pending) {
+      const { reject, timer } = pending; pending = null;
+      clearTimeout(timer); reject(abortError());
+    }
+    try { socket.close(); } catch {}
+  };
+  if (ctx?.signal?.aborted) onAbort();
+  else ctx?.signal?.addEventListener("abort", onAbort, { once: true });
   const ensureConnected = () => connected ||= new Promise((resolve) =>
     socket.connect(port, ip, resolve));
   return {
     async exchange(oids, pduTag) {
       if (closed) throw Error("SNMP session closed");
+      throwIfAborted(ctx);
       await ensureConnected();
-      const requestId = ++requestSeq % 2147483647;
+      throwIfAborted(ctx);
+      const requestId = randomInt(1, 2147483647);
       const packet = snmpPacket({ community, requestId, pduTag,
         varbinds: oids.map((oid) => ({ oid })) });
       return new Promise((resolve, reject) => {
+        const waitMs = ctx ? remainingMs({ timeoutMs }, ctx) : timeoutMs;
         const timer = setTimeout(() => {
           pending = null;
           reject(Error(`SNMP read timed out after ${timeoutMs}ms`));
-        }, timeoutMs);
-        pending = { requestId, resolve, reject, timer };
+        }, waitMs);
+        pending = { requestId, pduTag, oids, resolve, reject, timer };
         socket.send(packet, (e) => {
           if (e && pending?.requestId === requestId) {
             pending = null; clearTimeout(timer);
@@ -325,20 +433,16 @@ function snmpSession(ip, port, community, timeoutMs) {
         if (!v || v.value === null ||
             !(v.oid === baseOid || v.oid.startsWith(baseOid + "."))) break;
         // Monotonic guard: a misbehaving agent must not loop the walk.
-        const cmp = (a, b) => {
-          const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
-          for (let j = 0; j < Math.max(pa.length, pb.length); j++)
-            if ((pa[j] || 0) !== (pb[j] || 0)) return (pa[j] || 0) - (pb[j] || 0);
-          return 0;
-        };
-        if (rows.length && cmp(v.oid, cursor) <= 0) break;
+        if (rows.length && oidCmp(v.oid, cursor) <= 0) break;
         rows.push({ index: v.oid.slice(baseOid.length + 1), value: v.value });
         if (v.oid === cursor) break;
         cursor = v.oid;
       }
       return rows;
     },
-    close() { closed = true; try { socket.close(); } catch {} },
+    close() { closed = true;
+      ctx?.signal?.removeEventListener("abort", onAbort);
+      try { socket.close(); } catch {} },
   };
 }
 
@@ -376,9 +480,9 @@ function doneEvent(job, severity, title, summary) {
     title: redactText(title, 240), summary: redactText(summary) };
 }
 
-async function snmpSystem(job, cfg, ip, session) {
+async function snmpSystem(job, cfg, ip, session, ctx = null) {
   const own = session || snmpSession(ip, job.port, cfg.snmpCommunity,
-    cfg.timeoutMs);
+    cfg.timeoutMs, ctx);
   try {
   const values = await own.exchange(Object.values(SYS_OIDS), 0xa0);
   const byOid = Object.fromEntries(values.map((v) => [v.oid, v.value]));
@@ -401,13 +505,14 @@ async function snmpSystem(job, cfg, ip, session) {
   } finally { if (!session) own.close(); }
 }
 
-async function snmpInterfaces(job, cfg, ip, session) {
+async function snmpInterfaces(job, cfg, ip, session, ctx = null) {
   const own = session || snmpSession(ip, job.port, cfg.snmpCommunity,
-    cfg.timeoutMs);
+    cfg.timeoutMs, ctx);
   try {
   const tables = {};
   for (const [key, oid] of Object.entries(IF_OIDS))
-    tables[key] = await own.walk(oid, cfg.maxInterfaces).catch(() => []);
+    tables[key] = await own.walk(oid, cfg.maxInterfaces)
+      .catch((e) => { if (ctx?.signal?.aborted) throw e; return []; });
   const byIndex = new Map();
   for (const [key, rows] of Object.entries(tables))
     for (const row of rows) {
@@ -446,19 +551,26 @@ async function snmpInterfaces(job, cfg, ip, session) {
   } finally { if (!session) own.close(); }
 }
 
-function httpsHealth(job, cfg, ip) {
+function httpsHealth(job, cfg, ip, ctx = null) {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const done = (fn, v) => { if (!settled) { settled = true;
+      ctx?.signal?.removeEventListener("abort", onAbort); fn(v); } };
+    resolve = ((orig) => (v) => done(orig, v))(resolve);
+    reject = ((orig) => (v) => done(orig, v))(reject);
+    const onAbort = () => { socket.destroy(); reject(abortError()); };
     const started = Date.now();
     const host = job.target.host;
     const socket = tls.connect({
       host: ip, port: job.port,
       servername: net.isIP(host) ? undefined : host,
       rejectUnauthorized: !cfg.httpsAllowSelfSigned,
-      ca: cfg.httpsCa, timeout: cfg.timeoutMs,
+      ca: cfg.httpsCa, timeout: remainingMs(cfg, ctx),
     }, () => {
       const cert = socket.getPeerCertificate();
       const req = `GET ${cfg.httpsHealthPath} HTTP/1.1\r\n` +
-        `Host: ${host}\r\nUser-Agent: virgo-relay-agent\r\n` +
+        `Host: ${net.isIPv6(host) ? `[${host}]` : host}\r\n` +
+        "User-Agent: virgo-relay-agent\r\n" +
         "Accept: */*\r\nConnection: close\r\n\r\n";
       socket.write(req);
       let buf = Buffer.alloc(0);
@@ -503,6 +615,8 @@ function httpsHealth(job, cfg, ip) {
             `${host}:${job.port} ${facts}. Redirects are reported, not followed.`) ]));
       }
     });
+    if (ctx?.signal?.aborted) onAbort();
+    else ctx?.signal?.addEventListener("abort", onAbort, { once: true });
     socket.once("timeout", () => {
       socket.destroy();
       reject(Error(`HTTPS health timed out after ${cfg.timeoutMs}ms`));
@@ -512,13 +626,21 @@ function httpsHealth(job, cfg, ip) {
   });
 }
 
-function tcpBanner(job, cfg, ip) {
+function tcpBanner(job, cfg, ip, ctx = null) {
   return new Promise((resolve, reject) => {
     const started = Date.now();
     const socket = net.connect({ host: ip, port: job.port });
-    let buf = Buffer.alloc(0), settled = false;
+    let buf = Buffer.alloc(0), settled = false, greetTimer = null;
+    const onAbort = () => {
+      if (settled) return; settled = true;
+      clearTimeout(greetTimer); socket.destroy(); reject(abortError());
+    };
+    if (ctx?.signal?.aborted) onAbort();
+    else ctx?.signal?.addEventListener("abort", onAbort, { once: true });
     const finish = () => {
       if (settled) return; settled = true;
+      clearTimeout(greetTimer);
+      ctx?.signal?.removeEventListener("abort", onAbort);
       socket.destroy();
       const banner = redactText(buf.toString("utf8"), 300);
       const latency = Date.now() - started;
@@ -533,7 +655,7 @@ function tcpBanner(job, cfg, ip) {
           ". Nothing was sent to the service.")]));
     };
     let connected = false;
-    socket.setTimeout(Math.min(cfg.timeoutMs, 5000), () => {
+    socket.setTimeout(Math.min(remainingMs(cfg, ctx), 5000), () => {
       if (connected) return finish();
       if (settled) return; settled = true; socket.destroy();
       reject(Error(`TCP connect timed out after ${cfg.timeoutMs}ms`));
@@ -541,7 +663,8 @@ function tcpBanner(job, cfg, ip) {
     socket.once("connect", () => {
       connected = true;
       // Send nothing; give the service a short window to greet.
-      setTimeout(finish, Math.min(3000, cfg.timeoutMs));
+      greetTimer = setTimeout(finish,
+        Math.min(3000, remainingMs(cfg, ctx)));
     });
     socket.on("data", (chunk) => {
       buf = Buffer.concat([buf, chunk]).subarray(0, 1024);
@@ -549,6 +672,8 @@ function tcpBanner(job, cfg, ip) {
     });
     socket.once("error", (e) => {
       if (settled) return; settled = true;
+      clearTimeout(greetTimer);
+      ctx?.signal?.removeEventListener("abort", onAbort);
       reject(Error(`TCP connect failed: ${e.code || e.message}`));
     });
   });
@@ -628,15 +753,23 @@ export function parseDnsResponse(buf, expectId) {
   }
   return { truncated: !!(flags & 0x0200), rcode: flags & 0x000f, answers };
 }
-async function dnsWireQuery(server, name, typeName, timeoutMs) {
+async function dnsWireQuery(server, name, typeName, timeoutMs, ctx = null) {
+  throwIfAborted(ctx);
   const [serverHost, serverPortRaw] = server.split(":");
   const serverPort = Number(serverPortRaw) || 53;
+  if (isBlockedAddress(serverHost))
+    throw Error("Link-local/metadata DNS servers are always refused");
   const { id, packet } = dnsEncodeQuery(name, DNS_TYPES[typeName]);
   const viaTcp = () => new Promise((resolve, reject) => {
     const socket = net.connect({ host: serverHost, port: serverPort });
-    let buf = Buffer.alloc(0);
+    let buf = Buffer.alloc(0), settled = false;
+    const done = (fn, v) => { if (!settled) { settled = true;
+      ctx?.signal?.removeEventListener("abort", onAbort); fn(v); } };
+    const onAbort = () => { socket.destroy(); done(reject, abortError()); };
+    if (ctx?.signal?.aborted) return onAbort();
+    ctx?.signal?.addEventListener("abort", onAbort, { once: true });
     socket.setTimeout(timeoutMs, () => {
-      socket.destroy(); reject(Error("DNS TCP query timed out"));
+      socket.destroy(); done(reject, Error("DNS TCP query timed out"));
     });
     socket.once("connect", () => {
       const framed = Buffer.alloc(2 + packet.length);
@@ -647,45 +780,78 @@ async function dnsWireQuery(server, name, typeName, timeoutMs) {
       buf = Buffer.concat([buf, chunk]).subarray(0, 65536);
       if (buf.length >= 2 && buf.length >= 2 + buf.readUInt16BE(0)) {
         socket.destroy();
-        try { resolve(parseDnsResponse(
+        try { done(resolve, parseDnsResponse(
           buf.subarray(2, 2 + buf.readUInt16BE(0)), id)); }
-        catch (e) { reject(e); }
+        catch (e) { done(reject, e); }
       }
     });
     socket.once("error", (e) =>
-      reject(Error(`DNS query failed: ${e.code || e.message}`)));
+      done(reject, Error(`DNS query failed: ${e.code || e.message}`)));
   });
   const parsed = await new Promise((resolve, reject) => {
     const socket = dgram.createSocket(
       net.isIPv6(serverHost) ? "udp6" : "udp4");
-    const timer = setTimeout(() => {
-      socket.close(); reject(Error("DNS query timed out"));
-    }, timeoutMs);
-    socket.once("message", (msg) => {
-      clearTimeout(timer); socket.close();
-      try { resolve(parseDnsResponse(msg.subarray(0, 4096), id)); }
-      catch (e) { reject(e); }
+    let settled = false;
+    const done = (fn, v) => { if (!settled) { settled = true;
+      clearTimeout(timer);
+      ctx?.signal?.removeEventListener("abort", onAbort);
+      try { socket.close(); } catch {}
+      fn(v); } };
+    const onAbort = () => done(reject, abortError());
+    const timer = setTimeout(() =>
+      done(reject, Error("DNS query timed out")), timeoutMs);
+    if (ctx?.signal?.aborted) return onAbort();
+    ctx?.signal?.addEventListener("abort", onAbort, { once: true });
+    socket.once("message", (msg, rinfo) => {
+      // Connected UDP already filters the peer; check explicitly too.
+      if (net.isIP(serverHost) && rinfo.address !== serverHost) return;
+      try { done(resolve, parseDnsResponse(msg.subarray(0, 4096), id)); }
+      catch (e) { done(reject, e); }
     });
-    socket.once("error", (e) => {
-      clearTimeout(timer); socket.close();
-      reject(Error(`DNS query failed: ${e.code || e.message}`));
-    });
+    socket.once("error", (e) =>
+      done(reject, Error(`DNS query failed: ${e.code || e.message}`)));
     socket.connect(serverPort, serverHost, () => socket.send(packet));
   });
   return parsed.truncated ? viaTcp() : parsed;
 }
 
-async function dnsRecords(job, cfg) {
+// dns-records is bound by the same operator CIDRs as every other
+// profile: the A answer is fetched and validated FIRST, and only a
+// name proven inside the allowlist gets its AAAA/CNAME/MX/TXT read.
+// A name with no A answer cannot be proven inside an IPv4 CIDR, so
+// under operator policy it is refused rather than probed further.
+function assertDnsAnswersAllowed(job, cfg, aRecords, aaaaRecords = []) {
+  for (const ip of [...aRecords, ...aaaaRecords])
+    if (isBlockedAddress(ip))
+      throw Error("Link-local/metadata targets are always refused");
+  const cidr = String(job.target.cidr || "");
+  if (cidr && aRecords.some((ip) => !ipInCidr(ip, cidr)))
+    throw Error(`DNS answer for ${job.target.host} is outside allowed CIDR ${cidr}`);
+  if (cfg.allowedCidrs?.length) {
+    if (!aRecords.length)
+      throw Error(`DNS answer for ${job.target.host} has no A record inside operator RELAY_ALLOWED_CIDRS; refusing further record reads`);
+    if (aRecords.some((ip) =>
+      !cfg.allowedCidrs.some((c) => ipInCidr(ip, c))))
+      throw Error(`DNS answer for ${job.target.host} is outside operator RELAY_ALLOWED_CIDRS`);
+  }
+}
+
+async function dnsRecords(job, cfg, ctx = null) {
   const host = job.target.host;
+  throwIfAborted(ctx);
   const query = async (fn) => {
-    try { return await fn(); } catch { return []; }
+    throwIfAborted(ctx);
+    try { return await fn(); }
+    catch (e) { if (ctx?.signal?.aborted) throw e; return []; }
   };
   let records;
   if (cfg.dnsServer) {
     const wire = (name, type) => query(async () =>
-      (await dnsWireQuery(cfg.dnsServer, name, type, cfg.timeoutMs))
-        .answers.map((a) => a.value));
+      (await dnsWireQuery(cfg.dnsServer, name, type,
+        remainingMs(cfg, ctx), ctx)).answers.map((a) => a.value));
     if (net.isIP(host)) {
+      assertDnsAnswersAllowed(job, cfg,
+        net.isIPv4(host) ? [host] : [], net.isIPv6(host) ? [host] : []);
       const ptrName = net.isIPv4(host)
         ? host.split(".").reverse().join(".") + ".in-addr.arpa" : host;
       records = (await wire(ptrName, "PTR")).map((n) => `PTR ${n}`);
@@ -693,7 +859,9 @@ async function dnsRecords(job, cfg) {
       // Sequential wire queries: gentler on the site resolver and
       // avoids reply-source confusion on connected UDP sockets.
       const a = await wire(host, "A");
+      assertDnsAnswersAllowed(job, cfg, a);
       const aaaa = await wire(host, "AAAA");
+      assertDnsAnswersAllowed(job, cfg, a, aaaa);
       const cname = await wire(host, "CNAME");
       const mx = await wire(host, "MX");
       const txt = await wire(host, "TXT");
@@ -706,37 +874,43 @@ async function dnsRecords(job, cfg) {
       ];
     }
   } else {
-    const resolver = new Resolver({ timeout: cfg.timeoutMs, tries: 1 });
-    if (net.isIP(host)) {
-      const names = await query(() => resolver.reverse(host));
-      records = names.map((n) => `PTR ${n}`);
-    } else {
-      const [a, aaaa, cname, mx, txt] = await Promise.all([
-        query(() => resolver.resolve4(host)),
-        query(() => resolver.resolve6(host)),
-        query(() => resolver.resolveCname(host)),
-        query(() => resolver.resolveMx(host)),
-        query(() => resolver.resolveTxt(host)),
-      ]);
-      records = [
-        ...a.slice(0, 16).map((v) => `A ${v}`),
-        ...aaaa.slice(0, 16).map((v) => `AAAA ${v}`),
-        ...cname.slice(0, 4).map((v) => `CNAME ${v}`),
-        ...mx.slice(0, 8).map((v) => `MX ${v.priority} ${v.exchange}`),
-        ...txt.slice(0, 4).map((v) => `TXT ${redactText(v.join(""), 120)}`),
-      ];
+    const resolver = new Resolver(
+      { timeout: remainingMs(cfg, ctx), tries: 1 });
+    const onAbort = () => { try { resolver.cancel(); } catch {} };
+    if (ctx?.signal?.aborted) onAbort();
+    else ctx?.signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      if (net.isIP(host)) {
+        assertDnsAnswersAllowed(job, cfg,
+          net.isIPv4(host) ? [host] : [], net.isIPv6(host) ? [host] : []);
+        const names = await query(() => resolver.reverse(host));
+        records = names.map((n) => `PTR ${n}`);
+      } else {
+        const a = await query(() => resolver.resolve4(host));
+        assertDnsAnswersAllowed(job, cfg, a);
+        const aaaa = await query(() => resolver.resolve6(host));
+        assertDnsAnswersAllowed(job, cfg, a, aaaa);
+        const [cname, mx, txt] = await Promise.all([
+          query(() => resolver.resolveCname(host)),
+          query(() => resolver.resolveMx(host)),
+          query(() => resolver.resolveTxt(host)),
+        ]);
+        records = [
+          ...a.slice(0, 16).map((v) => `A ${v}`),
+          ...aaaa.slice(0, 16).map((v) => `AAAA ${v}`),
+          ...cname.slice(0, 4).map((v) => `CNAME ${v}`),
+          ...mx.slice(0, 8).map((v) => `MX ${v.priority} ${v.exchange}`),
+          ...txt.slice(0, 4).map((v) => `TXT ${redactText(v.join(""), 120)}`),
+        ];
+      }
+    } finally {
+      ctx?.signal?.removeEventListener("abort", onAbort);
     }
   }
+  throwIfAborted(ctx);
   if (!records.length)
     throw Error(`No DNS records found for ${host}` +
       (cfg.dnsServer ? ` via ${cfg.dnsServer}` : ""));
-  const cidr = String(job.target.cidr || "");
-  if (cidr) {
-    const aRecords = records.filter((r) => r.startsWith("A "))
-      .map((r) => r.slice(2));
-    if (aRecords.length && aRecords.some((ip) => !ipInCidr(ip, cidr)))
-      throw Error(`DNS answer for ${host} is outside allowed CIDR ${cidr}`);
-  }
   const summary = records.slice(0, 12).join(" · ");
   return baseResult(job,
     `DNS records for ${host} — ${records.length} record(s)`,
@@ -747,32 +921,35 @@ async function dnsRecords(job, cfg) {
       (cfg.dnsServer ? ` (resolver ${cfg.dnsServer})` : " (system resolver)"))]);
 }
 
-async function deviceInventory(job, cfg, ip) {
+async function deviceInventory(job, cfg, ip, ctx = null) {
   const parts = [], assets = [], events = [];
   const attempt = async (label, fn) => {
+    throwIfAborted(ctx);
     try {
       const r = await fn();
       parts.push(`${label}: ok`);
       assets.push(...r.assets); events.push(...r.events);
     } catch (e) {
+      if (ctx?.signal?.aborted) throw e;
       parts.push(`${label}: ${redactText(e.message, 120)}`);
     }
   };
   if (job.port === 161) {
     const session = snmpSession(ip, job.port, cfg.snmpCommunity,
-      cfg.timeoutMs);
+      cfg.timeoutMs, ctx);
     try {
-      await attempt("snmp-system", () => snmpSystem(job, cfg, ip, session));
+      await attempt("snmp-system",
+        () => snmpSystem(job, cfg, ip, session, ctx));
       await attempt("snmp-interfaces",
-        () => snmpInterfaces(job, cfg, ip, session));
+        () => snmpInterfaces(job, cfg, ip, session, ctx));
     } finally { session.close(); }
   } else if (job.port === 443 || job.port === 8443) {
-    await attempt("https-health", () => httpsHealth(job, cfg, ip));
-    await attempt("tcp-banner", () => tcpBanner(job, cfg, ip));
+    await attempt("https-health", () => httpsHealth(job, cfg, ip, ctx));
+    await attempt("tcp-banner", () => tcpBanner(job, cfg, ip, ctx));
   } else {
-    await attempt("tcp-banner", () => tcpBanner(job, cfg, ip));
+    await attempt("tcp-banner", () => tcpBanner(job, cfg, ip, ctx));
   }
-  await attempt("dns-records", () => dnsRecords(job, cfg));
+  await attempt("dns-records", () => dnsRecords(job, cfg, ctx));
   if (!assets.length)
     throw Error(`Device inventory found nothing reachable: ${parts.join("; ")}`);
   // Dedupe assets by external_id, keep the richest note.
@@ -813,27 +990,44 @@ export function simulateProfile(job) {
 export async function executeProfile(job, cfg, deps = {}) {
   assertJob(job, cfg.mode === "stub" ? null : cfg);
   if (cfg.mode === "stub") return simulateProfile(job);
+  // Whole-job deadline that actually cancels the work: at the deadline
+  // the AbortSignal closes the profile's sockets/resolver, and this
+  // function only settles once the underlying profile has really
+  // finished unwinding — the agent's serial loop therefore never
+  // overlaps the next job with a zombie read against the LAN.
+  const controller = new AbortController();
+  const ctx = { signal: controller.signal,
+    deadline: Date.now() + cfg.timeoutMs };
   const run = async () => {
-    if (job.profile === "dns-records") return dnsRecords(job, cfg);
-    const ip = await resolvePinned(job, deps.lookup, cfg);
+    if (job.profile === "dns-records") return dnsRecords(job, cfg, ctx);
+    const ip = await resolvePinned(job, deps.lookup, cfg, ctx);
     switch (job.profile) {
-      case "snmp-system": return snmpSystem(job, cfg, ip);
-      case "snmp-interfaces": return snmpInterfaces(job, cfg, ip);
-      case "https-health": return httpsHealth(job, cfg, ip);
-      case "tcp-service-banner": return tcpBanner(job, cfg, ip);
-      case "device-inventory": return deviceInventory(job, cfg, ip);
+      case "snmp-system": return snmpSystem(job, cfg, ip, null, ctx);
+      case "snmp-interfaces": return snmpInterfaces(job, cfg, ip, null, ctx);
+      case "https-health": return httpsHealth(job, cfg, ip, ctx);
+      case "tcp-service-banner": return tcpBanner(job, cfg, ip, ctx);
+      case "device-inventory": return deviceInventory(job, cfg, ip, ctx);
       default: throw Error(`Unknown profile ${job.profile}`);
     }
   };
-  // Whole-job deadline on top of per-read timeouts (composite profiles).
+  const work = run();
   let timer;
+  const deadlineHit = new Promise((resolve) => {
+    timer = setTimeout(() => { controller.abort(); resolve(true); },
+      cfg.timeoutMs);
+  });
   try {
-    return await Promise.race([
-      run(),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(Error(
-          `Relay job timed out after ${cfg.timeoutMs}ms`)), cfg.timeoutMs);
-      }),
+    const outcome = await Promise.race([
+      work.then((value) => ({ value }), (error) => ({ error })),
+      deadlineHit.then(() => null),
     ]);
+    if (outcome === null) {
+      // Deadline fired and cancellation is in flight: wait for the
+      // profile to really stop before reporting the timeout.
+      await work.catch(() => null);
+      throw Error(`Relay job timed out after ${cfg.timeoutMs}ms`);
+    }
+    if (outcome.error) throw outcome.error;
+    return outcome.value;
   } finally { clearTimeout(timer); }
 }
