@@ -8888,6 +8888,21 @@ test("computer agent: target validation, exact-call, evidence gate", async () =>
     calls: [{ id: 1, tool: "desktop.observe", status: "reconciled" }] });
   assert.equal(done.complete, true);
   assert.ok(!redactText("token=abc123secret").includes("abc123secret"));
+  // Signed computer approval: canonical HMAC is key-order independent and
+  // changes when any job field is tampered with.
+  const job = { call_id: 7, tool: "desktop.type", args: { text: "hi" },
+    approval: { call_id: 7, approved_by: 2, nonce: "n1" } };
+  const sig = signComputerJob(job, "k".repeat(32));
+  assert.equal(sig, signComputerJob({ approval: { nonce: "n1",
+    approved_by: 2, call_id: 7 }, args: { text: "hi" },
+    tool: "desktop.type", call_id: 7 }, "k".repeat(32)));
+  assert.notEqual(sig, signComputerJob({ ...job,
+    args: { text: "hi\nid" } }, "k".repeat(32)));
+  // Typed control characters (Enter) are refused, not keystroke-injected.
+  assert.throws(() => validateCallArgs("desktop.type",
+    { text: "hi\nid" }), /control characters/);
+  assert.throws(() => validateCallArgs("browser.type",
+    { selector: "#q", text: "hi\rid" }), /control characters/);
 });
 
 test("log anomaly: parsers, signatures, correlation, redaction", async () => {
