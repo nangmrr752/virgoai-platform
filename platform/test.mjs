@@ -8844,7 +8844,7 @@ test("alert noise: Alertmanager/CSV parse, cluster, flap, dedupe, diff", async (
 test("computer agent: target validation, exact-call, evidence gate", async () => {
   const { validateTarget, validateRequirements, exactCallHash, hashOf,
     stubObservation, assessCompletion, redactText, validateCallArgs,
-    dispatchPolicy, capOutput } =
+    dispatchPolicy, capOutput, signComputerJob } =
     await import("./computer-agent.mjs");
   const t = validateTarget({ name: "lab-vm-01", kind: "vm",
     endpoint_host: "lab.example.com",

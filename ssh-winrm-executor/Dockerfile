@@ -13,5 +13,6 @@ EXPOSE 8793
 # Recommended: --read-only --cap-drop=ALL --security-opt=no-new-privileges
 #   --memory=256m --cpus=0.5 --pids-limit=64 --tmpfs /tmp:rw,nosuid,nodev,size=32m
 # Required env: SSH_WINRM_EXECUTOR_ENABLED=1, SSH_WINRM_EXECUTOR_TOKEN,
-#   plus one credential env var per credential_ref used by connectors.
+#   SSH_WINRM_CREDENTIAL_BINDINGS (mandatory ref->protocol/host/port
+#   policy), plus one credential env var per credential_ref used.
 CMD ["node", "server.js"]

@@ -1,4 +1,5 @@
 import { buildDocker } from "./docker.js";
+import { allowedRegistries } from "./docker-policy.js";
 import { pathToFileURL } from "node:url";
 import http from "node:http";
 import crypto from "node:crypto";
@@ -50,8 +51,34 @@ async function readBody(req) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
+// Child processes never inherit the executor environment (finding 7): it
+// holds CODER_EXECUTOR_TOKEN and the Git provider tokens. Only an explicit
+// allowlist passes through; callers add exactly what their tool needs.
+const ENV_PASSTHROUGH = ["PATH", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR",
+  "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy",
+  "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY"];
+export function cliEnv(extra = {}) {
+  const env = { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: os.tmpdir() };
+  for (const key of ENV_PASSTHROUGH) if (process.env[key]) env[key] = process.env[key];
+  return { ...env, ...extra };
+}
+// Git gets the one provider credential it needs (via askpass) and nothing
+// else: no executor token, no other provider's token, no operator config.
+export function gitEnv(auth, askpass, home) {
+  return cliEnv({
+    HOME: home,
+    GIT_ASKPASS: askpass,
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_USERNAME: auth.username,
+    GIT_PASSWORD: auth.password,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_ALLOW_PROTOCOL: "https",
+  });
+}
 export function run(command, args, options = {}) {
   const { input, maxLog = MAX_LOG, timeoutMs = TIMEOUT, signal, ...spawnOptions } = options;
+  if (!spawnOptions.env) spawnOptions.env = cliEnv();
   return new Promise((resolve) => {
     const child = spawn(command, args, { ...spawnOptions, shell: false, stdio: [input ? "pipe" : "ignore", "pipe", "pipe"] });
     if (input) { child.stdin.on("error", () => {}); child.stdin.end(input); }
@@ -69,6 +96,16 @@ export function run(command, args, options = {}) {
     child.on("error", (err) => { clearTimeout(timer); signal?.removeEventListener("abort", abort); resolve({ code: 127, stdout, stderr: `${stderr}\n${err.message}`, timedOut }); });
     child.on("close", (code) => { clearTimeout(timer); signal?.removeEventListener("abort", abort); resolve({ code: code ?? 1, stdout, stderr, timedOut }); });
   });
+}
+// Run a named ephemeral container. Killing the docker CLI on timeout/abort
+// does not stop the container (finding 15), so remove it by name afterwards.
+// --pull=never: the executor never pulls; the operator pre-pulls images.
+export async function dockerRun(args, options = {}, runFn = run) {
+  const name = `virgo-coder-${crypto.randomUUID()}`;
+  const result = await runFn("docker", ["run", `--name=${name}`, "--pull=never", ...args], options);
+  if (result.timedOut || options.signal?.aborted)
+    await runFn("docker", ["rm", "-f", name], { timeoutMs: 15_000 }).catch(() => {});
+  return result;
 }
 // Hide a secret in text (an empty secret means nothing to hide — splitting on "" would mangle the text).
 const redact = (text, secret) => (secret ? String(text).split(secret).join("[redacted]") : String(text));
@@ -127,6 +164,15 @@ export async function applyChanges(workspace, changes) {
     await fs.writeFile(destination, change.content, { encoding: "utf8", flag: "w" });
   }
 }
+// Operator may pin the sandbox Node image by digest; a floating tag override
+// is refused. Either way the image must be pre-pulled (--pull=never).
+export function nodeImage() {
+  const value = process.env.CODER_NODE_IMAGE;
+  if (!value) return "node:22-alpine";
+  if (!/^[a-z0-9][a-z0-9._\-/:]*@sha256:[a-f0-9]{64}$/.test(value))
+    throw new Error("CODER_NODE_IMAGE must be digest-pinned as name[:tag]@sha256:<64 hex>.");
+  return value;
+}
 async function validate(body, { signal } = {}) {
   const { repo, source, branch, changes } = body || {};
   assertAllowedTarget({ repo, source, branch });
@@ -139,23 +185,21 @@ async function validate(body, { signal } = {}) {
   try {
     // Credentials are supplied through a temporary askpass helper and never added to the clone URL.
     await fs.writeFile(askpass, "#!/bin/sh\ncase \"$1\" in *Username*) printf '%s' \"$GIT_USERNAME\" ;; *) printf '%s' \"$GIT_PASSWORD\" ;; esac\n", { mode: 0o700 });
-    const env = {
-      ...process.env,
-      GIT_ASKPASS: askpass,
-      GIT_TERMINAL_PROMPT: "0",
-      GIT_USERNAME: auth.username,
-      GIT_PASSWORD: auth.password,
-    };
+    const env = gitEnv(auth, askpass, workspace);
     const clone = await run("git", ["clone", "--depth", "1", "--single-branch", "--branch", branch, url, path.join(workspace, "repo")], { cwd: workspace, env, signal });
     // Never let a token git echoed back reach the error text.
     if (clone.code !== 0) throw new Error(`Git clone failed: ${redact(clone.stderr, auth.password).slice(-2000)}`);
     const project = path.join(workspace, "repo");
     await fs.rm(askpass, { force: true });
     await applyChanges(project, changes);
-    // The sandbox runs as UID 1000; make the disposable clone writable by that UID.
-    const ownership = await run("chown", ["-R", "1000:1000", project], { cwd: workspace });
-    if (ownership.code !== 0)
-      throw new Error("Could not prepare the repository for non-root sandbox execution.");
+    // The sandbox runs as UID 1000. The executor image runs as UID 1000 too,
+    // so the clone is already writable; only a root-run executor (not the
+    // documented setup) needs to hand ownership over.
+    if (typeof process.getuid === "function" && process.getuid() === 0) {
+      const ownership = await run("chown", ["-R", "1000:1000", project], { cwd: workspace });
+      if (ownership.code !== 0)
+        throw new Error("Could not prepare the repository for non-root sandbox execution.");
+    }
     const packagePath = path.join(project, "package.json");
     let pkg;
     try { pkg = JSON.parse(await fs.readFile(packagePath, "utf8")); } catch { throw new Error("This first executor version validates Node.js projects with package.json only; no tests were run."); }
@@ -166,25 +210,25 @@ async function validate(body, { signal } = {}) {
     const installArgs = lock.some(Boolean) ? ["ci", "--ignore-scripts", "--no-audit", "--no-fund"] : ["install", "--ignore-scripts", "--no-audit", "--no-fund"];
     // Dependency installation occurs in an ephemeral container with no credentials mounted. It may need
     // network access for package downloads; actual tests run in a separate no-network container.
-    const install = await run("docker", [
-      "run", "--rm", `--network=${process.env.CODER_INSTALL_NETWORK || "none"}`,
+    const install = await dockerRun([
+      "--rm", `--network=${process.env.CODER_INSTALL_NETWORK || "none"}`,
       "--read-only", "--user=1000:1000",
       "--cap-drop=ALL", "--security-opt=no-new-privileges",
       "--memory=1g", "--memory-swap=1g", "--cpus=2", "--pids-limit=128",
       "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m",
       "-e", "HOME=/tmp", "-e", "npm_config_cache=/tmp/npm-cache",
-      "-v", `${project}:/workspace`, "-w", "/workspace", "node:22-alpine",
+      "-v", `${project}:/workspace`, "-w", "/workspace", nodeImage(),
       "npm", ...installArgs,
     ], { cwd: project, signal });
     if (install.code !== 0) return { ok: false, exitCode: install.code, command: `npm ${installArgs.join(" ")}`, stdout: install.stdout, stderr: install.stderr, durationMs: Date.now() - started };
     // Run only the repository-declared test script, without network, secrets, or Docker socket access.
-    const test = await run("docker", [
-      "run", "--rm", "--network=none", "--read-only", "--user=1000:1000",
+    const test = await dockerRun([
+      "--rm", "--network=none", "--read-only", "--user=1000:1000",
       "--cap-drop=ALL", "--security-opt=no-new-privileges",
       "--memory=1g", "--memory-swap=1g", "--cpus=2", "--pids-limit=128",
       "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m",
       "-e", "HOME=/tmp",
-      "-v", `${project}:/workspace`, "-w", "/workspace", "node:22-alpine",
+      "-v", `${project}:/workspace`, "-w", "/workspace", nodeImage(),
       "npm", "test",
     ], { cwd: project, signal });
     return {
@@ -212,14 +256,16 @@ export const server = http.createServer(async (req, res) => {
     if(req.url==="/v1/preview"){
       if (process.env.CODER_PREVIEW_ENABLED!=="1") return send(res,403,{error:"Preview disabled"})
       if(typeof body.html!=="string"||!body.html||body.html.length>100000)return send(res,400,{error:"Invalid HTML"})
-      const output=await run("docker",["run","--pull=never","--rm","-i","--network=none","--read-only","--tmpfs","/tmp:rw,nosuid,nodev,size=128m","--cap-drop=ALL","--security-opt=no-new-privileges","--memory=768m","--cpus=1","--pids-limit=160","virgo-preview:local"],{input:body.html,maxLog:3000000,timeoutMs:30000})
+      const output=await dockerRun(["--rm","-i","--network=none","--read-only","--tmpfs","/tmp:rw,nosuid,nodev,size=128m","--cap-drop=ALL","--security-opt=no-new-privileges","--memory=768m","--cpus=1","--pids-limit=160","virgo-preview:local"],{input:body.html,maxLog:3000000,timeoutMs:30000})
       if(output.code!==0)return send(res,502,{error:"Playwright render failed"})
       return send(res,200,{images:JSON.parse(output.stdout)})
     }
     if (req.url === "/v1/docker/status") {
       const engine = await run("docker", ["version", "--format", "{{.Server.Version}}"]);
       const buildx = await run("docker", ["buildx", "version"]);
-      return send(res, 200, { enabled: process.env.CODER_DOCKER_ENABLED === "1", dockerAvailable: engine.code === 0, buildxAvailable: buildx.code === 0 });
+      let registries = [];
+      try { registries = [...allowedRegistries()]; } catch { /* misconfigured allowlist: builds fail closed */ }
+      return send(res, 200, { enabled: process.env.CODER_DOCKER_ENABLED === "1", pushEnabled: process.env.CODER_DOCKER_PUSH_ENABLED === "1", allowedRegistries: registries, dockerAvailable: engine.code === 0, buildxAvailable: buildx.code === 0 });
     }
     const aborter = new AbortController();
     res.on("close", () => { if (!res.writableEnded) aborter.abort(); });
@@ -245,7 +291,7 @@ export async function checkoutRepository(workspace, body, { signal } = {}) {
   const askpass = path.join(workspace, "git-askpass.sh");
   try {
     await fs.writeFile(askpass, '#!/bin/sh\ncase "$1" in *Username*) printf %s "$GIT_USERNAME" ;; *) printf %s "$GIT_PASSWORD" ;; esac\n', { mode: 0o700 });
-    const env = { ...process.env, GIT_ASKPASS: askpass, GIT_TERMINAL_PROMPT: "0", GIT_USERNAME: auth.username, GIT_PASSWORD: auth.password };
+    const env = gitEnv(auth, askpass, workspace);
     const project = path.join(workspace, "repo");
     const result = await run("git", ["clone", "--depth", "1", "--single-branch", "--branch", body.branch, url, project], { cwd: workspace, env, signal });
     if (result.code !== 0) throw new Error(`Git clone failed: ${redact(result.stderr, auth.password).slice(-2000)}`);
