@@ -132,8 +132,8 @@ export function WeeklyBrief({api}){
     <div className="row wrap"><strong>{c.name}</strong><span className="wb-pill">{c.kind}</span>
      <span className={"wb-pill "+(c.status==="approved"?"wb-ok":c.status==="rejected"?"wb-bad":"wb-warn")}>{words(c.status)}</span>
      <span className="wb-pill">{c.enabled?"enabled":"disabled"}</span>
-     <span className={"wb-pill "+(c.credential_present?"wb-ok":"wb-warn")}>{c.credential_present?"credential set":"credential missing"}</span>
-     <small>{c.destination} · {c.credential_ref} · {c.language==="km"?"ខ្មែរ":"English"}{c.last_test_status?` · test ${c.last_test_status}`:""}</small></div>
+     {c.credential_present!=null&&<span className={"wb-pill "+(c.credential_present?"wb-ok":"wb-warn")}>{c.credential_present?"credential set":"credential missing"}</span>}
+     <small>{c.destination?`${c.destination} · ${c.credential_ref} · `:"destination hidden (admin only) · "}{c.language==="km"?"ខ្មែរ":"English"}{c.last_test_status?` · test ${c.last_test_status}`:""}</small></div>
     {data.admin&&<div className="row wrap">
      {c.status==="pending"&&<><button disabled={busy} onClick={()=>act({action:"channel_approve",channel_id:c.id},"Channel approved.")}><Check size={15}/> Approve</button>
      <button disabled={busy} onClick={()=>act({action:"channel_reject",channel_id:c.id},"Channel rejected.")}><X size={15}/> Reject</button></>}

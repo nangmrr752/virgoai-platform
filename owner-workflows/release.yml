@@ -19,22 +19,28 @@ on:
         type: boolean
         default: true
 
+# Least privilege: the validate job runs repository code (npm ci, build,
+# tests) under a read-only token. Only the draft job, which executes no
+# repository code, holds contents: write.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: draft-release
   cancel-in-progress: false
 
 jobs:
-  draft:
-    name: Validate and draft v${{ inputs.version }}
+  validate:
+    name: Validate v${{ inputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -69,6 +75,38 @@ jobs:
         run: |
           node docs-site/build.mjs
           node docs-site/pages/validate.mjs docs-site/dist
+
+  draft:
+    name: Draft v${{ inputs.version }}
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # No repository code is executed in this job: checkout only
+      # supplies CHANGELOG.md (data) and tag history. The token is not
+      # persisted in git config; gh receives it via GH_TOKEN below.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Re-check version, tag and changelog section
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in
+            [0-9]*.[0-9]*.[0-9]*|[0-9]*.[0-9]*.[0-9]*-*) ;;
+            *) echo "Version '$VERSION' is not semver-shaped" >&2; exit 1 ;;
+          esac
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            echo "Tag v$VERSION already exists; never re-tag a release" >&2
+            exit 1
+          fi
+          grep -q "^## \[$VERSION\]" CHANGELOG.md || {
+            echo "CHANGELOG.md has no '## [$VERSION]' section yet" >&2
+            exit 1
+          }
       - name: Extract release notes from the changelog
         env:
           VERSION: ${{ inputs.version }}

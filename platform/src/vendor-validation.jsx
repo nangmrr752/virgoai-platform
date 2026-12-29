@@ -178,6 +178,8 @@ function WizardPanel({data,admin,busy,act}){
  const sessions=data.onboarding_sessions||[];
  const draft=sessions.find(s=>s.status==="draft");
  const [form,setForm]=useState(null);
+ const [ackUnverified,setAckUnverified]=useState(false);
+ const [scheduleOptIn,setScheduleOptIn]=useState(false);
  useEffect(()=>{setForm(draft?{...draft,
    health_interval_hours:draft.health_interval_hours||""}:null);},
   [draft?.id,draft?.updated_at]);
@@ -317,14 +319,31 @@ function WizardPanel({data,admin,busy,act}){
     </div>
     {!draft.proof&&<small>Run the live probe before finishing —
      onboarding completes with recorded proof, honest either way.</small>}
+    {draft.proof&&!["live-verified","live-reachable"].includes(draft.proof)&&
+     <label className="health-toggle">
+      <input type="checkbox" checked={ackUnverified} disabled={!admin}
+       aria-label="Acknowledge unverified proof"
+       onChange={e=>setAckUnverified(e.target.checked)}/>
+      <span>I understand this connector has no live proof
+       ({words(draft.proof)}) and finish anyway</span></label>}
+    {form.enable_schedule&&!data.health_policy?.enabled&&
+     <label className="health-toggle">
+      <input type="checkbox" checked={scheduleOptIn} disabled={!admin}
+       aria-label="Enable workspace health schedule on finish"
+       onChange={e=>setScheduleOptIn(e.target.checked)}/>
+      <span>Also enable the workspace-wide health schedule for all
+       eligible connectors (team-wide change)</span></label>}
    </div>}
    <div className="row wrap wizard-actions">
     <button disabled={busy||!admin||stepIndex===0}
      onClick={()=>saveTo(steps[stepIndex-1])}>Back</button>
     {stepIndex<steps.length-1&&<button disabled={busy||!admin}
      onClick={()=>saveTo(steps[stepIndex+1])}>Save and continue</button>}
-    {step==="review"&&<button disabled={busy||!admin||!draft.proof}
-     onClick={()=>act(body({action:"wizard_finish"}),
+    {step==="review"&&<button disabled={busy||!admin||!draft.proof||
+      (draft.proof&&!["live-verified","live-reachable"].includes(draft.proof)&&!ackUnverified)}
+     onClick={()=>act(body({action:"wizard_finish",
+       acknowledge_unverified:ackUnverified,
+       enable_workspace_schedule:!!form.enable_schedule&&scheduleOptIn}),
       "Connector onboarding completed.")}>
      Finish onboarding</button>}
     <button disabled={busy||!admin} onClick={()=>act(
@@ -453,8 +472,8 @@ export function VendorValidation({api}){
       <span className="an-pill an-bad">endpoint approval pending</span>}
      {t.host_binding==="bound"&&
       <span className="an-pill an-ok">vendor host bound</span>}</div>
-    <small>{t.endpoint} · credential {t.credential_ref||"none"}
-     {" "}({t.credential_present?"set in server env":"not set"})
+    <small>{t.endpoint} · credential {t.credential_ref||(admin?"none":"hidden (admin only)")}
+     {t.credential_present!=null&&<>{" "}({t.credential_present?"set in server env":"not set"})</>}
      {" "}· scope {t.scope_ref||"—"} · last http {t.last_status??"—"}
      {" "}· {t.last_latency_ms??"—"} ms · checked {t.last_checked_at?fmtDate(t.last_checked_at):"never"}
      {" "}· expires {t.proof_expires_at?fmtDate(t.proof_expires_at):"n/a"}</small>

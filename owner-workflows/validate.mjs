@@ -21,18 +21,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const PACK = [
   { file: "executors.yml", permissions: ["contents: read"],
     markers: ["OWNER STEP", "pentest-executor", "computer-executor",
-      "relay-agent", "ssh-winrm-executor", "npm test"] },
-  { file: "pages.yml", permissions: ["contents: read", "pages: write",
-      "id-token: write"],
+      "relay-agent", "ssh-winrm-executor", "npm test",
+      "npm audit --package-lock-only", "cloudflare"] },
+  { file: "pages.yml", permissions: ["contents: read", "pages: read",
+      "pages: write", "id-token: write"],
     markers: ["OWNER STEP", "actions/deploy-pages",
       "node docs-site/pages/validate.mjs"] },
   { file: "codeql.yml", permissions: ["contents: read",
       "security-events: write", "actions: read"],
     markers: ["OWNER STEP", "github/codeql-action/init",
       "github/codeql-action/analyze", "security-extended"] },
-  { file: "release.yml", permissions: ["contents: write"],
+  { file: "release.yml", permissions: ["contents: read",
+      "contents: write"],
     markers: ["OWNER STEP", "workflow_dispatch", "--draft",
-      "never re-tag"] },
+      "never re-tag", "needs: validate"] },
 ];
 
 const SECRET_SHAPED = [
@@ -71,9 +73,30 @@ export async function validatePack(root = ROOT) {
       check(`${entry.file}: contains ${marker}`, text.includes(marker));
     check(`${entry.file}: no secret-shaped text`,
       !SECRET_SHAPED.some((re) => re.test(text)));
+    // Major-version tags today; a full 40-char commit SHA is also
+    // accepted so the owner can SHA-pin once each SHA is verified
+    // against the action's repository (never invent one).
     check(`${entry.file}: actions are version-pinned`,
       [...text.matchAll(/uses:\s*(\S+)/g)]
-        .every((m) => /@v\d+$/.test(m[1])));
+        .every((m) => /@(v\d+|[0-9a-f]{40})$/.test(m[1])));
+    // Hardening invariants (security scan 2026-12-28, Low): checkout
+    // must not persist the token into git config where repository code
+    // runs, every job is time-bounded, and no write permission is
+    // granted workflow-wide (write scopes live on the single job that
+    // needs them and runs no repository code).
+    const checkouts =
+      [...text.matchAll(/uses:\s*actions\/checkout@/g)].length;
+    const noPersist =
+      [...text.matchAll(/persist-credentials:\s*false/g)].length;
+    check(`${entry.file}: checkout persist-credentials false`,
+      checkouts > 0 && noPersist >= checkouts,
+      `${noPersist}/${checkouts}`);
+    const jobs = [...text.matchAll(/^\s+runs-on:/gm)].length;
+    const timeouts = [...text.matchAll(/timeout-minutes:/g)].length;
+    check(`${entry.file}: every job has a timeout`,
+      jobs > 0 && timeouts >= jobs, `${timeouts}/${jobs}`);
+    check(`${entry.file}: no workflow-level write permission`,
+      !/^ {2}[\w-]+: write$/m.test(text));
   }
   // The Pages copy in the pack must not drift from the deploy pack's
   // canonical workflow.

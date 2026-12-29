@@ -113,6 +113,11 @@ export async function deliverBrief(channel,message,
    const security=(env[`${ref}_SECURITY`]||"starttls").toLowerCase();
    if(!["tls","starttls","none"].includes(security))
     throw Error(`${ref}_SECURITY must be tls, starttls or none`);
+   // Plaintext SMTP (security batch 4) is refused unless the operator
+   // explicitly opts in per credential ref; briefs and any SMTP
+   // password would otherwise cross the network in clear text.
+   if(security==="none"&&env[`${ref}_ALLOW_PLAINTEXT`]!=="1")
+    throw Error(`${ref}_SECURITY=none sends mail in plaintext and is refused; use tls/starttls, or set ${ref}_ALLOW_PLAINTEXT=1 to explicitly allow it`);
    const send=mailImpl||(async cfg=>{
     const transport=nodemailer.createTransport({
      host:cfg.host,port:cfg.port,secure:cfg.security==="tls",
@@ -146,11 +151,17 @@ export async function deliverBrief(channel,message,
     disable_web_page_preview:true});
   }else if(channel.kind==="webhook"){
    url=channel.destination;
+   // Freshness (security batch 4): the timestamp header is inside the
+   // HMAC, so receivers can reject replays older than their window
+   // (verify sha256 HMAC over "<timestamp>.<body>").
+   const timestamp=String(Math.floor(Date.now()/1000));
    body=JSON.stringify({event:"brief.delivered",title:message.title,
     language:message.language,markdown:message.body,
-    sent_at:new Date().toISOString()});
+    sent_at:new Date(Number(timestamp)*1000).toISOString()});
+   headers["x-virgo-timestamp"]=timestamp;
    headers["x-virgo-signature"]="sha256="+
-    createHmac("sha256",secret).update(body).digest("hex");
+    createHmac("sha256",secret).update(`${timestamp}.${body}`)
+     .digest("hex");
   }else throw Error("Unsupported channel kind");
   // Pinned fetch (resolve-validate-connect, no rebinding window).
   // Fixed vendor hosts ignore the private opt-in; the admin-set

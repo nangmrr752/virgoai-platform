@@ -11637,3 +11637,268 @@ test("security batch 3 findings 11-12: redaction gaps, PDF cache/caps/limits", a
     "250 findings"])
     assert.ok(guide.includes(needle), needle);
 });
+
+test("security batch 4A: non-admin redaction, wizard gate, markdown, links", async () => {
+  const { vendorStateForViewer, wizardFinishGate } =
+    await import("./vendor-validation.mjs");
+  const state = {
+    targets: [{ id: 1, credential_ref: "VENDOR_CREDENTIAL_SLACK",
+      credential_present: true }],
+    onboarding_sessions: [{ id: 2, proof: "failed",
+      credential_ref: "VENDOR_CREDENTIAL_SLACK",
+      credential_present: false, credential_checked_at: "2026-12-29",
+      guidance: "credential_missing",
+      progress: { guidance: "credential_missing" } }],
+    runs: [{ id: 3, evidence: { excerpt: "vendor body",
+      credential_ref: "VENDOR_CREDENTIAL_SLACK",
+      reason: "credential_ref VENDOR_CREDENTIAL_SLACK is not set" } }],
+    health_alerts: [{ id: 4, detail: {
+      credential_ref: "VENDOR_CREDENTIAL_SLACK" } }],
+    events: [{ id: 5, detail: {
+      credential_ref: "VENDOR_CREDENTIAL_SLACK", present: true } }],
+  };
+  const redacted = vendorStateForViewer(state, false);
+  assert.equal(redacted.targets[0].credential_ref, null);
+  assert.equal(redacted.targets[0].credential_present, null);
+  assert.equal(redacted.onboarding_sessions[0].credential_ref, null);
+  assert.equal(redacted.onboarding_sessions[0].guidance, "proof_failed");
+  assert.ok(!("excerpt" in redacted.runs[0].evidence));
+  assert.ok(!JSON.stringify(redacted).includes("VENDOR_CREDENTIAL_SLACK"));
+  assert.ok(!JSON.stringify(redacted).includes("vendor body"));
+  // Admin view is untouched.
+  assert.equal(vendorStateForViewer(state, true), state);
+
+  // Wizard finish: failed/stale proof needs explicit acknowledgement;
+  // team-wide schedule needs its own opt-in, never a draft side effect.
+  assert.equal(wizardFinishGate({ proof: "live-verified",
+    proof_expires_at: "2999-01-01T00:00:00Z" }).ok, true);
+  assert.deepEqual(wizardFinishGate({ proof: "failed" }).reasons,
+    ["proof_failed"]);
+  assert.equal(wizardFinishGate({ proof: "failed",
+    acknowledge_unverified: true }).ok, true);
+  assert.deepEqual(wizardFinishGate({ proof: "live-verified",
+    proof_expires_at: "2020-01-01T00:00:00Z" }).reasons,
+    ["proof_expired"]);
+  assert.deepEqual(wizardFinishGate({ proof: "live-verified",
+    identity_matches: false }).reasons, ["proof_stale_identity"]);
+  assert.deepEqual(wizardFinishGate({ proof: "live-verified",
+    enable_schedule: true }).reasons, ["schedule_opt_in_required"]);
+  const optIn = wizardFinishGate({ proof: "live-verified",
+    enable_schedule: true, enable_workspace_schedule: true });
+  assert.equal(optIn.ok, true);
+  assert.equal(optIn.enable_schedule, true);
+  // Already-enabled policy: no opt-in needed, and no rewrite.
+  const already = wizardFinishGate({ proof: "live-verified",
+    enable_schedule: true, schedule_already_enabled: true });
+  assert.equal(already.ok, true);
+  assert.equal(already.enable_schedule, false);
+
+  // Markdown fence/backtick/link injection is neutralized.
+  const { mdEscape, mdBlock, mdFencedJson,
+    renderClientReportMarkdown } = await import("./pentest-report.mjs");
+  assert.equal(mdEscape("a`b [x](https://evil.example) <script>"),
+    "a\\`b \\[x\\](https://evil.example) \\<script\\>");
+  assert.match(mdBlock("# injected\n- item\n1. one"),
+    /^\\# injected\n\\- item\n1\\. one$/);
+  const fenced = mdFencedJson({ note: "```\n# escaped\n```" });
+  assert.equal(fenced[0], "````json");
+  assert.equal(fenced[2], "````");
+  assert.ok(fenced[1].includes("```"));
+  const snapshot = {
+    title: "Report ``` # pwned", client_name: "Client",
+    engagement: { name: "Engagement", status: "active",
+      scope: { allow: ["example.org"], deny: [] } },
+    generated_at: "2026-12-29T00:00:00Z", locale: "en",
+    options: { sections: ["executive", "findings"] },
+    summary: { risk_score: 10, risk_posture: "low",
+      coverage_percent: 50, assets: 1,
+      retests: { passed: 0, failed: 0, queued: 0, blocked: 0 } },
+    executive: { en: "Summary\n```\n# injected heading",
+      km: "", top_risks: [] },
+    findings: [{ severity: "high", title: "Finding `code` [x](y)",
+      asset: "example.org", lifecycle_status: "open", owner: "ops",
+      sla_due_at: null, sla_state: "ok", cwe: null, owasp: null,
+      remediation: "Fix ``` now", evidence_hash: null,
+      confidence: null, evidence_quote: "quote ``` breakout",
+      redacted_evidence: { note: "``` breakout" } }],
+    evidence: [], retests: [], lifecycle_events: [],
+    remediation: [],
+    methodology: { en: "Method", km: "" },
+    limits: { en: ["Limit"], km: [] },
+  };
+  const md = renderClientReportMarkdown(snapshot, "en");
+  assert.ok(!md.includes("\n# injected heading"));
+  assert.ok(md.includes("\\`\\`\\`"));
+  assert.ok(md.includes("````json"));
+  assert.ok(!md.split("\n").some((line) => line === "```"));
+
+  // Slack/Jira stored links: https only.
+  const { safeHttpsUrl } = await import("./slack-jira.mjs");
+  assert.equal(safeHttpsUrl("https://acme.slack.com/archives/C1/p1"),
+    "https://acme.slack.com/archives/C1/p1");
+  assert.equal(safeHttpsUrl("javascript:alert(1)"), null);
+  assert.equal(safeHttpsUrl("data:text/html;base64,PHNjcmlwdD4="), null);
+  assert.equal(safeHttpsUrl("http://acme.slack.com/archives/C1"), null);
+  assert.equal(safeHttpsUrl("https://user:pass@acme.slack.com/"), null);
+  assert.equal(safeHttpsUrl(null), null);
+
+  // LIKE wildcards in pentest trace search match literally.
+  const { escapeLikePattern } = await import("./pentest.mjs");
+  assert.equal(escapeLikePattern("100%_done\\"), "100\\%\\_done\\\\");
+});
+
+test("security batch 4A: startup secrets, trust proxy, session idle", async () => {
+  const { validateStartupSecrets, parseTrustProxy, sessionIdleMinutes,
+    nextSessionExpiry } = await import("./access.mjs");
+  const good = { SETUP_KEY: "setup-" + "a".repeat(32),
+    SETTINGS_KEY: "ab".repeat(32), DB_PASSWORD: "db-" + "b".repeat(32) };
+  assert.deepEqual(validateStartupSecrets(good), []);
+  assert.match(validateStartupSecrets({
+    SETUP_KEY: "CHANGE_ME_SETUP_KEY_GENERATE_A_UNIQUE_RANDOM_SECRET",
+  }).join(" "), /SETUP_KEY is still a placeholder/);
+  assert.match(validateStartupSecrets({ ...good,
+    SETTINGS_KEY: good.SETUP_KEY }).join(" "), /must not be the same/);
+  assert.match(validateStartupSecrets({ ...good,
+    DB_PASSWORD: good.SETUP_KEY }).join(" "), /must not be the same/);
+  assert.match(validateStartupSecrets({ ...good,
+    DATABASE_URL: "postgres://u:" + good.SETUP_KEY + "@db/app",
+    DB_PASSWORD: "" }).join(" "), /must not be the same/);
+  assert.match(validateStartupSecrets({ ...good,
+    SETTINGS_KEY: "too-short" }).join(" "), /32 bytes/);
+  assert.match(validateStartupSecrets({}).join(" "), /SETUP_KEY/);
+  // .env.example placeholders are distinct (and still rejected above).
+  const example = await readFile(new URL("./.env.example",
+    import.meta.url), "utf8");
+  const values = Object.fromEntries(example.split("\n")
+    .filter((line) => /^[A-Z_]+=/ .test(line))
+    .map((line) => line.split(/=(.*)/s).slice(0, 2)));
+  assert.equal(new Set([values.DB_PASSWORD, values.SETUP_KEY,
+    values.SETTINGS_KEY]).size, 3);
+
+  assert.deepEqual(parseTrustProxy("false"), { hops: 0, warning: null });
+  assert.equal(parseTrustProxy("true").hops, 1);
+  assert.match(parseTrustProxy("true").warning, /spoof/);
+  assert.equal(parseTrustProxy("2").hops, 2);
+  assert.throws(() => parseTrustProxy("yes"), /TRUST_PROXY must be/);
+  assert.throws(() => parseTrustProxy("99"), /TRUST_PROXY must be/);
+
+  assert.equal(sessionIdleMinutes({}), 60);
+  assert.equal(sessionIdleMinutes({ SESSION_IDLE_MINUTES: "0" }), 0);
+  assert.throws(() => sessionIdleMinutes(
+    { SESSION_IDLE_MINUTES: "1" }), /SESSION_IDLE_MINUTES/);
+  const now = new Date("2026-12-29T12:00:00Z");
+  // Fresh 12h session shrinks to the idle window.
+  assert.equal(nextSessionExpiry({ now,
+    started: "2026-12-29T12:00:00Z",
+    expires: "2026-12-30T00:00:00Z", idleMinutes: 60 }).toISOString(),
+    "2026-12-29T13:00:00.000Z");
+  // Activity extends, but never past start+12h.
+  assert.equal(nextSessionExpiry({ now,
+    started: "2026-12-29T00:30:00Z",
+    expires: "2026-12-29T12:05:00Z", idleMinutes: 60 }).toISOString(),
+    "2026-12-29T12:30:00.000Z");
+  // No rewrite churn inside a minute; disabled idle never slides.
+  assert.equal(nextSessionExpiry({ now,
+    started: "2026-12-29T12:00:00Z",
+    expires: "2026-12-29T13:00:30Z", idleMinutes: 60 }), null);
+  assert.equal(nextSessionExpiry({ now, idleMinutes: 0 }), null);
+});
+
+test("security batch 4A: brief SMTP plaintext gate and webhook freshness", async () => {
+  const { deliverBrief } = await import("./brief-delivery.mjs");
+  const { createHmac } = await import("node:crypto");
+  const message = { title: "Brief", body: "Health 90/100",
+    language: "en" };
+  const mailEnv = { BRIEF_CREDENTIAL_MAIL: "smtp-fixture",
+    BRIEF_CREDENTIAL_MAIL_HOST: "smtp.example.org",
+    BRIEF_CREDENTIAL_MAIL_FROM: "virgo@example.org",
+    BRIEF_CREDENTIAL_MAIL_SECURITY: "none" };
+  await assert.rejects(deliverBrief({ kind: "email",
+    destination: "ops@example.org",
+    credential_ref: "BRIEF_CREDENTIAL_MAIL" }, message,
+    { env: mailEnv, mailImpl: async () => {} }), /plaintext.*refused/);
+  let mail = null;
+  await deliverBrief({ kind: "email", destination: "ops@example.org",
+    credential_ref: "BRIEF_CREDENTIAL_MAIL" }, message,
+    { env: { ...mailEnv, BRIEF_CREDENTIAL_MAIL_ALLOW_PLAINTEXT: "1" },
+      mailImpl: async (cfg) => { mail = cfg; } });
+  assert.equal(mail.security, "none");
+
+  let seen = null;
+  await deliverBrief({ kind: "webhook",
+    destination: "https://example.org/virgo-brief",
+    credential_ref: "BRIEF_CREDENTIAL_HOOK" }, message,
+    { env: { BRIEF_CREDENTIAL_HOOK: "signing-fixture" },
+      fetchImpl: async (url, opts) => { seen = opts;
+        return { status: 200, text: async () => "{}" }; } });
+  const timestamp = seen.headers["x-virgo-timestamp"];
+  assert.match(timestamp, /^\d+$/);
+  assert.ok(Math.abs(Date.now() / 1000 - Number(timestamp)) < 60);
+  const expected = "sha256=" + createHmac("sha256", "signing-fixture")
+    .update(`${timestamp}.${seen.body}`).digest("hex");
+  assert.equal(seen.headers["x-virgo-signature"], expected);
+});
+
+test("security batch 4A: jira header-only secret and oidc redirect guard", async () => {
+  const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+  const slackJira = await read("./slack-jira.mjs");
+  assert.ok(!slackJira.includes("req.query.secret)"));
+  assert.match(slackJira, /x-virgo-secret header, not the query string/);
+  const api = await read("./api.mjs");
+  assert.match(api, /customFetch.*redirect: "error"/s);
+  assert.match(api, /validateStartupSecrets\(process\.env\)/);
+  assert.match(api, /parseTrustProxy\(process\.env\.TRUST_PROXY\)/);
+  const sso = await read("./enterprise-sso.mjs");
+  assert.match(sso, /token_endpoint[\s\S]{0,300}redirect:"error"/);
+});
+
+test("executor transport: https or loopback only for bearer tokens", async () => {
+  const { assertExecutorUrl, executorEndpoint, isLoopbackHostname,
+    executorIdentity } = await import("./executor-transport.mjs");
+  const opts = { name: "X_EXECUTOR_URL", env: {},
+    insecureVar: "X_EXECUTOR_ALLOW_INSECURE_HTTP" };
+  assert.equal(assertExecutorUrl("https://executor.example.com", opts)
+    .protocol, "https:");
+  for (const ok of ["http://127.0.0.1:8793", "http://127.5.0.9:1",
+    "http://localhost:8793", "http://foo.localhost:8793",
+    "http://[::1]:8793", "http://[::ffff:127.0.0.1]:8793"])
+    assert.equal(assertExecutorUrl(ok, opts).protocol, "http:", ok);
+  for (const badUrl of ["http://executor.example.com",
+    "http://192.168.1.10:8793", "http://coder-executor:8788",
+    "http://host.docker.internal:8788", "http://0.0.0.0:8793",
+    "ftp://127.0.0.1", "https://user:pass@executor.example.com",
+    "not a url"])
+    assert.throws(() => assertExecutorUrl(badUrl, opts), /X_EXECUTOR_URL/,
+      badUrl);
+  // Explicit per-executor opt-in only.
+  assert.equal(assertExecutorUrl("http://coder-executor:8788",
+    { ...opts, env: { X_EXECUTOR_ALLOW_INSECURE_HTTP: "1" } }).hostname,
+    "coder-executor");
+  assert.throws(() => assertExecutorUrl("http://coder-executor:8788",
+    { ...opts, env: { X_EXECUTOR_ALLOW_INSECURE_HTTP: "true" } }),
+    /https/);
+  assert.equal(isLoopbackHostname("[::1]"), true);
+  assert.equal(isLoopbackHostname("127.0.0.1.evil.example.com"), false);
+  assert.equal(String(executorEndpoint("https://ex.example.com/base/",
+    "/v1/run", opts)), "https://ex.example.com/base/v1/run");
+  assert.deepEqual(executorIdentity({ executor: {
+    version: "ssh-winrm-executor-0.2.0",
+    image_digest: "sha256:" + "a".repeat(64) } }),
+    { version: "ssh-winrm-executor-0.2.0",
+      image_digest: "sha256:" + "a".repeat(64) });
+  assert.deepEqual(executorIdentity({ executor: {
+    version: "x; rm -rf", image_digest: "sha256:nope" } }),
+    { version: null, image_digest: null });
+  // dispatchSshWinrm refuses cleartext before any fetch.
+  const { dispatchSshWinrm } = await import("./connector-hub.mjs");
+  let fetched = false;
+  await assert.rejects(dispatchSshWinrm(
+    { protocol: "ssh", profile: "linux-inventory",
+      host: "192.0.2.30", port: 22, username: "ops",
+      credential_ref: "SSH_APP_KEY", allow_private: true,
+      host_key_fingerprint: "SHA256:" + "A".repeat(43) },
+    { url: "http://192.0.2.50:8793", token: "t",
+      fetch: async () => { fetched = true; } }),
+    /SSH_WINRM_EXECUTOR_URL must be https/);
+  assert.equal(fetched, false);
+});

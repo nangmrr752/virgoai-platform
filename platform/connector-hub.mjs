@@ -27,6 +27,7 @@ import { isIP, isIPv4 } from "node:net";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { loadKey, seal, open } from "./settings.mjs";
 import { verifyDispatchProvenance } from "./executor-provenance.mjs";
+import { assertExecutorUrl, executorIdentity } from "./executor-transport.mjs";
 import { isPrivateIp } from "./pentest.mjs";
 import { NETWORK_ADAPTERS, NETWORK_SSH_PROFILES, NETCONF_PROFILES,
  buildNetconfRpc, normalizeNetworkPayload, normalizeSnmpTables,
@@ -539,6 +540,8 @@ export function normalizeSshWinrmResult(detail,result={}){
     detail:{adapter:detail.protocol==="winrm"?"windows-server":"generic-ssh",
       proof:"live-read",
       server:{profile:detail.profile,executor:"ssh-winrm-executor",
+        executor_version:executorIdentity(result).version,
+        executor_image_digest:executorIdentity(result).image_digest,
         auth:str(result.auth,40),commands:commands.length,failed,
         host_key_fingerprint:str(result.host_key_fingerprint,100),
         output_excerpt:output.slice(0,4000),
@@ -559,10 +562,10 @@ export async function dispatchSshWinrm(detail,opts={}){
   const token=opts.token||env.SSH_WINRM_EXECUTOR_TOKEN;
   if(!urlText||!token)
     bad("SSH/WinRM executor is not configured (SSH_WINRM_EXECUTOR_URL/TOKEN)");
-  let url;try{url=new URL(urlText);}catch{
-    bad("SSH_WINRM_EXECUTOR_URL is not a valid URL");}
-  if(!["http:","https:"].includes(url.protocol)||url.username||url.password)
-    bad("SSH_WINRM_EXECUTOR_URL must be credential-free http(s)");
+  let url;try{url=assertExecutorUrl(urlText,{
+    name:"SSH_WINRM_EXECUTOR_URL",env,
+    insecureVar:"SSH_WINRM_EXECUTOR_ALLOW_INSECURE_HTTP"});}
+  catch(e){bad(e.message);}
   const resolvedIp=await resolveChecked(detail.host,detail.allow_private,
     opts.resolve);
   const job={protocol:detail.protocol,profile:detail.profile,

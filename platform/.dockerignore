@@ -115,6 +115,7 @@
 !pentest-planner.mjs
 !pentest-evidence.mjs
 !outbound-fetch.mjs
+!executor-transport.mjs
 !pentest-report.mjs
 !pentest-report-pdf.mjs
 !fonts/

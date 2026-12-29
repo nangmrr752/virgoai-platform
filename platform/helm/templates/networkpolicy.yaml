@@ -1,0 +1,74 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: virgo
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: server
+spec:
+  # Selects only the server pods. Backup/drill CronJob pods are not
+  # covered by this policy; restrict them separately if required.
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: server
+  policyTypes:
+    - Ingress
+    - Egress
+  {{- if or $np.ingress.from $np.ingress.metricsFrom $np.additionalIngressRules }}
+  ingress:
+    {{- with $np.ingress.from }}
+    # HTTP only from the configured peers (e.g. the ingress controller
+    # namespace). Empty list = no HTTP ingress at all.
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - port: 3080
+          protocol: TCP
+    {{- end }}
+    {{- with $np.ingress.metricsFrom }}
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - port: {{ $.Values.metrics.port }}
+          protocol: TCP
+    {{- end }}
+    {{- with $np.additionalIngressRules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+  {{- if or $np.dns.enabled (and $np.egress.to $np.egress.ports) $np.additionalEgressRules }}
+  egress:
+    {{- if $np.dns.enabled }}
+    # DNS only to the cluster resolver.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.dns.namespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $np.dns.podSelectorLabels | nindent 14 }}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- end }}
+    {{- if and $np.egress.to $np.egress.ports }}
+    # Application egress (PostgreSQL, model server, IdP, webhooks...)
+    # only to the configured peers and ports. Nothing else is allowed:
+    # enabling this policy without listing the database and model
+    # endpoints will break the app, by design.
+    - to:
+        {{- toYaml $np.egress.to | nindent 8 }}
+      ports:
+        {{- toYaml $np.egress.ports | nindent 8 }}
+    {{- end }}
+    {{- with $np.additionalEgressRules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+{{- end }}

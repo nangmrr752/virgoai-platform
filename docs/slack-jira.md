@@ -84,11 +84,11 @@ be replayed.
    exists.
 4. Optional but recommended: in Jira, add a webhook (**Settings → System →
    WebHooks** on Cloud) for *Issue updated* and *Comment created*, pointing
-   at the *Jira webhook URL* shown on the card with your secret appended:
-   `https://your-virgo.example.org/api/webhooks/jira?team=General&secret=<your secret>`.
-   Where your Jira supports custom webhook headers, sending the secret as an
-   `x-virgo-secret` header instead keeps it out of the URL. Deliveries with
-   a wrong secret are rejected. Without a webhook, use **Sync now** on an
+   at the *Jira webhook URL* shown on the card
+   (`https://your-virgo.example.org/api/webhooks/jira?team=General`) and
+   send the secret in the `x-virgo-secret` custom header. A secret in the
+   query string (`?secret=…`) is refused, because URLs land in proxy and
+   access logs. Deliveries with a wrong secret are rejected. Without a webhook, use **Sync now** on an
    incident to pull the latest Jira state manually.
 
 The base URL must be HTTPS (plain HTTP only to loopback, for local

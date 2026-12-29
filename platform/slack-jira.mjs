@@ -26,6 +26,18 @@ function bad(message, status = 400) {
 const clean = (value, max) => sanitize(String(value ?? "")).slice(0, max);
 const incidentUrl = (origin) =>
   origin ? origin.replace(/\/$/, "") + "/#Security" : null;
+// Stored external links are rendered as hrefs (security batch 4):
+// only https URLs may ever be stored or returned, so a hostile or
+// corrupted upstream value (javascript:, data:, http:) cannot become
+// a clickable link. Applied on store and again on read.
+export function safeHttpsUrl(value) {
+  if (typeof value !== "string" || value.length > 2000) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username &&
+      !url.password ? url.href : null;
+  } catch { return null; }
+}
 
 // ---------------------------------------------------------------- Slack ---
 
@@ -445,7 +457,7 @@ export function createSlackJira({
             channel: data.channel || saved.config.channel_id,
             message_ts: data.ts,
           });
-          permalink = typeof link.permalink === "string" ? link.permalink : null;
+          permalink = safeHttpsUrl(link.permalink);
         } catch {}
         await one(
           "update security_incidents set slack_channel=$1,slack_ts=$2,slack_permalink=$3 where id=$4 and slack_ts is null returning id",
@@ -1077,14 +1089,14 @@ export function createSlackJira({
     return {
       slack: {
         configured: saved ? slackReady(saved.slack) : false,
-        permalink: incident.slack_permalink || null,
+        permalink: safeHttpsUrl(incident.slack_permalink),
         channel: incident.slack_channel || null,
         posted: !!incident.slack_ts,
       },
       jira: {
         configured: saved ? jiraReady(saved.jira) : false,
         key: incident.jira_key || null,
-        url: incident.jira_url || null,
+        url: safeHttpsUrl(incident.jira_url),
         status: incident.jira_status || null,
         synced_at: incident.jira_synced_at || null,
         auto_create_critical: !!saved?.jira.config.auto_create_critical,
@@ -1213,7 +1225,12 @@ export function installSlackJiraWebhooks(app, { one, check, service }) {
       check(!(await limited("jira:" + ip, 240)), "Too many Jira deliveries. Wait one minute.", 429);
       const team = typeof req.query.team === "string" ? req.query.team : "";
       check(team, "Missing workspace", 400);
-      const secret = req.get("x-virgo-secret") || req.query.secret;
+      // Header only (security batch 4): a secret in the query string
+      // lands in proxy/access logs and browser history, so the legacy
+      // ?secret= form is refused outright, not merely deprecated.
+      check(!req.query.secret,
+        "Send the Jira webhook secret in the x-virgo-secret header, not the query string", 400);
+      const secret = req.get("x-virgo-secret");
       res.json(await service.handleJiraWebhook(team, secret, req.body || {}));
     },
   );

@@ -9,8 +9,13 @@ runs, deploys or publishes until the owner copies a file in.
 
 - **`executors.yml`** → copy to `.github/workflows/executors.yml`.
   Runs the pentest, computer, relay and SSH/WinRM executor test suites
-  in CI (the coder executor already runs in `ci.yml`). Fixture/stub
-  tests only — no live target or credential.
+  in CI (the coder executor already runs in `ci.yml`), plus a
+  dependency-audit job: active `ci.yml` audits only platform
+  production dependencies, so this job audits the platform tree
+  including devDependencies and the `cloudflare/` tree from their
+  committed lockfiles (`npm audit --package-lock-only
+  --audit-level=high`, no install scripts run). Fixture/stub tests
+  only — no live target or credential.
 - **`pages.yml`** → copy to `.github/workflows/pages.yml`. Publishes
   the [public docs site](public-docs-site.md) to GitHub Pages.
   Identical to `docs-site/pages/pages.yml`; see the
@@ -20,11 +25,13 @@ runs, deploys or publishes until the owner copies a file in.
   request and a weekly schedule. Deferred at launch; the first run can
   surface a backlog in Security → Code scanning.
 - **`release.yml`** → copy to `.github/workflows/release.yml`. Manual
-  **draft** release: validates the version and changelog section, runs
-  platform tests, builds and validates the docs site, extracts the
-  changelog section as notes, and creates a draft release. It never
-  tags or publishes by itself — publishing stays a human click on the
-  draft.
+  **draft** release, split into two jobs: `validate` (read-only token)
+  checks the version and changelog section, runs platform tests and
+  builds/validates the docs site; `draft` (the only job with
+  `contents: write`, executing no repository code) re-checks the tag
+  and changelog, extracts the changelog section as notes, and creates
+  a draft release. It never tags or publishes by itself — publishing
+  stays a human click on the draft.
 
 ## Validation checklist
 
@@ -36,10 +43,45 @@ node owner-workflows/validate.mjs   # or: sh owner-workflows/prepare.sh
 
 The validator checks that every prepared file exists, none is already
 enabled in `.github/workflows/`, each declares only its least-privilege
-permissions (no undeclared `write`), the safety markers are present
-(owner-step header, draft-only release, Pages artifact validation),
-actions are version-pinned, no secret-shaped text is present, and the
-Pages copy has not drifted from `docs-site/pages/pages.yml`.
+permissions (no undeclared `write`, and no write permission granted
+workflow-wide — write scopes sit on the single job that needs them),
+every checkout sets `persist-credentials: false`, every job has a
+`timeout-minutes`, the safety markers are present (owner-step header,
+draft-only release, Pages artifact validation), actions are
+version-pinned, no secret-shaped text is present, and the Pages copy
+has not drifted from `docs-site/pages/pages.yml`.
+
+## Hardening notes and remaining owner steps
+
+From the 2026-12-28 security scan (Low): jobs that run repository code
+no longer hold write tokens (Pages build vs deploy, release validate
+vs draft), checkout never persists the token into git config, and
+every job is time-bounded. Two items are deliberately **not** done in
+the prepared files:
+
+- **Action SHA pinning.** Actions are pinned to major-version tags
+  (`actions/checkout@v4`, …), which Dependabot's weekly
+  `github-actions` updates keep current. Pinning to a full 40-character
+  commit SHA is stronger, but a SHA must be verified against each
+  action's repository before use — never invent or copy one from an
+  untrusted source. The validator already accepts `@<40-hex-sha>`, so
+  the owner can SHA-pin each action (GitHub UI: open the action repo,
+  copy the commit SHA for the release tag, keep the tag in a trailing
+  comment) without touching the validator.
+- **Active workflows in `.github/workflows/`.** The connector cannot
+  push workflow files, so `ci.yml` / `deploy-cloudflare.yml` hardening
+  is an owner edit in the web UI: add `persist-credentials: false` to
+  every `actions/checkout` step, add a `timeout-minutes` to every job,
+  and pin the browser-smoke Playwright install — replace
+  `python -m pip install --upgrade pip playwright` with
+  `python -m pip install playwright==1.56.1` (the version already
+  referenced by `coder-executor/preview/Dockerfile`'s
+  `mcr.microsoft.com/playwright:v1.56.1-noble` image; verify the first
+  run, and bump both places together). The dependency-audit gap in
+  `ci.yml` (production-only) is covered by the `executors.yml` audit
+  job above once copied in; the owner may also add a Helm render with
+  `--set networkPolicy.enabled=true` and a sample `imageDigest` to the
+  `helm` job so those opt-in templates stay render-tested.
 
 Then, one workflow at a time (recommended order: executors, Pages,
 CodeQL, release):
@@ -81,6 +123,12 @@ Every workflow can be switched off without touching code:
   after the owner copy. Treat that first run as the proof.
 - The validator is a shape/permission/secret-pattern check, not a
   security audit of the workflows.
+- The audit job fails on any high/critical advisory in the platform
+  dev or cloudflare trees; if one already exists, the first run is red
+  until the dependency is updated — that is the gate working, not a
+  broken workflow. CodeQL's job keeps `security-events: write` because
+  the analyze step uploads results from the same job; JavaScript
+  analysis parses rather than executes repository code.
 - Executor CI remains fixture/stub-proven; it does not contact a live
   customer device, host or site.
 - CodeQL covers JavaScript/TypeScript only and its alerts need human

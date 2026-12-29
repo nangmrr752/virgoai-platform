@@ -77,6 +77,27 @@ ingress:
 
 The deployment includes startup, readiness and liveness probes. Readiness checks PostgreSQL connectivity; model server availability must be monitored separately. The root filesystem is read-only and `/tmp` is a bounded ephemeral volume. Pod scheduling controls, pull secrets and resource limits should be set explicitly for the target cluster.
 
+Pin production images by digest so a moved tag cannot change what
+runs: set `imageDigest: sha256:<64 hex>` (from
+`docker buildx imagetools inspect <image>` or your registry) alongside
+`image`, and likewise `backup.imageDigest` / `backup.toolsImageDigest`
+for the backup images. The chart rejects a malformed digest and
+renders `repository@digest`; update the digest deliberately per
+release. Base images in the Dockerfiles are tag-pinned and kept
+current by Dependabot's docker updates; pinning those `FROM` lines by
+digest is an operator choice once each digest is verified against the
+registry — never copy an unverified digest.
+
+The chart also ships an opt-in `networkPolicy` (disabled by default):
+when enabled it default-denies ingress and egress for the server pods,
+allows DNS to the cluster resolver, HTTP/metrics only from the peers
+you list, and application egress only to the peers/ports you list
+(PostgreSQL, model server, IdP/webhooks). Enabling it without listing
+the database and model endpoints will cut the app off by design, and
+it needs a CNI that enforces NetworkPolicy; backup/drill pods are not
+selected by it. See the commented example in
+`platform/helm/values.yaml`.
+
 ### Rolling upgrades and replicas
 
 For the first upgrade from local limits, drain traffic and stop the old API pods before admitting traffic to the new version. Schedule downtime for this transition. Confirm migration 0007 has run and every replica uses the same PostgreSQL primary, secrets and `INFERENCE_CAPACITY` (default 8). Unlogged counters and leases reset after a database crash or failover. Drain existing streams before reopening traffic after failover.

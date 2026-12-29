@@ -42,8 +42,11 @@ SSH_WINRM_EXECUTOR_URL=http://127.0.0.1:8793
 SSH_WINRM_EXECUTOR_TOKEN=<same-long-random-token>
 ```
 
-Use HTTPS or a private service network if the executor is not on
-loopback; the bearer token is the platform-to-executor credential.
+The platform refuses a non-loopback plain-`http://` executor URL
+(the bearer token would travel in cleartext) unless
+`SSH_WINRM_EXECUTOR_ALLOW_INSECURE_HTTP=1` is set on the platform
+as an explicit opt-in for a trusted private network. Prefer HTTPS
+or the loopback sidecar above.
 
 ## Safety contract
 
@@ -100,3 +103,30 @@ loopback; the bearer token is the platform-to-executor credential.
 > `SSH_WINRM_ALLOW_BASIC=1` will also be refused.
 
 See `../docs/ssh-winrm-executor.md`.
+
+## Token transport, expiry, scope, health (security batch 4)
+
+- The platform sends the bearer token only over **HTTPS or plain
+  HTTP to loopback**. A non-loopback `http://` executor URL is
+  refused before dispatch unless the operator sets
+  `SSH_WINRM_EXECUTOR_ALLOW_INSECURE_HTTP=1` on the platform, explicitly accepting cleartext
+  token transport on a trusted private network (e.g. a container
+  network service name). Prefer HTTPS/a loopback sidecar.
+- Failed auth is rate-limited per source address (20 failures /
+  60s → `429` + `Retry-After`, per executor process).
+- Optional `SSH_WINRM_EXECUTOR_TOKEN_EXPIRES_AT` (ISO 8601) in the executor
+  environment: past expiry — or an unparseable value — fails
+  closed. Rotation = set the new token (and expiry) on platform
+  and executor and restart/redeploy; no dual-token overlap.
+- Optional `SSH_WINRM_EXECUTOR_TOKEN_SCOPE` in the executor environment: a
+  comma-separated allowlist of operations this token may run
+  (`protocol:profile`, e.g. `ssh:linux-inventory,winrm:windows-inventory`). Unset allows every operation the executor
+  otherwise permits; anything not listed is `403`.
+- `GET /health` unauthenticated returns only `{"ok":true}`;
+  configuration detail requires the bearer token.
+- Job responses report `executor: {version, image_digest}`.
+  Set `VIRGO_EXECUTOR_IMAGE_DIGEST=sha256:<64 hex>` (and optionally
+  `VIRGO_EXECUTOR_VERSION`) in the executor environment from the
+  deployed image so the platform record can be compared with the
+  signed provenance manifest. This is self-reported, not an
+  attestation — a compromised executor can lie.

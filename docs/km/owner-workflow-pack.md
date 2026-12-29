@@ -41,3 +41,7 @@ Validator ពិនិត្យថាគ្រប់ឯកសារដែលប�
 - Executor CI នៅតែបញ្ជាក់ដោយ fixture/stub; វាមិនទាក់ទងឧបករណ៍ ម៉ាស៊ីន ឬគេហទំព័រអតិថិជនបន្តផ្ទាល់ទេ។
 - CodeQL គ្របដណ្តប់ JavaScript/TypeScript តែប៉ុណ្ណោះ ហើយការជូនដំណឹងរបស់វាត្រូវការការចាត់ថ្នាក់មនុស្ស; ការបើកវាមិនកែអ្វីដោយខ្លួនឯងទេ។
 - Release workflow ព្រាងពីផ្នែក changelog — ប្រសិនបើផ្នែកខុស draft ខុស។ ពិនិត្យមុនផ្សាយ។
+
+## ការពង្រឹងសុវត្ថិភាព
+
+Job ដែលដំណើរការកូដក្នុង repo លែងកាន់ token ដែលសរសេរបានទៀតហើយ (Pages build ទល់នឹង deploy, release validate ទល់នឹង draft) checkout មិនរក្សាទុក credential ទេ ហើយគ្រប់ job មាន timeout។ `executors.yml` ក៏មាន job សវនកម្ម dependency ផងដែរ (platform រួមទាំង dev និង cloudflare ពី lockfile)។ ការដាក់ pin action ទៅ SHA ពេញ និងការកែ `ci.yml` (persist-credentials, timeout, pin Playwright) នៅតែជាជំហានម្ចាស់ក្នុង GitHub web UI — សូមមើលឯកសារអង់គ្លេសសម្រាប់ព័ត៌មានលម្អិត។

@@ -12,8 +12,11 @@ site until the owner copies one file and flips one setting.
   `.github/workflows/pages.yml`. It builds the site, validates the
   artifact, and deploys with the official Pages actions
   (`configure-pages`, `upload-pages-artifact`, `deploy-pages`) using
-  least-privilege permissions (`contents: read`, `pages: write`,
-  `id-token: write`). It runs on pushes to `main` that touch docs, and on
+  least-privilege permissions split by job: the build job that runs
+  repository code holds only `contents: read` + `pages: read`, and
+  only the deploy job (no repository code) holds `pages: write` +
+  `id-token: write`. Checkout does not persist credentials and both
+  jobs have timeouts. It runs on pushes to `main` that touch docs, and on
   manual dispatch. One deployment at a time; a publishing deployment is
   never cancelled.
 - `docs-site/pages/validate.mjs` — read-only artifact validation:

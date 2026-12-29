@@ -374,6 +374,57 @@ export function wizardProgress(session={}){
    Math.round(done.length/WIZARD_STEPS.length*100),
   next_step:WIZARD_STEPS.find(s=>!done.includes(s))||"review",
   guidance:wizardGuidance(session)};}
+// Non-admin Operations viewers get proof/health shape only: credential
+// refs, credential presence and vendor response excerpts are admin-only
+// (security batch 4). Applied server-side to every state response, so
+// hiding fields in the UI is never the only barrier.
+export function vendorStateForViewer(state,admin){
+ if(admin||!state)return state;
+ const stripDetail=d=>{
+  if(!d||typeof d!=="object")return d;
+  const out={...d};delete out.credential_ref;delete out.present;
+  delete out.excerpt;return out;};
+ return {...state,admin:false,
+  targets:(state.targets||[]).map(t=>({...t,credential_ref:null,
+   credential_present:null})),
+  onboarding_sessions:(state.onboarding_sessions||[]).map(s=>{
+   const guidance=wizardGuidance({proof:s.proof});
+   return {...s,credential_ref:null,credential_present:null,
+    credential_checked_at:null,guidance,
+    progress:s.progress?{...s.progress,guidance}:s.progress};}),
+  runs:(state.runs||[]).map(r=>{
+   const evidence=stripDetail(r.evidence);
+   if(evidence&&typeof evidence.reason==="string"&&
+    /credential_ref/.test(evidence.reason))
+    evidence.reason="Credential is not configured on the server";
+   return {...r,evidence};}),
+  health_alerts:(state.health_alerts||[]).map(a=>
+   ({...a,detail:stripDetail(a.detail)})),
+  events:(state.events||[]).map(e=>({...e,detail:stripDetail(e.detail)}))};}
+// Wizard finish gate (security batch 4): failed/stale proof may only
+// finish with an explicit acknowledgement in the finish request, and
+// enabling the team-wide health schedule needs its own explicit opt-in
+// in that same request — a draft flag saved earlier is not consent to
+// change workspace policy as a side effect of finishing.
+export function wizardFinishGate({proof=null,proof_expires_at=null,
+ identity_matches=true,acknowledge_unverified=false,
+ enable_schedule=false,enable_workspace_schedule=false,
+ schedule_already_enabled=false,now=new Date()}={}){
+ const state=proofState({proof,proof_expires_at},now);
+ const live=["live-verified","live-reachable"].includes(state)&&
+  identity_matches;
+ const reasons=[];
+ if(!live&&acknowledge_unverified!==true)
+  reasons.push(identity_matches?`proof_${state}`:"proof_stale_identity");
+ const wantsSchedule=enable_schedule===true||
+  enable_workspace_schedule===true;
+ if(wantsSchedule&&!schedule_already_enabled&&
+  enable_workspace_schedule!==true)
+  reasons.push("schedule_opt_in_required");
+ return {ok:reasons.length===0,proof_state:state,live,reasons,
+  enable_schedule:wantsSchedule&&enable_workspace_schedule===true&&
+   !schedule_already_enabled,
+  schedule_already_enabled:!!schedule_already_enabled};}
 export function redactEvidence(text,secret=""){
  let out=String(text||"").slice(0,4000);
  if(secret)out=out.split(secret).join("[redacted]");
@@ -833,13 +884,17 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
   }
   return totals;}
  app.get(base,allow("Operations"),async(req,res)=>{
-  const s=await vendorState({one,rows},req.user.team);
-  s.admin=req.user.role==="admin";res.json(s);});
+  const admin=req.user.role==="admin";
+  const s=vendorStateForViewer(
+   await vendorState({one,rows},req.user.team),admin);
+  s.admin=admin;res.json(s);});
  app.post(base,allow("Operations"),async(req,res)=>{
   const action=req.body?.action,team=req.user.team;
   const reply=async(extra={},status=200)=>{
-   const s=await vendorState({one,rows},team);
-   s.admin=req.user.role==="admin";
+   const admin=req.user.role==="admin";
+   const s=vendorStateForViewer(
+    await vendorState({one,rows},team),admin);
+   s.admin=admin;
    return res.status(status).json({...extra,...s});};
   const admin=()=>check(req.user.role==="admin","Administrator required",403);
   const log=(target_id,act,detail={})=>
@@ -1230,14 +1285,40 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
      {...req.body,step:"review"},sess);
     check(sess.target_id&&sess.proof,
      "Run the live probe before finishing onboarding",409);
+    // Stale-proof check against the live target row: proof must still
+    // be fresh and must belong to the exact identity being finished
+    // (vendor/endpoint/credential/auth changed after the probe means
+    // the recorded proof no longer describes this target).
+    const target=await one(`select * from vendor_validation_targets
+     where team=$1 and id=$2`,team,sess.target_id);
+    check(target,"Validation target not found",404);
+    const currentPolicy=await healthPolicy({one},team);
+    const gate=wizardFinishGate({proof:target.proof,
+     proof_expires_at:target.proof_expires_at,
+     identity_matches:target.vendor_key===draft.vendor_key&&
+      target.endpoint===(draft.endpoint||
+       VENDOR_PROBES[draft.vendor_key].default_endpoint)&&
+      (target.credential_ref||"")===(draft.credential_ref||"")&&
+      target.auth_type===draft.auth_type,
+     acknowledge_unverified:req.body?.acknowledge_unverified===true,
+     enable_schedule:draft.enable_schedule,
+     enable_workspace_schedule:
+      req.body?.enable_workspace_schedule===true,
+     schedule_already_enabled:currentPolicy.enabled});
+    check(gate.ok,gate.reasons.includes("schedule_opt_in_required")?
+     "Enabling the workspace health schedule needs explicit opt-in (enable_workspace_schedule) in the finish request":
+     `Proof is ${gate.proof_state}; re-run the live probe or finish with acknowledge_unverified to record that this connector is not live-verified`,409);
     await saveDraft(sess,draft);
     await one(`update vendor_validation_targets set
      auto_revalidate=$3,health_interval_hours=$4,updated_at=now()
      where team=$1 and id=$2 returning id`,team,sess.target_id,
      draft.auto_revalidate,draft.health_interval_hours);
     let schedule=null;
-    if(draft.enable_schedule){
-     const current=await healthPolicy({one},team);
+    // Only a fresh explicit opt-in enables the team-wide schedule;
+    // an already-enabled policy is left untouched (no silent
+    // interval change as a wizard side effect).
+    if(gate.enable_schedule){
+     const current=currentPolicy;
      const policy=validateHealthPolicy({...current,enabled:true,
       interval_hours:draft.health_interval_hours||
        current.interval_hours});
@@ -1264,14 +1345,17 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
      {session_id:Number(sess.id),vendor_key:sess.vendor_key,
       proof:sess.proof,auto_revalidate:draft.auto_revalidate,
       health_interval_hours:draft.health_interval_hours,
-      schedule_enabled:!!schedule});
+      schedule_enabled:!!schedule||gate.schedule_already_enabled,
+      acknowledged_unverified:!gate.live});
     await event(req,"Connect",
      `Connector onboarding finished for "${sess.name}" `+
      `(${sess.vendor_key}, proof ${sess.proof}`+
-     `${schedule?", health schedule enabled":""})`);
+     `${schedule?", health schedule enabled":""}`+
+     `${!gate.live?", finished without live proof (acknowledged)":""})`);
     return reply({wizard_session_id:Number(sess.id),
-     wizard_completed:true,proof:sess.proof,
-     schedule_enabled:!!schedule});}
+     wizard_completed:true,proof:sess.proof,proof_state:gate.proof_state,
+     acknowledged_unverified:!gate.live,
+     schedule_enabled:!!schedule||gate.schedule_already_enabled});}
    bad("Unknown vendor validation action");}
   if(action==="delete_target"){admin();
    const target=await one(`select * from vendor_validation_targets
@@ -1283,14 +1367,15 @@ export function installVendorValidation(app,{one,rows,allow,check,event,notify})
     vendor_key:target.vendor_key});
    return reply({deleted:Number(target.id)});}
   if(action==="export_evidence"){
-   const s=await vendorState({one,rows},team);
+   const s=vendorStateForViewer(await vendorState({one,rows},team),
+    req.user.role==="admin");
    const lines=["# Vendor validation evidence","",
     `Exported ${new Date().toISOString()} by ${req.user.email}`,"",
     "Proof labels: live-verified = vendor endpoint answered 2xx with the expected shape; simulated = no endpoint contacted.",
     "A scheduled probe proves credential+endpoint for that fixed read at that moment only.",""];
    for(const t of s.targets)
     lines.push(`- ${t.label} "${t.name}" — ${t.proof}`+
-     ` (endpoint ${t.endpoint}, credential_ref ${t.credential_ref||"none"},`+
+     ` (endpoint ${t.endpoint}, credential_ref ${t.credential_ref||"hidden"},`+
      ` checked ${t.last_checked_at||"never"}, expires ${t.proof_expires_at||"n/a"},`+
      ` next due ${t.health.next_due_at||"n/a"},`+
      ` success rate ${t.health.trend.success_rate??"n/a"}%,`+
