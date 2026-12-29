@@ -6,7 +6,9 @@ import path from "node:path";
 
 process.env.CODER_ALLOWED_REPOS = "github:nangmrr752/virgoai-platform,gitlab:engineering/service";
 process.env.CODER_ALLOWED_BRANCH_PREFIXES = "virgo/,review/";
-const { assertAllowedTarget, validBranch, applyChanges } = await import("./server.js");
+const { assertAllowedTarget, validBranch, applyChanges, gitEnv, dockerRun, nodeImage } = await import("./server.js");
+const { allowedRegistries, assertRegistryAllowed, isPrivateIp, dockerfileExternalImages } = await import("./docker-policy.js");
+const { buildDocker } = await import("./docker.js");
 
 test("executor only accepts explicitly allowlisted repositories and branches", () => {
   assertAllowedTarget({
@@ -56,4 +58,206 @@ test("proposed changes stay inside a temporary workspace and reject symlinks", a
     applyChanges(root, [{ path: "../outside.txt", content: "not allowed" }]),
     /Invalid file path/,
   );
+});
+
+const DIGEST = "a".repeat(64);
+const PINNED = `node:22-alpine@sha256:${DIGEST}`;
+
+test("registry allowlist comes from executor env and fails closed", () => {
+  assert.deepEqual([...allowedRegistries("docker.io, ghcr.io:443")], ["docker.io", "ghcr.io:443"]);
+  assert.throws(() => allowedRegistries("localhost:5000"), /Invalid CODER_ALLOWED_REGISTRIES/);
+  assert.throws(() => allowedRegistries("10.0.0.5"), /Invalid CODER_ALLOWED_REGISTRIES/);
+  assert.throws(() => allowedRegistries("docker.io:70000"), /Invalid CODER_ALLOWED_REGISTRIES/);
+  assert.throws(() => assertRegistryAllowed("docker.io", new Set()), /CODER_ALLOWED_REGISTRIES/);
+  assert.throws(() => assertRegistryAllowed("evil.example.com", allowedRegistries("docker.io")), /allowlist/);
+  assertRegistryAllowed("ghcr.io", allowedRegistries("docker.io,ghcr.io"));
+});
+
+test("private, loopback, link-local and reserved IPs are rejected", () => {
+  for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.1.1",
+    "169.254.169.254", "0.0.0.0", "224.0.0.1", "255.255.255.255", "198.18.0.1",
+    "::1", "::", "fe80::1", "fd00:ec2::254", "fc00::1", "ff02::1", "::ffff:127.0.0.1", "not-an-ip"])
+    assert.equal(isPrivateIp(ip), true, ip);
+  for (const ip of ["93.184.216.34", "140.82.112.3", "172.32.0.1", "2606:4700:4700::1111", "::ffff:93.184.216.34"])
+    assert.equal(isPrivateIp(ip), false, ip);
+});
+
+test("Dockerfile external images must be digest-pinned and allowlisted", () => {
+  const allow = allowedRegistries("docker.io,ghcr.io");
+  assert.deepEqual(dockerfileExternalImages(`FROM ${PINNED} AS base\nFROM base\nCOPY --from=base /a /b\n`, allow), [PINNED]);
+  assert.deepEqual(dockerfileExternalImages("FROM scratch\nCOPY app /app\n", allow), []);
+  assert.deepEqual(
+    dockerfileExternalImages(`FROM --platform=linux/amd64 ghcr.io/org/tool@sha256:${DIGEST}\nRUN --mount=type=bind,from=0,source=/x,target=/x true\n`, allow),
+    [`ghcr.io/org/tool@sha256:${DIGEST}`],
+  );
+  assert.throws(() => dockerfileExternalImages("FROM node:22-alpine\n", allow), /digest-pinned/);
+  assert.throws(() => dockerfileExternalImages("FROM node\n", allow), /digest-pinned/);
+  assert.throws(() => dockerfileExternalImages("ARG BASE=node:22\nFROM $BASE\n", allow), /variable image/);
+  assert.throws(() => dockerfileExternalImages(`FROM ${PINNED}\nCOPY --from=alpine:3.20 /a /b\n`, allow), /digest-pinned/);
+  assert.throws(() => dockerfileExternalImages(`FROM ${PINNED}\nRUN --mount=type=bind,from=alpine:3.20,source=/a,target=/a true\n`, allow), /digest-pinned/);
+  assert.throws(() => dockerfileExternalImages("# syntax=docker/dockerfile:1\nFROM scratch\n", allow), /digest-pinned/);
+  assert.throws(() => dockerfileExternalImages(`FROM evil.example.com/tool@sha256:${DIGEST}\n`, allow), /allowlist/);
+  assert.throws(() => dockerfileExternalImages(`FROM ${PINNED}\n`, new Set()), /CODER_ALLOWED_REGISTRIES/);
+});
+
+test("git child environment carries no executor or other-provider tokens", () => {
+  process.env.CODER_EXECUTOR_TOKEN = "executor-secret";
+  process.env.CODER_GITHUB_TOKEN = "github-secret";
+  process.env.CODER_GITLAB_TOKEN = "gitlab-secret";
+  const env = gitEnv({ username: "x-access-token", password: "github-secret" }, "/tmp/askpass.sh", "/tmp/work");
+  assert.equal(env.GIT_PASSWORD, "github-secret");
+  assert.equal(env.CODER_EXECUTOR_TOKEN, undefined);
+  assert.equal(env.CODER_GITHUB_TOKEN, undefined);
+  assert.equal(env.CODER_GITLAB_TOKEN, undefined);
+  assert.ok(!Object.values(env).includes("executor-secret"));
+  assert.ok(!Object.values(env).includes("gitlab-secret"));
+});
+
+test("timed-out containers are removed by name; successful ones are not", async () => {
+  const calls = [];
+  const timedOut = async (command, args) => { calls.push(args); return { code: 1, stdout: "", stderr: "", timedOut: args[0] === "run" }; };
+  await dockerRun(["--rm", "node:22-alpine", "npm", "test"], {}, timedOut);
+  const name = calls[0].find((arg) => arg.startsWith("--name=")).slice(7);
+  assert.ok(calls[0].includes("--pull=never"));
+  assert.deepEqual(calls[1], ["rm", "-f", name]);
+
+  const okCalls = [];
+  const ok = async (command, args) => { okCalls.push(args); return { code: 0, stdout: "", stderr: "", timedOut: false }; };
+  await dockerRun(["--rm", "node:22-alpine", "npm", "test"], {}, ok);
+  assert.equal(okCalls.length, 1);
+});
+
+test("sandbox node image override must be digest-pinned", () => {
+  delete process.env.CODER_NODE_IMAGE;
+  assert.equal(nodeImage(), "node:22-alpine");
+  process.env.CODER_NODE_IMAGE = PINNED;
+  assert.equal(nodeImage(), PINNED);
+  process.env.CODER_NODE_IMAGE = "node:22-alpine";
+  assert.throws(() => nodeImage(), /digest-pinned/);
+  delete process.env.CODER_NODE_IMAGE;
+});
+
+test("executor image runs as a non-root user", async () => {
+  const dockerfile = await fs.readFile(new URL("./Dockerfile", import.meta.url), "utf8");
+  assert.match(dockerfile, /^USER node$/m);
+  assert.doesNotMatch(dockerfile, /^USER (root|0)$/m);
+});
+
+// Stubbed buildDocker harness: records every child call, no real Docker/git.
+function stubBuild({ dockerfile = `FROM ${PINNED}\n`, inspectCode = 0 } = {}) {
+  const calls = [];
+  const run = async (command, args, options = {}) => {
+    calls.push({ command, args, options });
+    if (command === "git") return { code: 0, stdout: "b".repeat(40), stderr: "", timedOut: false };
+    if (args.includes("inspect")) return { code: inspectCode, stdout: "", stderr: "", timedOut: false };
+    if (args.includes("buildx")) {
+      const metadata = args[args.indexOf("--metadata-file") + 1];
+      await fs.writeFile(metadata, JSON.stringify({ "containerimage.digest": `sha256:${DIGEST}`, "containerimage.config.digest": `sha256:${DIGEST}` }));
+      return { code: 0, stdout: "built executor-secret", stderr: "", timedOut: false };
+    }
+    return { code: 0, stdout: "", stderr: "", timedOut: false };
+  };
+  const checkout = async (root) => {
+    const project = path.join(root, "repo");
+    await fs.mkdir(project, { recursive: true });
+    await fs.writeFile(path.join(project, "Dockerfile"), dockerfile);
+    return project;
+  };
+  return { calls, run, checkout, applyChanges: async () => {} };
+}
+const buildBody = (overrides = {}) => ({
+  repo: "nangmrr752/virgoai-platform", source: "github", branch: "virgo/security",
+  changes: [{ path: "Dockerfile", content: `FROM ${PINNED}\n` }],
+  registry: { registry: "docker.io", repository: "virgo/preview" },
+  options: { tag: "test-1", push: false },
+  ...overrides,
+});
+const buildOpts = (stub, overrides = {}) => ({
+  run: stub.run, checkout: stub.checkout, applyChanges: stub.applyChanges,
+  enabled: true, pushEnabled: false, registries: allowedRegistries("docker.io,ghcr.io"),
+  ...overrides,
+});
+
+test("build-only job never logs in, never pulls, and scrubs child env", async () => {
+  process.env.CODER_EXECUTOR_TOKEN = "executor-secret";
+  const stub = stubBuild();
+  const result = await buildDocker(buildBody(), buildOpts(stub));
+  assert.equal(result.ok, true);
+  assert.equal(result.pushed, false);
+  assert.ok(!result.stdout.includes("executor-secret"));
+  assert.ok(!stub.calls.some(({ args }) => args.includes("login")));
+  const build = stub.calls.find(({ args }) => args.includes("buildx"));
+  assert.ok(build.args.includes("--pull=false"));
+  assert.ok(build.args.includes("--load"));
+  const inspect = stub.calls.find(({ args }) => args.includes("inspect"));
+  assert.ok(inspect.args.includes(PINNED));
+  for (const { options } of stub.calls)
+    assert.ok(!Object.values(options.env || {}).includes("executor-secret"));
+});
+
+test("unpinned or missing base images stop the build before buildx", async () => {
+  const unpinned = stubBuild({ dockerfile: "FROM node:22-alpine\n" });
+  const rejected = await buildDocker(buildBody(), buildOpts(unpinned));
+  assert.equal(rejected.ok, false);
+  assert.match(rejected.stderr, /digest-pinned/);
+  assert.ok(!unpinned.calls.some(({ args }) => args.includes("buildx")));
+
+  const missing = stubBuild({ inspectCode: 1 });
+  const absent = await buildDocker(buildBody(), buildOpts(missing));
+  assert.equal(absent.ok, false);
+  assert.match(absent.stderr, /not present on the executor daemon/);
+  assert.ok(!missing.calls.some(({ args }) => args.includes("buildx")));
+});
+
+test("registry target must be allowlisted; push/login are gated off by default", async () => {
+  const stub = stubBuild();
+  await assert.rejects(
+    buildDocker(buildBody(), buildOpts(stub, { registries: new Set() })),
+    /CODER_ALLOWED_REGISTRIES/,
+  );
+  await assert.rejects(
+    buildDocker(buildBody({ registry: { registry: "evil.example.com", repository: "x/y" } }), buildOpts(stub)),
+    /allowlist/,
+  );
+  await assert.rejects(
+    buildDocker(buildBody({
+      registry: { registry: "docker.io", repository: "virgo/preview", username: "u", password: "registry-password" },
+      options: { tag: "test-1", push: true },
+    }), buildOpts(stub)),
+    /CODER_DOCKER_PUSH_ENABLED/,
+  );
+  await assert.rejects(
+    buildDocker(buildBody({
+      registry: { registry: "docker.io", repository: "virgo/preview", username: "u", password: "registry-password" },
+    }), buildOpts(stub, { pushEnabled: true })),
+    /only accepted for a publishing job/,
+  );
+  assert.equal(stub.calls.length, 0);
+});
+
+test("publishing requires a publicly resolving registry, then logs in and pushes", async () => {
+  const body = buildBody({
+    registry: { registry: "ghcr.io", repository: "virgo/preview", username: "u", password: "registry-password" },
+    options: { tag: "test-1", push: true },
+  });
+  const privateStub = stubBuild();
+  const refused = await buildDocker(body, buildOpts(privateStub, {
+    pushEnabled: true,
+    resolveHost: async () => [{ address: "169.254.169.254" }],
+  }));
+  assert.equal(refused.ok, false);
+  assert.match(refused.stderr, /private or reserved/);
+  assert.ok(!privateStub.calls.some(({ args }) => args.includes("login")));
+
+  const publicStub = stubBuild();
+  const pushed = await buildDocker(body, buildOpts(publicStub, {
+    pushEnabled: true,
+    resolveHost: async () => [{ address: "140.82.112.3" }],
+  }));
+  assert.equal(pushed.ok, true);
+  assert.equal(pushed.pushed, true);
+  assert.ok(publicStub.calls.some(({ args }) => args.includes("login")));
+  const build = publicStub.calls.find(({ args }) => args.includes("buildx"));
+  assert.ok(build.args.includes("--push"));
+  assert.ok(build.args.includes("--pull=false"));
 });
