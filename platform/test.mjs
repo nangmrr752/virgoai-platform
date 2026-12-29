@@ -1310,7 +1310,8 @@ test(
       assert.equal(mine.tickets===null,!modules.includes("Service Desk"));
       assert.equal((await fetch(origin+"/api/my-work")).status,401);
       for(const table of ["desk_tickets","security_incidents"])await db.query(`delete from ${table} where title like 'Work %'`);
-      await db.query("delete from teams where name='Work other'");
+      // HA tick registers every team; clear its rows atomically with the team.
+      await db.query("with a as (delete from ha_job_attempts where team='Work other'), w as (delete from ha_workers where team='Work other'), l as (delete from ha_leases where team='Work other'), j as (delete from ha_jobs where team='Work other'), p as (delete from ha_scaling_policies where team='Work other') delete from teams where name='Work other'");
     }
     // The bell announces other people's actions to the people involved, once.
     {
@@ -1357,7 +1358,8 @@ test(
       assert.equal((await fetch(origin+"/api/notices")).status,401);
       await db.query("delete from incident_journal where incident_id=$1",[taken]);
       for(const table of ["desk_tickets","security_incidents"])await db.query(`delete from ${table} where title like 'Bell %'`);
-      await db.query("delete from teams where name='Bell other'");
+      // HA tick registers every team; clear its rows atomically with the team.
+      await db.query("with a as (delete from ha_job_attempts where team='Bell other'), w as (delete from ha_workers where team='Bell other'), l as (delete from ha_leases where team='Bell other'), j as (delete from ha_jobs where team='Bell other'), p as (delete from ha_scaling_policies where team='Bell other') delete from teams where name='Bell other'");
     }
     // Search returns only what the person can already open.
     {
@@ -1395,7 +1397,8 @@ test(
       assert.equal((await fetch(origin+"/api/search",{method:"POST",headers:{origin,"content-type":"application/json"},body:'{"q":"zephyrine"}'})).status,401);
       await db.query("delete from turns where thread=$1 or prompt='Zephyrine secret'",[thread]);
       for(const table of ["desk_tickets","security_incidents","resources"])await db.query(`delete from ${table} where title like '%zephyrine%'`);
-      await db.query("delete from teams where name='Zeph other'");
+      // HA tick registers every team; clear its rows atomically with the team.
+      await db.query("with a as (delete from ha_job_attempts where team='Zeph other'), w as (delete from ha_workers where team='Zeph other'), l as (delete from ha_leases where team='Zeph other'), j as (delete from ha_jobs where team='Zeph other'), p as (delete from ha_scaling_policies where team='Zeph other') delete from teams where name='Zeph other'");
     }
     // Conversation folders are personal and never hide or delete conversations.
     {
@@ -2254,6 +2257,9 @@ test(
         SETUP_KEY: key,
         PGOPTIONS: "-c search_path=" + schema,
         DATABASE_URL: process.env.TEST_DATABASE_URL,
+        // Deliberate loopback MCP fixture: opt in to the private CIDR
+        // the batch-3 SSRF guard otherwise refuses.
+        OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8,::1/128",
         MCP_TOKEN_TICKETS: "ticket-token",
       },
     });
