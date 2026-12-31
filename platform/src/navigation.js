@@ -50,6 +50,7 @@ export const FEATURES = [
   ops("Connect", "lan-relay", "LAN relay", "lan relay agent branch office outbound enrollment heartbeat job queue snmp https dns target cidr allowlist kill switch connector"),
   ops("Connect", "computer", "Computer agents", "noca computer use desktop browser terminal target observation exact call approval evidence ai workspace"),
   ops("Connect", "vendor-validation", "Vendor validation", "live vendor validation slack jira servicenow splunk cloud network security credential ref proof expiry revalidation evidence connector health auto-revalidation schedule alerts trend live connector onboarding wizard guided setup credential ref probe proof"),
+  ops("Connect", "live-proof", "Live-proof center", "live proof center fixture simulated live verified reachable attested unvalidated evidence freshness gap vendor connector relay computer provenance uptime backup drill"),
   ops("Connect", "plugins", "Plugin SDK", "plugin sdk marketplace signed manifest publisher permissions sandbox connector runbook widget install approve update revoke declarative external"),
   admin("Infrastructure", "Connect", "connect-infrastructure", "Infrastructure", "connections kubernetes prometheus grafana jenkins gitlab elasticsearch loki"),
   admin("Marketplace", "Connect", "connect-marketplace", "Marketplace", "integrations catalog install"),

@@ -8712,8 +8712,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 54);
-  assert.equal(new Set(opsTabs).size, 53);
+  assert.equal(opsTabs.length, 55);
+  assert.equal(new Set(opsTabs).size, 54);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8740,6 +8740,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Admin/backup").id, "ops-backup");
   assert.equal(resolveHash("#Connect/plugins").id, "ops-plugins");
   assert.equal(resolveHash("#Connect/vendor-validation").id, "ops-vendor-validation");
+  assert.equal(resolveHash("#Connect/live-proof").id, "ops-live-proof");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
   assert.equal(workflowFeatures("Connect", member).length, 0);
@@ -10708,9 +10709,9 @@ test("khmer docs bodies: core + more coverage, fallback, search, anchors", async
   assert.equal(coverage.coreTotal, 9);
   assert.equal(coverage.coreTranslated, 9);
   assert.deepEqual(coverage.missingCore, []);
-  assert.equal(MORE_KM_SLUGS.length, 15);
-  assert.equal(TRANSLATED_KM_SLUGS.length, 24);
-  assert.equal(coverage.translated, 24);
+  assert.equal(MORE_KM_SLUGS.length, 16);
+  assert.equal(TRANSLATED_KM_SLUGS.length, 25);
+  assert.equal(coverage.translated, 25);
   assert.deepEqual(coverage.missingTranslated, []);
   assert.ok(coverage.total >= 85);
   for (const slug of TRANSLATED_KM_SLUGS) {
@@ -10793,6 +10794,91 @@ test("performance: lazy features, gzip/cache, slim docs, indexes", async () => {
   const guide = await src("../docs/performance.md");
   for (const needle of ["1,716,396", "Honest limits", "សង្ខេបជាភាសាខ្មែរ"])
     assert.ok(guide.includes(needle), needle);
+});
+
+test("live-proof center: honest classification, summary, report", async () => {
+  const { classifyVendor, classifyConnector, classifyRelay,
+    classifyComputer, classifyProvenance, classifyUptime,
+    classifyRestore, summarizeProof, sortProof, freshness,
+    proofReportMarkdown, liveProofState } =
+    await import("./live-proof.mjs");
+  const now = new Date("2026-12-31T00:00:00Z");
+  const recent = "2026-12-30T00:00:00Z";
+  assert.equal(freshness(recent, now), "fresh");
+  assert.equal(freshness("2026-11-01T00:00:00Z", now), "stale");
+  assert.equal(freshness(null, now), "none");
+  const vendor = { name: "Slack prod", vendor_key: "slack",
+    category: "application", proof: "live-verified",
+    last_checked_at: recent, proof_expires_at: "2027-01-30T00:00:00Z",
+    approval_status: "approved" };
+  assert.equal(classifyVendor(vendor, now).class, "live_verified");
+  assert.equal(classifyVendor({ ...vendor, proof: "simulated" }, now)
+    .class, "simulated");
+  assert.equal(classifyVendor({ ...vendor,
+    proof_expires_at: "2026-12-01T00:00:00Z" }, now).class, "attention");
+  assert.match(classifyVendor({ ...vendor, proof: "unvalidated",
+    approval_status: "pending" }, now).detail, /approval pending/);
+  assert.equal(classifyConnector({ name: "Sample", catalog_key: "x",
+    category: "network", detail: { proof: "stub" },
+    last_status: "ok", last_sync_at: recent }).class, "simulated");
+  assert.equal(classifyConnector({ name: "Real", catalog_key: "x",
+    category: "network", detail: {}, last_status: "ok",
+    last_sync_at: recent }).class, "live_reachable");
+  assert.equal(classifyRelay({ name: "Branch", status: "active",
+    agent_version: "1.0", last_heartbeat_at: recent },
+    { status: "completed", profile: "snmp-system",
+      detail: { proof: "live-read" }, completed_at: recent })
+    .class, "live_verified");
+  assert.equal(classifyRelay({ name: "Demo", status: "active",
+    agent_version: "simulated-1.0", last_heartbeat_at: recent }, null)
+    .class, "simulated");
+  assert.equal(classifyComputer({ name: "VM", executor_kind: "custom" },
+    { result: { proof: "live-desktop" }, executed_at: recent })
+    .class, "live_verified");
+  assert.equal(classifyComputer({ name: "VM", executor_kind: "stub" },
+    null).class, "simulated");
+  const manifest = classifyProvenance({ name: "pentest", version: "1",
+    executor_kind: "pentest", status: "active",
+    issued_at: recent, expires_at: "2027-06-01T00:00:00Z" }, now);
+  assert.equal(manifest.class, "attested");
+  assert.match(manifest.detail, /not the running image/);
+  assert.equal(classifyUptime({ name: "Site" },
+    { source: "manual", status: "up", checked_at: recent }).class,
+    "simulated");
+  assert.equal(classifyUptime({ name: "Site" },
+    { source: "live", status: "up", checked_at: recent }).class,
+    "live_reachable");
+  assert.equal(classifyRestore({ status: "passed",
+    artifact_source: "sample", created_at: recent }).class, "simulated");
+  assert.equal(classifyRestore({ status: "passed",
+    artifact_source: "manual", created_at: recent }).class,
+    "live_verified");
+  const items = sortProof([classifyVendor(vendor, now),
+    classifyConnector({ name: "Sample", catalog_key: "x",
+      category: "network", detail: { proof: "stub" } }),
+    classifyUptime({ name: "Site" }, null)]);
+  assert.equal(items[0].class, "unvalidated");
+  const summary = summarizeProof(items);
+  assert.equal(summary.total, 3);
+  assert.equal(summary.live, 1);
+  assert.equal(summary.live_pct, 33);
+  assert.equal(summary.gaps, 2);
+  const report = proofReportMarkdown({ team: "Angkor Studio",
+    generated_at: now.toISOString(), items, summary });
+  assert.match(report, /Simulated \/ fixture: 1/);
+  assert.match(report, /never counts as live proof/);
+  // State rollup is team-scoped and exposes no endpoint/credential ref.
+  const seen = [];
+  const rows = async (sql, team) => { seen.push(team);
+    return sql.includes("vendor_validation_targets")
+      ? [{ ...vendor, endpoint: "https://secret.example",
+           credential_ref: "VENDOR_CREDENTIAL_SLACK" }] : []; };
+  const state = await liveProofState({ rows },
+    { team: "Angkor Studio" }, now);
+  assert.ok(seen.every(t => t === "Angkor Studio"));
+  assert.equal(state.summary.live_verified, 1);
+  assert.doesNotMatch(JSON.stringify(state),
+    /secret\.example|VENDOR_CREDENTIAL_SLACK/);
 });
 
 test("load test harness: caps, local-only, metrics, thresholds", async () => {

@@ -49,6 +49,7 @@ const VendorValidation = lazyNamed(() => import("./vendor-validation.jsx"), "Ven
 const DemoStudio = lazyNamed(() => import("./demo-studio.jsx"), "DemoStudio");
 const ReleaseAutomation = lazyNamed(() => import("./release-automation.jsx"), "ReleaseAutomation");
 const LoadTest = lazyNamed(() => import("./load-test.jsx"), "LoadTest");
+const LiveProof = lazyNamed(() => import("./live-proof.jsx"), "LiveProof");
 const ComputerAgent = lazyNamed(() => import("./computer-agent.jsx"), "ComputerAgent");
 import React, { useEffect, useState } from "react";
 import {
@@ -673,6 +674,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange }) {
           {tab === "backup" && <BackupDr api={api} />}
           {tab === "plugins" && <PluginMarketplace api={api} />}
           {tab === "vendor-validation" && <VendorValidation api={api} />}
+          {tab === "live-proof" && <LiveProof api={api} />}
           {tab === "demo" && <DemoStudio api={api} />}
           {tab === "release" && <ReleaseAutomation api={api} />}
           {tab === "load-test" && <LoadTest api={api} />}

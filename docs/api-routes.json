@@ -1,6 +1,6 @@
 {
  "generatedBy": "docs-site/api-reference.mjs",
- "count": 371,
+ "count": 372,
  "routes": [
   {
    "method": "GET",
@@ -2861,6 +2861,19 @@
     404,
     409
    ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/live-proof",
+   "auth": "session",
+   "module": "Operations",
+   "group": "live proof",
+   "summary": "operations · live proof",
+   "source": "platform/live-proof.mjs",
+   "bodyFields": [],
+   "queryFields": [],
+   "params": [],
+   "statuses": []
   },
   {
    "method": "GET",
