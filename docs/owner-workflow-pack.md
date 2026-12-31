@@ -1,6 +1,6 @@
 # Owner workflow pack
 
-Four GitHub Actions workflows Virgo is missing — prepared, validated,
+Five GitHub Actions workflows Virgo is missing — prepared, validated,
 and **not enabled**. They live in `owner-workflows/`, outside
 `.github/workflows/`, on purpose: the GitHub App used for day-to-day
 pull requests has no workflows permission, so adding a workflow file is
@@ -32,6 +32,16 @@ runs, deploys or publishes until the owner copies a file in.
   and changelog, extracts the changelog section as notes, and creates
   a draft release. It never tags or publishes by itself — publishing
   stays a human click on the draft.
+- **`backup-tools.yml`** → copy to `.github/workflows/backup-tools.yml`.
+  Builds `platform/Dockerfile.backup-tools` (never built by active CI)
+  and runs `scripts/backup-tools-proof.sh`: tool/user assertions, then
+  a synthetic restore drill against a disposable PostgreSQL 17 server
+  — the shipped database version — using the tools image's PostgreSQL
+  19 clients: seed a migrated database, `pg_dump` with the Helm
+  backup flags, age encrypt/decrypt roundtrip, `pg_restore` into a
+  `drill_*` database, `drill-check.mjs`. S3 transport is not
+  exercised and no bucket or credential is contacted; the first run
+  after the owner copy is the proof the image and drill path work.
 
 ## Validation checklist
 
@@ -83,7 +93,7 @@ the prepared files:
   `--set networkPolicy.enabled=true` and a sample `imageDigest` to the
   `helm` job so those opt-in templates stay render-tested.
 
-Then, one workflow at a time (recommended order: executors, Pages,
+Then, one workflow at a time (recommended order: executors, backup-tools, Pages,
 CodeQL, release):
 
 1. GitHub web UI → **Add file → Create new file** → path
@@ -131,6 +141,10 @@ Every workflow can be switched off without touching code:
   analysis parses rather than executes repository code.
 - Executor CI remains fixture/stub-proven; it does not contact a live
   customer device, host or site.
+- The backup-tools proof uses synthetic data on a disposable
+  PostgreSQL 17 server and does not exercise S3 transport
+  (`offsite.sh`, bucket listing/download in `restore-drill.sh`) or a
+  production-sized archive; run the real drill against your bucket.
 - CodeQL covers JavaScript/TypeScript only and its alerts need human
   triage; enabling it does not fix anything by itself.
 - The release workflow drafts from the changelog section — if the
@@ -138,8 +152,8 @@ Every workflow can be switched off without touching code:
 
 ## សង្ខេបជាភាសាខ្មែរ
 
-កញ្ចប់នេះរៀបចំ GitHub Actions workflow ចំនួនបួនដែល Virgo នៅខ្វះ —
-executor tests, GitHub Pages, CodeQL និង draft release — ដាក់នៅ
+កញ្ចប់នេះរៀបចំ GitHub Actions workflow ចំនួនប្រាំដែល Virgo នៅខ្វះ —
+executor tests, backup-tools proof, GitHub Pages, CodeQL និង draft release — ដាក់នៅ
 `owner-workflows/` ខាងក្រៅ `.github/workflows/` ដោយចេតនា ព្រោះ
 GitHub App សម្រាប់ pull request គ្មានសិទ្ធិ workflows ទេ។ ម្ចាស់ repo
 ត្រូវចម្លងឯកសារនីមួយៗចូលតាម GitHub web UI ដោយខ្លួនឯង ម្តងមួយៗ

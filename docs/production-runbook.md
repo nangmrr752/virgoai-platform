@@ -186,8 +186,15 @@ until a restore exercise succeeds.
 
 Build the separate tools image from the platform directory with
 `docker build -f Dockerfile.backup-tools -t "$TOOLS_IMAGE" .`. Publish it to your
-registry and pin its digest in `backup.toolsImage`. It includes PostgreSQL 17
-clients. Use a compatible database version. Test with synthetic records first.
+registry and pin its digest in `backup.toolsImage`. It includes
+PostgreSQL 19 clients; the database server itself stays on PostgreSQL 17, so
+no data-volume upgrade is involved. Prove the pairing before relying on it:
+`sh scripts/backup-tools-proof.sh` builds the image and runs a synthetic
+restore drill (seed, dump, age roundtrip, restore, `drill-check.mjs`) against
+a disposable PostgreSQL 17 server, or enable the prepared
+`owner-workflows/backup-tools.yml` workflow (see
+[owner workflow pack](owner-workflow-pack.md)). The proof does not exercise
+S3 transport. Test with synthetic records first.
 
 Generate an age key pair on the recovery host with `age-keygen -o identity`.
 Keep the identity offline with a second protected copy. Supply only its public

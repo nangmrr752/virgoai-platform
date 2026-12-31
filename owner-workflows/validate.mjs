@@ -35,6 +35,9 @@ export const PACK = [
       "contents: write"],
     markers: ["OWNER STEP", "workflow_dispatch", "--draft",
       "never re-tag", "needs: validate"] },
+  { file: "backup-tools.yml", permissions: ["contents: read"],
+    markers: ["OWNER STEP", "backup-tools-proof.sh", "postgres:17",
+      "Dockerfile.backup-tools", "restore drill"] },
 ];
 
 const SECRET_SHAPED = [

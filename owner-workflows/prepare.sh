@@ -18,6 +18,9 @@ Next steps (owner, GitHub web UI, one workflow at a time):
   3. codeql.yml     -> .github/workflows/codeql.yml
   4. release.yml    -> .github/workflows/release.yml
      (creates draft releases only; publishing stays a human click)
+  5. backup-tools.yml -> .github/workflows/backup-tools.yml
+     (builds the backup-tools image and proves the restore drill
+     against a disposable PostgreSQL 17 server, synthetic data only)
 
 After each copy: Actions tab > confirm the workflow appears > run it
 once with "Run workflow" where offered > check the first run is green.
