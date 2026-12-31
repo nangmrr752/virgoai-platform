@@ -112,6 +112,7 @@
 !release-automation.mjs
 !load-test.mjs
 !live-proof.mjs
+!upgrade-assistant.mjs
 !pentest-mission.mjs
 !pentest-planner.mjs
 !pentest-evidence.mjs

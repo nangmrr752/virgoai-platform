@@ -1,6 +1,6 @@
 {
  "generatedBy": "docs-site/api-reference.mjs",
- "count": 372,
+ "count": 373,
  "routes": [
   {
    "method": "GET",
@@ -3532,6 +3532,24 @@
     201,
     403,
     404
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/operations/upgrade-assistant",
+   "auth": "session",
+   "module": "Operations",
+   "group": "upgrade assistant",
+   "summary": "operations · upgrade assistant",
+   "source": "platform/upgrade-assistant.mjs",
+   "bodyFields": [],
+   "queryFields": [
+    "from",
+    "to"
+   ],
+   "params": [],
+   "statuses": [
+    403
    ]
   },
   {

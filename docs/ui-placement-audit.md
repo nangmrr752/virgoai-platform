@@ -2,7 +2,7 @@
 
 ## Navigation review on 2026-12-28
 
-The navigation registry has 88 URLs for 83 distinct screens across nine workflows. Open a workflow in the sidebar or phone drawer to choose a page. The group expands in place. Starred pages appear as shortcuts when their group is closed. Recently opened destinations appear first in search. The information button beside the header shows the page description.
+The navigation registry has 89 URLs for 84 distinct screens across nine workflows. Open a workflow in the sidebar or phone drawer to choose a page. The group expands in place. Starred pages appear as shortcuts when their group is closed. Recently opened destinations appear first in search. The information button beside the header shows the page description.
 
 | Previous menu entry | Current destination |
 | --- | --- |

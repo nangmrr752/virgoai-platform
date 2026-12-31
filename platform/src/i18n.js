@@ -511,6 +511,7 @@ export const FEATURE_LABELS_KM = {
   "ops-demo": "ទិន្នន័យសាកល្បង",
   "ops-release": "ការចេញផ្សាយ",
   "ops-load-test": "សាកល្បងបន្ទុក",
+  "ops-upgrade": "ជំនួយការដំឡើងកំណែ",
 };
 
 export function featureLabel(locale, feature) {
@@ -611,6 +612,7 @@ export const FEATURE_DESCRIPTIONS = {
   "ops-demo": { en: "Seed, reset and clean up labelled synthetic demo scenarios.", km: "ដាក់ កំណត់ឡើងវិញ និងសម្អាតសេណារីយ៉ូសាកល្បងដែលមានស្លាក។" },
   "ops-release": { en: "Dry-run release plans: version bump, notes, QA checklist and rollback.", km: "ផែនការចេញផ្សាយសាកល្បង៖ បង្កើនកំណែ កំណត់ចំណាំ បញ្ជី QA និងការត្រឡប់វិញ។" },
   "ops-load-test": { en: "Bounded local load tests with latency thresholds and reports.", km: "ការសាកល្បងបន្ទុកក្នុងស្រុកដែលមានកំណត់ ជាមួយកម្រិត latency និងរបាយការណ៍។" },
+  "ops-upgrade": { en: "Pre-upgrade breaking-settings check between two releases.", km: "ការត្រួតពិនិត្យការកំណត់ដែលបំបែកមុនដំឡើងកំណែ រវាងការចេញផ្សាយពីរ។" },
 };
 export function featureDescription(locale, feature) {
   if (!feature) return "";
@@ -749,6 +751,7 @@ export const PHRASES_KM = {
   "Rate cap (rps)": "កម្រិតអត្រា (rps)",
   "p95 threshold (ms)": "កម្រិត p95 (ms)",
   "Error rate threshold (%)": "កម្រិតកំហុស (%)",
+  "Re-check": "ត្រួតពិនិត្យម្តងទៀត",
   "Download report": "ទាញយករបាយការណ៍",
   "Copy report": "ចម្លងរបាយការណ៍",
   "Delete report": "លុបរបាយការណ៍",

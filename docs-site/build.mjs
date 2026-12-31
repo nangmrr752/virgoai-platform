@@ -35,7 +35,8 @@ export const MORE_KM_SLUGS = ["connector-hub", "vendor-validation",
   "enterprise-sso", "backup-restore-dr", "performance", "load-test-harness",
   "khmer-localization", "public-docs-site", "ai-defense", "mcp-gateway",
   "lan-relay-agent", "ssh-winrm-executor", "computer-agent",
-  "plugin-sdk-marketplace", "alertmanager", "live-proof-center"];
+  "plugin-sdk-marketplace", "alertmanager", "live-proof-center",
+  "upgrade-assistant"];
 export const TRANSLATED_KM_SLUGS = [...CORE_KM_SLUGS, ...MORE_KM_SLUGS];
 
 // Category by doc slug; anything unlisted lands in Guides.
@@ -68,7 +69,7 @@ const CATEGORIES = [
     "agent-templates", "studio-reviews", "model-routing"]],
   ["Admin & scale", "អ្នកគ្រប់គ្រង និងការពង្រីក", ["airgap-bundle",
     "ha-scale-workers", "ui-placement-audit", "accessibility", "performance",
-    "load-test-harness"]],
+    "load-test-harness", "upgrade-assistant"]],
   ["API & release", "API និងការចេញផ្សាយ", ["api", "api-reference", "release",
     "changelog", "roadmap", "contributing"]],
 ];

@@ -50,6 +50,7 @@ const DemoStudio = lazyNamed(() => import("./demo-studio.jsx"), "DemoStudio");
 const ReleaseAutomation = lazyNamed(() => import("./release-automation.jsx"), "ReleaseAutomation");
 const LoadTest = lazyNamed(() => import("./load-test.jsx"), "LoadTest");
 const LiveProof = lazyNamed(() => import("./live-proof.jsx"), "LiveProof");
+const UpgradeAssistant = lazyNamed(() => import("./upgrade-assistant.jsx"), "UpgradeAssistant");
 const ComputerAgent = lazyNamed(() => import("./computer-agent.jsx"), "ComputerAgent");
 import React, { useEffect, useState } from "react";
 import {
@@ -678,6 +679,7 @@ function Dashboard({ api, org, list, openIncident, tab, onTabChange }) {
           {tab === "demo" && <DemoStudio api={api} />}
           {tab === "release" && <ReleaseAutomation api={api} />}
           {tab === "load-test" && <LoadTest api={api} />}
+          {tab === "upgrade" && <UpgradeAssistant api={api} />}
           {tab === "lan-relay" && <LanRelay api={api} />}
           {tab === "computer" && <ComputerAgent api={api} />}
           {tab === "monitoring" && (
