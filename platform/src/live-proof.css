@@ -1,0 +1,5 @@
+.live-proof .live-proof-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.live-proof .live-proof-filters{gap:8px;align-items:center}
+.live-proof .live-proof-filters label{display:flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap}.live-proof .live-proof-filters input{min-width:160px}
+.live-proof .live-proof-list p{margin:0;overflow-wrap:anywhere}
+@media(max-width:640px){.live-proof .live-proof-list{grid-template-columns:1fr}.live-proof .live-proof-filters label{margin-left:0;width:100%}.live-proof .live-proof-filters input{flex:1}}

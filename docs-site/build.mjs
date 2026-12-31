@@ -35,7 +35,7 @@ export const MORE_KM_SLUGS = ["connector-hub", "vendor-validation",
   "enterprise-sso", "backup-restore-dr", "performance", "load-test-harness",
   "khmer-localization", "public-docs-site", "ai-defense", "mcp-gateway",
   "lan-relay-agent", "ssh-winrm-executor", "computer-agent",
-  "plugin-sdk-marketplace", "alertmanager"];
+  "plugin-sdk-marketplace", "alertmanager", "live-proof-center"];
 export const TRANSLATED_KM_SLUGS = [...CORE_KM_SLUGS, ...MORE_KM_SLUGS];
 
 // Category by doc slug; anything unlisted lands in Guides.
@@ -45,7 +45,7 @@ const CATEGORIES = [
     "github-pages-deploy", "owner-workflow-pack"]],
   ["Connect", "ភ្ជាប់", ["connector-hub", "connector-network",
     "connector-server-security", "connector-devops-apps", "lan-relay-agent",
-    "vendor-validation", "plugin-sdk-marketplace", "kubernetes",
+    "vendor-validation", "live-proof-center", "plugin-sdk-marketplace", "kubernetes",
     "marketplace", "live-validation", "cloudflare-containers"]],
   ["Observe", "សង្កេត", ["alertmanager", "slo", "uptime", "browser-journeys",
     "alert-noise", "log-anomaly", "capacity", "db-health", "daily-brief",

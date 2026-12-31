@@ -111,6 +111,7 @@
 !demo-studio.mjs
 !release-automation.mjs
 !load-test.mjs
+!live-proof.mjs
 !pentest-mission.mjs
 !pentest-planner.mjs
 !pentest-evidence.mjs
