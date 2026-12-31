@@ -4,6 +4,9 @@ Notable changes to Virgo AI are recorded here. The project follows [Semantic Ver
 
 ## [Unreleased]
 
+### Added
+- Backup-tools CI proof (`scripts/backup-tools-proof.sh`, `owner-workflows/backup-tools.yml`): the fifth prepared owner workflow builds `platform/Dockerfile.backup-tools` — never built by active CI, and carrying PostgreSQL 19 clients since Dependabot #175 while the database server stays on PostgreSQL 17 — asserts the tools and uid 999, then proves the restore-drill path with synthetic data against a disposable PostgreSQL 17 server: migrated seed, `pg_dump` with the Helm backup flags, age encrypt/decrypt roundtrip, `pg_restore` into a `drill_*` database and `drill-check.mjs`. The owner-workflow validator and platform tests cover the new pack entry; the production runbook now states the 19-client/17-server pairing. Honest limits: prepared outside `.github/workflows/` like the rest of the pack (owner copy-in via web UI, first run is the proof; no Docker on the build VM, so the image build itself is CI-only), S3 transport is not exercised, and the archive is synthetic-sized.
+
 ## [0.13.0-alpha] - 2026-12-29
 
 ### Fixed

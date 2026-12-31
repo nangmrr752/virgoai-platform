@@ -1,10 +1,11 @@
 # កញ្ចប់ workflow ម្ចាស់
 
-GitHub Actions workflow ចំនួនបួនដែល Virgo ខ្វះ — បានរៀបចំ បានផ្ទៀងផ្ទាត់ និង **មិនទាន់បើក**។ វាស្ថិតក្នុង `owner-workflows/` ខាងក្រៅ `.github/workflows/` ដោយចេតនា៖ GitHub App ដែលប្រើសម្រាប់ pull request ប្រចាំថ្ងៃគ្មានសិទ្ធិ workflows ដូច្នេះការបន្ថែមឯកសារ workflow គឺជាជំហានម្ចាស់ repository ក្នុង GitHub web UI។ គ្មានអ្វីក្នុងកញ្ចប់នេះដំណើរការ ដាក់ឱ្យដំណើរការ ឬផ្សាយទេ រហូតដល់ម្ចាស់ចម្លងឯកសារចូល។
+GitHub Actions workflow ចំនួនប្រាំដែល Virgo ខ្វះ — បានរៀបចំ បានផ្ទៀងផ្ទាត់ និង **មិនទាន់បើក**។ វាស្ថិតក្នុង `owner-workflows/` ខាងក្រៅ `.github/workflows/` ដោយចេតនា៖ GitHub App ដែលប្រើសម្រាប់ pull request ប្រចាំថ្ងៃគ្មានសិទ្ធិ workflows ដូច្នេះការបន្ថែមឯកសារ workflow គឺជាជំហានម្ចាស់ repository ក្នុង GitHub web UI។ គ្មានអ្វីក្នុងកញ្ចប់នេះដំណើរការ ដាក់ឱ្យដំណើរការ ឬផ្សាយទេ រហូតដល់ម្ចាស់ចម្លងឯកសារចូល។
 
 - **`executors.yml`** → ចម្លងទៅ `.github/workflows/executors.yml`។ ដំណើរការឈុត test executor pentest, computer, relay និង SSH/WinRM ក្នុង CI (coder executor រួចហើយដំណើរការក្នុង `ci.yml`)។ Test fixture/stub តែប៉ុណ្ណោះ — គ្មានគោលដៅបន្តផ្ទាល់ ឬព័ត៌មានសម្ងាត់ទេ។
 - **`pages.yml`** → ចម្លងទៅ `.github/workflows/pages.yml`។ ផ្សាយ [គេហទំព័រឯកសារសាធារណៈ](../public-docs-site.md) ទៅ GitHub Pages។ ដូចគ្នានឹង `docs-site/pages/pages.yml`; សូមមើល [កញ្ចប់ដាក់ឱ្យដំណើរការ Pages](../github-pages-deploy.md)។
 - **`codeql.yml`** → ចម្លងទៅ `.github/workflows/codeql.yml`។ ការវិភាគ CodeQL `security-extended` សម្រាប់ JavaScript/TypeScript លើ push, pull request និងកាលវិភាគប្រចាំសប្តាហ៍។ ពន្យារពេលនៅពេលចាប់ផ្តើម; run ដំបូងអាចបង្ហាញការងារដែលនៅសល់ក្នុង Security → Code scanning។
+- **`backup-tools.yml`** → ចម្លងទៅ `.github/workflows/backup-tools.yml`។ Build `platform/Dockerfile.backup-tools` ហើយដំណើរការ `scripts/backup-tools-proof.sh`៖ restore drill សំយោគលើ PostgreSQL 17 server បណ្តោះអាសន្ន ដោយប្រើ PostgreSQL 19 clients ក្នុង tools image — seed, `pg_dump`, age encrypt/decrypt, `pg_restore` ចូល `drill_*` database និង `drill-check.mjs`។ មិនសាកល្បង S3 transport ទេ ហើយ run ដំបូងបន្ទាប់ពីម្ចាស់ចម្លងចូលគឺជាភស្តុតាង។
 - **`release.yml`** → ចម្លងទៅ `.github/workflows/release.yml`។ ការចេញផ្សាយ **draft** ដោយដៃ៖ ផ្ទៀងផ្ទាត់កំណែ និងផ្នែក changelog ដំណើរការ platform tests build និងផ្ទៀងផ្ទាត់គេហទំព័រឯកសារ ទាញយកផ្នែក changelog ជាកំណត់ចំណាំ និងបង្កើត draft release។ វាមិនដែលដាក់ tag ឬផ្សាយដោយខ្លួនឯងទេ — ការផ្សាយនៅតែជាការចុចរបស់មនុស្សលើ draft។
 
 ## បញ្ជីផ្ទៀងផ្ទាត់
@@ -17,7 +18,7 @@ node owner-workflows/validate.mjs   # or: sh owner-workflows/prepare.sh
 
 Validator ពិនិត្យថាគ្រប់ឯកសារដែលបានរៀបចំមាន គ្មានមួយណាត្រូវបានបើករួចក្នុង `.github/workflows/` នីមួយៗប្រកាសតែសិទ្ធិតិចបំផុតរបស់វា (គ្មាន `write` ដែលមិនប្រកាស) សញ្ញាសុវត្ថិភាពមាន (បឋមកថាជំហានម្ចាស់, draft តែប៉ុណ្ណោះសម្រាប់ release, ការផ្ទៀងផ្ទាត់ artifact Pages) actions ត្រូវបានកំណត់កំណែ គ្មានអត្ថបទរាង secret និងច្បាប់ចម្លង Pages មិនបានខុសពី `docs-site/pages/pages.yml`។
 
-បន្ទាប់មក ម្តងមួយ workflow (លំដាប់ណែនាំ៖ executors, Pages, CodeQL, release)៖
+បន្ទាប់មក ម្តងមួយ workflow (លំដាប់ណែនាំ៖ executors, backup-tools, Pages, CodeQL, release)៖
 
 1. GitHub web UI → **Add file → Create new file** → ផ្លូវ `.github/workflows/<name>.yml` → បិទភ្ជាប់ឯកសារដែលបានរៀបចំ → commit ទៅ `main`។
 2. ផ្ទាំង **Actions** → បញ្ជាក់ workflow លេចឡើង។

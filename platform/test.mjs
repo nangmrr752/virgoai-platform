@@ -10536,7 +10536,8 @@ test("owner workflow pack: prepared workflows, validator, none enabled", async (
   const { PACK, validatePack } =
     await import("../owner-workflows/validate.mjs");
   assert.deepEqual(PACK.map((e) => e.file),
-    ["executors.yml", "pages.yml", "codeql.yml", "release.yml"]);
+    ["executors.yml", "pages.yml", "codeql.yml", "release.yml",
+      "backup-tools.yml"]);
   // Prepared outside .github/workflows: enabling is an owner web-UI step.
   for (const entry of PACK)
     assert.equal(existsSync(new URL(
@@ -10554,6 +10555,19 @@ test("owner workflow pack: prepared workflows, validator, none enabled", async (
   for (const needle of ["Validation checklist", "Rollback",
     "Disable workflow", "សង្ខេបជាភាសាខ្មែរ", "draft"])
     assert.ok(guide.includes(needle), needle);
+  // Backup-tools proof: the prepared workflow runs the proof script,
+  // which builds the tools image and drills against PostgreSQL 17
+  // (the shipped server) while clients follow the Dockerfile major.
+  const proof = await read(new URL("../scripts/backup-tools-proof.sh",
+    import.meta.url), "utf8");
+  for (const needle of ["Dockerfile.backup-tools", "postgres:17",
+    "pg_dump", "pg_restore --exit-on-error", "age -r", "age -d",
+    "drill-check.mjs", "S3 transport not exercised"])
+    assert.ok(proof.includes(needle), needle);
+  const runbook = await read(new URL("../docs/production-runbook.md",
+    import.meta.url), "utf8");
+  assert.ok(runbook.includes("PostgreSQL 19 clients"), "runbook clients");
+  assert.ok(runbook.includes("backup-tools-proof.sh"), "runbook proof");
 });
 
 test("api reference: extraction, openapi, snapshot drift, explorer data", async () => {

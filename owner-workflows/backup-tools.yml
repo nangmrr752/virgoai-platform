@@ -1,0 +1,70 @@
+# OWNER STEP — this file is prepared OUTSIDE .github/workflows on purpose.
+# The GitHub App used for day-to-day pull requests has no workflows
+# permission, so the repository owner adds this file through the GitHub
+# web UI: Add file -> Create new file, path
+# .github/workflows/backup-tools.yml, paste this content, commit to
+# main. Until that copy exists, the backup-tools image is never built
+# in CI and its restore-drill path is unproven. See
+# docs/owner-workflow-pack.md.
+name: Backup tools image proof
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "platform/Dockerfile.backup-tools"
+      - "platform/offsite.sh"
+      - "platform/restore-drill.sh"
+      - "platform/drill-check.mjs"
+      - "platform/migrate.mjs"
+      - "platform/schema.sql"
+      - "platform/migrations/**"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - "scripts/backup-tools-proof.sh"
+      - ".github/workflows/backup-tools.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "platform/Dockerfile.backup-tools"
+      - "platform/offsite.sh"
+      - "platform/restore-drill.sh"
+      - "platform/drill-check.mjs"
+      - "platform/migrate.mjs"
+      - "platform/schema.sql"
+      - "platform/migrations/**"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - "scripts/backup-tools-proof.sh"
+      - ".github/workflows/backup-tools.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-tools-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backup-tools:
+    name: Backup tools build and restore drill proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Builds platform/Dockerfile.backup-tools, then proves the
+      # restore-drill path against a disposable postgres:17 server
+      # (the shipped database version) with synthetic data only:
+      # seed, pg_dump with the tools clients, age encrypt/decrypt
+      # roundtrip, pg_restore into a drill_* database, drill-check.
+      # S3 transport is not exercised; no bucket or credential is
+      # contacted. The script removes its containers and network.
+      - name: Build tools image and prove restore drill
+        env:
+          PG_SERVER_IMAGE: postgres:17-bookworm
+        run: sh scripts/backup-tools-proof.sh
