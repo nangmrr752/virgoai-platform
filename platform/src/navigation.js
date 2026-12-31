@@ -140,6 +140,7 @@ export const FEATURES = [
   ops("Admin", "demo", "Demo data", "demo data studio seed reset synthetic scenario sample cleanup tour explore onboarding"),
   ops("Admin", "release", "Release", "release automation version bump changelog notes qa checklist screenshot poster prompt tag dry run validation rollback publish gate"),
   ops("Admin", "load-test", "Load test", "load test harness performance capacity rps latency p95 thresholds bounded local benchmark report"),
+  ops("Admin", "upgrade", "Upgrade assistant", "upgrade assistant breaking changes settings check version migrate platform admin secrets webhook executor transport backup drill readiness"),
 ];
 
 export const featureById = (id) => FEATURES.find((f) => f.id === id) || null;

@@ -8712,8 +8712,8 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
      "Security", "AI Workspace", "Admin"]);
   assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length);
   const opsTabs = FEATURES.filter((f) => f.page === "Operations").map((f) => f.tab);
-  assert.equal(opsTabs.length, 55);
-  assert.equal(new Set(opsTabs).size, 54);
+  assert.equal(opsTabs.length, 56);
+  assert.equal(new Set(opsTabs).size, 55);
   assert.equal(featureForTab("Operations", "noise").workflow, "Observe");
   assert.equal(resolveHash("#Observe/noise").id, "ops-noise");
   assert.equal(resolveHash("#Observe/anomaly").id, "ops-anomaly");
@@ -8741,6 +8741,7 @@ test("workflow navigation: registry, permissions, deep links, legacy hashes", as
   assert.equal(resolveHash("#Connect/plugins").id, "ops-plugins");
   assert.equal(resolveHash("#Connect/vendor-validation").id, "ops-vendor-validation");
   assert.equal(resolveHash("#Connect/live-proof").id, "ops-live-proof");
+  assert.equal(resolveHash("#Admin/upgrade").id, "ops-upgrade");
   const member = ["Chat", "Service Desk", "Knowledge", "Bots", "Agents", "Approvals"];
   assert.ok(visibleFeatures(member).every((f) => !f.module || member.includes(f.module)));
   assert.equal(workflowFeatures("Connect", member).length, 0);
@@ -10709,9 +10710,9 @@ test("khmer docs bodies: core + more coverage, fallback, search, anchors", async
   assert.equal(coverage.coreTotal, 9);
   assert.equal(coverage.coreTranslated, 9);
   assert.deepEqual(coverage.missingCore, []);
-  assert.equal(MORE_KM_SLUGS.length, 16);
-  assert.equal(TRANSLATED_KM_SLUGS.length, 25);
-  assert.equal(coverage.translated, 25);
+  assert.equal(MORE_KM_SLUGS.length, 17);
+  assert.equal(TRANSLATED_KM_SLUGS.length, 26);
+  assert.equal(coverage.translated, 26);
   assert.deepEqual(coverage.missingTranslated, []);
   assert.ok(coverage.total >= 85);
   for (const slug of TRANSLATED_KM_SLUGS) {
@@ -10879,6 +10880,80 @@ test("live-proof center: honest classification, summary, report", async () => {
   assert.equal(state.summary.live_verified, 1);
   assert.doesNotMatch(JSON.stringify(state),
     /secret\.example|VENDOR_CREDENTIAL_SLACK/);
+});
+
+test("upgrade assistant: breaking-settings check, honest manual", async () => {
+  const { compareVersions, normalizeUpgradeRange, evaluateUpgrade,
+    upgradeReportMarkdown, upgradeState } =
+    await import("./upgrade-assistant.mjs");
+  assert.ok(compareVersions("0.12.0-alpha", "0.13.0-alpha") < 0);
+  assert.ok(compareVersions("0.13.0-alpha", "unreleased") < 0);
+  assert.deepEqual(normalizeUpgradeRange({}),
+    { from: "0.12.0-alpha", to: "0.13.0-alpha" });
+  assert.throws(() => normalizeUpgradeRange(
+    { from: "0.13.0-alpha", to: "0.12.0-alpha" }), /newer/);
+  assert.throws(() => normalizeUpgradeRange({ to: "9.9.9" }),
+    /must be one of/);
+  const goodEnv = { SETUP_KEY: "a".repeat(32),
+    SETTINGS_KEY: "b".repeat(64), DB_PASSWORD: "c".repeat(24),
+    MODEL_URL: "http://127.0.0.1:11434/v1",
+    OUTBOUND_ALLOW_PRIVATE_CIDRS: "127.0.0.0/8",
+    ORIGIN: "https://virgo.example.org" };
+  const goodFacts = { platform_admins: 1, vendor_pending: 0,
+    bad_secret_refs: 0, duplicate_sso_slugs: 0, http_webhooks: 0,
+    restore_drill_passed: true };
+  const ready = evaluateUpgrade({}, goodEnv, goodFacts);
+  assert.equal(ready.summary.block, 0);
+  assert.equal(ready.summary.ready, true);
+  // Sender/executor-side breaks stay manual, never passes.
+  assert.equal(ready.summary.manual, 2);
+  assert.ok(ready.checks.every(c => c.since === "0.13.0-alpha"));
+  // A wider range pulls in the 0.10 secret-ref / SSO-slug breaks.
+  const wide = evaluateUpgrade(
+    { from: "0.9.0-alpha", to: "0.13.0-alpha" }, goodEnv,
+    { ...goodFacts, bad_secret_refs: 2, duplicate_sso_slugs: 1 });
+  assert.equal(wide.checks.find(c => c.key === "secret-refs").status,
+    "block");
+  assert.equal(wide.checks.find(c => c.key === "sso-slugs").status,
+    "block");
+  // Placeholder secrets, private model without opt-in, plain-http
+  // executor and a short signing key all block, values never shown.
+  const blocked = evaluateUpgrade({}, {
+    SETUP_KEY: "CHANGE_ME_SETUP_KEY_GENERATE_A_UNIQUE_RANDOM_SECRET",
+    MODEL_URL: "http://ollama:11434/v1",
+    CODER_EXECUTOR_URL: "http://coder-executor:8080",
+    COMPUTER_EXECUTOR_URL: "https://computer.example.org",
+    COMPUTER_EXECUTOR_SIGNING_KEY: "short",
+    TRUST_PROXY: "yes" },
+    { ...goodFacts, platform_admins: 0, vendor_pending: 3,
+      http_webhooks: 1, restore_drill_passed: false });
+  const byKey = Object.fromEntries(
+    blocked.checks.map(c => [c.key, c.status]));
+  for (const key of ["startup-secrets", "outbound-private",
+    "executor-transport", "computer-signing", "proxy-session",
+    "platform-admin", "http-webhooks"])
+    assert.equal(byKey[key], "block", key);
+  assert.equal(byKey["vendor-approval"], "warn");
+  assert.equal(byKey["backup-first"], "warn");
+  assert.equal(blocked.summary.ready, false);
+  assert.doesNotMatch(JSON.stringify(blocked),
+    /CHANGE_ME|ollama|coder-executor|computer\.example/);
+  const report = upgradeReportMarkdown({ team: "Angkor Studio",
+    generated_at: "2026-12-31T00:00:00Z", ...ready });
+  assert.match(report, /no secret value is shown/);
+  assert.match(report, /Manual check/);
+  // State is team-scoped for workspace rows and leaks nothing stored.
+  const seen = [];
+  const rows = async (sql, team) => { seen.push([sql, team]);
+    return [{ n: /platform_admin|backup_restore_runs/.test(sql)
+      ? 1 : 0 }]; };
+  const state = await upgradeState({ rows },
+    { team: "Angkor Studio", role: "admin" }, {}, goodEnv,
+    new Date("2026-12-31T00:00:00Z"));
+  assert.ok(seen.filter(([sql]) => sql.includes("team=$1"))
+    .every(([, team]) => team === "Angkor Studio"));
+  assert.equal(state.summary.ready, true);
+  assert.doesNotMatch(JSON.stringify(state), /a{32}|b{64}/);
 });
 
 test("load test harness: caps, local-only, metrics, thresholds", async () => {
